@@ -1,0 +1,434 @@
+---
+/**
+ * src/pages/tgp-app/revistero.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * MESA DE CURADURÍA VISUAL Y EXHIBICIÓN (TGP SCRIPTORIUM / REVISTAS DIGITALES)
+ *
+ * Herramienta editorial privada accesible desde TGP Scriptorium (/tgp-app/):
+ * - Hero Cinemax Max (21:9) con GSAP adaptativo según volumen de fotos.
+ * - Mesa de luz Developer Lightbox con grilla 4x3 de 12 tarjetas en vista (40 totales).
+ * - Sincronización reactiva en tiempo real vía evento 'tgp:preview-batch'.
+ * - Exportación Cloud Run de 2 vías (WebP q82 + Catálogo de Referencia PDF).
+ * - Suite Header unificado para saltar entre Bento Hubs, TGP Grapher y Revistero.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import Layout from '../../layouts/Layout.astro';
+import SuiteNavHeader from '../../components/bento-graph/SuiteNavHeader.astro';
+import '../../styles/global.css';
+import '../../components/laboratorio/laboratorio.css';
+import WikiCinematicHero from '../../components/WikiCinematicHero.astro';
+import RevistaA5MockupViewer from '../../components/RevistaA5MockupViewer.astro';
+import WikiDeveloperLightbox from '../../components/WikiDeveloperLightbox.astro';
+import { searchWikimediaImages } from '../../lib/wikimediaSearch';
+
+const queryParam = "moais";
+
+// Lote canónico de los 12 Moáis curados para montaje inmediato en la revista 3D A5
+const DEFAULT_MOAI_BATCH = [
+  {
+    id: "File:Moai_Rano_raraku.jpg",
+    title: "Moai Rano raraku",
+    cleanTitle: "Moai Rano raraku",
+    url: "https://storage.thegreatpuzzleproject.com/vault-media/1795304745000-7605b35d.webp",
+    thumbUrl: "https://storage.thegreatpuzzleproject.com/vault-media/1795304746461-8e655af9.webp",
+    author: "Aurbina",
+    license: "Public domain",
+    licenseShortName: "Public domain",
+    isCC0OrPublicDomain: true,
+    width: 1944,
+    height: 2592
+  },
+  {
+    id: "File:Ahu_Tongariki.jpg",
+    title: "Ahu Tongariki",
+    cleanTitle: "Ahu Tongariki",
+    url: "https://storage.thegreatpuzzleproject.com/vault-media/1795304748268-25368b4d.webp",
+    thumbUrl: "https://storage.thegreatpuzzleproject.com/vault-media/1795304749158-6db7cce9.webp",
+    author: "Rivi",
+    license: "CC BY-SA 3.0",
+    licenseShortName: "CC BY-SA 3.0",
+    isCC0OrPublicDomain: false,
+    width: 3008,
+    height: 2000
+  },
+  {
+    id: "File:Rano_Raraku_quarry.jpg",
+    title: "Rano Raraku quarry",
+    cleanTitle: "Rano Raraku quarry",
+    url: "https://storage.thegreatpuzzleproject.com/vault-media/1795304751138-fb571605.webp",
+    thumbUrl: "https://storage.thegreatpuzzleproject.com/vault-media/1795304752035-cdea0ff4.webp",
+    author: "Rivi",
+    license: "CC BY-SA 3.0",
+    licenseShortName: "CC BY-SA 3.0",
+    isCC0OrPublicDomain: false,
+    width: 3008,
+    height: 2000
+  },
+  {
+    id: "File:Moai_in_crater_where_it_was_carved_on_Rapa_Nui.jpg",
+    title: "Moai in crater where it was carved on Rapa Nui",
+    cleanTitle: "Moai in crater where it was carved on Rapa Nui",
+    url: "https://upload.wikimedia.org/wikipedia/commons/8/82/Moai_in_crater_where_it_was_carved_on_Rapa_Nui.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Moai_in_crater_where_it_was_carved_on_Rapa_Nui.jpg/1280px-Moai_in_crater_where_it_was_carved_on_Rapa_Nui.jpg",
+    author: "Mgiganteus1",
+    license: "CC BY-SA 4.0",
+    licenseShortName: "CC BY-SA 4.0",
+    isCC0OrPublicDomain: false,
+    width: 4272,
+    height: 2848
+  },
+  {
+    id: "File:Moai_in_various_stages_of_completion_in_the_crater_quarry,_Rapa_Nui.jpg",
+    title: "Moai in various stages of completion in the crater quarry, Rapa Nui",
+    cleanTitle: "Moai in various stages of completion in the crater quarry, Rapa Nui",
+    url: "https://upload.wikimedia.org/wikipedia/commons/6/67/Moai_in_various_stages_of_completion_in_the_crater_quarry%2C_Rapa_Nui.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Moai_in_various_stages_of_completion_in_the_crater_quarry%2C_Rapa_Nui.jpg/1280px-Moai_in_various_stages_of_completion_in_the_crater_quarry%2C_Rapa_Nui.jpg",
+    author: "Mgiganteus1",
+    license: "CC BY-SA 4.0",
+    licenseShortName: "CC BY-SA 4.0",
+    isCC0OrPublicDomain: false,
+    width: 4272,
+    height: 2848
+  },
+  {
+    id: "File:Partially_carved_moai_abandoned_in_place,_Rapa_Nui.jpg",
+    title: "Partially carved moai abandoned in place, Rapa Nui",
+    cleanTitle: "Partially carved moai abandoned in place, Rapa Nui",
+    url: "https://upload.wikimedia.org/wikipedia/commons/1/14/Partially_carved_moai_abandoned_in_place%2C_Rapa_Nui.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Partially_carved_moai_abandoned_in_place%2C_Rapa_Nui.jpg/1280px-Partially_carved_moai_abandoned_in_place%2C_Rapa_Nui.jpg",
+    author: "Mgiganteus1",
+    license: "CC BY-SA 4.0",
+    licenseShortName: "CC BY-SA 4.0",
+    isCC0OrPublicDomain: false,
+    width: 4272,
+    height: 2848
+  },
+  {
+    id: "File:Escultura_Rapa_Nui_(Moai)_A74353920250105.jpg",
+    title: "Escultura Rapa Nui (Moai)",
+    cleanTitle: "Escultura Rapa Nui (Moai)",
+    url: "https://upload.wikimedia.org/wikipedia/commons/a/a7/Escultura_Rapa_Nui_%28Moai%29_A74353920250105.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Escultura_Rapa_Nui_%28Moai%29_A74353920250105.jpg/1280px-Escultura_Rapa_Nui_%28Moai%29_A74353920250105.jpg",
+    author: "R. A. H.",
+    license: "CC BY-SA 4.0",
+    licenseShortName: "CC BY-SA 4.0",
+    isCC0OrPublicDomain: false,
+    width: 3997,
+    height: 4872
+  },
+  {
+    id: "File:William_Hodges_002.jpg",
+    title: "William Hodges (1774) - Monuments in Easter Island",
+    cleanTitle: "William Hodges (1774) - Monuments in Easter Island",
+    url: "https://upload.wikimedia.org/wikipedia/commons/6/6a/William_Hodges_002.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/William_Hodges_002.jpg/1280px-William_Hodges_002.jpg",
+    author: "William Hodges",
+    license: "Public domain",
+    licenseShortName: "Public domain",
+    isCC0OrPublicDomain: true,
+    width: 2536,
+    height: 1827
+  },
+  {
+    id: "File:Moai_kavakava_1.jpg",
+    title: "Moai kavakava",
+    cleanTitle: "Moai kavakava",
+    url: "https://upload.wikimedia.org/wikipedia/commons/7/7f/Moai_kavakava_1.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Moai_kavakava_1.jpg/1280px-Moai_kavakava_1.jpg",
+    author: "Didier Descouens",
+    license: "CC BY-SA 4.0",
+    licenseShortName: "CC BY-SA 4.0",
+    isCC0OrPublicDomain: false,
+    width: 2656,
+    height: 4000
+  },
+  {
+    id: "File:Moai_head_Vinapu_Easterisland.jpg",
+    title: "Moai head Vinapu Easterisland",
+    cleanTitle: "Moai head Vinapu Easterisland",
+    url: "https://upload.wikimedia.org/wikipedia/commons/c/cb/Moai_head_Vinapu_Easterisland.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Moai_head_Vinapu_Easterisland.jpg/1280px-Moai_head_Vinapu_Easterisland.jpg",
+    author: "Aurbina",
+    license: "Public domain",
+    licenseShortName: "Public domain",
+    isCC0OrPublicDomain: true,
+    width: 2848,
+    height: 2136
+  },
+  {
+    id: "File:Moai_at_Jardin_des_Plantes_Papeete_Tahiti.jpg",
+    title: "Moai at Jardin des Plantes Papeete Tahiti",
+    cleanTitle: "Moai at Jardin des Plantes Papeete Tahiti",
+    url: "https://upload.wikimedia.org/wikipedia/commons/7/79/Moai_at_Jardin_des_Plantes_Papeete_Tahiti.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Moai_at_Jardin_des_Plantes_Papeete_Tahiti.jpg/1280px-Moai_at_Jardin_des_Plantes_Papeete_Tahiti.jpg",
+    author: "Makemake",
+    license: "CC BY-SA 3.0",
+    licenseShortName: "CC BY-SA 3.0",
+    isCC0OrPublicDomain: false,
+    width: 2592,
+    height: 1944
+  },
+  {
+    id: "File:Moai_in_Rano_Raraku.jpg",
+    title: "Moai in Rano Raraku",
+    cleanTitle: "Moai in Rano Raraku",
+    url: "https://upload.wikimedia.org/wikipedia/commons/6/66/Moai_in_Rano_Raraku.jpg",
+    thumbUrl: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Moai_in_Rano_Raraku.jpg/1280px-Moai_in_Rano_Raraku.jpg",
+    author: "Rivi",
+    license: "CC BY-SA 3.0",
+    licenseShortName: "CC BY-SA 3.0",
+    isCC0OrPublicDomain: false,
+    width: 3008,
+    height: 2000
+  }
+];
+
+// Pre-fetch inicial de 40 fotos de Wikimedia Commons con filtro y alta resolución
+let initialImages: any[] = [];
+try {
+  const images = await searchWikimediaImages(queryParam, {
+    limit: 40,
+    orientation: 'any'
+  });
+  if (images && images.length > 0) {
+    initialImages = images.map((img) => ({
+      id: img.rawTitle,
+      title: img.title,
+      cleanTitle: img.title,
+      url: img.originalUrl,
+      thumbUrl: img.thumbUrl,
+      width: img.width,
+      height: img.height,
+      license: img.license,
+      licenseShortName: img.license,
+      isCC0OrPublicDomain: img.license.toLowerCase().includes('cc0') || img.license.toLowerCase().includes('public domain'),
+      author: img.author,
+      description: img.description || ''
+    }));
+  }
+} catch (e) {
+  initialImages = [];
+}
+
+// Respaldo de alta fidelidad con los 12 Moáis curados si la red está en frío
+if (initialImages.length === 0) {
+  initialImages = DEFAULT_MOAI_BATCH;
+}
+
+const initialHeroBatch = initialImages.slice(0, 12);
+---
+
+<Layout 
+  title="Revistero Maker & Curaduría Visual · TGP Studio"
+  description="Mesa de curaduría fotográfica, Hero Apple 72vh y exportación Cloud Run para Revistas Digitales"
+  canonicalUrl="https://grafo.thegreatpuzzleproject.com/revistero"
+>
+  <div class="w-full min-h-screen bg-[#111315] text-[#E3E7EE] selection:bg-[#DFBE82]/30 selection:text-white">
+    
+    <!-- SUITE HEADER UNIFICADO -->
+    <SuiteNavHeader activeTab="revistero" />
+
+    <!-- SELECTOR SECUNDARIO: PESTAÑAS DE ESTILOS DE REVISTA TGP -->
+    <div class="w-full bg-[#16191D]/90 border-b border-[#282E37] sticky top-12.25 z-40 backdrop-blur-xl px-4 sm:px-6 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-[#DFBE82] text-sm">🎨</span>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-[#9AA0A6]">Estilos de Revista:</span>
+        </div>
+
+        <nav class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full custom-scroll text-xs">
+          <button type="button" data-style-target="canonical" class="tab-style-btn active px-3 py-1.5 rounded-lg border border-[rgba(223,190,130,0.35)] bg-[rgba(223,190,130,0.14)] text-[#DFBE82] font-semibold flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>📖</span> Flipbook 3D A5
+          </button>
+          <button type="button" data-style-target="apple-dual-bento" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>📱</span> Apple Bento
+          </button>
+          <button type="button" data-style-target="dark-academia" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>📜</span> Dark Academia
+          </button>
+          <button type="button" data-style-target="cinematic-factory" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>🎬</span> Cinematic Dark
+          </button>
+          <button type="button" data-style-target="modern-tailwind" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>📰</span> Modern Tailwind
+          </button>
+          <button type="button" data-style-target="blogger-sidebar" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>✍️</span> Blogger Gold
+          </button>
+          <button type="button" data-style-target="arqueologia-critica" class="tab-style-btn px-3 py-1.5 rounded-lg border border-[#282E37] bg-[#1B1F24] hover:bg-[#22272E] text-[#9AA0A6] hover:text-[#E3E7EE] flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>🏛️</span> Arqueología Crítica
+          </button>
+          <button type="button" data-style-target="visor-hub" class="tab-style-btn px-3 py-1.5 rounded-lg border border-tgp-gold/50 bg-linear-to-r from-amber-500/20 to-amber-700/20 text-amber-200 font-bold flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>⚡</span> Hub & Motor Wiki
+          </button>
+          <div class="h-4 w-px bg-white/20 hidden sm:block mx-1"></div>
+          <a href="/tgp-app/revistero/estilos/" class="px-3 py-1.5 rounded-xl border border-[rgba(223,190,130,0.45)] bg-[rgba(223,190,130,0.18)] hover:bg-[rgba(223,190,130,0.28)] text-[#EBD8B8] hover:text-white font-bold flex items-center gap-1.5 whitespace-nowrap transition shadow-sm" title="Abrir Laboratorio Vertical con los 6 Estilos apilados y Dump Teotihuacán">
+            <span>🏛️</span> Catálogo Vertical (Teotihuacán)
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <!-- CONTENEDOR 1: VISTA CANÓNICA (FLIPBOOK 3D A5 + HERO CINEMAX + DEVELOPER LIGHTBOX) -->
+    <div id="view-canonical" class="w-full flex flex-col">
+      <!-- 1. VISOR PRINCIPAL APPLE SHOWCASE (90vh Inmersivo Full-Bleed) -->
+      <WikiCinematicHero 
+        images={initialHeroBatch}
+        headline={`Acervo Curado: ${queryParam}`}
+        tagline="Lote de Alta Resolución · Wikimedia Commons Scale"
+      />
+
+      <!-- 2. VISOR 3D FLIPBOOK REVISTA A5 DARK EDITION (PREVIEW FÍSICO INTERACTIVO) -->
+      <div id="revista-preview-frame" class="w-full pt-4">
+        <RevistaA5MockupViewer 
+          initialTitle="Los Vigías de Rapa Nui"
+          initialTopic="Colosos de Toba Volcánica y el Misterio de los Ahu"
+          initialImages={initialHeroBatch}
+        />
+      </div>
+
+      <!-- Separador Sutil con Indicador de Flujo -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <h2 class="font-mono text-xs uppercase tracking-widest text-zinc-400">
+            Mesa de Luz y Selector de Revista (Lote de 40 fotos)
+          </h2>
+        </div>
+
+        <div class="flex items-center gap-2 font-mono text-[11px] text-zinc-500">
+          <span>Commons: <span class="text-amber-300">{queryParam}</span></span>
+          <span class="text-zinc-700">·</span>
+          <span>Lote: <span class="text-emerald-400 font-semibold">{initialImages.length}</span> fotos</span>
+        </div>
+      </div>
+
+      <!-- 3. DEVELOPER LIGHTBOX CON EXPORTACIÓN CLOUD RUN -->
+      <WikiDeveloperLightbox 
+        initialQuery={queryParam}
+        initialBatch={initialImages}
+        cloudRunEndpoint="https://tgp-vault-run-713934653057.us-central1.run.app/image-ingest"
+      />
+    </div>
+
+    <!-- CONTENEDOR 2: VISORES AISLADOS DE CADA ESTILO DE REVISTA -->
+    <div id="view-custom-style" class="hidden w-full flex-col min-h-[88vh] bg-[#111315]">
+      <!-- Barra de Acción del Estilo Seleccionado -->
+      <div class="bg-[#16191D] border-b border-[#282E37] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3">
+          <span id="customStyleBadge" class="px-2.5 py-0.5 rounded-lg bg-[rgba(223,190,130,0.14)] border border-[rgba(223,190,130,0.3)] text-[#DFBE82] font-mono font-semibold">
+            Vitrina Apple TV
+          </span>
+          <span id="customStyleTitle" class="text-zinc-300 font-medium hidden sm:inline">
+            Apple Dual Bento Museum
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="customStyleDirectLink" href="/revistero-estilos/apple-dual-bento.html" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-[#1B1F24] hover:bg-[#22272E] text-[#E3E7EE] border border-[#282E37] rounded-xl flex items-center gap-1.5 transition font-mono">
+            <span>↗️</span> Pantalla Completa
+          </a>
+        </div>
+      </div>
+
+      <!-- Stage iframe que carga el estilo aislado sin interferencias de CSS -->
+      <iframe 
+        id="customStyleFrame" 
+        src="/revistero-estilos/apple-dual-bento.html" 
+        class="w-full flex-1 border-0 min-h-[calc(100vh-120px)] bg-black"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+      ></iframe>
+    </div>
+
+    <!-- SCRIPT CLIENTE PARA CONMUTACIÓN DE PESTAÑAS -->
+    <script>
+      const styleMetaMap: Record<string, { title: string; badge: string; url: string }> = {
+        'apple-dual-bento': {
+          title: 'Apple Dual Bento Museum',
+          badge: 'Vitrina Apple TV · Bento 4:5',
+          url: '/revistero-estilos/apple-dual-bento.html'
+        },
+        'dark-academia': {
+          title: 'Dark Academia Scriptorium',
+          badge: 'Editorial Manuscrito Sepia & Oro',
+          url: '/revistero-estilos/dark-academia.html'
+        },
+        'cinematic-factory': {
+          title: 'Cinematic Factory Dark',
+          badge: 'Fotografía 16:9 / Film Documental',
+          url: '/revistero-estilos/cinematic-factory.html'
+        },
+        'modern-tailwind': {
+          title: 'Editorial Modern Tailwind',
+          badge: 'Editorial White / Divulgación',
+          url: '/revistero-estilos/modern-tailwind.html'
+        },
+        'blogger-sidebar': {
+          title: 'Blogger Study & Gold Sidebar',
+          badge: 'Sidebar Multiagente Carbón & Oro',
+          url: '/revistero-estilos/blogger-sidebar.html'
+        },
+        'arqueologia-critica': {
+          title: 'Galería de Arqueología Crítica',
+          badge: 'Expedición & Registro Técnico',
+          url: '/revistero-estilos/arqueologia-critica.html'
+        },
+        'visor-hub': {
+          title: 'Hub Maestro & Motor Wikimedia',
+          badge: 'Workbench Interactivo en Vivo',
+          url: '/revistero-estilos/visor-hub.html'
+        }
+      };
+
+      function initTabs() {
+        const buttons = document.querySelectorAll<HTMLButtonElement>('.tab-style-btn');
+        const viewCanonical = document.getElementById('view-canonical');
+        const viewCustom = document.getElementById('view-custom-style');
+        const customFrame = document.getElementById('customStyleFrame') as HTMLIFrameElement;
+        const customBadge = document.getElementById('customStyleBadge');
+        const customTitle = document.getElementById('customStyleTitle');
+        const directLink = document.getElementById('customStyleDirectLink') as HTMLAnchorElement;
+
+        buttons.forEach(btn => {
+          // Remove previous listener if any by cloning or flag
+          if (btn.dataset.bound === 'true') return;
+          btn.dataset.bound = 'true';
+
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.styleTarget;
+            if (!target) return;
+
+            // Actualizar estilo visual de los botones
+            buttons.forEach(b => {
+              b.classList.remove('active', 'border-amber-400/40', 'bg-amber-400/10', 'text-amber-300', 'font-semibold');
+              b.classList.add('border-white/10', 'bg-white/5', 'text-zinc-300');
+            });
+            btn.classList.add('active', 'border-amber-400/40', 'bg-amber-400/10', 'text-amber-300', 'font-semibold');
+            btn.classList.remove('border-white/10', 'bg-white/5', 'text-zinc-300');
+
+            if (target === 'canonical') {
+              if (viewCanonical) viewCanonical.classList.remove('hidden');
+              if (viewCustom) viewCustom.classList.add('hidden');
+            } else {
+              const meta = styleMetaMap[target];
+              if (meta) {
+                if (customBadge) customBadge.textContent = meta.badge;
+                if (customTitle) customTitle.textContent = meta.title;
+                if (directLink) directLink.href = meta.url;
+                if (customFrame) customFrame.src = meta.url;
+              }
+              if (viewCanonical) viewCanonical.classList.add('hidden');
+              if (viewCustom) viewCustom.classList.remove('hidden');
+            }
+          });
+        });
+      }
+
+      initTabs();
+      document.addEventListener('DOMContentLoaded', initTabs);
+      document.addEventListener('astro:page-load', initTabs);
+    </script>
+
+
+  </div>
+</Layout>

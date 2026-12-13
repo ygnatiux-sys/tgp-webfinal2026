@@ -1,0 +1,148 @@
+---
+// src/components/laboratorio/LaboratorioSidebar.astro
+// Panel Lateral Plegable: Detalle de Nodo, Acciones del Ecosistema, Inyección Google KG y Terminal Cypher
+---
+
+<aside id="sidebar-panel" class="sidebar-panel">
+  <div class="sidebar-top-bar">
+    <span class="sidebar-title">PANEL DE CONTROL & CYPHER</span>
+    <button id="btn-close-sidebar" class="btn-close-sidebar" title="Plegar panel lateral">✕</button>
+  </div>
+  
+  <!-- TARJETA DEL NODO SELECCIONADO AL HACER CLIC -->
+  <div id="selected-node-box" class="node-detail-card">
+    <div class="node-card-header">
+      <span id="card-tag" class="node-tag">Ensayo</span>
+      <span id="card-status-badge" class="node-status-badge">Activo</span>
+    </div>
+    <h3 id="card-title" class="node-title">Título del Ensayo</h3>
+    <p id="card-dek" class="node-dek">Extracto y síntesis archivística...</p>
+    <a id="card-url" href="#" target="_blank" class="node-link">
+      <span>Abrir ensayo en Hemeroteca</span> →
+    </a>
+
+    <!-- SECCIÓN DE ACCIONES DEL ECOSISTEMA TGP -->
+    <div class="ecosystem-actions-container">
+      <div class="eco-actions-title">
+        <span>ACCIONES DEL ECOSISTEMA TGP</span>
+        <span class="eco-tag">INTERCONEXIÓN</span>
+      </div>
+      <div class="eco-actions-grid">
+        <!-- 1. Subir a D1 Global -->
+        <div class="tip-anchor">
+          <button id="btn-action-d1" class="btn-eco btn-eco-d1" type="button">
+            <span class="eco-icon">☁️</span>
+            <span class="eco-label">Subir a D1 Global</span>
+          </button>
+          <div class="tgp-tooltip tip-top">
+            <div class="tip-header">
+              <span class="tip-badge tip-badge-amber">WARN: RUN NUBE (NO CRÍTICO)</span>
+              <span class="tip-title">Sincronización D1</span>
+            </div>
+            <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Registra a <span class="tip-node-name-target">este nodo</span> en <code>node_grounding_corpus</code> de D1/R2, permitiendo que el Compilador Maestro con Gemini Pro lo cite y contraste automáticamente al redactar capítulos historiográficos.</p>
+          </div>
+        </div>
+
+        <!-- 2. Enviar a Tesinas -->
+        <div class="tip-anchor">
+          <button id="btn-action-tesinas" class="btn-eco btn-eco-tesinas" type="button">
+            <span class="eco-icon">📖</span>
+            <span class="eco-label">Enviar a Tesinas</span>
+          </button>
+          <div class="tgp-tooltip tip-top">
+            <div class="tip-header">
+              <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+              <span class="tip-title">Atelier de Tesinas</span>
+            </div>
+            <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Añade a <span class="tip-node-name-target">este nodo</span> como evidencia canónica activa (#ING) en el Atelier, habilitando matrices de contraste y bibliografía cruzada sin costo.</p>
+          </div>
+        </div>
+
+        <!-- 3. Georreferenciar 3D -->
+        <div class="tip-anchor">
+          <button id="btn-action-geo" class="btn-eco btn-eco-geo" type="button">
+            <span class="eco-icon">🌐</span>
+            <span class="eco-label">Georreferenciar 3D</span>
+          </button>
+          <div class="tgp-tooltip tip-top">
+            <div class="tip-header">
+              <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+              <span class="tip-title">Proyección Espacial</span>
+            </div>
+            <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Proyecta el locus de <span class="tip-node-name-target">este nodo</span> en la topología cartográfica y el visor 3D de Bento Hubs.</p>
+          </div>
+        </div>
+
+        <!-- 4. Crear Borrador Hemeroteca -->
+        <div class="tip-anchor">
+          <button id="btn-action-draft" class="btn-eco btn-eco-draft" type="button">
+            <span class="eco-icon">🏛️</span>
+            <span class="eco-label">Borrador Hemeroteca</span>
+          </button>
+          <div class="tgp-tooltip tip-top">
+            <div class="tip-header">
+              <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+              <span class="tip-title">Plantilla Historiográfica</span>
+            </div>
+            <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Copia al portapapeles una plantilla Markdown estructurada con el frontmatter canónico y relaciones de <span class="tip-node-name-target">este nodo</span> lista para publicar en la Hemeroteca.</p>
+          </div>
+        </div>
+      </div>
+      <div id="action-feedback-msg" class="action-feedback-msg" style="display: none;"></div>
+    </div>
+  </div>
+
+  <!-- INBOX PARA INYECTAR NUEVAS ENTIDADES DESDE GOOGLE KNOWLEDGE GRAPH -->
+  <div class="card-box">
+    <div class="box-title">
+      <span>Inyectar desde Google KG</span>
+      <span style="color: var(--pastel-sand);">En Vivo</span>
+    </div>
+    <div class="search-row">
+      <input 
+        type="text" 
+        id="input-query" 
+        placeholder="ej: Carl Jung, Nínive, Göbekli Tepe..." 
+        class="input-text"
+      />
+      <div class="tip-anchor">
+        <button id="btn-extract" class="btn btn-gold">
+          Extraer
+        </button>
+        <div class="tgp-tooltip tip-top">
+          <div class="tip-header">
+            <span class="tip-badge tip-badge-amber">WARN: RUN NUBE (NO CRÍTICO)</span>
+            <span class="tip-title">Motor Tri-Nivel</span>
+          </div>
+          <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Consulta en cascada resiliente (Google KG / Gemini 2.5 Flash / Wikipedia REST) para extraer ontología y sentencias Cypher en tiempo real.</p>
+        </div>
+      </div>
+    </div>
+    <p id="status-text" class="status-msg">Haz clic en cualquier nodo del grafo para auditarlo.</p>
+  </div>
+
+  <!-- TERMINAL CON SENTENCIAS CYPHER PARA NEO4J -->
+  <div class="card-box" style="flex: 1; display: flex; flex-direction: column;">
+    <div class="box-title">
+      <span style="color: var(--pastel-mint);">Sentencias Cypher (Neo4j)</span>
+      <div class="tip-anchor">
+        <button id="btn-copy" class="btn btn-dark" style="padding: 0.25rem 0.6rem; font-size: 0.68rem;">
+          Copiar Todo
+        </button>
+        <div class="tgp-tooltip tip-top">
+          <div class="tip-header">
+            <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+            <span class="tip-title">Portapapeles Neo4j</span>
+          </div>
+          <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Exporta todas las mutaciones MERGE y arquetipos calculados al portapapeles para inyección directa en Neo4j Desktop o AuraDB.</p>
+        </div>
+      </div>
+    </div>
+    <textarea 
+      id="cypher-output" 
+      readonly 
+      class="cypher-area"
+      placeholder="// Las sentencias Cypher generadas se listan aquí..."
+    ></textarea>
+  </div>
+</aside>

@@ -17,14 +17,14 @@ app.use(cors());
 app.use(express.json({ limit: '30mb' }));
 
 const PORT = process.env.PORT || 8080;
-const VAULT_PIN = (process.env.VAULT_PIN || '2771').trim();
+const VAULT_PIN = (process.env.VAULT_PIN || '').trim();
 const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'tgp-storage';
 const PUBLIC_DOMAIN = (process.env.R2_PUBLIC_DOMAIN || 'storage.thegreatpuzzleproject.com').replace(/^https?:\\/\\//, '');
 
 // R2 S3 Client
 const r2Client = new S3Client({
   region: 'auto',
-  endpoint: "https://" + (process.env.CLOUDFLARE_ACCOUNT_ID || 'c387ad62fb91e0a9ce02b0c4ebba89c0') + ".r2.cloudflarestorage.com",
+  endpoint: `https://${process.env.CLOUDFLARE_ACCOUNT_ID || ''}.r2.cloudflarestorage.com`,
   credentials: {
     accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
     secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',

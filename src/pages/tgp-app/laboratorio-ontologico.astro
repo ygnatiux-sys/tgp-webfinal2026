@@ -1,0 +1,21 @@
+---
+// src/pages/tgp-app/laboratorio-ontologico.astro
+// Redirección limpia hacia la instancia unificada de TGP Grapher (+1.514 libros en thegreatpuzzleproject.com)
+// Se conserva intacto src/components/laboratorio/laboratorio.css para no afectar Revistero Maker.
+const TARGET_URL = 'https://thegreatpuzzleproject.com/tgp-app/laboratorio-ontologico';
+---
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <meta http-equiv="refresh" content={`0;url=${TARGET_URL}`} />
+  <title>Redirigiendo a TGP Grapher (+1.514 Libros)...</title>
+  <script is:inline define:vars={{ TARGET_URL }}>
+    window.location.replace(TARGET_URL);
+  </script>
+</head>
+<body style="background:#121413;color:#c89d54;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+  <a href={TARGET_URL} style="color:#c89d54;">Redirigiendo a TGP Grapher (+1.514 Libros)...</a>
+</body>
+</html>

@@ -1,0 +1,53 @@
+---
+// src/components/bento-graph/SomaReportModal.astro
+// Modal de Dossiers Historiográficos de Soma-Wiki-Light y Exportación a Word (.doc / .docx)
+---
+
+<dialog
+  id="soma-report-modal"
+  class="backdrop:bg-black/75 backdrop:backdrop-blur-md bg-transparent text-[#E3E5E8] border-none max-w-5xl w-[95vw] max-h-[92vh] p-0 overflow-hidden rounded-[10px] shadow-2xl m-auto font-sans"
+>
+  <div class="w-full max-h-[92vh] bg-[#1E2024] border border-white/10 rounded-[10px] flex flex-col overflow-hidden">
+    <div class="px-5 py-3.5 bg-[#25282E] border-b border-white/8 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <span class="text-[10px] font-light uppercase tracking-widest text-[#A8C7FA]">
+          Dossier Persistido en DB_BENTO_GRAPH (bento_reports)
+        </span>
+        <h3 id="report-modal-title" class="text-base sm:text-lg text-white font-normal tracking-wide">
+          Informe Soma-Wiki-Light
+        </h3>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-export-report-docx"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#D3E3FD] hover:bg-[#B8D1FC] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition"
+        >
+          📥 Descargar Word (.DOC / .DOCX con Imágenes)
+        </button>
+        <button
+          id="btn-close-report-modal"
+          type="button"
+          class="px-3 py-2 rounded-lg bg-white/6 hover:bg-white/10 border border-white/10 text-[#C4C7CE] text-xs font-light tracking-wider cursor-pointer"
+        >
+          ✕ Cerrar
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/8">
+      <div class="lg:col-span-4 p-4 bg-[#1A1C1E] space-y-2 overflow-y-auto max-h-[75vh]">
+        <div class="text-[11px] font-light uppercase tracking-wider text-[#9AA0A6] mb-2">
+          Historial de Informes Guardados
+        </div>
+        <div id="saved-reports-sidebar" class="space-y-2"></div>
+      </div>
+
+      <div
+        id="report-rendered-preview"
+        class="lg:col-span-8 p-6 overflow-y-auto max-h-[75vh] space-y-4 text-sm font-light tracking-wide text-[#E3E5E8] leading-relaxed"
+      ></div>
+    </div>
+  </div>
+</dialog>
+

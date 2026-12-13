@@ -1,0 +1,87 @@
+---
+/**
+ * src/pages/digitables/giza-trivia-v2.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Fork V2 · Minimalismo + Score Hero Odómetro + Tablero Único Revelable 3×3 (9 Bloques).
+ * Conserva intacto el prototipo V1 en `/digitables/giza-trivia/` como muestra comparativa.
+ * El Modo Curador (Wiki) permanece 100% oculto salvo que se acceda con `?curador=1` o `?editor=1`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import GizaMinimalEngineV2 from '../../components/trivia/GizaMinimalEngineV2.svelte';
+import v2Data from '../../data/trivia/giza-v2-monumental-deck.json';
+import gizaDeckV1 from '../../data/trivia/giza-deck.json';
+---
+
+<Layout
+  title="TGP Culture & Heritage Trivia • Meseta de Guiza (Fork V2 · Tablero 3×3) | Digitables"
+  description="Edición minimalista de tablero único revelable 3×3 de Guiza: destapá las 9 losas de caliza, activá el Golpe de Faraón (Racha x2) y desbloqueá el Reverso Editorial."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/giza-trivia-v2/"
+  bodyStyle="background-color: #121212; color: #F3F0EA; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F3F0EA] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-2xl mx-auto flex flex-col items-center">
+      <!-- Barra discreta de navegación entre prototipos (Digitables / V1 / V2) -->
+      <div class="w-full max-w-145 mb-3 flex items-center justify-between text-[11px] font-mono text-[#C9C5B8]/70">
+        <a
+          href="/digitables/"
+          class="hover:text-[#E5C158] transition"
+        >
+          ← Digitables
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/digitables/desafio-imhotep/"
+            class="text-[#E5C158] hover:text-[#F4E4C1] font-semibold transition"
+          >
+            🧩 Imhotep (12 Niveles)
+          </a>
+          <span>•</span>
+          <a
+            href="/digitables/andamio-keops/"
+            class="text-[#E5C158] hover:text-[#F4E4C1] font-semibold transition"
+          >
+            🏗️ Andamio 2.5D
+          </a>
+          <span>•</span>
+          <a
+            href="/digitables/nile-recon/"
+            class="text-[#E5C158] hover:text-[#F4E4C1] font-semibold transition"
+          >
+            🛸 Nile Recon
+          </a>
+          <span>•</span>
+          <a
+            href="/digitables/scarab-run/"
+            class="text-[#E5C158] hover:text-[#F4E4C1] font-semibold transition"
+          >
+            🪲 Scarab Run
+          </a>
+          <span>•</span>
+          <a
+            href="/digitables/giza-trivia/"
+            class="hover:text-[#E5C158] transition"
+          >
+            V1 →
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Minimalista Fork V2 (3 Zonas: Header+HUD, Tablero Único 3x3, Trivia Activa) -->
+      <GizaMinimalEngineV2
+        client:load
+        v2Data={v2Data}
+        legacyDeckForCurator={gizaDeckV1}
+      />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

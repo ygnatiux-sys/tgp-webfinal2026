@@ -1,0 +1,123 @@
+---
+// src/components/bento-graph/inbox-tabs/ClassicIngestTab.astro
+---
+
+<!-- ===================================================================== -->
+<!-- PESTAÑA 1: MODO CLÁSICO / LINAJES DIRECTOS (100% INTACTO)             -->
+<!-- ===================================================================== -->
+<div id="tab-classic" class="inbox-tab-panel flex-1 flex flex-col overflow-hidden">
+  <div class="p-5 space-y-4 overflow-y-auto flex-1">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+      <span class="text-[10px] uppercase tracking-wider text-[#9AA0A6]">
+        ⚡ Presets Genealógicos / Dossiers Historiográficos:
+      </span>
+      <button
+        id="btn-load-preset-civilizacion-madre"
+        type="button"
+        class="px-2.5 py-1 rounded-[7px] bg-[#FDD663]/15 hover:bg-[#FDD663]/25 border border-[#FDD663]/35 text-[#FDD663] text-[11px] font-medium cursor-pointer transition"
+      >
+        🚂 Cargar Tesis: "Hacia la Civilización Madre: De Babel a la Atlántida (1462–1882)"
+      </button>
+    </div>
+
+    <div>
+      <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1.5">
+        Título del Hipernodo / Escuela (y Etapa #ING)
+      </label>
+      <input
+        id="inbox-hub-title"
+        type="text"
+        placeholder="Ej: Hacia la Civilización Madre: De Babel a la Atlántida (1462–1882)"
+        class="w-full bg-[#181A1E] border border-white/10 rounded-lg px-3.5 py-2 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+      />
+    </div>
+
+    <!-- SELECTOR ADITIVO: VINCULAR COMO FICHA #ING-XXXX EN ATELIER DE TESINAS -->
+    <div class="p-3 rounded-[9px] bg-[#181A1E] border border-[#2DD4BF]/30 space-y-2">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <label class="flex items-center gap-2 text-[11px] font-medium text-[#2DD4BF] cursor-pointer select-none">
+          <input
+            id="inbox-sync-tesina-check"
+            type="checkbox"
+            checked
+            class="rounded border-white/20 bg-[#25282E] text-[#2DD4BF]"
+          />
+          <span>📖 Generar Ficha Consecutiva <code class="text-white">#ING-XXXX</code> + Backup R2 + Hidratación D1 en Atelier de Tesinas</span>
+        </label>
+        <a
+          href="/tgp-app/tesinas"
+          class="text-[10px] text-[#2DD4BF] hover:underline"
+        >
+          Abrir Atelier 3 Columnas →
+        </a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div class="sm:col-span-2">
+          <select
+            id="inbox-thesis-select"
+            class="w-full bg-[#212429] border border-white/15 rounded-[7px] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2DD4BF]"
+          >
+            <option value="tesis-01-civilizacion-madre">
+              📖 Tesis #01: Hacia la Civilización Madre (1462–1882)
+            </option>
+            <option value="tesis-02-arqueologia-prohibida-sxx">
+              🛸 Tesis #02: Arqueología Prohibida S. XX (Velikovsky, Von Däniken, Cremo, Berlitz)
+            </option>
+            <option value="__new__">
+              ➕ Crear un Nuevo Cuaderno de Tesina con el título de arriba...
+            </option>
+          </select>
+        </div>
+        <div>
+          <select
+            id="inbox-source-ai-select"
+            class="w-full bg-[#212429] border border-white/15 rounded-[7px] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2DD4BF]"
+          >
+            <option value="CLAUDE">🤖 Fuente: CLAUDE</option>
+            <option value="GEMINI">✨ Fuente: GEMINI</option>
+            <option value="CHATGPT">💬 Fuente: CHATGPT</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1.5">
+        Texto / Prompt Genealógico a Procesar
+      </label>
+      <textarea
+        id="inbox-raw-text"
+        rows="6"
+        placeholder="Ejemplo:
+Escuela de Viena (1890-1930):
+- Sigmund Freud (1856-1939): Fundador del psicoanálisis en Viena. Escribió 'La interpretación de los sueños' (1899). Maestro de Carl Jung.
+- Carl Jung (1875-1961): Psiquiatra suizo. Discípulo de Freud, luego refutó su teoría pansexualista en 'Símbolos de transformación' (1912).
+- Moritz Schlick (1882-1936): Fundador del Círculo de Viena. Influyó en Rudolf Carnap."
+        class="w-full bg-[#181A1E] border border-white/10 rounded-lg p-3 text-xs font-light tracking-wide text-[#E3E5E8] leading-relaxed outline-none focus:border-[#A8C7FA]"
+      ></textarea>
+    </div>
+
+    <div class="p-3 rounded-lg bg-[#25282E] border border-white/6 text-[11px] font-light text-[#9AA0A6] space-y-1">
+      <div>✓ Extrae entidades con sus años de nacimiento/muerte, década y ciudad 1:1.</div>
+      <div>✓ Busca imagen principal 1=1 en Wikimedia Commons con escala de 600px.</div>
+      <div>✓ Las transmuta a .WebP en Cloudflare R2 y las vincula en <code class="text-[#FDD663]">DB_BENTO_GRAPH</code>.</div>
+    </div>
+
+    <div id="inbox-status-msg" class="hidden text-xs font-light tracking-wide p-2.5 rounded-lg bg-[#181A1E] border border-white/10 text-[#A8C7FA]"></div>
+  </div>
+
+  <div class="px-5 py-3.5 bg-[#25282E] border-t border-white/8 flex items-center justify-between">
+    <span class="text-[11px] font-light text-[#8E939B]">
+      Room: <code class="text-white">room_legacy_lineage</code> (<code class="text-[#A8C7FA]">/api/bento-graph/inbox-ingest</code>)
+    </span>
+
+    <button
+      id="btn-submit-inbox-ia"
+      type="button"
+      class="px-5 py-2.5 rounded-lg bg-[#D3E3FD] hover:bg-[#B8D1FC] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition shadow-xs active:scale-95"
+    >
+      ⚡ Ingestar con Gemini Flash + R2 1=1
+    </button>
+  </div>
+</div>
+

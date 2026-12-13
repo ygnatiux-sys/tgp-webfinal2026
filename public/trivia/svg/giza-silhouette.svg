@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="none" role="img" aria-label="Silueta geométrica minimalista de la meseta de Guiza">
+  <defs>
+    <linearGradient id="gizaGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4E4C1" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#E6C38E" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#C9C5B8" stop-opacity="0.45"/>
+    </linearGradient>
+    <linearGradient id="gizaFillGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#E6C38E" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#1B1E26" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Horizonte desértico -->
+  <line x1="16" y1="102" x2="344" y2="102" stroke="#E6C38E" stroke-opacity="0.35" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Micerinos (Menkaure) · Izquierda -->
+  <polygon points="34,102 74,56 114,102" fill="url(#gizaFillGrad)" stroke="url(#gizaGoldGrad)" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="74" y1="56" x2="64" y2="102" stroke="#E6C38E" stroke-opacity="0.35" stroke-width="1.25"/>
+
+  <!-- Kefrén (Khafre) · Centro con piramidión / revestimiento superior -->
+  <polygon points="98,102 174,18 250,102" fill="url(#gizaFillGrad)" stroke="url(#gizaGoldGrad)" stroke-width="2.25" stroke-linejoin="round"/>
+  <polygon points="154,40 174,18 194,40" fill="#E6C38E" fill-opacity="0.28" stroke="#F4E4C1" stroke-width="1.5" stroke-linejoin="round"/>
+  <line x1="174" y1="18" x2="158" y2="102" stroke="#E6C38E" stroke-opacity="0.4" stroke-width="1.35"/>
+
+  <!-- Keops (Khufu) · Derecha con cumbre truncada -->
+  <polygon points="216,102 272,26 284,26 336,102" fill="url(#gizaFillGrad)" stroke="url(#gizaGoldGrad)" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="276" y1="26" x2="262" y2="102" stroke="#E6C38E" stroke-opacity="0.35" stroke-width="1.25"/>
+
+  <!-- Sol / Disco astronómico minimalista -->
+  <circle cx="74" cy="28" r="7" stroke="#E6C38E" stroke-opacity="0.55" stroke-width="1.5"/>
+  <circle cx="74" cy="28" r="2" fill="#E6C38E" fill-opacity="0.75"/>
+</svg>

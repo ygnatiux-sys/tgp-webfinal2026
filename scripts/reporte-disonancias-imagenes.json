@@ -1,0 +1,94 @@
+{
+  "timestamp": "2026-10-28T10:53:55.968Z",
+  "metrics": {
+    "totalPostsScanned": 70,
+    "distinctImages": 62,
+    "postsWithoutCover": 8,
+    "repeatedImageGroups": 0,
+    "semanticMismatchesCount": 0
+  },
+  "duplicateGroups": [],
+  "semanticMismatches": [],
+  "missingCovers": [
+    {
+      "collection": "ensayos",
+      "file": "ejemplo.md",
+      "relPath": "src/content/ensayos/ejemplo.md",
+      "title": "Ensayo de prueba",
+      "cover": "",
+      "category": "Test",
+      "volanta": "",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-2744.mdx",
+      "relPath": "src/content/ensayos/los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-2744.mdx",
+      "title": "Los Mayas de la época de Uxmal para educación en TGP Alternative",
+      "cover": "",
+      "category": "TGP Mind",
+      "volanta": "TGP Mind • Despacho Alternativo",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-4864.mdx",
+      "relPath": "src/content/ensayos/los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-4864.mdx",
+      "title": "Los mayas de la época de Uxmal para educación en TGP Alternative",
+      "cover": "",
+      "category": "TGP Mind",
+      "volanta": "TGP Mind • Despacho Alternativo",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-7098.mdx",
+      "relPath": "src/content/ensayos/los-mayas-de-la-epoca-de-uxmal-para-educacion-en-t-7098.mdx",
+      "title": "Los mayas de la época de Uxmal para educación en TGP Alternative",
+      "cover": "",
+      "category": "TGP Mind",
+      "volanta": "TGP Mind • Despacho Alternativo",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "recertificacion-scriptorium-antigravity-8289.mdx",
+      "relPath": "src/content/ensayos/recertificacion-scriptorium-antigravity-8289.mdx",
+      "title": "Recertificacion Scriptorium Antigravity",
+      "cover": "",
+      "category": "ensayo",
+      "volanta": "Holoceno Temprano",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "sample-registro.mdx",
+      "relPath": "src/content/ensayos/sample-registro.mdx",
+      "title": "Sample Registro",
+      "cover": "",
+      "category": "Historia",
+      "volanta": "",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "test-automatizado-scriptorium-antigravity-4591.mdx",
+      "relPath": "src/content/ensayos/test-automatizado-scriptorium-antigravity-4591.mdx",
+      "title": "Test Automatizado Scriptorium Antigravity",
+      "cover": "",
+      "category": "ensayo",
+      "volanta": "Holoceno Temprano",
+      "draft": true
+    },
+    {
+      "collection": "ensayos",
+      "file": "test-final-scriptorium-antigravity-8527.mdx",
+      "relPath": "src/content/ensayos/test-final-scriptorium-antigravity-8527.mdx",
+      "title": "Test Final Scriptorium Antigravity",
+      "cover": "",
+      "category": "ensayo",
+      "volanta": "Holoceno Temprano",
+      "draft": true
+    }
+  ]
+}

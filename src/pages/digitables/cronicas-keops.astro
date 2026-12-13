@@ -1,0 +1,68 @@
+---
+/**
+ * src/pages/digitables/cronicas-keops.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para "Las Crónicas de Keops" (Wonder Boy in Monster Land /
+ * Monster World IV Egipcio con Mapa Aéreo del Nilo, Escenario Lateral 90s y
+ * Box Inferior de Botitas y Tools).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import WonderBoyKeopsChronicles from '../../components/trivia/WonderBoyKeopsChronicles.svelte';
+---
+
+<Layout
+  title="Las Crónicas de Keops · Wonder Boy Egipcio (Mapa Aéreo + Box Botitas & Tools) | TGP"
+  description="Aventura de acción 2D estilo Wonder Boy 90s en el Antiguo Egipto: viajá de pirámide en pirámide por el Mapa Aéreo del Nilo, equipá Botitas y Tools en tiempo real y enfrentá Momias Sacerdotales y Estatuas Colosales."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/cronicas-keops/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación rápida entre la colección de juegos egipcios -->
+      <div
+        class="w-full max-w-190 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Trivia Guiza 3×3
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/digitables/corredor-osireion/"
+            class="text-[#E5C158] hover:text-[#F5F0E6] font-bold transition"
+          >
+            🔥 Túnel 3D: Corredor del Osireion
+          </a>
+          <span>•</span>
+          <a href="/digitables/desafio-imhotep/" class="hover:text-[#E5C158] transition">
+            🧩 Imhotep (Chip's)
+          </a>
+          <span>•</span>
+          <a href="/digitables/andamio-keops/" class="hover:text-[#E5C158] transition">
+            🏗️ Andamio 2.5D
+          </a>
+          <span>•</span>
+          <a href="/digitables/nile-recon/" class="hover:text-[#E5C158] transition">
+            🛸 Nile Recon
+          </a>
+          <span>•</span>
+          <a href="/digitables/scarab-run/" class="hover:text-[#E5C158] transition">
+            🪲 Scarab Run
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Wonder Boy Egipcio (Mapa Aéreo + Acción Lateral + Box Botitas y Tools) -->
+      <WonderBoyKeopsChronicles client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

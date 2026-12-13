@@ -1,0 +1,72 @@
+---
+/**
+ * src/pages/digitables/giza-trivia.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Página dedicada en Digitables para TGP Culture & Heritage Trivia (Piloto Guiza).
+ * Fase 2: Presenta el lienzo Material You Dark Friendly (#111318 / #1B1E26 / #E6C38E)
+ * y la Card 1:1 IMAX interactiva con las 6 cartas compiladas desde Excel/Zod.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import TriviaEngine from '../../components/trivia/TriviaEngine.svelte';
+import gizaDeck from '../../data/trivia/giza-deck.json';
+---
+
+<Layout
+  title="TGP Culture & Heritage Trivia · Pirámides de Guiza (IMAX 1:1) | Digitables"
+  description="Desafío visual IMAX 1:1 con estética Material You Dark Friendly: identificación monumental y revelación progresiva de cúspides y aparejos megalíticos de Guiza."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/giza-trivia/"
+  bodyStyle="background-color: #111318; color: #F3F0EA; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#111318] text-[#F3F0EA] pt-26 pb-24 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-4xl mx-auto flex flex-col items-center">
+      <!-- Cabecera Material You Dark Friendly con Silueta Vectorial de Guiza -->
+      <header class="w-full max-w-2xl text-center mb-6 flex flex-col items-center gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono">
+          <a
+            href="/digitables/"
+            class="px-3 py-1 rounded-full bg-[#1B1E26] hover:bg-[#252A34] text-[#C9C5B8] hover:text-[#E6C38E] border border-[#E6C38E]/20 transition"
+          >
+            ← Volver a Digitables
+          </a>
+          <span
+            class="px-3 py-1 rounded-full bg-[#252A34] border border-[#E6C38E]/25 text-[#E6C38E] uppercase tracking-widest font-semibold"
+          >
+            🔺 Prototipo V1 · Mazo de 6 Cartas
+          </span>
+          <a
+            href="/digitables/giza-trivia-v2/"
+            class="px-3 py-1 rounded-full bg-[#E6C38E] hover:bg-[#F4E4C1] text-[#2B1F0E] font-bold transition shadow-xs"
+          >
+            ⚡ Probar Fork V2 · Tablero Único 3×3 →
+          </a>
+        </div>
+
+        <img
+          src="/trivia/svg/giza-silhouette.svg"
+          alt="Silueta geométrica de la meseta de Guiza"
+          class="w-48 sm:w-56 h-auto opacity-95 my-1"
+        />
+
+        <h1 class="text-3xl sm:text-4xl font-bold font-serif text-[#F4E4C1] tracking-tight">
+          {gizaDeck.title}
+        </h1>
+        <p class="text-xs sm:text-sm text-[#C9C5B8] max-w-xl leading-relaxed">
+          {gizaDeck.subtitle}
+        </p>
+      </header>
+
+      <!-- Motor de Gamificación Fase 3 (TriviaEngine + ImaxTriviaCard + SoundManager + SummaryCard) -->
+      <TriviaEngine client:load deck={gizaDeck} />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

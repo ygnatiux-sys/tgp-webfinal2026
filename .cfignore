@@ -1,0 +1,59 @@
+# ═══════════════════════════════════════════════════════════════════
+# 🛡️ TRIPLE BLINDAJE · CAPA 2: CLOUDFLARE PAGES & WORKERS (.cfignore)
+# ═══════════════════════════════════════════════════════════════════
+# Archivos y directorios excluidos estrictamente de los despliegues de Cloudflare.
+# Cloudflare Pages sólo debe procesar y servir el bundle estático compilado en 'dist/'.
+# NINGÚN script de trabajo local, banco de pruebas ni secreto debe residir en el edge.
+
+# 1. Scripts de administración local, herramientas y CLI
+scripts/
+scripts/**
+scratch/
+scratch/**
+extra-kelvin/
+extra-kelvin/**
+local/
+local/**
+
+# 2. Secretos y Variables de Entorno (En Cloudflare se configuran vía Dashboard o Wrangler Secrets)
+.env
+.env*
+*.env
+*.env.*
+*.key
+*.pem
+*.secret
+*.token
+*.credentials
+credentials.json
+service-account*.json
+serviceAccountKey*.json
+
+# 3. Scripts de automatización y shell de desarrollo local
+*.ps1
+*.bat
+*.cmd
+*.sh
+
+# 4. Reportes de diagnóstico y auditorías internas
+*-report.json
+doctor-report.json
+r2-audit-report.json
+audit-*-report.json
+
+# 5. Caches locales y artefactos del IDE
+node_modules/
+.npm/
+.pnpm-store/
+.wrangler/
+.history/
+.vscode/
+.agents/
+.gemini/
+.git/
+.github/
+
+# 6. Meta-documentación y guías internas
+README.md
+GEMINI.md
+.cursorrules

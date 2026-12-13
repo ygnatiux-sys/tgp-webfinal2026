@@ -9,7 +9,8 @@ const navLinks = [
   { href: '/archivo', label: 'Archivo' },
   { href: '/series', label: 'Series' },
   { href: '/tesis-home', label: 'Tesis' },
-  { href: '/media-home', label: 'Media Lab' }
+  { href: '/media-home', label: 'Media Lab' },
+  { href: '/digitables', label: 'Digitables' }
 ];
 
 const isActive = (href: string) => {
@@ -36,14 +37,14 @@ const isActive = (href: string) => {
         src="https://storage.thegreatpuzzleproject.com/vault-media/1792044296735-9c9d6816.webp"
         alt="Logo"
         class="h-7 w-auto rounded-xs object-contain transition-transform duration-500 group-hover:scale-105"
-      />
+       loading="eager" decoding="async"/>
       <span class="font-gloock tracking-[0.18em] text-base sm:text-lg md:text-xl uppercase text-white font-bold">
         THE GREAT PUZZLE PROJECT
       </span>
     </a>
 
-    <!-- Navegación Desktop: 5 Enlaces Sans Legibles y Funcionales -->
-    <nav class="hidden lg:flex items-center gap-6 xl:gap-8" aria-label="Navegación principal">
+    <!-- Navegación Desktop: Enlaces Sans Legibles y Funcionales -->
+    <nav class="hidden lg:flex items-center gap-5 xl:gap-7" aria-label="Navegación principal">
       {navLinks.map((link) => {
         const active = isActive(link.href);
         return (

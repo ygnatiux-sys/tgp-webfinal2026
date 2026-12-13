@@ -4,8 +4,20 @@ compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "dist"
 
-# Binding de Cloudflare D1
+# Binding D1: TGP Bento Hubs (Red Conceptual Gráfica)
 [[d1_databases]]
-binding = "DB"
-database_name = "tgp-vault-db"
-database_id = "0b5832a8-xxxx-xxxx-xxxx-xxxxxxxxxxxx" # Reemplazar con el UUID real de tu base de datos D1
+binding = "DB_BENTO_GRAPH"
+database_name = "tgp-bento-graph"
+database_id = "aa01ee43-5c7a-4039-9c44-aa131e240b78"
+
+# Binding R2: Almacenamiento multimedia para Bento Graph
+[[r2_buckets]]
+binding = "R2_BENTO_MEDIA"
+bucket_name = "tgp-storage"
+
+# NOTA: Si querés declarar también tgp-vault-db por archivo wrangler, reemplazá el UUID completo
+# (en tu panel de Cloudflare empieza con 362f6770-f9f8-4cd0...):
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "tgp-vault-db"
+# database_id = "362f6770-f9f8-4cd0-xxxx-xxxxxxxxxxxx"

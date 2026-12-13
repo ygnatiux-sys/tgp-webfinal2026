@@ -1,0 +1,53 @@
+---
+/**
+ * src/pages/digitables/nile-recon.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para "Nile & Nazca Recon" (Vuelo cenital estilo Xevious a 60 FPS).
+ * Fase 1: Valle del Nilo (Saqqara -> Dahshur -> Meseta de Guiza) con plantas arquitectónicas
+ * reales vistas desde arriba + selector pre-listo para Llanura de Nazca.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import AerialReconXevious from '../../components/trivia/AerialReconXevious.svelte';
+---
+
+<Layout
+  title="Nile & Nazca Recon · Vuelo Cenital Xevious (60 FPS) | TGP Digitables"
+  description="Exploración arqueológica aérea estilo Xevious sobre el Valle del Nilo (Saqqara, Dahshur, Guiza) y la Llanura de Nazca con radar de escaneo cenital y 3 vidas de escarabajo dorado."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/nile-recon/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación rápida entre los juegos egipcios de Digitables -->
+      <div
+        class="w-full max-w-115 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Trivia Guiza 3×3
+        </a>
+        <div class="flex items-center gap-2.5">
+          <a href="/digitables/scarab-run/" class="hover:text-[#E5C158] transition">
+            🪲 Scarab Run (2D)
+          </a>
+          <span>•</span>
+          <a href="/digitables/" class="hover:text-[#E5C158] transition">
+            Digitables →
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Cenital Xevious (Egipto + Llanura de Nazca) -->
+      <AerialReconXevious client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

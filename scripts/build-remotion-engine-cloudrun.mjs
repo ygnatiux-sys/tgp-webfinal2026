@@ -224,7 +224,7 @@ app.use(cors());
 app.use(express.json({ limit: '30mb' }));
 
 const PORT = process.env.PORT || 8080;
-const VAULT_PIN = (process.env.VAULT_PIN || '2771').trim();
+const VAULT_PIN = (process.env.VAULT_PIN || '').trim();
 const BUCKET_NAME = process.env.R2_BUCKET_NAME || 'tgp-storage';
 const PUBLIC_DOMAIN = (process.env.R2_PUBLIC_DOMAIN || 'storage.thegreatpuzzleproject.com').replace(/^https?:\\/\\//, '');
 

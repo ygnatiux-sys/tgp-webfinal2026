@@ -7,6 +7,9 @@ import AppleShowcaseBento from '../components/AppleShowcaseBento.astro';
 import AsiaSecrets from '../components/AsiaSecrets.astro';
 import GlobeShowcase from '../components/GlobeShowcase.astro';
 import CubeRubikShowcase from '../components/CubeRubikShowcase.astro';
+import AppleDualBentoDark from '../components/AppleDualBentoDark.astro';
+import BentoProfile from '../components/BentoProfile.astro';
+import CarpinchoBookLab from '../components/CarpinchoBookLab.astro';
 ---
 
 <Layout title="Media Lab | The Great Puzzle Project" bodyStyle="background-color: #070709;">
@@ -93,7 +96,26 @@ import CubeRubikShowcase from '../components/CubeRubikShowcase.astro';
 
 		<!-- CUBO RUBIK 3D: MATRIZ DE ARCHIVOS TGP (6 CARAS · 36 ARCHIVOS VIVOS) -->
 		<CubeRubikShowcase />
+
+		<!-- DUAL BENTO SHOWCASE DARK: CONCEPTO APPLE TV PORTRAIT (MUSEO & ARQUEOLOGÍA) -->
+		<div class="mt-20 max-w-7xl mx-auto">
+			<AppleDualBentoDark />
+		</div>
+
+		<!-- DIGITABLES INFANTIL (CIERRE DE MEDIA LAB · LIBRO CUADRADO 1:1) -->
+		<section id="digitables-lab" class="mt-28 px-4 sm:px-6">
+			<div class="max-w-3xl mx-auto rounded-[2.5rem] bg-[#FAF6EE] border border-white/15 p-6 sm:p-12 shadow-2xl text-[#2D241E]">
+				<div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-[#2D241E]/10 text-xs font-mono text-[#6E5644]">
+					<span>◈ PROTOTIPO INFANTIL · COLECCIÓN DIGITABLES</span>
+					<a href="/digitables" class="hover:text-[#2D241E] underline underline-offset-4">Ver álbum completo (/digitables) →</a>
+				</div>
+				<CarpinchoBookLab nextHref="/digitables#aguara-lamina" />
+			</div>
+		</section>
 	</main>
+
+	<!-- BANNER MOCKUP LINKEDIN XAVIER BENITEZ -->
+	<BentoProfile />
 
 	<Footer />
 </Layout>

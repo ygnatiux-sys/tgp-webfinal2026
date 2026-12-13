@@ -231,7 +231,7 @@ export const KenBurnsWikimedia: FC<KenBurnsWikimediaProps> = ({
 						style={{
 							filter: 'contrast(1.04) brightness(0.96)',
 						}}
-					/>
+					 loading="lazy" decoding="async"/>
 				</div>
 			</div>
 
@@ -439,7 +439,7 @@ export const KenBurnsWikimedia: FC<KenBurnsWikimediaProps> = ({
 										: 'border-white/10 opacity-50 hover:opacity-100'
 								}`}
 							>
-								<img src={item.url} alt={`Miniatura ${idx + 1}`} className="w-full h-full object-cover object-[center_22%]" />
+								<img src={item.url} alt={`Miniatura ${idx + 1}`} className="w-full h-full object-cover object-[center_22%]"  loading="lazy" decoding="async"/>
 								<div className="absolute inset-0 bg-black/20" />
 								<span className="absolute bottom-1 right-1 text-[8px] font-mono bg-black/80 px-1.5 py-0.5 rounded text-white/90">
 									{idx + 1}

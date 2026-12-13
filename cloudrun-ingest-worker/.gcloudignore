@@ -1,0 +1,14 @@
+# Excluir del paquete que gcloud sube a Cloud Build (deploy --source)
+.gcloudignore
+.git
+.gitignore
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.*
+*.log
+

@@ -1,0 +1,788 @@
+---
+// src/components/bento-graph/DualVisualInjectorModal.astro
+// Selector Visual de Array Dual: Google KG + Motor /api/wiki-curator-search (40 fotos 800px -> R2 .WebP)
+// Estética: Google Pixel Material You Surface · Bordes neutros ultra-delgados rounded-[10px] · Sans-serif Light
+---
+
+<dialog
+  id="bento-dual-injector-modal"
+  class="backdrop:bg-black/75 backdrop:backdrop-blur-md bg-transparent text-[#E3E5E8] border-none max-w-6xl w-[96vw] max-h-[94vh] p-0 overflow-hidden rounded-[10px] shadow-2xl focus:outline-none m-auto font-sans"
+>
+  <div class="w-full max-h-[94vh] bg-[#1E2024] border border-white/10 rounded-[10px] flex flex-col overflow-hidden shadow-2xl">
+    
+    <!-- CABECERA MATERIAL YOU -->
+    <div class="px-5 py-3.5 bg-[#25282E] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="px-2.5 py-1 rounded-[8px] bg-white/[0.06] border border-white/10 text-[#C4C7CE] text-[11px] font-light tracking-wider uppercase">
+          Google KG + Wiki Curator (40) ➔ R2 .WebP
+        </span>
+        <h2 id="injector-modal-heading" class="text-base sm:text-lg font-normal text-white tracking-wide">
+          Curaduría de Entidad o Evidencia Documental
+        </h2>
+      </div>
+
+      <!-- Selector de Modo -->
+      <div class="flex items-center gap-2">
+        <div class="inline-flex p-1 rounded-[10px] bg-[#181A1E] border border-white/[0.07] text-xs tracking-wide">
+          <button
+            type="button"
+            data-injector-tab="node"
+            class="injector-tab-btn px-3.5 py-1.5 rounded-[8px] bg-[#D3E3FD] text-[#041E49] font-medium cursor-pointer transition"
+          >
+            + Nodo 4:3
+          </button>
+          <button
+            type="button"
+            data-injector-tab="edge"
+            class="injector-tab-btn px-3.5 py-1.5 rounded-[8px] text-[#9AA0A6] hover:text-white font-light cursor-pointer transition"
+          >
+            + Flecha con Libro
+          </button>
+          <button
+            type="button"
+            data-injector-tab="hub"
+            class="injector-tab-btn px-3.5 py-1.5 rounded-[8px] text-[#9AA0A6] hover:text-white font-light cursor-pointer transition"
+          >
+            + Nuevo Hub
+          </button>
+        </div>
+
+        <button
+          id="btn-close-injector"
+          type="button"
+          class="px-3 py-1.5 rounded-[8px] bg-white/[0.05] hover:bg-white/10 border border-white/10 text-[#C4C7CE] text-xs font-light tracking-wider cursor-pointer transition"
+        >
+          ✕ ESC
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE BÚSQUEDA CONECTADA A /api/wiki-curator-search + /api/bento-graph/search-dual -->
+    <div class="p-4 bg-[#22252A] border-b border-white/[0.07] flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+      <div class="relative flex-1">
+        <input
+          id="dual-search-input"
+          type="text"
+          placeholder="Buscar autor, libro, manuscrito o concepto (ej: Athanasius Kircher, Oedipus Aegyptiacus, Civitas Solis...)"
+          class="w-full bg-[#181A1E] border border-white/10 focus:border-[#A8C7FA] rounded-[10px] pl-4 pr-32 py-2.5 text-sm font-light tracking-wide text-white placeholder-[#8E939B] outline-none transition"
+        />
+        <span
+          id="dual-en-badge"
+          class="hidden sm:inline-block absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 text-[10px] font-light tracking-wider bg-white/[0.06] text-[#C4C7CE] border border-white/10 rounded-[6px]"
+        >
+          EN: Auto-Commons
+        </span>
+      </div>
+      <button
+        id="btn-exec-dual-search"
+        type="button"
+        class="px-5 py-2.5 rounded-[10px] bg-[#D3E3FD] hover:bg-[#B8D1FC] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition shrink-0 shadow-xs active:scale-95"
+      >
+        Buscar Lote (40) + KG
+      </button>
+    </div>
+
+    <!-- CUERPO DIVIDIDO: FORMULARIO IZQUIERDA (40%) + SELECTOR VISUAL 4:3 DERECHA (60%) -->
+    <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
+      
+      <!-- COLUMNA IZQUIERDA: METADATOS -->
+      <div class="lg:col-span-5 p-5 space-y-4 overflow-y-auto max-h-[68vh]">
+        
+        <!-- MODO 1: NODO -->
+        <div id="injector-panel-node" class="space-y-3.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Nombre / Etiqueta</label>
+              <input
+                id="node-label-input"
+                type="text"
+                placeholder="Ej: Giordano Bruno"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Tipo de Entidad</label>
+              <select
+                id="node-type-select"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+              >
+                <option value="autor">👤 Autor / Polímata</option>
+                <option value="obra">📜 Obra / Manuscrito</option>
+                <option value="concepto">🏛️ Concepto / Escuela</option>
+                <option value="acontecimiento">⚡ Acontecimiento</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Época</label>
+              <input
+                id="node-epoch-input"
+                type="text"
+                placeholder="1548 - 1600"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs font-light tracking-wider text-[#E3E5E8] outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-[10px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Wikidata QID</label>
+              <input
+                id="node-qid-input"
+                type="text"
+                placeholder="Q36330"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs font-light tracking-wider text-[#C4C7CE] outline-none"
+              />
+            </div>
+            <div>
+              <label class="block text-[10px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Google KG ID</label>
+              <input
+                id="node-kgid-input"
+                type="text"
+                placeholder="kg:/m/..."
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs font-light tracking-wider text-[#C4C7CE] outline-none"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-light tracking-wider uppercase text-[#E5C158] mb-1">
+                📍 Ciudad Histórica 1:1
+              </label>
+              <input
+                id="node-city-input"
+                type="text"
+                placeholder="Ej: Toledo, Palermo, Königsberg, Roma"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs font-light tracking-wide text-white outline-none focus:border-[#E5C158]"
+              />
+            </div>
+            <div>
+              <label class="block text-[10px] font-light tracking-wider uppercase text-[#A8C7FA] mb-1">
+                🏷️ Temas (Píldoras Louvain)
+              </label>
+              <input
+                id="node-topics-input"
+                type="text"
+                placeholder="Astrología, Filosofía Árabe, Óptica"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+              />
+            </div>
+          </div>
+
+          <!-- SELECTOR MULTI-HUB M:N -->
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#A8C7FA] mb-1.5">
+              Hubs donde habita este Nodo (Puente Multi-Hub M:N)
+            </label>
+            <div
+              id="node-hubs-checkbox-list"
+              class="max-h-28 overflow-y-auto p-2.5 rounded-[10px] bg-[#181A1E] border border-white/10 space-y-1.5 text-xs font-light tracking-wide"
+            ></div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">
+              Síntesis Histórica / Hard Data
+            </label>
+            <textarea
+              id="node-summary-input"
+              rows="3"
+              placeholder="Síntesis verificada..."
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[10px] p-3 text-xs font-light tracking-wide text-[#E3E5E8] leading-relaxed outline-none focus:border-[#A8C7FA]"
+            ></textarea>
+          </div>
+
+          <!-- REGLA DE CERO NODOS HUÉRFANOS (MÍNIMO 2 PUENTES O EXCEPCIÓN FUNDACIONAL) -->
+          <div class="p-3 rounded-[10px] bg-[#16181C] border border-[#E5C158]/30 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-medium tracking-wider uppercase text-[#E5C158]">
+                🌉 Regla Cero Nodos Huérfanos (Mín. 2 Puentes)
+              </span>
+              <span class="text-[10px] text-[#9AA0A6]">6 Conectores Cerrados</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                id="node-bridge1-connector"
+                class="bg-[#1E2024] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs text-white outline-none"
+              >
+                <optgroup label="━━ Capa Analítica (Archivo)">
+                  <option value="DERIVA_DE">DERIVA_DE</option>
+                  <option value="SITUADO_EN">SITUADO_EN</option>
+                  <option value="DESMONTA_A">DESMONTA_A</option>
+                </optgroup>
+                <optgroup label="╌╌ Capa Analógica (Sentido TGP)">
+                  <option value="RESUENA_CON">RESUENA_CON</option>
+                  <option value="MUTA_EN">MUTA_EN</option>
+                  <option value="ENCARNA_HIPOTESIS">ENCARNA_HIPOTESIS</option>
+                </optgroup>
+              </select>
+              <select
+                id="node-bridge1-target"
+                class="bg-[#1E2024] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs text-white outline-none"
+              >
+                <option value="">Seleccionar Puente #1...</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                id="node-bridge2-connector"
+                class="bg-[#1E2024] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs text-white outline-none"
+              >
+                <optgroup label="━━ Capa Analítica (Archivo)">
+                  <option value="SITUADO_EN">SITUADO_EN</option>
+                  <option value="DERIVA_DE">DERIVA_DE</option>
+                  <option value="DESMONTA_A">DESMONTA_A</option>
+                </optgroup>
+                <optgroup label="╌╌ Capa Analógica (Sentido TGP)">
+                  <option value="RESUENA_CON">RESUENA_CON</option>
+                  <option value="MUTA_EN">MUTA_EN</option>
+                  <option value="ENCARNA_HIPOTESIS">ENCARNA_HIPOTESIS</option>
+                </optgroup>
+              </select>
+              <select
+                id="node-bridge2-target"
+                class="bg-[#1E2024] border border-white/10 rounded-[8px] px-2.5 py-1.5 text-xs text-white outline-none"
+              >
+                <option value="">Seleccionar Puente #2...</option>
+              </select>
+            </div>
+
+            <label class="flex items-center gap-2 pt-1 text-[11px] text-[#C4C7CE] cursor-pointer">
+              <input id="node-foundational-seed-chk" type="checkbox" class="accent-[#E5C158]" />
+              <span>Excepción manual: <strong>Nodo semilla fundacional</strong> (permitir alta sin los 2 puentes)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- MODO 2: ARISTA DOCUMENTADA (FLECHA CON LIBRO/OBRA) -->
+        <div id="injector-panel-edge" class="hidden space-y-3.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Nodo Origen</label>
+              <select
+                id="edge-source-select"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light text-white outline-none"
+              ></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Nodo Destino</label>
+              <select
+                id="edge-target-select"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light text-white outline-none"
+              ></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-light tracking-wider uppercase text-[#E5C158] mb-1">
+                Conector Cerrado (2 Capas × 3 Conectores)
+              </label>
+              <select
+                id="edge-canonical-connector"
+                class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light text-white outline-none focus:border-[#E5C158]"
+              >
+                <optgroup label="━━ CAPA ANALÍTICA (Hecho, Cronología y Archivo)">
+                  <option value="DERIVA_DE" data-layer="analitica" data-cat="ANALITICA">DERIVA_DE · Filiación / Transmisión documental</option>
+                  <option value="SITUADO_EN" data-layer="analitica" data-cat="ANALITICA">SITUADO_EN · Contexto / Red / Mecenazgo</option>
+                  <option value="DESMONTA_A" data-layer="analitica" data-cat="ANALITICA">DESMONTA_A · Refutación / Polémica / Cisma</option>
+                </optgroup>
+                <optgroup label="╌╌ CAPA ANALÓGICA (Puentes de Sentido TGP)">
+                  <option value="RESUENA_CON" data-layer="analogica" data-cat="ANALOGICA">RESUENA_CON · Eco estructural / Puente entre tesis</option>
+                  <option value="MUTA_EN" data-layer="analogica" data-cat="ANALOGICA">MUTA_EN · Sincretismo / Metamorfosis cultural</option>
+                  <option value="ENCARNA_HIPOTESIS" data-layer="analogica" data-cat="ANALOGICA">ENCARNA_HIPOTESIS · Caso ejemplar de eje TGP</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-light tracking-wider uppercase text-[#A8C7FA]">
+                  Peso Sináptico Inicial (1.0–3.0)
+                </label>
+                <span id="edge-weight-display" class="text-[11px] font-medium text-[#E5C158]">
+                  1.5
+                </span>
+              </div>
+              <div class="bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 flex items-center gap-2">
+                <span class="text-[10px] text-[#8E939B]">1.0</span>
+                <input
+                  id="edge-weight-slider"
+                  type="range"
+                  min="1"
+                  max="3"
+                  step="0.5"
+                  value="1.5"
+                  class="flex-1 accent-[#E5C158] cursor-pointer"
+                />
+                <span class="text-[10px] text-[#8E939B]">3.0</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#A8C7FA] mb-1">
+              Frase / Matiz Específico del Vínculo (Opcional)
+            </label>
+            <input
+              id="edge-relation-input"
+              type="text"
+              placeholder="Ej: Influyó en sus estudios de óptica y cronología mediante..."
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">
+              Título del Libro, Tratado o Manuscrito Probatorio
+            </label>
+            <input
+              id="edge-book-input"
+              type="text"
+              placeholder="Ej: Oedipus Aegyptiacus (Roma, 1652)"
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light tracking-wide text-white outline-none focus:border-[#A8C7FA]"
+            />
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">
+              Nota de Evidencia / Cita Documental (aparece al hacer Hover en la Flecha)
+            </label>
+            <textarea
+              id="edge-evidence-input"
+              rows="4"
+              placeholder="Explicación o cita de por qué este libro demuestra la conexión..."
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[10px] p-3 text-xs font-light tracking-wide text-[#E3E5E8] leading-relaxed outline-none focus:border-[#A8C7FA]"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- MODO 3: NUEVO HIPERNODO (HUB) -->
+        <div id="injector-panel-hub" class="hidden space-y-3.5">
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Título del Hub</label>
+            <input
+              id="hub-title-input"
+              type="text"
+              placeholder="Ej: Cartografía Anómala del Siglo XVI"
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light text-white outline-none focus:border-[#A8C7FA]"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Era / Horizonte Temporal</label>
+            <input
+              id="hub-era-input"
+              type="text"
+              placeholder="Ej: 1500 - 1650"
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[8px] px-3 py-2 text-xs font-light text-[#E3E5E8] outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">Descripción Editorial del Hub</label>
+            <textarea
+              id="hub-desc-input"
+              rows="3"
+              placeholder="Eje conceptual del Hipernodo..."
+              class="w-full bg-[#181A1E] border border-white/10 rounded-[10px] p-3 text-xs font-light text-[#E3E5E8] outline-none"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- BOTÓN DE GUARDADO + SINCRONIZACIÓN A R2 .WEBP -->
+        <div class="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
+          <div class="text-[11px] font-light tracking-wider text-[#9AA0A6]">
+            Fotos seleccionadas: <strong id="injector-selected-img-count" class="text-white font-medium">0</strong>
+            <span id="injector-webp-weight" class="block text-[10px] text-[#8E939B]">(~0.0 MB en .WebP R2)</span>
+          </div>
+
+          <button
+            id="btn-save-injector-entity"
+            type="button"
+            class="px-5 py-2.5 rounded-[10px] bg-[#D3E3FD] hover:bg-[#B8D1FC] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition shadow-sm active:scale-95"
+          >
+            Guardar en R2 (.WebP) + D1
+          </button>
+        </div>
+
+        <div id="injector-status-msg" class="hidden text-xs font-light tracking-wide p-2.5 rounded-[8px] bg-[#181A1E] border border-white/10 text-[#A8C7FA]"></div>
+      </div>
+
+      <!-- COLUMNA DERECHA: SELECTOR VISUAL 4:3 DE 40 FOTOS (MOTOR WIKI-CURATOR-SEARCH) -->
+      <div class="lg:col-span-7 p-5 flex flex-col max-h-[68vh]">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-xs font-normal uppercase tracking-widest text-[#E3E5E8]">
+              Selector Visual de Array · 4:3 Descansado (Hasta 40 imágenes)
+            </h3>
+            <p class="text-[11px] font-light tracking-wide text-[#9AA0A6]">
+              Marcá con un check las fotos para <code class="text-white">images_array_json</code> (nodo) o <code class="text-white">edge_images_array_json</code> (flecha).
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] font-light tracking-wider">
+            <button
+              id="btn-injector-check-top3"
+              type="button"
+              class="px-2.5 py-1 rounded-[8px] bg-white/[0.06] hover:bg-white/10 border border-white/10 text-[#E3E5E8] cursor-pointer"
+            >
+              Top 3
+            </button>
+            <button
+              id="btn-injector-uncheck-all"
+              type="button"
+              class="px-2.5 py-1 rounded-[8px] bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[#9AA0A6] cursor-pointer"
+            >
+              Desmarcar
+            </button>
+          </div>
+        </div>
+
+        <!-- GRILLA 4:3 DE MINIATURAS -->
+        <div
+          id="injector-visual-array-grid"
+          class="flex-1 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pr-1"
+        >
+          <div class="col-span-full py-16 text-center text-[#8E939B] text-xs font-light tracking-wider border border-dashed border-white/10 rounded-[10px]">
+            Buscá arriba un autor, libro o concepto para cargar el lote de 40 imágenes de Wikimedia + Google KG.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</dialog>
+
+<script>
+  function initDualVisualInjector() {
+    const modal = document.getElementById('bento-dual-injector-modal') as HTMLDialogElement | null;
+    if (!modal) return;
+
+    let activeTab: 'node' | 'edge' | 'hub' = 'node';
+    let currentImages: { thumbUrl: string; title: string }[] = [];
+    let selectedUrls = new Set<string>();
+
+    const updateSelectedCount = () => {
+      const cntEl = document.getElementById('injector-selected-img-count');
+      if (cntEl) cntEl.textContent = String(selectedUrls.size);
+    };
+
+    const populateHubsAndNodes = async () => {
+      try {
+        const res = await fetch('/api/bento-graph/nodes');
+        const data = await res.json();
+        if (!data.ok) return;
+
+        const hubsList = document.getElementById('node-hubs-checkbox-list');
+        if (hubsList && Array.isArray(data.hubs)) {
+          hubsList.innerHTML = data.hubs
+            .map(
+              (h: any, idx: number) => `
+              <label class="flex items-center gap-2 cursor-pointer text-[#E3E5E8] hover:text-white">
+                <input type="checkbox" value="${h.id}" class="injector-hub-chk accent-[#A8C7FA]" ${idx === 0 ? 'checked' : ''} />
+                <span>${h.title}</span>
+              </label>`
+            )
+            .join('');
+        }
+
+        const srcSel = document.getElementById('edge-source-select') as HTMLSelectElement | null;
+        const tgtSel = document.getElementById('edge-target-select') as HTMLSelectElement | null;
+        const br1Sel = document.getElementById('node-bridge1-target') as HTMLSelectElement | null;
+        const br2Sel = document.getElementById('node-bridge2-target') as HTMLSelectElement | null;
+        if (Array.isArray(data.nodes)) {
+          const opts = data.nodes
+            .map((n: any) => `<option value="${n.id}">${n.label} (${n.epoch || n.type})</option>`)
+            .join('');
+          if (srcSel && tgtSel) {
+            srcSel.innerHTML = opts;
+            tgtSel.innerHTML = opts;
+            if (data.nodes.length > 1) tgtSel.selectedIndex = 1;
+          }
+          if (br1Sel) br1Sel.innerHTML = `<option value="">Seleccionar Puente #1...</option>${opts}`;
+          if (br2Sel) br2Sel.innerHTML = `<option value="">Seleccionar Puente #2...</option>${opts}`;
+        }
+      } catch {}
+    };
+
+    const openModal = (tab: 'node' | 'edge' | 'hub' = 'node') => {
+      populateHubsAndNodes();
+      switchTab(tab);
+      modal.showModal();
+    };
+
+    const switchTab = (tab: 'node' | 'edge' | 'hub') => {
+      activeTab = tab;
+      document.getElementById('injector-panel-node')?.classList.toggle('hidden', tab !== 'node');
+      document.getElementById('injector-panel-edge')?.classList.toggle('hidden', tab !== 'edge');
+      document.getElementById('injector-panel-hub')?.classList.toggle('hidden', tab !== 'hub');
+
+      document.querySelectorAll('.injector-tab-btn').forEach((btn) => {
+        const t = btn.getAttribute('data-injector-tab');
+        if (t === tab) {
+          btn.className = 'injector-tab-btn px-3.5 py-1.5 rounded-[8px] bg-[#D3E3FD] text-[#041E49] font-medium cursor-pointer transition';
+        } else {
+          btn.className = 'injector-tab-btn px-3.5 py-1.5 rounded-[8px] text-[#9AA0A6] hover:text-white font-light cursor-pointer transition';
+        }
+      });
+    };
+
+    document.getElementById('btn-open-dual-injector')?.addEventListener('click', () => openModal('node'));
+    document.getElementById('btn-open-dual-injector-desktop')?.addEventListener('click', () => openModal('node'));
+    document.getElementById('btn-close-injector')?.addEventListener('click', () => modal.close());
+
+    document.querySelectorAll('.injector-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = (btn.getAttribute('data-injector-tab') || 'node') as 'node' | 'edge' | 'hub';
+        switchTab(t);
+      });
+    });
+
+    // Weight slider live display
+    const weightSlider = document.getElementById('edge-weight-slider') as HTMLInputElement | null;
+    const weightDisplay = document.getElementById('edge-weight-display');
+    weightSlider?.addEventListener('input', () => {
+      if (weightDisplay) weightDisplay.textContent = `${weightSlider.value}`;
+    });
+
+    // Render grid of images
+    const renderImagesGrid = () => {
+      const grid = document.getElementById('injector-visual-array-grid');
+      if (!grid) return;
+      if (currentImages.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-[#8E939B] text-xs">No se encontraron imágenes para esta búsqueda.</div>`;
+        return;
+      }
+      grid.innerHTML = currentImages
+        .map((img, i) => {
+          const checked = selectedUrls.has(img.thumbUrl);
+          return `
+            <div data-img-url="${img.thumbUrl}" class="injector-img-card group relative rounded-[8px] overflow-hidden bg-[#16181B] border ${
+              checked ? 'border-[#A8C7FA] ring-1 ring-[#A8C7FA]' : 'border-white/10'
+            } cursor-pointer transition">
+              <div class="aspect-4/3 w-full bg-black overflow-hidden">
+                <img src="${img.thumbUrl}" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"  decoding="async"/>
+              </div>
+              <div class="p-2 flex items-center justify-between gap-2 text-[10px] text-[#C4C7CE]">
+                <span class="truncate">${img.title || `Imagen ${i + 1}`}</span>
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-white">${checked ? '✓' : '+'}</span>
+              </div>
+            </div>`;
+        })
+        .join('');
+
+      grid.querySelectorAll('.injector-img-card').forEach((card) => {
+        card.addEventListener('click', () => {
+          const url = card.getAttribute('data-img-url') || '';
+          if (!url) return;
+          if (selectedUrls.has(url)) selectedUrls.delete(url);
+          else selectedUrls.add(url);
+          updateSelectedCount();
+          renderImagesGrid();
+        });
+      });
+    };
+
+    // Dual search (Wikidata + Wikimedia Commons)
+    const runDualSearch = async () => {
+      const q = (document.getElementById('dual-search-input') as HTMLInputElement)?.value.trim();
+      if (!q) return;
+      const btn = document.getElementById('btn-exec-dual-search') as HTMLButtonElement | null;
+      if (btn) {
+        btn.textContent = 'Buscando...';
+        btn.disabled = true;
+      }
+      try {
+        const res = await fetch(`/api/bento-graph/search-dual?query=${encodeURIComponent(q)}&limit=24`);
+        const data = await res.json();
+        if (data.ok) {
+          currentImages = data.images || [];
+          selectedUrls = new Set(currentImages.slice(0, 2).map((x: any) => x.thumbUrl));
+          updateSelectedCount();
+          renderImagesGrid();
+
+          if (data.entity && activeTab === 'node') {
+            const lbl = document.getElementById('node-label-input') as HTMLInputElement | null;
+            const qid = document.getElementById('node-qid-input') as HTMLInputElement | null;
+            const kg = document.getElementById('node-kgid-input') as HTMLInputElement | null;
+            const sum = document.getElementById('node-summary-input') as HTMLTextAreaElement | null;
+            if (lbl && !lbl.value) lbl.value = data.entity.label || q;
+            if (qid) qid.value = data.entity.wikidata_qid || '';
+            if (kg) kg.value = data.entity.google_kg_id || '';
+            if (sum && !sum.value) sum.value = data.entity.summary || '';
+          } else if (activeTab === 'edge') {
+            const bookInput = document.getElementById('edge-book-input') as HTMLInputElement | null;
+            if (bookInput && !bookInput.value) bookInput.value = q;
+          }
+        }
+      } catch {} finally {
+        if (btn) {
+          btn.textContent = 'Buscar Lote (40) + KG';
+          btn.disabled = false;
+        }
+      }
+    };
+
+    document.getElementById('btn-exec-dual-search')?.addEventListener('click', runDualSearch);
+    document.getElementById('dual-search-input')?.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Enter') {
+        e.preventDefault();
+        runDualSearch();
+      }
+    });
+
+    document.getElementById('btn-injector-check-top3')?.addEventListener('click', () => {
+      selectedUrls = new Set(currentImages.slice(0, 3).map((x) => x.thumbUrl));
+      updateSelectedCount();
+      renderImagesGrid();
+    });
+
+    document.getElementById('btn-injector-uncheck-all')?.addEventListener('click', () => {
+      selectedUrls.clear();
+      updateSelectedCount();
+      renderImagesGrid();
+    });
+
+    // Save Node / Edge / Hub to D1
+    document.getElementById('btn-save-injector-entity')?.addEventListener('click', async () => {
+      const statusMsg = document.getElementById('injector-status-msg');
+      const saveBtn = document.getElementById('btn-save-injector-entity') as HTMLButtonElement | null;
+      if (saveBtn) saveBtn.disabled = true;
+      if (statusMsg) {
+        statusMsg.textContent = 'Sincronizando imágenes en R2 (.WebP) y guardando en D1...';
+        statusMsg.classList.remove('hidden');
+      }
+
+      try {
+        const imgs = Array.from(selectedUrls);
+
+        if (activeTab === 'node') {
+          const label = (document.getElementById('node-label-input') as HTMLInputElement)?.value.trim();
+          if (!label) throw new Error('Ingresá el nombre de la entidad');
+          const type = (document.getElementById('node-type-select') as HTMLSelectElement)?.value || 'autor';
+          const epoch = (document.getElementById('node-epoch-input') as HTMLInputElement)?.value.trim();
+          const wikidata_qid = (document.getElementById('node-qid-input') as HTMLInputElement)?.value.trim();
+          const google_kg_id = (document.getElementById('node-kgid-input') as HTMLInputElement)?.value.trim();
+          const city_name = (document.getElementById('node-city-input') as HTMLInputElement)?.value.trim();
+          const rawTopics = (document.getElementById('node-topics-input') as HTMLInputElement)?.value.trim() || '';
+          const topics = rawTopics
+            .split(/[,;]+/)
+            .map((t) => t.trim())
+            .filter(Boolean);
+          const summary = (document.getElementById('node-summary-input') as HTMLTextAreaElement)?.value.trim();
+          const hub_ids: string[] = [];
+          document.querySelectorAll('.injector-hub-chk:checked').forEach((chk) => {
+            hub_ids.push((chk as HTMLInputElement).value);
+          });
+
+          const is_foundational_seed = Boolean(
+            (document.getElementById('node-foundational-seed-chk') as HTMLInputElement | null)?.checked
+          );
+          const b1Target = (document.getElementById('node-bridge1-target') as HTMLSelectElement | null)?.value || '';
+          const b1Conn = (document.getElementById('node-bridge1-connector') as HTMLSelectElement | null)?.value || 'DERIVA_DE';
+          const b2Target = (document.getElementById('node-bridge2-target') as HTMLSelectElement | null)?.value || '';
+          const b2Conn = (document.getElementById('node-bridge2-connector') as HTMLSelectElement | null)?.value || 'SITUADO_EN';
+
+          const initial_bridges: any[] = [];
+          if (b1Target) initial_bridges.push({ target_id: b1Target, relation_type: b1Conn });
+          if (b2Target && `${b2Target}:${b2Conn}` !== `${b1Target}:${b1Conn}`) {
+            initial_bridges.push({ target_id: b2Target, relation_type: b2Conn });
+          }
+
+          if (!is_foundational_seed && initial_bridges.length < 2) {
+            throw new Error(
+              'Regla Cero Nodos Huérfanos: elegí al menos 2 puentes hacia entidades existentes o tildá "Nodo semilla fundacional".'
+            );
+          }
+
+          const res = await fetch('/api/bento-graph/nodes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              label,
+              type,
+              epoch,
+              wikidata_qid,
+              google_kg_id,
+              city_name: city_name || undefined,
+              region: city_name || undefined,
+              topics,
+              summary,
+              hub_ids,
+              is_foundational_seed,
+              initial_bridges,
+              images_array: imgs,
+              primary_image_url: imgs[0] || ''
+            })
+          });
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || 'Error guardando nodo');
+        } else if (activeTab === 'edge') {
+          const source_id = (document.getElementById('edge-source-select') as HTMLSelectElement)?.value;
+          const target_id = (document.getElementById('edge-target-select') as HTMLSelectElement)?.value;
+          const connSelect = document.getElementById('edge-canonical-connector') as HTMLSelectElement;
+          const relation_type = connSelect?.value || 'DERIVA_DE';
+          const selectedOpt = connSelect?.selectedOptions?.[0];
+          const layer = selectedOpt?.getAttribute('data-layer') || 'analitica';
+          const category = selectedOpt?.getAttribute('data-cat') || 'ANALITICA';
+          const weight = Number((document.getElementById('edge-weight-slider') as HTMLInputElement)?.value || 1.5);
+          const customLabel = (document.getElementById('edge-relation-input') as HTMLInputElement)?.value.trim();
+          const book_or_source_title = (document.getElementById('edge-book-input') as HTMLInputElement)?.value.trim();
+          const evidence_note = (document.getElementById('edge-evidence-input') as HTMLTextAreaElement)?.value.trim();
+
+          const res = await fetch('/api/bento-graph/edges', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source_id,
+              target_id,
+              layer,
+              category,
+              relation_type,
+              relation_label: customLabel || relation_type,
+              weight,
+              book_or_source_title,
+              evidence_book: book_or_source_title,
+              evidence_note,
+              edge_images_array: imgs,
+              edge_image_url: imgs[0] || ''
+            })
+          });
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || 'Error guardando relación');
+        } else if (activeTab === 'hub') {
+          const title = (document.getElementById('hub-title-input') as HTMLInputElement)?.value.trim();
+          if (!title) throw new Error('Ingresá el título del Hub');
+          const era = (document.getElementById('hub-era-input') as HTMLInputElement)?.value.trim();
+          const description = (document.getElementById('hub-desc-input') as HTMLTextAreaElement)?.value.trim();
+          const res = await fetch('/api/bento-graph/nodes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'upsert-hub',
+              title,
+              era,
+              description,
+              cover_image_url: imgs[0] || ''
+            })
+          });
+          const d = await res.json();
+          if (!d.ok) throw new Error(d.error || 'Error guardando Hub');
+        }
+
+        if (statusMsg) statusMsg.textContent = '✅ Guardado en D1 y R2. Actualizando lienzo...';
+        setTimeout(() => {
+          modal.close();
+          window.location.reload();
+        }, 900);
+      } catch (err: any) {
+        if (statusMsg) statusMsg.textContent = `❌ ${err.message}`;
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', initDualVisualInjector);
+  if (document.readyState !== 'loading') initDualVisualInjector();
+</script>

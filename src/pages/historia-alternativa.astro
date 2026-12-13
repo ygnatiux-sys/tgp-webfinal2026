@@ -241,7 +241,25 @@ const todosLosCasos = Array.from(casosMap.values()).sort((a, b) => {
 const heroSlides = todosLosCasos.slice(0, 4);
 ---
 
-<Layout title="Historia Alternativa & Paradigmas Disidentes | The Great Puzzle Project">
+<Layout
+  title="Historia Alternativa & Paradigmas Disidentes | The Great Puzzle Project"
+  description="Dossier cartográfico e investigaciones primarias sobre anomalías líticas, catastrofismo y cronologías disidentes por Xavier Benítez."
+  canonicalUrl="https://thegreatpuzzleproject.com/historia-alternativa/"
+  breadcrumb={[
+    { name: "The Great Puzzle Project", item: "https://thegreatpuzzleproject.com/" },
+    { name: "Historia Alternativa", item: "https://thegreatpuzzleproject.com/historia-alternativa/" }
+  ]}
+  faq={[
+    {
+      question: "¿Qué aborda el dossier de Historia Alternativa en The Great Puzzle Project?",
+      answer: "Investiga anomalías arquitectónicas megalíticas, canteras no resueltas (Yangshan, Baalbek, Asuka) y vacíos estratigráficos que interrogan la cronología lineal canónica."
+    },
+    {
+      question: "¿Cuál es el enfoque analítico de Xavier Benítez?",
+      answer: "Un rigor interdisciplinario fundamentado en mediciones físicas en campo, geología estratigráfica y hermenéutica del símbolo, rechazando la caricaturización y el misticismo superficial."
+    }
+  ]}
+>
   <!-- LENS GLOWS DE FONDO (HEREDADO DE ARCHIVO) -->
   <div class="lens-glow -top-50 -left-50"></div>
   <div class="lens-glow -bottom-50 -right-50"></div>
@@ -275,7 +293,7 @@ const heroSlides = todosLosCasos.slice(0, 4);
                   alt={slide.title}
                   class={`hero-bg-img w-full h-full object-cover ${focal.objectPositionClass} filter contrast-105 saturate-105 will-change-transform tgp-img-protected`}
                   loading={idx === 0 ? "eager" : "lazy"}
-                />
+                 decoding="async"/>
                 <!-- 1. Viñeta Perimetral -->
                 <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(17,20,28,0.85)_100%)] pointer-events-none"></div>
                 <!-- 2. Gradiente inferior profundo y focalizado -->

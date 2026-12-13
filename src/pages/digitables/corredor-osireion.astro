@@ -1,0 +1,76 @@
+---
+/**
+ * src/pages/digitables/corredor-osireion.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para "El Corredor del Osireion" (Túnel 3D en tercera persona
+ * visto desde atrás con tensión monumental estilo Doom, muros de granito rosa,
+ * colosos, fuentes subterráneas, Web Audio API procedural, Google Fonts Noto Sans
+ * Egyptian Hieroglyphs y narrador TTS para las 3 Pantallas Sample).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import OsireionCorridor3D from '../../components/trivia/OsireionCorridor3D.svelte';
+---
+
+<Layout
+  title="El Corredor del Osireion · Túnel 3D en Granito Rosa & Desafíos Geométricos | TGP"
+  description="Experiencia 3D en tercera persona dentro de la Gran Galería y el Osireion de Abidos: muros de granito rosa, colosos, agua subterránea, audio procedural Web Audio API, voz narrador Google TTS y 3 desafíos geométricos reales."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/corredor-osireion/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <link
+    rel="preconnect"
+    href="https://fonts.googleapis.com"
+  />
+  <link
+    rel="preconnect"
+    href="https://fonts.gstatic.com"
+    crossorigin="anonymous"
+  />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Egyptian+Hieroglyphs&display=swap"
+  />
+
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación rápida entre la colección de experiencias egipcias -->
+      <div
+        class="w-full max-w-200 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Trivia Guiza 3×3
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/digitables/cronicas-keops/" class="hover:text-[#E5C158] transition">
+            🗡️ Wonder Boy: Crónicas
+          </a>
+          <span>•</span>
+          <a href="/digitables/desafio-imhotep/" class="hover:text-[#E5C158] transition">
+            🧩 Imhotep (Chip's)
+          </a>
+          <span>•</span>
+          <a href="/digitables/andamio-keops/" class="hover:text-[#E5C158] transition">
+            🏗️ Andamio 2.5D
+          </a>
+          <span>•</span>
+          <a href="/digitables/nile-recon/" class="hover:text-[#E5C158] transition">
+            🛸 Nile Recon
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor 3D en Túnel El Corredor del Osireion -->
+      <OsireionCorridor3D client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

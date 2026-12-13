@@ -1,0 +1,628 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import CarpinchoBookLab from '../components/CarpinchoBookLab.astro';
+import AguaraBookLab from '../components/AguaraBookLab.astro';
+import FaunaBookLevel from '../components/FaunaBookLevel.astro';
+import { READY_SPECIES_COUNT } from '../data/digitables/faunaArgentina';
+import { FAUNA_ARGENTINA_EN } from '../data/digitables/faunaArgentinaEn';
+---
+
+<Layout
+  title="How Much Do You Know About Argentina? · Montessori Wildlife & Geography Series | The Great Puzzle Project"
+  description="Interactive 1:1 Montessori Geography & Wildlife coloring album for kids and families. Keep authentic Argentine animal names, paint all 12 native species, and reveal real wildlife photographs and field notes."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables-en/"
+  bodyStyle="background-color: #FAF6EE; color: #2D241E; color-scheme: light;"
+>
+  <Navbar />
+
+  <main id="top" class="min-h-screen w-full bg-[#FAF6EE] text-[#2D241E] pt-26 pb-24 px-4 sm:px-6 overflow-x-hidden">
+    <div class="max-w-4xl mx-auto flex flex-col items-center">
+      <!-- Montessori Kids & Family Header -->
+      <header class="text-center max-w-2xl mb-6 flex flex-col items-center gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono">
+          <span class="px-3 py-1 rounded-full bg-[#EFE6D5] border border-[#2D241E]/15 text-[#6E5644] uppercase tracking-widest">
+            🌍 Montessori Geography & Wildlife · 1:1 Series
+          </span>
+          <span
+            data-album-count
+            class="px-3 py-1 rounded-full bg-[#FFFDF8] border border-[#2D241E]/15 text-[#2D241E] font-bold shadow-2xs"
+          >
+            0 / {READY_SPECIES_COUNT} field cards unlocked
+          </span>
+          <a
+            href="/digitables/"
+            class="px-3 py-1 rounded-full bg-[#FFFDF8] hover:bg-[#2D241E] text-[#5C4B3E] hover:text-[#FFFDF8] border border-[#2D241E]/20 font-semibold transition shadow-2xs"
+          >
+            🇦🇷 Versión Español
+          </a>
+          <a
+            href="/digitables/giza-trivia/"
+            class="px-3 py-1 rounded-full bg-[#1B1E26] hover:bg-[#252A34] text-[#E6C38E] border border-[#E6C38E]/40 font-semibold transition shadow-2xs"
+          >
+            🔺 Giza Heritage Trivia (IMAX 1:1)
+          </a>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-bold font-serif text-[#2D241E] tracking-tight leading-tight">
+          How Much Do You Know About Argentina?
+        </h1>
+
+        <p class="text-sm sm:text-base text-[#5C4B3E] max-w-xl leading-relaxed">
+          A hands-on <strong>Kids &amp; Family</strong> geography journey across Argentina’s real biomes. Keep the authentic Argentine animal names, color all 12 illustrated plates, and unlock real wildlife photographs, sounds, and Montessori field notes.
+        </p>
+
+        <!-- View Mode Switcher: Field Trail vs 3D Explorer Album -->
+        <div
+          role="tablist"
+          aria-label="Series view mode"
+          class="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EFE6D5] border border-[#2D241E]/15 mt-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected="true"
+            data-view-mode="rail"
+            class="px-3.5 py-1.5 rounded-xl bg-[#2D241E] text-[#FFFDF8] text-xs font-mono font-bold transition cursor-pointer"
+          >
+            🎨 Paint · Field Trail →
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-view-mode="flipbook"
+            class="px-3.5 py-1.5 rounded-xl text-[#5C4B3E] hover:text-[#2D241E] text-xs font-mono font-semibold transition cursor-pointer"
+          >
+            📖 3D Explorer Book
+          </button>
+        </div>
+      </header>
+
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <!-- VIEW A: CINEMATIC HORIZONTAL FIELD TRAIL (PAINT LEVEL BY LEVEL)      -->
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <div data-rail-view class="w-full flex flex-col items-center">
+        <!-- HORIZONTAL 12-SPECIES SELECTOR BAR -->
+        <nav
+          aria-label="Horizontal selector of Argentine wildlife levels"
+          class="w-full max-w-3xl mb-6 flex items-center gap-2"
+        >
+          <button
+            type="button"
+            data-rail-prev
+            aria-label="Previous animal"
+            class="shrink-0 w-9 h-9 rounded-full bg-[#FFFDF8] border border-[#2D241E]/20 hover:border-[#2D241E] text-[#2D241E] font-bold flex items-center justify-center cursor-pointer transition shadow-2xs disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            ←
+          </button>
+
+          <div
+            data-level-pills
+            class="flex-1 flex items-center gap-1.5 overflow-x-auto py-1.5 px-1 scrollbar-none"
+          >
+            {FAUNA_ARGENTINA_EN.map((sp, idx) => (
+              <button
+                type="button"
+                data-level-pill={String(idx)}
+                data-species-id={sp.id}
+                data-ready={sp.ready ? 'true' : 'false'}
+                class={`level-pill shrink-0 px-3 py-1.5 rounded-full border text-xs font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
+                  idx === 0
+                    ? 'bg-[#2D241E] text-[#FFFDF8] border-[#2D241E] font-bold shadow-xs'
+                    : 'bg-[#FFFDF8] text-[#2D241E] border-[#2D241E]/20 hover:border-[#2D241E]'
+                }`}
+              >
+                <span data-pill-icon>{sp.numberLabel}</span>
+                <span class="font-sans font-medium">{sp.name.split(' ')[0]}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            data-rail-next
+            aria-label="Next animal"
+            class="shrink-0 w-9 h-9 rounded-full bg-[#FFFDF8] border border-[#2D241E]/20 hover:border-[#2D241E] text-[#2D241E] font-bold flex items-center justify-center cursor-pointer transition shadow-2xs disabled:opacity-35 disabled:cursor-not-allowed"
+          >
+            →
+          </button>
+        </nav>
+
+        <!-- HORIZONTAL TRAIL STAGE -->
+        <div class="relative w-full max-w-2xl overflow-hidden rounded-4xl">
+          <div
+            data-triumph-flash
+            class="pointer-events-none absolute inset-0 z-30 opacity-0 bg-radial from-[#FDE68A]/55 via-[#FFFDF8]/25 to-transparent"
+          ></div>
+
+          <div data-level-stage-wrapper class="w-full relative">
+            {FAUNA_ARGENTINA_EN.map((sp, idx) => {
+              const nextSpecies = FAUNA_ARGENTINA_EN[idx + 1];
+              const nextIndex = nextSpecies ? idx + 1 : 0;
+              const nextLabel = nextSpecies
+                ? `Level ${nextSpecies.numberLabel} · ${nextSpecies.name.split(' ')[0]}`
+                : 'Album Complete! Back to 01';
+
+              return (
+                <div
+                  data-level-panel={String(idx)}
+                  class={`level-panel w-full ${idx === 0 ? 'block' : 'hidden'}`}
+                >
+                  {sp.id === 'carpincho' ? (
+                    <CarpinchoBookLab lang="en" nextLevelIndex={1} />
+                  ) : sp.id === 'aguara' ? (
+                    <AguaraBookLab lang="en" nextLevelIndex={2} />
+                  ) : (
+                    <FaunaBookLevel
+                      lang="en"
+                      species={sp}
+                      nextLevelIndex={nextIndex}
+                      nextButtonLabel={nextLabel}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <!-- VIEW B: 3D MONTESSORI EXPLORER BOOK (page-flip · 1:1 Collection)     -->
+      <!-- ═════════════════════════════════════════════════════════════════════ -->
+      <section data-flipbook-view class="hidden w-full flex-col items-center gap-5">
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            data-flip-prev
+            class="px-4 py-2 rounded-2xl bg-[#FFFDF8] border border-[#2D241E]/20 hover:border-[#2D241E] text-xs font-mono font-bold cursor-pointer transition shadow-xs"
+          >
+            ← Previous page
+          </button>
+          <span data-flip-page-indicator class="text-xs font-mono text-[#6E5644]">
+            Cover · 1 / 14
+          </span>
+          <button
+            type="button"
+            data-flip-next
+            class="px-4 py-2 rounded-2xl bg-[#2D241E] hover:bg-[#46382F] text-[#FFFDF8] text-xs font-mono font-bold cursor-pointer transition shadow-xs"
+          >
+            Turn page →
+          </button>
+        </div>
+
+        <div class="w-full flex justify-center py-10 px-4 overflow-hidden">
+          <div id="digitables-flipbook-en" class="relative mx-auto shadow-2xl rounded-2xl">
+            <!-- HARDCOVER -->
+            <div class="album-page bg-[#2D241E] text-[#FAF6EE] p-8 flex flex-col justify-between border-4 border-[#DFBE82]/40">
+              <div class="text-[11px] font-mono uppercase tracking-[0.22em] text-[#DFBE82]">
+                Kids &amp; Family · Montessori Geography Edition
+              </div>
+              <div class="space-y-4">
+                <div class="text-5xl">🌍</div>
+                <h2 class="text-3xl sm:text-4xl font-serif font-bold leading-tight text-white">
+                  How Much Do You Know About Argentina?
+                </h2>
+                <p class="text-sm text-[#EFE6D5]/80 leading-relaxed">
+                  12 collectible wildlife cards from Argentina’s real biomes. Color each native animal on the Field Trail to reveal its real photograph and Montessori field note inside this book.
+                </p>
+              </div>
+              <div class="flex items-center justify-between text-xs font-mono text-[#DFBE82] border-t border-white/15 pt-4">
+                <span>12 NATIVE ANIMALS</span>
+                <span>TURN PAGE →</span>
+              </div>
+            </div>
+
+            <!-- 12 COLLECTIBLE SPECIES PAGES -->
+            {FAUNA_ARGENTINA_EN.map((sp, idx) => (
+              <div
+                class="album-page bg-[#FFFDF8] text-[#2D241E] p-6 flex flex-col justify-between border border-[#2D241E]/15"
+                data-flip-species-page={sp.id}
+              >
+                <div class="flex items-center justify-between text-[10px] font-mono">
+                  <span class="px-2 py-0.5 rounded-full bg-[#2D241E] text-[#FFFDF8] font-bold">
+                    #{sp.numberLabel} · {sp.biome}
+                  </span>
+                  <span data-flip-status class="text-[#6E5644] font-semibold">
+                    🔒 Locked
+                  </span>
+                </div>
+
+                <div class="my-2.5 flex flex-col items-center gap-2.5">
+                  <div class="relative w-full aspect-4/3 rounded-2xl overflow-hidden border-2 border-[#2D241E]/20 bg-[#EFE6D5]">
+                    {sp.realImagePath && (
+                      <img
+                        src={sp.realImagePath}
+                        alt={`Real ${sp.name} in ${sp.biome}`}
+                        loading="lazy"
+                        decoding="async"
+                        data-flip-img
+                        class="w-full h-full object-cover transition-all duration-500 blur-md grayscale opacity-45 scale-105"
+                      />
+                    )}
+                    <div
+                      data-flip-lock-overlay
+                      class="absolute inset-0 flex flex-col items-center justify-center bg-[#2D241E]/35 text-white text-center p-4"
+                    >
+                      <span class="text-2xl mb-1">🔒</span>
+                      <span class="text-xs font-mono uppercase tracking-wider font-bold">
+                        Color level {sp.numberLabel} to unlock
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="text-center">
+                    <h3 class="text-xl font-serif font-bold text-[#2D241E]">{sp.name}</h3>
+                    {sp.subtitle && (
+                      <p class="text-[11px] font-medium text-[#5C4B3E]">{sp.subtitle}</p>
+                    )}
+                    <p class="text-[10px] italic text-[#6E5644] mt-0.5">{sp.scientificName} · {sp.region}</p>
+                  </div>
+
+                  <p
+                    data-flip-secret
+                    class="text-[11px] leading-relaxed text-[#4F4337] bg-[#FAF6EE] border border-[#2D241E]/10 rounded-xl p-2.5 text-center"
+                  >
+                    ✦ {sp.funFactBadge}
+                  </p>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-[#2D241E]/10">
+                  <span class="text-[10px] font-mono text-[#6E5644]">🛡️ {sp.conservationStatus}</span>
+                  <button
+                    type="button"
+                    data-open-in-rail={String(idx)}
+                    class="px-3 py-1 rounded-xl bg-[#2D241E] hover:bg-[#46382F] text-[#FFFDF8] text-[11px] font-mono font-bold cursor-pointer transition"
+                  >
+                    Color →
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <!-- BACK COVER / YOUNG EXPLORER DIPLOMA -->
+            <div class="album-page bg-[#2D241E] text-[#FAF6EE] p-8 flex flex-col justify-between items-center text-center border-4 border-[#DFBE82]/40">
+              <span class="text-[11px] font-mono uppercase tracking-[0.22em] text-[#DFBE82]">
+                Young Explorer Certificate
+              </span>
+              <div class="space-y-3">
+                <div class="text-5xl">🏆</div>
+                <h2 class="text-3xl font-serif font-bold text-white">
+                  Guardian of Argentine Wildlife
+                </h2>
+                <p data-flip-diploma-count class="text-sm font-mono text-[#DFBE82]">
+                  0 / 12 field cards unlocked
+                </p>
+                <p class="text-xs text-[#EFE6D5]/75 max-w-xs mx-auto leading-relaxed">
+                  Every brushstroke helps young explorers discover and care for Argentina’s wetlands, rainforests, grasslands, and Andean peaks.
+                </p>
+              </div>
+              <span class="text-[10px] font-mono uppercase tracking-widest text-white/50">
+                The Great Puzzle Project · Montessori Series
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <Footer />
+</Layout>
+
+<style>
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+</style>
+
+<script>
+  import gsap from 'gsap';
+  import { PageFlip } from 'page-flip';
+  import 'page-flip/src/Style/stPageFlip.css';
+  import { READY_SPECIES_COUNT } from '../data/digitables/faunaArgentina';
+  import { FAUNA_ARGENTINA_EN } from '../data/digitables/faunaArgentinaEn';
+  import {
+    $activeLevelIndex,
+    $completedAnimals,
+    $completedCount,
+    hydrateDigitablesStore,
+    setActiveLevelIndex
+  } from '../stores/digitablesStore';
+  import { playLevelWhooshSound, playPageFlipSound } from '../lib/digitablesAudio';
+  import { fireTriumphConfetti } from '../lib/digitableBookEngine';
+
+  function initDigitablesHubEn() {
+    const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-level-panel]'));
+    const pills = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-level-pill]'));
+    const prevBtn = document.querySelector<HTMLButtonElement>('[data-rail-prev]');
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-rail-next]');
+    const flashEl = document.querySelector<HTMLElement>('[data-triumph-flash]');
+    const countEl = document.querySelector<HTMLElement>('[data-album-count]');
+
+    const viewBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-view-mode]'));
+    const railView = document.querySelector<HTMLElement>('[data-rail-view]');
+    const flipView = document.querySelector<HTMLElement>('[data-flipbook-view]');
+    const flipContainer = document.getElementById('digitables-flipbook-en');
+    const flipPrev = document.querySelector<HTMLButtonElement>('[data-flip-prev]');
+    const flipNext = document.querySelector<HTMLButtonElement>('[data-flip-next]');
+    const flipIndicator = document.querySelector<HTMLElement>('[data-flip-page-indicator]');
+    const diplomaCount = document.querySelector<HTMLElement>('[data-flip-diploma-count]');
+    const openInRailBtns = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('[data-open-in-rail]')
+    );
+
+    if (!panels.length || !flipContainer) return;
+    if (document.body.dataset.railEnBound === 'true') return;
+    document.body.dataset.railEnBound = 'true';
+
+    hydrateDigitablesStore();
+
+    let currentIdx = $activeLevelIndex.get();
+    let isTransitioning = false;
+    let flipInstance: InstanceType<typeof PageFlip> | null = null;
+
+    const prefersReduced = () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function syncFlipbookUnlockedPages() {
+      const completedMap = $completedAnimals.get();
+      document.querySelectorAll<HTMLElement>('[data-flip-species-page]').forEach((pageEl) => {
+        const spId = pageEl.dataset.flipSpeciesPage as keyof typeof completedMap | undefined;
+        if (!spId) return;
+        const done = Boolean(completedMap[spId]);
+        const sp = FAUNA_ARGENTINA_EN.find((s) => s.id === spId);
+
+        const img = pageEl.querySelector<HTMLImageElement>('[data-flip-img]');
+        const lockOverlay = pageEl.querySelector<HTMLElement>('[data-flip-lock-overlay]');
+        const statusEl = pageEl.querySelector<HTMLElement>('[data-flip-status]');
+        const secretEl = pageEl.querySelector<HTMLElement>('[data-flip-secret]');
+
+        if (img) {
+          img.classList.toggle('blur-md', !done);
+          img.classList.toggle('grayscale', !done);
+          img.classList.toggle('opacity-45', !done);
+          img.classList.toggle('scale-105', !done);
+        }
+        if (lockOverlay) lockOverlay.classList.toggle('hidden', done);
+        if (statusEl) {
+          statusEl.textContent = done ? '✓ Unlocked' : '🔒 Locked';
+          statusEl.classList.toggle('text-[#467838]', done);
+        }
+        if (secretEl && sp) {
+          secretEl.textContent = done
+            ? `${sp.easterEgg.emoji} ${sp.easterEgg.fact}`
+            : `✦ ${sp.funFactBadge}`;
+        }
+      });
+
+      if (diplomaCount) {
+        diplomaCount.textContent = `${$completedCount.get()} / ${READY_SPECIES_COUNT} field cards unlocked`;
+      }
+    }
+
+    function ensureFlipbookMounted() {
+      if (flipInstance || !flipContainer) return;
+      const vh = window.innerHeight || 860;
+      const vw = window.innerWidth || 1280;
+      const isSmall = vw < 680;
+      const pageH = isSmall ? 460 : Math.max(520, Math.min(680, Math.round(vh * 0.74)));
+      const pageW = isSmall
+        ? Math.min(340, Math.round(vw * 0.86))
+        : Math.min(540, Math.round(pageH * 0.8), Math.round(vw * 0.42));
+      flipInstance = new PageFlip(flipContainer, {
+        width: pageW,
+        height: pageH,
+        size: 'fixed',
+        showCover: true,
+        maxShadowOpacity: 0.35,
+        mobileScrollSupport: true
+      });
+      flipInstance.loadFromHTML(flipContainer.querySelectorAll<HTMLElement>('.album-page'));
+      flipInstance.on('flip', (e: { data?: number | string }) => {
+        playPageFlipSound();
+        const pageNum = Number(e?.data ?? 0) + 1;
+        if (flipIndicator) {
+          flipIndicator.textContent = `Page ${pageNum} / ${FAUNA_ARGENTINA_EN.length + 2}`;
+        }
+      });
+      syncFlipbookUnlockedPages();
+    }
+
+    function setViewMode(mode: 'rail' | 'flipbook') {
+      const isFlip = mode === 'flipbook';
+      railView?.classList.toggle('hidden', isFlip);
+      flipView?.classList.toggle('hidden', !isFlip);
+      flipView?.classList.toggle('flex', isFlip);
+
+      viewBtns.forEach((btn) => {
+        const active = btn.dataset.viewMode === mode;
+        btn.setAttribute('aria-selected', String(active));
+        btn.classList.toggle('bg-[#2D241E]', active);
+        btn.classList.toggle('text-[#FFFDF8]', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-[#5C4B3E]', !active);
+      });
+
+      if (isFlip) {
+        syncFlipbookUnlockedPages();
+        requestAnimationFrame(() => ensureFlipbookMounted());
+      }
+    }
+
+    function updateNavPills(activeIdx: number) {
+      const completedMap = $completedAnimals.get();
+
+      pills.forEach((pill, i) => {
+        const sp = FAUNA_ARGENTINA_EN[i];
+        const isActive = i === activeIdx;
+        const isDone = Boolean(sp && completedMap[sp.id]);
+        const iconSpan = pill.querySelector<HTMLElement>('[data-pill-icon]');
+
+        if (iconSpan && sp) {
+          iconSpan.textContent = isDone ? `✓ ${sp.numberLabel}` : sp.numberLabel;
+        }
+
+        pill.classList.remove(
+          'bg-[#2D241E]',
+          'text-[#FFFDF8]',
+          'border-[#2D241E]',
+          'font-bold',
+          'shadow-xs',
+          'bg-[#E9F5DF]',
+          'border-[#68A357]',
+          'text-[#2D4F22]',
+          'bg-[#FFFDF8]',
+          'text-[#2D241E]',
+          'border-[#2D241E]/20'
+        );
+
+        if (isActive) {
+          pill.classList.add('bg-[#2D241E]', 'text-[#FFFDF8]', 'border-[#2D241E]', 'font-bold', 'shadow-xs');
+          pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } else if (isDone) {
+          pill.classList.add('bg-[#E9F5DF]', 'border-[#68A357]', 'text-[#2D4F22]', 'font-semibold');
+        } else {
+          pill.classList.add('bg-[#FFFDF8]', 'text-[#2D241E]', 'border-[#2D241E]/20');
+        }
+      });
+
+      if (prevBtn) prevBtn.disabled = activeIdx <= 0;
+      if (nextBtn) nextBtn.disabled = activeIdx >= panels.length - 1;
+    }
+
+    function goToLevel(targetIdx: number, cinematicTriumph = false, colors: string[] = []) {
+      const clamped = Math.max(0, Math.min(panels.length - 1, targetIdx));
+      if (clamped === currentIdx || isTransitioning) return;
+
+      const outgoing = panels[currentIdx];
+      const incoming = panels[clamped];
+      const goingRight = clamped > currentIdx;
+
+      isTransitioning = true;
+      currentIdx = clamped;
+      setActiveLevelIndex(clamped);
+      updateNavPills(clamped);
+      playLevelWhooshSound();
+
+      if (prefersReduced()) {
+        outgoing.classList.add('hidden');
+        incoming.classList.remove('hidden');
+        isTransitioning = false;
+        return;
+      }
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          outgoing.classList.add('hidden');
+          gsap.set([outgoing, incoming], { clearProps: 'transform,opacity' });
+          isTransitioning = false;
+          if (cinematicTriumph && colors.length) {
+            fireTriumphConfetti(colors);
+          }
+        }
+      });
+
+      if (cinematicTriumph && flashEl) {
+        tl.fromTo(flashEl, { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
+          .to(flashEl, { opacity: 0, duration: 0.45, ease: 'power2.in' }, 0.22);
+      }
+
+      tl.to(
+        outgoing,
+        {
+          x: goingRight ? -90 : 90,
+          scale: cinematicTriumph ? 0.94 : 0.97,
+          opacity: 0,
+          duration: 0.36,
+          ease: 'power3.in'
+        },
+        0
+      ).add(() => {
+        outgoing.classList.add('hidden');
+        incoming.classList.remove('hidden');
+        gsap.set(incoming, { x: goingRight ? 110 : -110, scale: 0.96, opacity: 0 });
+      }).to(incoming, {
+        x: 0,
+        scale: 1,
+        opacity: 1,
+        duration: 0.52,
+        ease: 'power3.out'
+      });
+    }
+
+    panels.forEach((p, idx) => p.classList.toggle('hidden', idx !== currentIdx));
+    updateNavPills(currentIdx);
+
+    viewBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.viewMode === 'flipbook' ? 'flipbook' : 'rail';
+        setViewMode(mode);
+      });
+    });
+
+    flipPrev?.addEventListener('click', () => flipInstance?.flipPrev());
+    flipNext?.addEventListener('click', () => flipInstance?.flipNext());
+
+    openInRailBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.openInRail || '0');
+        setViewMode('rail');
+        if (idx !== currentIdx) goToLevel(idx, false);
+      });
+    });
+
+    pills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const idx = Number(pill.dataset.levelPill || '0');
+        goToLevel(idx, false);
+      });
+    });
+
+    prevBtn?.addEventListener('click', () => goToLevel(currentIdx - 1, false));
+    nextBtn?.addEventListener('click', () => goToLevel(currentIdx + 1, false));
+
+    const handleAdvanceEvent = (e: Event) => {
+      const detail = (e as CustomEvent<{ toIndex: number; colors?: string[] }>).detail;
+      if (detail && typeof detail.toIndex === 'number') {
+        goToLevel(detail.toIndex, true, detail.colors || []);
+      }
+    };
+    window.addEventListener('tgp:digitable-advance', handleAdvanceEvent);
+
+    const unsubCompleted = $completedAnimals.subscribe(() => {
+      updateNavPills(currentIdx);
+      syncFlipbookUnlockedPages();
+    });
+
+    const unsubCount = $completedCount.subscribe((count) => {
+      if (!countEl) return;
+      countEl.textContent =
+        count >= READY_SPECIES_COUNT
+          ? `${count} / ${READY_SPECIES_COUNT} field cards unlocked 🏆`
+          : `${count} / ${READY_SPECIES_COUNT} field cards unlocked`;
+    });
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        document.body.dataset.railEnBound = 'false';
+        window.removeEventListener('tgp:digitable-advance', handleAdvanceEvent);
+        unsubCompleted();
+        unsubCount();
+        flipInstance?.destroy();
+        flipInstance = null;
+      },
+      { once: true }
+    );
+  }
+
+  initDigitablesHubEn();
+  document.addEventListener('astro:page-load', initDigitablesHubEn);
+</script>

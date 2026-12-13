@@ -1,0 +1,146 @@
+---
+// src/components/laboratorio/LaboratorioHeader.astro
+// Barra de Control Superior + Desplegable Ecosistema TGP + Tooltips de Calidad/Costo
+interface Props {
+  isDev?: boolean;
+}
+const { isDev = false } = Astro.props;
+---
+
+<header class="lab-control-bar">
+  <div class="header-title">
+    <div class="tip-anchor">
+      <a href="/tgp-app" class="btn btn-dark">← Scriptorium</a>
+      <div class="tgp-tooltip tip-left-anchor">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+          <span class="tip-title">Panel Scriptorium</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Regresa al centro de mando operativo de TGP, forja de posteos y auditoría forense.</p>
+      </div>
+    </div>
+    
+    <!-- DESPLEGABLE ECOSISTEMA TGP -->
+    <div class="dropdown-wrapper">
+      <div class="tip-anchor">
+        <button id="btn-ecosystem-toggle" class="btn btn-dark" aria-haspopup="true" aria-expanded="false">
+          <span>🌐 Ecosistema TGP</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="tgp-tooltip tip-left-anchor">
+          <div class="tip-header">
+            <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+            <span class="tip-title">Navegación Ecosistema</span>
+          </div>
+          <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Menú de acceso directo a portales federados (Scriptorium, Hemeroteca, Vault y Alternative).</p>
+        </div>
+      </div>
+      <div id="ecosystem-dropdown-menu" class="dropdown-content">
+        <a href="https://alternative.thegreatpuzzleproject.com/" target="_blank" rel="noopener noreferrer" class="dropdown-item highlighted">
+          <div class="item-title">
+            <span>🌐 TGP Alternative (Main Web)</span>
+            <span class="pill-ext">EXTERNO ↗</span>
+          </div>
+          <p class="item-desc">Web hermana y portal principal de narrativas, ensayos y arquitectura visual.</p>
+        </a>
+        <a href="/tgp-app" class="dropdown-item">
+          <div class="item-title">
+            <span>📜 TGP Scriptorium</span>
+          </div>
+          <p class="item-desc">Panel de herramientas, forja de posteos y laboratorio forense.</p>
+        </a>
+        <a href="/" target="_blank" class="dropdown-item">
+          <div class="item-title">
+            <span>🏛️ TGP Hemeroteca</span>
+          </div>
+          <p class="item-desc">Archivo público y colecciones de ensayos.</p>
+        </a>
+        <a href="https://tgp-webfinal2026.pages.dev/tgp-vault" target="_blank" rel="noopener noreferrer" class="dropdown-item">
+          <div class="item-title">
+            <span>⚗️ TGP Vault / Atanor</span>
+            <span class="pill-ext">EXTERNO ↗</span>
+          </div>
+          <p class="item-desc">Ingesta masiva, limpieza HTML y almacenamiento R2/D1.</p>
+        </a>
+      </div>
+    </div>
+
+    <!-- BOTÓN DIRECTO TGP ALTERNATIVE WEB -->
+    <div class="tip-anchor">
+      <a href="https://alternative.thegreatpuzzleproject.com/" target="_blank" rel="noopener noreferrer" class="btn btn-alt-web">
+        <span>🌐 TGP Alternative Web ↗</span>
+      </a>
+      <div class="tgp-tooltip tip-left-anchor">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+          <span class="tip-title">Portal Hermano TGP</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Abre la web principal en una nueva pestaña sin interrumpir la sesión actual del grafo.</p>
+      </div>
+    </div>
+
+    <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--pastel-sand); box-shadow: 0 0 10px var(--pastel-sand); margin-left: 0.25rem;"></span>
+    <h1>TGP Grapher <span>· Ontología Viva</span></h1>
+    <span class="badge-env">{isDev ? 'Local DEV' : 'Cloudflare Zero Trust'}</span>
+  </div>
+  
+  <div class="header-actions">
+    <span>Nodos: <strong id="node-count" style="color: #fff;">0</strong></span>
+    
+    <!-- BOTÓN SINCRONIZAR COSMOS -->
+    <div class="tip-anchor">
+      <button id="btn-sync-hemeroteca" class="btn btn-gold">
+        ⚡ Sincronizar Cosmos (+200 Nodos)
+      </button>
+      <div class="tgp-tooltip">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-amber">WARN: RUN NUBE (NO CRÍTICO)</span>
+          <span class="tip-title">Cosmos Ontológico Global</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Rehidrata el canvas con más de 220 nodos canónicos de Hemeroteca, Ediciones de Revista, Megalitos y Arquetipos desde el Edge Cache de Cloudflare.</p>
+      </div>
+    </div>
+
+    <!-- BOTÓN CENTRAR -->
+    <div class="tip-anchor">
+      <button id="btn-recenter" class="btn btn-dark">
+        ⊙ Centrar
+      </button>
+      <div class="tgp-tooltip">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+          <span class="tip-title">Recalibrar Cámara Física</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Reajusta el punto focal del motor físico al baricentro del grafo local de forma instantánea sin peticiones de red.</p>
+      </div>
+    </div>
+
+    <!-- BOTÓN CONSOLA -->
+    <div class="tip-anchor">
+      <button id="btn-toggle-sidebar" class="btn btn-dark">
+        ◨ Consola
+      </button>
+      <div class="tgp-tooltip">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+          <span class="tip-title">Alternar Consola Lateral</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Oculta o despliega la consola lateral para maximizar el área de exploración visual del grafo.</p>
+      </div>
+    </div>
+
+    <!-- BOTÓN LIMPIAR -->
+    <div class="tip-anchor">
+      <button id="btn-clear" class="btn btn-danger">
+        Limpiar
+      </button>
+      <div class="tgp-tooltip">
+        <div class="tip-header">
+          <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+          <span class="tip-title">Purgar Canvas Visual</span>
+        </div>
+        <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Restablece la memoria visual del cliente a cero nodos sin afectar las colecciones canónicas en Cloudflare D1.</p>
+      </div>
+    </div>
+  </div>
+</header>

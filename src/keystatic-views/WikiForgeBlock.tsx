@@ -270,7 +270,7 @@ function WikiForgePreview(props: {
               margin: '0 auto',
               display: 'block',
             }}
-          />
+           loading="lazy" decoding="async"/>
           {altText.value && (
             <p style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#9ca3af', fontStyle: 'italic' }}>
               {altText.value}

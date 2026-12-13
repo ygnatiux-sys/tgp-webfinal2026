@@ -1,0 +1,56 @@
+---
+/**
+ * src/pages/digitables/andamio-keops.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para "El Andamio de Keops" (Arcade 2.5D estilo Donkey Kong '94 /
+ * Super Mario Bros 90s en HTML5 Canvas a 60 FPS).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import KeopsScaffoldArcade from '../../components/trivia/KeopsScaffoldArcade.svelte';
+---
+
+<Layout
+  title="El Andamio de Keops · Arcade 2.5D (60 FPS) | TGP Digitables"
+  description="Minijuego arcade de plataformas 2.5D estilo años 90 en la Gran Pirámide de Keops: trepá por los andamios, esquivá las esferas de piedra del Gran Visir, juntá los 3 papiros y coroná el Piramidión de Oro."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/andamio-keops/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación rápida entre los juegos egipcios de Digitables -->
+      <div
+        class="w-full max-w-190 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Trivia Guiza 3×3
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/digitables/nile-recon/" class="hover:text-[#E5C158] transition">
+            🛸 Nile Recon (Xevious)
+          </a>
+          <span>•</span>
+          <a href="/digitables/scarab-run/" class="hover:text-[#E5C158] transition">
+            🪲 Scarab Run
+          </a>
+          <span>•</span>
+          <a href="/digitables/" class="hover:text-[#E5C158] transition">
+            Digitables →
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Arcade 2.5D El Andamio de Keops -->
+      <KeopsScaffoldArcade client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

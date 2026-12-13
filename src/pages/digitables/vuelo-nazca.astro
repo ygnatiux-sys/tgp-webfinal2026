@@ -1,0 +1,971 @@
+---
+/**
+ * src/pages/digitables/vuelo-nazca.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * "Vuelo sobre Nazca" — experiencia contemplativa (Slow Edutainment) para
+ * adultos mayores. Página independiente, sin Game Over ni reloj:
+ *  - Imágenes reales a pantalla completa con paneo/zoom lento (efecto Ken Burns).
+ *  - Voz lenta nativa (speechSynthesis) + subtítulos grandes de alto contraste.
+ *  - "Detener la nave aquí" para quedarse en una imagen.
+ *  - BYOM: botón Spotify (abrir app o pegar link de lista para incrustarla).
+ * Cero video, cero dependencias nuevas: solo imágenes + CSS/WAAPI.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+
+const V = 'https://storage.thegreatpuzzleproject.com/vault-media/';
+
+const S = {
+  colibriReal: {
+    img: V + '1795319594982-7ff3b1a0.webp',
+    title: 'El Colibrí (Fotografía Aérea Real)',
+    place: 'Llanura de Nazca · Sector Norte',
+    lines: [
+      'Debajo de nosotros aparece la fotografía aérea real del Colibrí, una de las figuras más queridas de Nazca.',
+      'Mide más de noventa metros de largo, y su pico delgado se extiende hasta tocar una línea recta que cruza la pampa.',
+      'Para dibujarlo hace casi dos mil años, retiraron las piedras oscuras oxidadas por el sol y dejaron a la vista la tierra clara que hay debajo.'
+    ]
+  },
+  colibriArte: {
+    img: V + '1795319329520-9c3f5ab2.webp',
+    title: 'El Colibrí al Atardecer',
+    place: 'Llanura de Nazca',
+    lines: [
+      'Con la luz rasante de la tarde, los surcos del Colibrí cobran relieve sobre el desierto.',
+      'Desde el suelo es casi imposible distinguirlo: solo se revela entero cuando lo miramos desde el cielo.'
+    ]
+  },
+  monoReal: {
+    img: V + '1795319589432-ddb632d0.webp',
+    title: 'El Mono y su Cola en Espiral (Foto Real)',
+    place: 'Pampa de Nazca · Sector Central',
+    lines: [
+      'Aquí vemos la fotografía aérea real del Mono, de más de cien metros de largo.',
+      'Observá su famosa cola enrollada en espiral perfecta y sus manos curiosas: tiene cinco dedos en una mano y cuatro en la otra.',
+      'Un solo trazo continuo recorre todo su cuerpo, entra y sale de la espiral sin cruzarse nunca a sí mismo.'
+    ]
+  },
+  monoArte: {
+    img: V + '1795319333619-0d8facf1.webp',
+    title: 'El Mono bajo la Luz Dorada',
+    place: 'Pampa de Nazca',
+    lines: [
+      'Los monos no habitan este desierto árido; los antiguos nazcas los conocían por los intercambios con la selva tropical.',
+      'Para ellos simbolizaba la abundancia de agua y los ciclos de lluvia.'
+    ]
+  },
+  arana: {
+    img: V + '1795319332394-04d0e951.webp',
+    title: 'La Araña del Desierto',
+    place: 'Llanura de Nazca · Sector Este',
+    lines: [
+      'Ahora sobrevolamos la Araña, una figura de cuarenta y cinco metros trazada también con una sola línea continua.',
+      'La matemática alemana María Reiche dedicó medio siglo a cuidar y medir estas figuras, y propuso que la Araña estaba vinculada con la constelación de Orión.'
+    ]
+  },
+  ballenaReal: {
+    img: V + '1795319601207-74872736.webp',
+    title: 'La Ballena (Fotografía Aérea Real)',
+    place: 'Pampa de Nazca',
+    lines: [
+      'Esta fotografía aérea muestra una de las figuras marinas más antiguas de la pampa: la Ballena.',
+      'Con sus líneas curvas concéntricas recuerda la cercanía del océano Pacífico, fuente de vida para los pueblos de la costa sur del Perú.'
+    ]
+  },
+  arbolReal: {
+    img: V + '1795319612962-ba4975b9.webp',
+    title: 'El Árbol Sagrado o Huarango (Foto Real)',
+    place: 'Mirador de la Panamericana · Nazca',
+    lines: [
+      'Debajo vemos la fotografía aérea real del Árbol, inspirado en el huarango, un árbol del desierto cuyas raíces buscan agua a gran profundidad.',
+      'Se distinguen claramente sus raíces en la base, el tronco central y las ramas ondulantes que se abren como una copa.'
+    ]
+  },
+  espiralReal: {
+    img: V + '1795319606866-4d484eea.webp',
+    title: 'La Gran Espiral (Fotografía Aérea Real)',
+    place: 'Pampa de Jumana',
+    lines: [
+      'En esta toma real vemos una espiral perfecta grabada sobre la grava oscura del desierto.',
+      'En la cultura Nazca, la espiral también aparece en los puquios: acueductos subterráneos en forma de caracol que todavía hoy permiten extraer agua limpia del subsuelo.'
+    ]
+  },
+  espiralArte: {
+    img: V + '1795319331163-0a4d26bd.webp',
+    title: 'El Vórtice de Agua',
+    place: 'Pampa de Jumana',
+    lines: [
+      'Caminar una espiral de principio a fin era una forma de peregrinación lenta y meditativa en medio del silencio de la pampa.'
+    ]
+  },
+  trapecioReal: {
+    img: V + '1795319576164-8d6ac1cd.webp',
+    title: 'El Gran Trapecio (Fotografía Aérea Real)',
+    place: 'Pampa de Nazca',
+    lines: [
+      'Miremos esta vista aérea abierta: una gigantesca pista trapezoidal se estira recta a través de los cauces secos hasta perderse en el horizonte.',
+      'Los arqueólogos creen que estas explanadas eran espacios ceremoniales donde las comunidades caminaban en procesión.'
+    ]
+  },
+  trapeciosArte: {
+    img: V + '1795319334755-5be56c07.webp',
+    title: 'Plazas y Líneas Rectas',
+    place: 'Pampa de Jumana',
+    lines: [
+      'A pesar de atravesar colinas y quebradas, estas líneas rectas mantienen su dirección con una precisión admirable, lograda solo con estacas de madera y cuerdas.'
+    ]
+  },
+  oasisReal: {
+    img: V + '1795319584627-78808163.webp',
+    title: 'El Oasis del Valle y la Pampa Seca',
+    place: 'Cuenca del Río Grande',
+    lines: [
+      'Esta fotografía aérea muestra el secreto geográfico de Nazca: abajo, la meseta seca cruzada por decenas de líneas; arriba, el valle verde y fértil.',
+      'Los antiguos habitantes vivían y cultivaban en ese oasis verde, y subían a la pampa desértica como quien entra en un templo a cielo abierto.'
+    ]
+  },
+  andinaReal: {
+    img: V + '1795319580280-fa430fd8.webp',
+    title: 'La Pampa y las Estribaciones Andinas',
+    place: 'Horizonte de los Andes',
+    lines: [
+      'Al fondo se levantan las primeras montañas de los Andes, de donde baja el agua que alimenta los ríos subterráneos.',
+      'En esta región casi nunca llueve y el viento barre la arena sin borrar las piedras, permitiendo que este mensaje de hace dos mil años llegue intacto hasta nosotros.'
+    ]
+  }
+};
+
+const ROUTES = [
+  {
+    id: 'animales',
+    emoji: '🐒',
+    title: 'Ruta 1 · Los Animales y el Árbol Sagrado',
+    subtitle: 'Fotografías aéreas reales del Colibrí, el Mono, la Ballena, el Árbol y la Araña',
+    intro: [
+      'Bienvenidos a bordo. Vamos a sobrevolar con calma las figuras reales de Nazca, en el desierto del sur de Perú.',
+      'Podés abrir Spotify con el botón verde de Música para elegir tus canciones favoritas mientras escuchás el relato.'
+    ],
+    outro: [
+      'Gracias por compartir este vuelo. Las líneas y geoglifos de Nazca son Patrimonio de la Humanidad de la UNESCO desde mil novecientos noventa y cuatro.'
+    ],
+    stops: [S.colibriReal, S.colibriArte, S.monoReal, S.monoArte, S.ballenaReal, S.arbolReal, S.arana]
+  },
+  {
+    id: 'geometria',
+    emoji: '🌀',
+    title: 'Ruta 2 · Espirales, Trapecios y Caminos del Agua',
+    subtitle: 'Fotografías reales de la Gran Espiral, el Gran Trapecio y las pistas ceremoniales',
+    intro: [
+      'Bienvenidos a bordo. En este vuelo recorreremos las grandes espirales y las pistas geométricas que cruzan la pampa de Nazca.',
+      'Poné tu música favorita cuando quieras; la voz te irá guiando sin apuro.'
+    ],
+    outro: [
+      'Gracias por volar con nosotros sobre la geometría sagrada de Nazca.'
+    ],
+    stops: [S.espiralReal, S.espiralArte, S.trapecioReal, S.trapeciosArte, S.oasisReal]
+  },
+  {
+    id: 'panoramico',
+    emoji: '🏜️',
+    title: 'Ruta 3 · Gran Vuelo Panorámico Completo',
+    subtitle: 'Del oasis verde y las montañas andinas a las grandes figuras del desierto',
+    intro: [
+      'Bienvenidos al Gran Vuelo Panorámico sobre Nazca. Miraremos primero el paisaje completo entre el valle y las montañas, y luego descenderemos sobre sus figuras más famosas.',
+      'Relajate, elegí tu música y detené la nave en cualquier imagen todo el tiempo que quieras.'
+    ],
+    outro: [
+      'Llegamos al final del recorrido panorámico. Podés volver a despegar o elegir otra ruta cuando gustes.'
+    ],
+    stops: [S.oasisReal, S.andinaReal, S.trapecioReal, S.colibriReal, S.monoReal, S.espiralReal, S.arbolReal, S.ballenaReal]
+  }
+];
+
+const flightJson = JSON.stringify(ROUTES);
+---
+
+<Layout
+  title="Vuelo sobre Nazca · Experiencia contemplativa | TGP"
+  description="Sobrevolá las líneas de Nazca con voz pausada, subtítulos grandes y tu propia música. Sin juego ni apuro."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/vuelo-nazca/"
+  bodyStyle="background-color: #0B0B0B; color: #F5F0E6; color-scheme: dark;"
+>
+  <main
+    id="flight"
+    class="relative h-dvh w-full overflow-hidden bg-black text-[#F5F0E6] select-none"
+  >
+    <!-- ESCENARIO: dos capas para fundido cruzado + paneo lento -->
+    <div id="stage" class="absolute inset-0 overflow-hidden">
+      <img
+        data-layer
+        alt=""
+        decoding="async"
+        class="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-[2400ms] ease-in-out will-change-transform"
+      />
+      <img
+        data-layer
+        alt=""
+        decoding="async"
+        class="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-[2400ms] ease-in-out will-change-transform"
+      />
+    </div>
+
+    <!-- Viñeta muy sutil solo en los bordes extremos para no oscurecer la foto -->
+    <div class="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.32)_0%,rgba(0,0,0,0)_18%,rgba(0,0,0,0)_70%,rgba(0,0,0,0.42)_100%)]"></div>
+
+    <!-- HUD superior -->
+    <header class="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-4 pl-[max(16px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] pt-[max(14px,env(safe-area-inset-top))]">
+      <a
+        id="btn-back"
+        href="/digitables/"
+        class="ui-autohide min-h-[48px] px-4 rounded-full bg-black/45 hover:bg-black/70 border border-white/20 text-[#F5F0E6] text-base font-medium flex items-center gap-2 backdrop-blur-md transition-all duration-700"
+      >
+        <span aria-hidden="true">←</span>
+        <span>Volver</span>
+      </a>
+
+      <div class="text-right max-w-[72vw] sm:max-w-[60vw]">
+        <div id="hud-place" class="ios-sans text-xs sm:text-sm uppercase tracking-[0.16em] text-[#E5C158]/95 font-medium drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"></div>
+        <h1 id="hud-title" class="ios-steel text-[clamp(1.35rem,3vw,2.15rem)] font-semibold leading-[1.12] tracking-[-0.025em] mt-0.5"></h1>
+        <div id="hud-count" class="ios-sans text-xs sm:text-sm text-[#F5F0E6]/75 mt-0.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]"></div>
+      </div>
+    </header>
+
+    <!-- Subtítulos sin caja/scrim, flotando limpios sobre la imagen -->
+    <section
+      id="caption-wrap"
+      class="absolute inset-x-0 bottom-[calc(max(16px,env(safe-area-inset-bottom))+92px)] z-20 flex justify-center px-5 pointer-events-none transition-all duration-700"
+      aria-live="polite"
+    >
+      <h2
+        id="subtitle"
+        data-size="1"
+        class="ios-sans hidden max-w-[min(92vw,58ch)] text-center font-medium text-[#FAF8F4] tracking-[-0.01em]"
+      ></h2>
+    </section>
+
+    <!-- Estado de carga -->
+    <div
+      id="loading"
+      class="hidden absolute left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/55 backdrop-blur-md px-6 py-3 text-base ios-sans"
+    >
+      Preparando la vista…
+    </div>
+
+    <!-- Barra de progreso del vuelo -->
+    <div class="absolute inset-x-0 bottom-0 z-30 h-1 bg-white/10">
+      <div id="progress" class="h-full w-0 bg-[#E5C158]/85 transition-all duration-700"></div>
+    </div>
+
+    <!-- DOCK DE CONTROLES (Auto-fade suave al dejar de mover el cursor, reaparece con hover/toque) -->
+    <nav
+      id="dock"
+      class="ui-autohide hidden absolute inset-x-0 bottom-0 z-30 px-[max(12px,env(safe-area-inset-left))] pb-[max(16px,env(safe-area-inset-bottom))] pt-2 transition-all duration-700"
+      aria-label="Controles del vuelo"
+    >
+      <div class="mx-auto flex max-w-5xl flex-wrap lg:flex-nowrap items-center justify-center gap-2 sm:gap-2.5">
+        <button id="btn-prev" type="button" class="dock-btn" aria-label="Vista anterior">
+          <span aria-hidden="true">⏮</span><span class="dock-label">Anterior</span>
+        </button>
+
+        <button
+          id="btn-play"
+          type="button"
+          class="dock-btn dock-btn-primary"
+          aria-label="Detener la nave aquí"
+        >
+          <span id="play-icon" aria-hidden="true">⏸</span>
+          <span id="play-label">Detener aquí</span>
+        </button>
+
+        <button id="btn-next" type="button" class="dock-btn" aria-label="Vista siguiente">
+          <span class="dock-label">Siguiente</span><span aria-hidden="true">⏭</span>
+        </button>
+
+        <span class="mx-1 hidden h-8 w-px bg-white/25 sm:block"></span>
+
+        <button id="btn-voice" type="button" class="dock-btn" aria-pressed="true">
+          <span id="voice-icon" aria-hidden="true">🔊</span>
+          <span id="voice-label" class="dock-label">Voz</span>
+        </button>
+
+        <button id="btn-rate" type="button" class="dock-btn" title="Velocidad de la voz">
+          <span aria-hidden="true">🐢</span>
+          <span id="rate-label" class="dock-label">Lenta</span>
+        </button>
+
+        <button id="btn-size" type="button" class="dock-btn" title="Tamaño del texto">
+          <span aria-hidden="true" class="font-serif font-bold">Aa</span>
+          <span id="size-label" class="dock-label">Texto</span>
+        </button>
+
+        <button
+          id="btn-spotify"
+          type="button"
+          class="dock-btn"
+          aria-expanded="false"
+          aria-controls="spotify-panel"
+          title="Poné tu música"
+        >
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+            <circle cx="12" cy="12" r="12" fill="#1DB954"></circle>
+            <path d="M5.2 8.6c4.3-1.2 9.3-.9 13.1 1.3" stroke="#0b0b0b" stroke-width="1.9" stroke-linecap="round" fill="none"></path>
+            <path d="M5.9 12.1c3.6-1 7.6-.7 10.7 1.1" stroke="#0b0b0b" stroke-width="1.7" stroke-linecap="round" fill="none"></path>
+            <path d="M6.6 15.3c2.9-.8 5.9-.5 8.4.9" stroke="#0b0b0b" stroke-width="1.5" stroke-linecap="round" fill="none"></path>
+          </svg>
+          <span class="dock-label">Música</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- PANEL SPOTIFY (BYOM · Bring Your Own Music) -->
+    <aside
+      id="spotify-panel"
+      class="hidden absolute right-[max(12px,env(safe-area-inset-right))] bottom-[calc(max(16px,env(safe-area-inset-bottom))+96px)] z-40 w-[min(94vw,420px)] rounded-3xl border border-white/20 bg-[#141414]/96 p-5 shadow-2xl backdrop-blur-xl"
+      aria-label="Música de Spotify"
+    >
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-xl font-serif font-bold">Tu música</h2>
+        <button id="spotify-close" type="button" class="min-h-[48px] min-w-[48px] rounded-full text-xl hover:bg-white/10" aria-label="Cerrar">✕</button>
+      </div>
+
+      <p class="mb-3 text-base leading-snug text-[#F5F0E6]/85">
+        Elegí lo que más te guste (boleros, folclore, clásica…). La voz del vuelo se escucha por encima.
+      </p>
+
+      <a
+        href="https://open.spotify.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="mb-4 flex min-h-[56px] items-center justify-center gap-3 rounded-full bg-[#1DB954] px-5 text-lg font-bold text-black hover:bg-[#21d65f] transition"
+      >
+        Abrir Spotify
+      </a>
+
+      <label for="spotify-url" class="mb-1 block text-sm uppercase tracking-wider text-[#E5C158]">
+        O pegá el link de tu lista
+      </label>
+      <div class="flex gap-2">
+        <input
+          id="spotify-url"
+          type="url"
+          inputmode="url"
+          placeholder="https://open.spotify.com/playlist/…"
+          class="min-h-[52px] w-full rounded-2xl border border-white/25 bg-black/50 px-4 text-base text-[#F5F0E6] placeholder:text-white/40 focus:border-[#E5C158] focus:outline-none"
+        />
+        <button id="spotify-load" type="button" class="min-h-[52px] rounded-2xl bg-[#E5C158] px-4 text-base font-bold text-black hover:bg-[#f0cf70]">
+          Poner
+        </button>
+      </div>
+      <p id="spotify-error" class="mt-2 hidden text-sm text-[#ff9b86]">
+        Ese link no parece de Spotify. Probá copiar el de una lista, álbum o canción.
+      </p>
+
+      <div id="spotify-embed" class="mt-4"></div>
+    </aside>
+
+    <!-- PANTALLA DE INICIO / FIN: elegir ruta -->
+    <section
+      id="start"
+      class="absolute inset-0 z-50 flex flex-col items-center justify-center overflow-y-auto bg-black/78 px-4 py-[max(24px,env(safe-area-inset-top))] backdrop-blur-sm"
+    >
+      <div class="w-full max-w-2xl py-6 text-center">
+        <p class="mb-2 text-xs sm:text-sm uppercase tracking-[0.22em] text-[#E5C158] ios-sans font-medium">The Great Puzzle Project</p>
+        <h1 id="start-title" class="ios-steel text-[clamp(2.2rem,6vw,3.6rem)] font-semibold leading-[1.08] tracking-[-0.03em]">
+          Vuelo sobre Nazca
+        </h1>
+        <h2 id="start-sub" class="ios-sans mx-auto mt-3 max-w-[52ch] text-[clamp(1.05rem,2.2vw,1.3rem)] font-normal leading-relaxed text-[#F5F0E6]/85">
+          Un viaje tranquilo sobre las líneas del desierto, con voz pausada y la música que vos elijas. Sin apuro ni puntajes.
+        </h2>
+
+        <div class="mt-8 grid gap-4" id="route-list"></div>
+
+        <p class="mt-6 text-sm text-[#F5F0E6]/70">
+          Para escuchar la voz, usá el sonido de tu dispositivo. Si tu navegador no tiene voz en español, podés leer los subtítulos.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <script type="application/json" id="flight-data" set:html={flightJson}></script>
+
+  <style is:global>
+    .ios-sans {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    }
+    .ios-steel {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      background: linear-gradient(180deg, #ffffff 0%, #e5e9f0 52%, #b0b8c6 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.72));
+    }
+    .ui-autohide {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #flight.ui-idle .ui-autohide {
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+    }
+    #flight.ui-idle #caption-wrap {
+      transform: translateY(34px);
+    }
+    .dock-btn {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Plus Jakarta Sans', system-ui, sans-serif;
+      min-height: 48px;
+      min-width: 48px;
+      padding: 0 1rem;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background: rgba(15, 16, 20, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f5f0e6;
+      font-size: 0.98rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      backdrop-filter: blur(14px);
+      transition: background 180ms ease, transform 140ms ease, border-color 180ms ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .dock-btn:hover { background: rgba(15, 16, 20, 0.78); border-color: rgba(255, 255, 255, 0.34); }
+    .dock-btn:active { transform: scale(0.97); }
+    .dock-btn:focus-visible,
+    .route-card:focus-visible {
+      outline: 3px solid #e5c158;
+      outline-offset: 3px;
+    }
+    .dock-btn-primary {
+      background: rgba(229, 193, 88, 0.92);
+      color: #121212;
+      border-color: rgba(229, 193, 88, 0.95);
+      min-width: 164px;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+    .dock-btn-primary:hover { background: #f0cf70; }
+    .dock-btn[aria-pressed='false'] { opacity: 0.68; }
+    @media (max-width: 640px) {
+      .dock-label { display: none; }
+      #btn-play .dock-label,
+      #play-label { display: inline; }
+      .dock-btn-primary { min-width: 0; }
+    }
+    #subtitle {
+      font-size: clamp(1.35rem, 2.8vw, 2.05rem);
+      line-height: 1.38;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92), 0 1px 4px rgba(0, 0, 0, 0.95);
+    }
+    #subtitle[data-size='0'] { font-size: clamp(1.15rem, 2.3vw, 1.65rem); }
+    #subtitle[data-size='2'] { font-size: clamp(1.65rem, 3.6vw, 2.55rem); }
+    .route-card {
+      width: 100%;
+      min-height: 84px;
+      padding: 1rem 1.4rem;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(229, 193, 88, 0.45);
+      background: rgba(20, 20, 20, 0.85);
+      color: #f5f0e6;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      text-align: left;
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease, transform 120ms ease;
+    }
+    .route-card:hover { background: rgba(40, 34, 20, 0.95); border-color: #e5c158; }
+    .route-card:active { transform: scale(0.99); }
+    @media (prefers-reduced-motion: reduce) {
+      #stage img { transition-duration: 0.01ms !important; }
+    }
+  </style>
+
+  <script>
+    interface Stop {
+      img: string;
+      title: string;
+      place: string;
+      lines: string[];
+    }
+    interface Route {
+      id: string;
+      emoji: string;
+      title: string;
+      subtitle: string;
+      intro: string[];
+      outro: string[];
+      stops: Stop[];
+    }
+
+    const ROUTES: Route[] = JSON.parse(
+      document.getElementById('flight-data')?.textContent || '[]'
+    );
+
+    const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+    const layers = Array.from(document.querySelectorAll<HTMLImageElement>('[data-layer]'));
+    const startEl = $('start');
+    const routeList = $('route-list');
+    const dock = $('dock');
+    const subtitleEl = $('subtitle');
+    const loadingEl = $('loading');
+    const progressEl = $('progress');
+    const hudPlace = $('hud-place');
+    const hudTitle = $('hud-title');
+    const hudCount = $('hud-count');
+    const btnPlay = $('btn-play');
+    const playIcon = $('play-icon');
+    const playLabel = $('play-label');
+    const btnPrev = $('btn-prev');
+    const btnNext = $('btn-next');
+    const btnVoice = $('btn-voice');
+    const voiceIcon = $('voice-icon');
+    const btnRate = $('btn-rate');
+    const rateLabel = $('rate-label');
+    const btnSize = $('btn-size');
+    const btnSpotify = $('btn-spotify');
+    const spotifyPanel = $('spotify-panel');
+    const spotifyClose = $('spotify-close');
+    const spotifyUrl = $('spotify-url') as unknown as HTMLInputElement;
+    const spotifyLoad = $('spotify-load');
+    const spotifyError = $('spotify-error');
+    const spotifyEmbed = $('spotify-embed');
+
+    const RATES = [
+      { v: 0.65, label: 'Muy lenta' },
+      { v: 0.8, label: 'Lenta' },
+      { v: 1, label: 'Normal' }
+    ];
+    const KEY_VOICE = 'nazca_voice_on';
+    const KEY_RATE = 'nazca_rate_idx';
+    const KEY_SIZE = 'nazca_sub_size';
+    const KEY_SPOTIFY = 'nazca_spotify_embed';
+
+    const store = {
+      get(k: string, d: string) {
+        try {
+          return localStorage.getItem(k) ?? d;
+        } catch {
+          return d;
+        }
+      },
+      set(k: string, v: string) {
+        try {
+          localStorage.setItem(k, v);
+        } catch {
+          /* ignorar */
+        }
+      }
+    };
+
+    let voiceOn = store.get(KEY_VOICE, '1') === '1';
+    let rateIdx = Math.min(RATES.length - 1, Math.max(0, Number(store.get(KEY_RATE, '1'))));
+    let sizeIdx = Math.min(2, Math.max(0, Number(store.get(KEY_SIZE, '1'))));
+
+    let route: Route | null = null;
+    let idx = 0;
+    let lineIdx = 0;
+    let playing = false;
+    let token = 0;
+    let activeLayer = 0;
+    let anim: Animation | null = null;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+
+    const synth: SpeechSynthesis | null =
+      typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
+    let voice: SpeechSynthesisVoice | null = null;
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function pickVoice() {
+      if (!synth) return;
+      const voices = synth.getVoices();
+      const order = ['es-AR', 'es-419', 'es-MX', 'es-US', 'es-ES'];
+      for (const code of order) {
+        const hit = voices.find((v) => v.lang.replace('_', '-').toLowerCase() === code.toLowerCase());
+        if (hit) {
+          voice = hit;
+          return;
+        }
+      }
+      voice = voices.find((v) => v.lang.toLowerCase().startsWith('es')) || null;
+    }
+    pickVoice();
+    synth?.addEventListener?.('voiceschanged', pickVoice);
+
+    /* ───────── Utilidades de tiempo cancelables ───────── */
+    function wait(ms: number, tok: number): Promise<void> {
+      return new Promise((resolve) => {
+        const t = window.setTimeout(resolve, ms);
+        const check = window.setInterval(() => {
+          if (tok !== token) {
+            window.clearTimeout(t);
+            window.clearInterval(check);
+            resolve();
+          }
+        }, 200);
+        window.setTimeout(() => window.clearInterval(check), ms + 250);
+      });
+    }
+
+    function say(text: string, tok: number): Promise<void> {
+      const rate = RATES[rateIdx].v;
+      if (!voiceOn || !synth || !voice) {
+        // Sin voz: tiempo de lectura cómodo según longitud del texto
+        return wait(Math.max(4200, (text.length * 75) / rate), tok);
+      }
+      return new Promise((resolve) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = voice;
+        u.lang = voice?.lang || 'es-AR';
+        u.rate = rate;
+        u.pitch = 0.95;
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          window.clearInterval(poll);
+          window.clearTimeout(safety);
+          resolve();
+        };
+        u.onend = finish;
+        u.onerror = finish;
+        // Seguridad: algunos navegadores nunca disparan onend
+        const safety = window.setTimeout(finish, (text.length * 130) / rate + 5000);
+        const poll = window.setInterval(() => {
+          if (tok !== token) {
+            synth.cancel();
+            finish();
+          }
+        }, 250);
+        synth.cancel();
+        synth.speak(u);
+      });
+    }
+
+    /* ───────── Imagen + Ken Burns ───────── */
+    function preload(src: string): Promise<boolean> {
+      return new Promise((resolve) => {
+        const im = new Image();
+        im.decoding = 'async';
+        im.onload = () => resolve(true);
+        im.onerror = () => resolve(false);
+        im.src = src;
+      });
+    }
+
+    const PRESETS: Array<[string, string]> = [
+      ['scale(1.06) translate(0%, 0%)', 'scale(1.22) translate(-2%, -2%)'],
+      ['scale(1.22) translate(2%, 2%)', 'scale(1.06) translate(0%, 0%)'],
+      ['scale(1.16) translate(-4%, 0%)', 'scale(1.16) translate(4%, 0%)'],
+      ['scale(1.16) translate(4%, 1%)', 'scale(1.16) translate(-4%, -1%)']
+    ];
+
+    async function showImage(src: string, tok: number): Promise<boolean> {
+      loadingEl.classList.remove('hidden');
+      const ok = await preload(src);
+      loadingEl.classList.add('hidden');
+      if (tok !== token) return false;
+      if (!ok) return false;
+
+      const next = layers[(activeLayer + 1) % layers.length];
+      const prev = layers[activeLayer];
+      next.src = src;
+      next.style.opacity = '1';
+      prev.style.opacity = '0';
+      activeLayer = (activeLayer + 1) % layers.length;
+
+      anim?.cancel();
+      if (!reduceMotion) {
+        const [from, to] = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+        anim = next.animate([{ transform: from }, { transform: to }], {
+          duration: 60000,
+          easing: 'linear',
+          fill: 'forwards'
+        });
+        if (!playing) anim.pause();
+      }
+      return true;
+    }
+
+    /* ───────── Flujo del vuelo ───────── */
+    function linesFor(r: Route, i: number): string[] {
+      const out = [...r.stops[i].lines];
+      if (i === 0) out.unshift(...r.intro);
+      if (i === r.stops.length - 1) out.push(...r.outro);
+      return out;
+    }
+
+    function updateHud() {
+      if (!route) return;
+      const s = route.stops[idx];
+      hudPlace.textContent = s.place;
+      hudTitle.textContent = s.title;
+      hudCount.textContent = `Parada ${idx + 1} de ${route.stops.length}`;
+      progressEl.style.width = `${((idx + 1) / route.stops.length) * 100}%`;
+    }
+
+    function setSubtitle(text: string) {
+      subtitleEl.textContent = text;
+      subtitleEl.classList.remove('hidden');
+    }
+
+    function renderPlayState() {
+      playIcon.textContent = playing ? '⏸' : '▶';
+      playLabel.textContent = playing ? 'Detener aquí' : 'Seguir volando';
+      btnPlay.setAttribute('aria-label', playing ? 'Detener la nave aquí' : 'Seguir volando');
+    }
+
+    async function acquireWakeLock() {
+      try {
+        const nav = navigator as unknown as {
+          wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> };
+        };
+        wakeLock = (await nav.wakeLock?.request('screen')) || null;
+      } catch {
+        wakeLock = null;
+      }
+    }
+    function releaseWakeLock() {
+      void wakeLock?.release().catch(() => {});
+      wakeLock = null;
+    }
+
+    async function runStop(i: number, startLine = 0, keepImage = false) {
+      if (!route) return;
+      const r = route;
+      const tok = ++token;
+      idx = i;
+      lineIdx = startLine;
+      updateHud();
+      playing = true;
+      renderPlayState();
+      void acquireWakeLock();
+
+      if (!keepImage) {
+        subtitleEl.classList.add('hidden');
+        let ok = await showImage(r.stops[i].img, tok);
+        if (tok !== token) return;
+        if (!ok) {
+          setSubtitle('No pudimos cargar esta vista. Seguimos con la próxima.');
+          await wait(2500, tok);
+          if (tok !== token) return;
+          return advance(i, tok);
+        }
+        await wait(1800, tok);
+        if (tok !== token) return;
+      } else {
+        anim?.play();
+      }
+
+      // Precarga silenciosa de la próxima vista
+      if (i + 1 < r.stops.length) void preload(r.stops[i + 1].img);
+
+      const lines = linesFor(r, i);
+      for (let l = startLine; l < lines.length; l++) {
+        lineIdx = l;
+        setSubtitle(lines[l]);
+        await say(lines[l], tok);
+        if (tok !== token) return;
+        await wait(900, tok);
+        if (tok !== token) return;
+      }
+      subtitleEl.classList.add('hidden');
+      await wait(3500, tok); // pausa contemplativa
+      if (tok !== token) return;
+      advance(i, tok);
+    }
+
+    function advance(i: number, tok: number) {
+      if (tok !== token || !route) return;
+      if (i + 1 < route.stops.length) {
+        void runStop(i + 1);
+      } else {
+        finishFlight();
+      }
+    }
+
+    function stopAll() {
+      token++;
+      synth?.cancel();
+      anim?.pause();
+    }
+
+    function pauseFlight() {
+      playing = false;
+      stopAll();
+      renderPlayState();
+      releaseWakeLock();
+    }
+
+    function resumeFlight() {
+      if (!route) return;
+      void runStop(idx, lineIdx, true);
+    }
+
+    function finishFlight() {
+      playing = false;
+      stopAll();
+      renderPlayState();
+      releaseWakeLock();
+      dock.classList.add('hidden');
+      subtitleEl.classList.add('hidden');
+      spotifyPanel.classList.add('hidden');
+      $('start-title').textContent = 'Aterrizaje completado';
+      $('start-sub').textContent = '¿Querés sobrevolar otra ruta? Tu música puede seguir sonando.';
+      startEl.classList.remove('hidden');
+    }
+
+    function startRoute(r: Route) {
+      route = r;
+      startEl.classList.add('hidden');
+      dock.classList.remove('hidden');
+      wakeUi();
+      void runStop(0);
+    }
+
+    /* ───────── UI inicial ───────── */
+    ROUTES.forEach((r) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'route-card';
+      b.innerHTML = `
+        <span aria-hidden="true" style="font-size:2.2rem">${r.emoji}</span>
+        <span style="flex:1">
+          <span style="display:block;font-size:1.35rem;font-weight:700;font-family:var(--font-serif, Georgia, serif)">${r.title}</span>
+          <span style="display:block;font-size:1.05rem;opacity:.85;margin-top:2px">${r.subtitle} · ${r.stops.length} vistas</span>
+        </span>
+        <span aria-hidden="true" style="font-size:1.6rem;color:#E5C158">✈</span>`;
+      b.addEventListener('click', () => startRoute(r));
+      routeList.appendChild(b);
+    });
+
+    function renderVoiceUi() {
+      voiceIcon.textContent = voiceOn ? '🔊' : '🔇';
+      btnVoice.setAttribute('aria-pressed', String(voiceOn));
+      rateLabel.textContent = RATES[rateIdx].label;
+      subtitleEl.setAttribute('data-size', String(sizeIdx));
+    }
+    renderVoiceUi();
+
+    /* ───────── Controles ───────── */
+    btnPlay.addEventListener('click', () => (playing ? pauseFlight() : resumeFlight()));
+    btnPrev.addEventListener('click', () => {
+      if (!route) return;
+      void runStop(Math.max(0, idx - 1));
+    });
+    btnNext.addEventListener('click', () => {
+      if (!route) return;
+      if (idx + 1 < route.stops.length) void runStop(idx + 1);
+      else finishFlight();
+    });
+    btnVoice.addEventListener('click', () => {
+      voiceOn = !voiceOn;
+      store.set(KEY_VOICE, voiceOn ? '1' : '0');
+      if (!voiceOn) synth?.cancel();
+      renderVoiceUi();
+    });
+    btnRate.addEventListener('click', () => {
+      rateIdx = (rateIdx + 1) % RATES.length;
+      store.set(KEY_RATE, String(rateIdx));
+      renderVoiceUi();
+    });
+    btnSize.addEventListener('click', () => {
+      sizeIdx = (sizeIdx + 1) % 3;
+      store.set(KEY_SIZE, String(sizeIdx));
+      renderVoiceUi();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!route || startEl.classList.contains('hidden') === false) return;
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input') return;
+      if (e.key === ' ' && tag !== 'button') {
+        e.preventDefault();
+        playing ? pauseFlight() : resumeFlight();
+      } else if (e.key === 'ArrowRight') btnNext.click();
+      else if (e.key === 'ArrowLeft') btnPrev.click();
+    });
+
+    window.addEventListener('beforeunload', () => synth?.cancel());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && playing) void acquireWakeLock();
+    });
+
+    /* ───────── Spotify (BYOM) ───────── */
+    function toEmbed(url: string): string | null {
+      const m = url.match(
+        /open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|track|artist|show|episode)\/([A-Za-z0-9]+)/
+      );
+      return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0` : null;
+    }
+
+    function mountEmbed(src: string) {
+      spotifyEmbed.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.src = src;
+      f.height = '152';
+      f.width = '100%';
+      f.title = 'Reproductor de Spotify';
+      f.loading = 'lazy';
+      f.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+      f.style.cssText = 'border:0;border-radius:14px;';
+      spotifyEmbed.appendChild(f);
+    }
+
+    const savedEmbed = store.get(KEY_SPOTIFY, '');
+    if (savedEmbed) {
+      mountEmbed(savedEmbed);
+      spotifyUrl.value = savedEmbed;
+    }
+
+    btnSpotify.addEventListener('click', () => {
+      const open = spotifyPanel.classList.toggle('hidden') === false;
+      btnSpotify.setAttribute('aria-expanded', String(open));
+      wakeUi();
+    });
+    spotifyClose.addEventListener('click', () => {
+      spotifyPanel.classList.add('hidden');
+      btnSpotify.setAttribute('aria-expanded', 'false');
+      wakeUi();
+    });
+
+    /* ───────── Auto-fade suave de pills (desaparecen en 3.2s, vuelven con hover/toque) ───────── */
+    const flightRoot = $('flight');
+    let idleTimer: number | null = null;
+    function wakeUi() {
+      flightRoot.classList.remove('ui-idle');
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        const spotifyOpen = !spotifyPanel.classList.contains('hidden');
+        const onStartScreen = !startEl.classList.contains('hidden');
+        if (playing && !spotifyOpen && !onStartScreen) {
+          flightRoot.classList.add('ui-idle');
+        }
+      }, 3200);
+    }
+    ['pointermove', 'pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+      window.addEventListener(evt, wakeUi, { passive: true });
+    });
+    dock.addEventListener('pointerenter', () => {
+      flightRoot.classList.remove('ui-idle');
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+    });
+    dock.addEventListener('pointerleave', wakeUi);
+    spotifyLoad.addEventListener('click', () => {
+      const embed = toEmbed(spotifyUrl.value.trim());
+      if (!embed) {
+        spotifyError.classList.remove('hidden');
+        return;
+      }
+      spotifyError.classList.add('hidden');
+      store.set(KEY_SPOTIFY, embed);
+      mountEmbed(embed);
+    });
+  </script>
+</Layout>

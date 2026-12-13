@@ -1,0 +1,56 @@
+---
+// src/components/RevistaA5MockupViewer.astro
+// Visor 3D Interactivo de Revista A5 Dark Edition (Editorial Premium Mockup)
+// Modularizado:
+// - Control Bar: ./revista/RevistaControlBar.astro
+// - 3D Stage: ./revista/Revista3DStage.astro
+// - Estilos: ./revista/revistaViewer.css
+// - Lógica & Motor 3D: ../scripts/revista/revistaApp.ts
+
+import RevistaControlBar from './revista/RevistaControlBar.astro';
+import Revista3DStage from './revista/Revista3DStage.astro';
+import './revista/revistaViewer.css';
+
+export interface MagazineImage {
+  id: string;
+  title: string;
+  cleanTitle?: string;
+  url: string;
+  thumbUrl?: string;
+  width: number;
+  height: number;
+  license?: string;
+  licenseShortName?: string;
+  author?: string;
+  description?: string;
+}
+
+interface Props {
+  initialTitle?: string;
+  initialTopic?: string;
+  initialImages?: MagazineImage[];
+}
+
+const {
+  initialTitle = "Los Vigías de Rapa Nui",
+  initialTopic = "Colosos de Toba Volcánica y el Misterio de los Ahu",
+  initialImages = []
+} = Astro.props;
+---
+
+<section 
+  id="tgp-magazine-a5-section" 
+  class="w-full max-w-7xl mx-auto my-8 px-2 sm:px-6"
+  data-initial-images={JSON.stringify(initialImages)}
+  data-initial-title={initialTitle}
+>
+  <RevistaControlBar initialTitle={initialTitle} />
+  <Revista3DStage />
+</section>
+
+<script>
+  import { initMagazineViewer } from '../scripts/revista/revistaApp';
+
+  document.addEventListener('astro:page-load', initMagazineViewer);
+  if (document.readyState !== 'loading') initMagazineViewer();
+</script>

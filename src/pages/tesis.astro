@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import PageHeader from '../components/PageHeader.astro';
 import TgpFilmRoll from '../components/TgpFilmRoll.astro';
+import BentoProfile from '../components/BentoProfile.astro';
 ---
 
 <Layout title="Tesis | The Great Puzzle Project">
@@ -33,7 +34,7 @@ import TgpFilmRoll from '../components/TgpFilmRoll.astro';
 			<section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 				<!-- Main Profile Card -->
 				<div class="lg:col-span-2 relative aspect-video md:aspect-19/10 tgp-card-panoramico rounded-[2.5rem] overflow-hidden bento-glass group shadow-2xl">
-					<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044291725-5bf1dee7.webp" alt="Tesis 01" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75" />
+					<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044291725-5bf1dee7.webp" alt="Tesis 01" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75"  loading="lazy" decoding="async"/>
 					<div class="absolute inset-0 bg-linear-to-t from-bg via-transparent to-transparent opacity-90"></div>
 					
 					<div class="absolute top-8 left-8 z-20">
@@ -91,7 +92,7 @@ import TgpFilmRoll from '../components/TgpFilmRoll.astro';
 			<section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 				<!-- Main Profile Card -->
 				<div class="lg:col-span-2 relative aspect-video md:aspect-19/10 tgp-card-panoramico rounded-[2.5rem] overflow-hidden bento-glass group shadow-2xl">
-					<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044301665-96fff168.webp" alt="Tesis 04" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75" />
+					<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044301665-96fff168.webp" alt="Tesis 04" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75"  loading="lazy" decoding="async"/>
 					<div class="absolute inset-0 bg-linear-to-t from-bg via-transparent to-transparent opacity-90"></div>
 					
 					<div class="absolute top-8 left-8 z-20">
@@ -135,7 +136,7 @@ import TgpFilmRoll from '../components/TgpFilmRoll.astro';
 			<section class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
 				<!-- Main Profile Card -->
 				<div class="lg:col-span-2 relative aspect-video md:aspect-19/10 tgp-card-panoramico rounded-[2.5rem] overflow-hidden bento-glass group shadow-2xl">
-					<img src="/tesis_03_archaeology_1777714660234.png" alt="La Heurística Alterna" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75" />
+					<img src="/tesis_03_archaeology_1777714660234.png" alt="La Heurística Alterna" class="absolute inset-0 w-full h-full object-cover object-[center_22%] tgp-img-protected grayscale brightness-50 transition-all duration-1000 group-hover:scale-105 group-hover:grayscale-0 group-hover:brightness-75"  loading="lazy" decoding="async"/>
 					<div class="absolute inset-0 bg-linear-to-t from-bg via-transparent to-transparent opacity-90"></div>
 					
 					<div class="absolute top-8 left-8 z-20">
@@ -180,6 +181,9 @@ import TgpFilmRoll from '../components/TgpFilmRoll.astro';
 		subtitle="Una Nueva Historia se está gestando" 
 		limit={10} 
 	/>
+
+	<!-- SHOWCASE CINEMÁTICO: BENTO PROFILE / BANNER MOCKUP DE XAVIER BENÍTEZ -->
+	<BentoProfile />
 
 	<Footer />
 </Layout>

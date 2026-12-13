@@ -1,0 +1,59 @@
+---
+// src/components/revista/Revista3DStage.astro
+---
+
+<!-- ESCENARIO DE ESTUDIO LUMINOSO-EDITORIAL (Aire generoso para que la revista sea protagonista) -->
+<div class="book-mockup-stage relative w-full min-h-[76dvh] flex flex-col items-center justify-center py-10 sm:py-14 px-4 rounded-3xl bg-linear-to-b from-[#1B1F28] via-[#212632] to-[#161922] border border-white/10 overflow-hidden select-none shadow-2xl">
+  
+  <!-- Luz Cenital de Galería y Halo Cálido detrás del ejemplar -->
+  <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_50%_46%,rgba(255,244,224,0.11)_0%,rgba(255,255,255,0.03)_45%,rgba(0,0,0,0)_78%)]"></div>
+
+  <!-- Perspective Viewport -->
+  <div class="book-perspective-wrapper relative flex items-center justify-center max-w-full">
+
+    <!-- CHASSIS 3D DEL LIBRO: Contiene el libro, los cantos de hojas apiladas y las sombras -->
+    <div id="tgp-book-chassis" class="book-chassis relative transition-all duration-700 ease-out" data-state="cover">
+
+      <!-- 1. Sombra Arrojada en la Mesa (Desk Cast Shadow) -->
+      <div class="book-desk-shadow-plate absolute pointer-events-none z-0"></div>
+
+      <!-- 2. Tapa Rígida / Envolvente Exterior de Cuero Negro (Hardcover Casing Ledge) -->
+      <div class="book-hardcover-base absolute pointer-events-none z-10 rounded-lg">
+        <div class="w-full h-full rounded-lg bg-linear-to-b from-white/5 via-transparent to-black/85"></div>
+      </div>
+
+      <!-- 3. Canto Izquierdo de Hojas Apiladas (Left Pages Edge Block) -->
+      <div class="book-pages-edge-left absolute pointer-events-none z-10 transition-all duration-500"></div>
+
+      <!-- 4. Canto Derecho de Hojas Apiladas (Right Pages Edge Block) -->
+      <div class="book-pages-edge-right absolute pointer-events-none z-10 transition-all duration-500"></div>
+
+      <!-- 5. Canto Inferior de Hojas Apiladas (Bottom Pages Thickness - El volumen físico 3D) -->
+      <div class="book-pages-edge-bottom absolute pointer-events-none z-10 flex">
+        <!-- Bloque de hojas pliego izquierdo -->
+        <div class="flex-1 h-full book-paper-ridges-left rounded-bl-xs"></div>
+        <!-- Hendidura del lomo encuadernado -->
+        <div class="w-5 h-full book-spine-notch z-20"></div>
+        <!-- Bloque de hojas pliego derecho -->
+        <div class="flex-1 h-full book-paper-ridges-right rounded-br-xs"></div>
+      </div>
+
+      <!-- 6. HOST DE MONTAJE DE StPageFlip (El libro activo) -->
+      <div id="tgp-flipbook-host" class="relative z-20 flex items-center justify-center">
+        <div id="mag-loading-spinner" class="text-zinc-500 font-mono text-xs flex items-center gap-2 py-36">
+          <span class="inline-block animate-spin text-amber-400">↻</span>
+          <span>Maquetando pliegos 3D de la revista A5...</span>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Indicador sutil al pie fuera del lomo -->
+  <div class="mt-8 px-3.5 py-1 rounded-full bg-black/35 border border-white/8 text-[11px] font-commercial text-zinc-400 pointer-events-none z-30 flex items-center gap-2">
+    <span>Arrastrá las esquinas o usá ← →</span>
+  </div>
+
+</div>
+

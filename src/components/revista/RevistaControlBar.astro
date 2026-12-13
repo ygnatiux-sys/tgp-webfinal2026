@@ -1,0 +1,94 @@
+---
+// src/components/revista/RevistaControlBar.astro
+interface Props {
+  initialTitle?: string;
+}
+
+const { initialTitle = "Los Vigías de Rapa Nui" } = Astro.props;
+---
+
+<!-- BARRA DE CONTROL EDITORIAL MINIMALISTA (1 LÍNEA + MENÚ DESPLEGABLE) -->
+<div class="relative z-40 flex items-center justify-between gap-4 px-4 sm:px-6 py-3 mb-4 rounded-2xl bg-[#181B22]/80 border border-white/10 backdrop-blur-xl">
+  <div class="flex items-baseline gap-3 min-w-0">
+    <h2 id="mag-header-title" class="text-lg sm:text-xl font-gloock text-white tracking-normal truncate">
+      {initialTitle}
+    </h2>
+    <span id="mag-format-badge" class="hidden sm:inline-block shrink-0 text-[11px] font-mono text-zinc-400">
+      A5 148×210 mm
+    </span>
+  </div>
+
+  <!-- CONTROLES ESENCIALES + DESPLEGABLE SOFISTICADO -->
+  <div class="flex items-center gap-2 shrink-0">
+    <div class="inline-flex items-center p-1 rounded-full bg-black/45 border border-white/10 text-xs font-mono">
+      <button
+        id="mag-btn-prev"
+        type="button"
+        class="w-8 h-8 rounded-full text-zinc-300 hover:text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-center"
+        title="Pliego Anterior (←)"
+      >
+        ‹
+      </button>
+      <span id="mag-page-indicator" class="px-3 text-zinc-200 text-[11px] select-none font-medium tabular-nums truncate max-w-[160px] sm:max-w-none">
+        Portada
+      </span>
+      <button
+        id="mag-btn-next"
+        type="button"
+        class="w-8 h-8 rounded-full text-zinc-300 hover:text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-center"
+        title="Pliego Siguiente (→)"
+      >
+        ›
+      </button>
+    </div>
+
+    <!-- Menú desplegable para herramientas secundarias -->
+    <details class="relative">
+      <summary class="list-none cursor-pointer h-10 px-3.5 rounded-full bg-white/8 hover:bg-white/14 border border-white/12 text-xs font-commercial text-zinc-200 flex items-center gap-2 transition select-none">
+        <span>⚙</span>
+        <span class="hidden sm:inline">Opciones</span>
+      </summary>
+
+      <div class="absolute right-0 mt-2 w-56 p-2 rounded-2xl bg-[#181B22]/98 border border-white/12 shadow-2xl backdrop-blur-xl flex flex-col gap-1 z-50">
+        <button
+          id="mag-btn-autoplay"
+          type="button"
+          class="w-full px-3 py-2 rounded-xl hover:bg-white/8 text-left text-xs font-commercial text-zinc-200 transition flex items-center justify-between cursor-pointer"
+        >
+          <span id="mag-auto-text">▶ Pase Automático</span>
+          <span id="mag-auto-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+        </button>
+
+        <button
+          id="mag-btn-perspective"
+          type="button"
+          class="w-full px-3 py-2 rounded-xl hover:bg-white/8 text-left text-xs font-commercial text-zinc-200 transition flex items-center gap-2 cursor-pointer"
+        >
+          <span id="mag-persp-icon">📐</span>
+          <span id="mag-persp-label">Perspectiva 3D</span>
+        </button>
+
+        <button
+          id="mag-btn-orientation"
+          type="button"
+          class="w-full px-3 py-2 rounded-xl hover:bg-white/8 text-left text-xs font-commercial text-amber-300 transition flex items-center gap-2 cursor-pointer"
+        >
+          <span id="mag-orient-icon">🖼️</span>
+          <span id="mag-orient-label">A5 Apaisado</span>
+        </button>
+
+        <div class="h-px bg-white/10 my-1"></div>
+
+        <button
+          id="mag-btn-print-pdf"
+          type="button"
+          class="w-full px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-semibold text-xs font-commercial transition cursor-pointer flex items-center gap-2"
+        >
+          <span>🖨️</span>
+          <span>Imprimir PDF A5</span>
+        </button>
+      </div>
+    </details>
+  </div>
+</div>
+

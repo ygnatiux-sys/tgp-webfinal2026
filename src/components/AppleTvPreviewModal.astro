@@ -1,0 +1,335 @@
+---
+// src/components/AppleTvPreviewModal.astro
+// Modal Previsualizador Cinemático de Posts estilo Apple TV+
+// Réplica fiel de frame, centrado, medidas, close-button circular, mosaico de portadas con degradé inferior y CTA oficial.
+
+import { getCollection } from 'astro:content';
+
+interface Props {
+  /** Colección opcional de portadas para poblar el muro de posters superior */
+  posters?: Array<{ title?: string; imageUrl?: string }>;
+}
+
+const { posters = [] } = Astro.props;
+
+// Catálogo fotográfico de respaldo de archivo TGP para alimentar el muro 3D/mosaico superior
+let libraryPosters: string[] = posters.map(p => p.imageUrl).filter((url): url is string => Boolean(url));
+
+if (libraryPosters.length < 15) {
+  try {
+    const allEnsayos = await getCollection('ensayos', ({ data }) => !data.draft);
+    if (allEnsayos && allEnsayos.length > 0) {
+      allEnsayos.forEach(e => {
+        const img = e.data.coverImage || e.data.heroUrl || (e.data.gallery && e.data.gallery[0]);
+        if (img && !libraryPosters.includes(img)) libraryPosters.push(img);
+      });
+    }
+  } catch (e) {
+    // Silencioso: usamos catálogo de respaldo
+  }
+}
+
+// Fallback canónico de portadas de alto impacto visual TGP
+const CANONICAL_POSTERS = [
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044295879-ec44cdb6.webp', // Atrahasis
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792981359947-6bc921e4.webp', // Nefertiti
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044290145-53f05a9f.webp', // Göbekli Tepe
+  'https://storage.thegreatpuzzleproject.com/vault-media/magazine/pompeya-y-el-vesubio/vesuvius-from-pompeii-hires-version-2png.webp', // Pompeya
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044852021-861c97cb.webp', // Alejandría
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044291725-5bf1dee7.webp', // Sapiens Arquitecto
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044300080-dfe44e19.webp', // Bóveda D1/R2
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044293254-a6daa553.webp', // Piri Reis
+  'https://storage.thegreatpuzzleproject.com/hemeroteca/portadas/la-tabla-periodica-arquitectura-cuantica-de-la-materia.webp', // Tabla Periódica
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792137342460-4f977b70.webp', // Derinkuyu
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792133914689-44dd5943.webp', // Masuda
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044302723-ca67ae92.webp', // Ambient TGP
+  'https://storage.thegreatpuzzleproject.com/vault-media/1792044297934-234333e7.webp', // Autor
+  'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=600&q=80', // Baalbek
+  'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=600&q=80', // Longyou
+  'https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&w=600&q=80', // Pumapunku
+  'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=600&q=80', // Gunung Padang
+  'https://images.unsplash.com/photo-1518638150340-f706e86654de?auto=format&fit=crop&w=600&q=80', // Teotihuacan
+  'https://images.unsplash.com/photo-1589802829985-817e51171b92?auto=format&fit=crop&w=600&q=80', // Nasca
+  'https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=600&q=80'  // Yangshan
+];
+
+const finalPosters = Array.from(new Set([...libraryPosters, ...CANONICAL_POSTERS]));
+// Distribuir en 3 filas para el muro de posters estilo Apple TV+
+const row1 = finalPosters.slice(0, 8);
+const row2 = finalPosters.slice(8, 16);
+const row3 = [...finalPosters.slice(16, 20), ...finalPosters.slice(0, 4)];
+---
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     APPLE TV+ PREVIEW MODAL — CONTENEDOR & BACKDROP
+     ═══════════════════════════════════════════════════════════════════════ -->
+<div 
+  id="apple-tv-preview-modal" 
+  class="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 opacity-0 pointer-events-none transition-all duration-300 select-none"
+  role="dialog"
+  aria-modal="true"
+  aria-hidden="true"
+>
+  <!-- Card Container: Exacta medida y centrado Apple TV+ (~680px) -->
+  <div 
+    id="apple-tv-preview-card"
+    class="relative w-full max-w-[680px] bg-[#161618] rounded-3xl sm:rounded-[28px] overflow-hidden border border-white/12 shadow-[0_32px_90px_rgba(0,0,0,0.95),0_0_50px_rgba(0,0,0,0.85)] flex flex-col text-center transform scale-95 transition-transform duration-300"
+  >
+    <!-- Botón de Cierre Circular Estilo Apple TV+ (Top-Left) -->
+    <button 
+      id="apple-tv-modal-close" 
+      type="button"
+      class="absolute top-4 left-4 z-30 w-9 h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 border border-white/15 text-white/75 hover:text-white flex items-center justify-center backdrop-blur-md transition-all duration-200 cursor-pointer shadow-lg group"
+      aria-label="Cerrar vista previa"
+    >
+      <svg class="w-4 h-4 transition-transform duration-200 group-hover:scale-110" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         SECCIÓN SUPERIOR: MOSAICO DENSO DE POSTERS (APPLE TV+ POSTER WALL)
+         ═══════════════════════════════════════════════════════════════════ -->
+    <div class="relative w-full h-[230px] sm:h-[270px] overflow-hidden bg-[#0d0d0f] flex flex-col justify-center pointer-events-none">
+      
+      <!-- Fila 1 de Posters -->
+      <div class="poster-marquee flex gap-2.5 sm:gap-3.5 mb-2.5 sm:mb-3 justify-center">
+        {row1.map((img, i) => (
+          <div class="w-18 sm:w-22 aspect-[2/3] shrink-0 rounded-lg sm:rounded-xl overflow-hidden border border-white/8 shadow-md bg-[#1f1f23]">
+            <img src={img} alt="" class="w-full h-full object-cover filter brightness-95" loading="lazy"  decoding="async"/>
+          </div>
+        ))}
+      </div>
+
+      <!-- Fila 2 de Posters (Desfasada) -->
+      <div class="poster-marquee flex gap-2.5 sm:gap-3.5 mb-2.5 sm:mb-3 justify-center -ml-10 sm:-ml-14">
+        {row2.map((img, i) => (
+          <div class="w-18 sm:w-22 aspect-[2/3] shrink-0 rounded-lg sm:rounded-xl overflow-hidden border border-white/8 shadow-md bg-[#1f1f23]">
+            <img src={img} alt="" class="w-full h-full object-cover filter brightness-95" loading="lazy"  decoding="async"/>
+          </div>
+        ))}
+      </div>
+
+      <!-- Fila 3 de Posters -->
+      <div class="poster-marquee flex gap-2.5 sm:gap-3.5 justify-center ml-6 sm:ml-8">
+        {row3.map((img, i) => (
+          <div class="w-18 sm:w-22 aspect-[2/3] shrink-0 rounded-lg sm:rounded-xl overflow-hidden border border-white/8 shadow-md bg-[#1f1f23]">
+            <img src={img} alt="" class="w-full h-full object-cover filter brightness-95" loading="lazy"  decoding="async"/>
+          </div>
+        ))}
+      </div>
+
+      <!-- Degradado Fiel Apple TV+: Fusión completa del muro hacia el fondo de la card -->
+      <div class="absolute inset-0 bg-gradient-to-t from-[#161618] via-[#161618]/75 via-45% to-black/35 pointer-events-none"></div>
+      
+      <!-- Resplandor sutil cobrizo/azul TGP centrado en la base del mosaico -->
+      <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-3/4 h-16 bg-blue-500/10 blur-2xl pointer-events-none"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         SECCIÓN INFERIOR: CONTENIDO, TIPOGRAFÍA & BOTONES APPLE TV+
+         ═══════════════════════════════════════════════════════════════════ -->
+    <div class="relative z-10 px-6 sm:px-12 pt-1 pb-8 flex flex-col items-center">
+      
+      <!-- Kicker / Volanta Editorial TGP -->
+      <div class="flex items-center gap-2 mb-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#2997ff]"></span>
+        <span id="apple-modal-kicker" class="text-[10px] sm:text-[11px] font-mono tracking-[0.25em] uppercase text-[#2997ff]">
+          ENSAYO EDITORIAL · ARCHIVO VIVO
+        </span>
+      </div>
+
+      <!-- Título Principal H2 (Apple TV font weight / Gloock) -->
+      <h2 
+        id="apple-modal-title" 
+        class="font-bodoni font-bold text-2xl sm:text-[30px] lg:text-[32px] text-white leading-[1.12] tracking-tight max-w-xl text-center [text-shadow:0_2px_12px_rgba(0,0,0,0.8)]"
+      >
+        Título del Ensayo
+      </h2>
+
+      <!-- Descripción / Bajada (2-3 líneas limpias como en Apple TV) -->
+      <p 
+        id="apple-modal-desc" 
+        class="text-xs sm:text-sm text-white/75 font-sans leading-relaxed max-w-lg mx-auto mt-3 mb-5 line-clamp-3 text-center"
+      >
+        Explora la investigación completa, las fracturas epistemológicas y los testimonios líticos conservados en la plataforma.
+      </p>
+
+      <!-- Línea de Telemetría / Metadatos finos (Estilo "7 días gratis, luego...") -->
+      <div 
+        id="apple-modal-telemetry" 
+        class="text-[11px] font-mono text-white/45 tracking-wider uppercase mb-6 flex items-center justify-center gap-2"
+      >
+        <span id="modal-era">Edición 2026</span>
+        <span>·</span>
+        <span id="modal-category">Arqueología de Frontera</span>
+        <span>·</span>
+        <span>Acceso Inmediato</span>
+      </div>
+
+      <!-- Botón Primario Azul Oficial Apple TV+ ("Aceptar prueba gratuita") -->
+      <a 
+        id="apple-modal-cta" 
+        href="#"
+        class="w-full max-w-xs sm:max-w-sm py-3 px-6 rounded-xl bg-[#0071e3] hover:bg-[#0077ed] text-white font-medium text-sm tracking-wide transition-all duration-200 shadow-[0_4px_22px_rgba(0,113,227,0.45)] hover:shadow-[0_6px_28px_rgba(0,113,227,0.65)] hover:scale-[1.01] active:scale-[0.98] inline-flex items-center justify-center gap-2"
+      >
+        <span id="modal-cta-text">Leer Ensayo Completo</span>
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+      </a>
+
+      <!-- Botón Secundario "Ahora no" (Apple TV secondary link) -->
+      <button 
+        id="apple-modal-cancel" 
+        type="button"
+        class="text-xs text-[#2997ff] hover:text-[#52a9ff] hover:underline mt-4 cursor-pointer font-normal tracking-wide transition-colors"
+      >
+        Ahora no
+      </button>
+
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     LÓGICA DEL PREVISUALIZADOR APPLE TV+ (APLICA SOLO A HOME / INICIO)
+     ═══════════════════════════════════════════════════════════════════════ -->
+<script is:inline>
+  (() => {
+    // Solo se inicializa si existe el contenedor modal
+    const modal = document.getElementById('apple-tv-preview-modal');
+    const card = document.getElementById('apple-tv-preview-card');
+    if (!modal || !card) return;
+
+    const closeBtn = document.getElementById('apple-tv-modal-close');
+    const cancelBtn = document.getElementById('apple-tv-modal-cancel');
+    const titleEl = document.getElementById('apple-modal-title');
+    const descEl = document.getElementById('apple-modal-desc');
+    const kickerEl = document.getElementById('apple-modal-kicker');
+    const eraEl = document.getElementById('modal-era');
+    const catEl = document.getElementById('modal-category');
+    const ctaEl = document.getElementById('apple-modal-cta');
+    const ctaTextEl = document.getElementById('modal-cta-text');
+
+    // Función universal para abrir el modal con datos del post
+    window.openTgpPreview = (postData) => {
+      if (!postData) return;
+
+      if (titleEl) titleEl.textContent = postData.title || 'Ensayo Editorial';
+      if (descEl) descEl.textContent = postData.abstract || postData.description || postData.subtitle || 'Explora la investigación completa en el archivo TGP.';
+      if (kickerEl) kickerEl.textContent = postData.volanta || postData.kicker || 'COLECCIÓN MONUMENTAL · TGP';
+      if (eraEl) eraEl.textContent = postData.era || postData.date || '2026';
+      if (catEl) catEl.textContent = postData.category || 'Arqueología Cognitiva';
+      
+      if (ctaEl && postData.url) {
+        ctaEl.setAttribute('href', postData.url);
+      }
+      if (ctaTextEl) {
+        ctaTextEl.textContent = postData.ctaText || 'Leer Ensayo Completo';
+      }
+
+      // Animación de entrada suave (Scale + Fade)
+      modal.classList.remove('opacity-0', 'pointer-events-none');
+      modal.classList.add('opacity-100', 'pointer-events-auto');
+      modal.setAttribute('aria-hidden', 'false');
+      
+      card.classList.remove('scale-95');
+      card.classList.add('scale-100');
+      document.body.style.overflow = 'hidden';
+    };
+
+    // Función de cierre suave
+    const closeModal = () => {
+      modal.classList.remove('opacity-100', 'pointer-events-auto');
+      modal.classList.add('opacity-0', 'pointer-events-none');
+      modal.setAttribute('aria-hidden', 'true');
+
+      card.classList.remove('scale-100');
+      card.classList.add('scale-95');
+      document.body.style.overflow = '';
+    };
+
+    // Listeners de cierre
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    
+    // Cierre al cliquear el backdrop exterior
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+
+    // Cierre con tecla Escape
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') {
+        closeModal();
+      }
+    });
+
+    // ═════════════════════════════════════════════════════════════════════
+    // INTERCEPTOR EXCLUSIVO PARA INICIO / HOME
+    // Detecta clicks en cards de posts, colecciones y film roll
+    // ═════════════════════════════════════════════════════════════════════
+    const isHomeOrInicio = window.location.pathname === '/' || 
+                           window.location.pathname === '/home' || 
+                           window.location.pathname === '/index.html';
+
+    if (isHomeOrInicio) {
+      document.addEventListener('click', (e) => {
+        // Ignorar clicks con modificadores (Ctrl, Cmd, Shift, clic central) para permitir abrir en pestaña nueva
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+
+        // Buscar si el click ocurrió dentro de un enlace de post o card
+        const cardLink = e.target.closest(
+          '.cinemascope-card, [data-preview-post], .imax-hero-action, a[href^="/ensayos/"], a[href^="/magazine/"]'
+        );
+
+        if (!cardLink) return;
+
+        // Si el usuario cliqueó el botón interno del modal, dejarlo navegar
+        if (cardLink.closest('#apple-tv-preview-modal')) return;
+
+        // Extraer datos del post desde atributos o estructura del DOM
+        const href = cardLink.getAttribute('href') || cardLink.dataset.url;
+        if (!href) return;
+
+        e.preventDefault();
+
+        const title = cardLink.dataset.title || 
+                      cardLink.querySelector('h2, h3, .cinemascope-title, .title')?.textContent?.trim() || 
+                      'Ensayo TGP';
+
+        const description = cardLink.dataset.abstract || 
+                            cardLink.dataset.description || 
+                            cardLink.querySelector('p, .cinemascope-logline, .abstract')?.textContent?.trim() || 
+                            '';
+
+        const volanta = cardLink.dataset.volanta || 
+                        cardLink.querySelector('.cinemascope-meta, .volanta, .category')?.textContent?.trim() || 
+                        'THE GREAT PUZZLE PROJECT · COLECCIÓN';
+
+        const era = cardLink.dataset.era || '2026';
+        const category = cardLink.dataset.category || 'Historia Alternativa';
+
+        window.openTgpPreview({
+          title,
+          description,
+          volanta,
+          era,
+          category,
+          url: href,
+          ctaText: href.includes('magazine') ? 'Acceder al Dossier' : 'Leer Ensayo Completo'
+        });
+      }, true); // Captura temprana para interceptar suavemente
+    }
+  })();
+</script>
+
+<style>
+  /* Tipografía fina estilo Apple */
+  #apple-tv-preview-modal h2 {
+    font-family: 'Gloock', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', serif;
+  }
+</style>

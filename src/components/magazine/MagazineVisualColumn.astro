@@ -1,0 +1,27 @@
+---
+// src/components/magazine/MagazineVisualColumn.astro
+import type { MagazinePage } from '../../data/magazineCatalog';
+
+interface Props {
+  initialPage: MagazinePage;
+}
+
+const { initialPage } = Astro.props;
+---
+<div class="mag-visual">
+  <div class="mag-visual__img-wrapper">
+    <img
+      id="hero-img"
+      class="mag-visual__img"
+      src={initialPage.imageUrl}
+      alt={initialPage.title}
+      loading="eager"
+     decoding="async"/>
+  </div>
+  <div class="mag-visual__overlay"></div>
+  <div class="mag-visual__caption" id="hero-caption">
+    <strong id="caption-strong">{initialPage.imageCaption}</strong>
+    <span id="caption-credit">{initialPage.imageCredit}</span>
+  </div>
+</div>
+

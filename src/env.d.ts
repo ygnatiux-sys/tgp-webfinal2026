@@ -84,3 +84,10 @@ declare module '@keystatic/core' {
     export function object(fields: Record<string, any>, opts?: any): any;
   }
 }
+
+
+// ─── Ambient Type Declarations for StPageFlip ────────────────────────────────
+declare module 'page-flip' {
+  export const PageFlip: any;
+  export default PageFlip;
+}

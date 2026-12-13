@@ -154,12 +154,14 @@ async function main() {
   const codeFiles = [
     ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'content')),
     ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'components')),
-    ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'pages'))
+    ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'pages')),
+    ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'data')),
+    ...getAllCodeFiles(path.join(ROOT_DIR, 'src', 'lib'))
   ];
 
   console.log(`📁 Analizando ${codeFiles.length} archivos de contenido y componentes...`);
 
-  const WIKIMEDIA_REGEX = /https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/[^\s"'<>\)]+/g;
+  const WIKIMEDIA_REGEX = /https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/[^\s"'<>\)\`\\]+/g;
   const LOCAL_IMG_REGEX = /["'](\/(?:[a-zA-Z0-9_\-\/]+\.(?:png|jpg|jpeg|webp|gif|svg)))["']/g;
 
   let totalWikimediaMigrated = 0;
@@ -185,8 +187,16 @@ async function main() {
     // B. Migrar imágenes pesadas de public utilizadas en este archivo
     const localMatches = Array.from(new Set(Array.from(content.matchAll(LOCAL_IMG_REGEX), m => m[1])));
     for (const localRef of localMatches) {
-      // Excluir favicon y manifest esenciales
-      if (localRef === '/favicon.ico' || localRef === '/favicon.svg' || localRef === '/robots.txt') continue;
+      // Excluir favicon, manifest, SVGs y sprites PNG de Chroma Key (requieren lectura pixel local sin tainted canvas)
+      if (
+        localRef === '/favicon.ico' ||
+        localRef === '/favicon.svg' ||
+        localRef === '/robots.txt' ||
+        localRef.endsWith('.svg') ||
+        localRef === '/assets/runner.png' ||
+        localRef === '/assets/colossus.png' ||
+        localRef === '/assets/scarab_life.png'
+      ) continue;
       
       const localFileOnDisk = path.join(ROOT_DIR, 'public', localRef.replace(/^\//, ''));
       if (!fs.existsSync(localFileOnDisk)) continue;

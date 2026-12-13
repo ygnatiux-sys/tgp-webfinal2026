@@ -22,7 +22,7 @@ if (fs.existsSync(ENV_FILE)) {
   }
 }
 
-const PIN = (process.env.VAULT_PIN || '2771').trim();
+const PIN = (process.env.VAULT_PIN || '').trim();
 const GEMINI_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const CLOUD_RENDER_URL = 'https://tgp-mind-alternative-713934653057.us-central1.run.app/render-cinematico';
 

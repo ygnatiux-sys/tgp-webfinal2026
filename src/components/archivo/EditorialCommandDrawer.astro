@@ -51,7 +51,7 @@ const categories = ['Todos', ...Array.from(new Set(archiveItems.map(item => item
   
   <!-- Canvas de fondo para el revelado fotográfico por proximidad (Hover Preview) -->
   <div id="commander-backdrop-canvas" class="absolute inset-0 pointer-events-none z-0 transition-opacity duration-700 opacity-0 overflow-hidden">
-    <img id="commander-backdrop-img" src="" alt="Vista previa de archivo" class="w-full h-full object-cover filter blur-[3px] scale-105 brightness-[0.28] contrast-125 transition-all duration-700" />
+    <img id="commander-backdrop-img" src="" alt="Vista previa de archivo" class="w-full h-full object-cover filter blur-[3px] scale-105 brightness-[0.28] contrast-125 transition-all duration-700"  loading="lazy" decoding="async"/>
     <div class="absolute inset-0 bg-radial from-transparent via-[#070504]/75 to-[#070504]"></div>
   </div>
 
@@ -166,7 +166,7 @@ const categories = ['Todos', ...Array.from(new Set(archiveItems.map(item => item
     class="pointer-events-none fixed z-50 w-72 h-44 rounded-lg overflow-hidden border border-[#dda15e]/50 shadow-[0_25px_60px_rgba(0,0,0,0.95)] opacity-0 transition-opacity duration-300 bg-black hidden md:block"
     style="top: 0; left: 0; transform: translate(-50%, -50%);"
   >
-    <img id="floating-preview-img" src="" alt="Previsualización" class="w-full h-full object-cover" />
+    <img id="floating-preview-img" src="" alt="Previsualización" class="w-full h-full object-cover"  loading="lazy" decoding="async"/>
     <div class="absolute inset-0 bg-gradient-to-t from-black via-transparent to-transparent opacity-80"></div>
     <div class="absolute bottom-3 left-3 right-3 text-[10px] font-mono text-[#dda15e] truncate" id="floating-preview-title">
       Título del Ensayo

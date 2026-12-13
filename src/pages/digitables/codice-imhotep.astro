@@ -1,0 +1,111 @@
+---
+/**
+ * src/pages/digitables/codice-imhotep.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Fork 3 · Visor de Ebook Markdown simple (`docs/codice-imhotep-ebook.md`) ilustrado
+ * con fotografías reales 1280px de Wikimedia Commons y las 12 Claves Epigráficas
+ * para el Treasure Hunt de "El Desafío de Imhotep".
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import { IMHOTEP_CODEX_CHAPTERS } from '../../data/trivia/imhotep-codex-wiki';
+---
+
+<Layout
+  title="Códice de Imhotep · Ebook de Campo & Claves Epigráficas (.md + Wikimedia) | TGP"
+  description="Ebook arqueológico de consulta para El Desafío de Imhotep: 12 capítulos ilustrados con fotografías verificadas de Wikimedia Commons y las claves para resolver las 3 Cámaras."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/codice-imhotep/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-26 pb-24 px-4 sm:px-6"
+  >
+    <article class="max-w-3xl mx-auto flex flex-col gap-8">
+      <!-- Encabezado Editorial del Ebook (.md) -->
+      <header class="border-b border-[#E5C158]/25 pb-6 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+          <a
+            href="/digitables/desafio-imhotep/"
+            class="px-3.5 py-1.5 rounded-full bg-[#E5C158] hover:bg-[#F5F0E6] text-[#121212] font-extrabold transition"
+          >
+            ← Volver al Juego: El Desafío de Imhotep
+          </a>
+          <span class="px-3 py-1 rounded-full bg-[#181A20] border border-[#E5C158]/30 text-[#E5C158]">
+            📖 Fork 3 · Ebook Markdown + Wikimedia Commons
+          </span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-serif font-bold text-[#F5F0E6] mt-2">
+          Códice de Imhotep · Ebook de Campo &amp; Claves Epigráficas
+        </h1>
+        <p class="text-sm text-[#C9C5B8] leading-relaxed">
+          Manual de consulta arqueológica vinculado a las <strong>12 Estelas (<code>?</code>)</strong> de <em>El Desafío de Imhotep</em>. Buscá el capítulo de tu sala para consultar la fotografía documental de Wikimedia Commons y destrabar la <strong>Clave del Códice</strong>.
+        </p>
+
+        <!-- Índice Rápido de los 12 Capítulos -->
+        <nav aria-label="Índice de capítulos" class="flex flex-wrap items-center gap-1.5 pt-2">
+          {IMHOTEP_CODEX_CHAPTERS.map((ch) => (
+            <a
+              href={`#capitulo-${ch.chapterNumber}`}
+              class="px-2.5 py-1 rounded-full bg-[#181A20] hover:bg-[#E5C158] text-[#C9C5B8] hover:text-[#121212] border border-white/10 text-xs font-mono transition"
+            >
+              Cap. {ch.roman} (Sala 0{ch.levelId})
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      <!-- Los 12 Capítulos del Ebook con Fotos Reales de Wikimedia Commons -->
+      <div class="flex flex-col gap-10">
+        {IMHOTEP_CODEX_CHAPTERS.map((ch) => (
+          <section
+            id={`capitulo-${ch.chapterNumber}`}
+            class="rounded-[24px] bg-[#181A20] border border-[#E5C158]/20 p-5 sm:p-7 flex flex-col gap-4 shadow-lg scroll-mt-24"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="px-3 py-0.5 rounded-full bg-[#22252E] border border-[#E5C158]/35 text-xs font-mono font-bold text-[#E5C158]">
+                CAPÍTULO {ch.roman} · SALA {String(ch.levelId).padStart(2, '0')}
+              </span>
+              <span class="text-xs font-mono text-[#C9C5B8]">{ch.era}</span>
+            </div>
+
+            <h2 class="text-2xl font-serif font-bold text-[#F5F0E6]">
+              {ch.title}
+            </h2>
+
+            <figure class="rounded-2xl overflow-hidden bg-black border border-white/10">
+              <img
+                src={ch.imageUrl}
+                alt={ch.title}
+                referrerpolicy="no-referrer"
+                loading="lazy"
+                class="w-full aspect-16/9 object-cover"
+              />
+              <figcaption class="px-3.5 py-2 bg-[#121212] text-[11px] font-mono text-[#C9C5B8]">
+                📷 {ch.wikiCredit} · Licencia: {ch.license}
+              </figcaption>
+            </figure>
+
+            <p class="text-sm sm:text-base font-sans text-[#E5E2DC] leading-relaxed">
+              {ch.historicalBody}
+            </p>
+
+            <div class="rounded-2xl bg-[#121212] border-l-4 border-[#E5C158] p-4 text-xs sm:text-sm text-[#F5F0E6]">
+              <div class="font-mono text-xs uppercase tracking-widest text-[#E5C158] font-bold mb-1">
+                🔑 Clave del Códice (Solución de la Sala {String(ch.levelId).padStart(2, '0')})
+              </div>
+              <p class="leading-relaxed">{ch.huntKey}</p>
+            </div>
+          </section>
+        ))}
+      </div>
+    </article>
+  </main>
+
+  <Footer />
+</Layout>

@@ -1,0 +1,52 @@
+---
+/**
+ * src/pages/digitables/cronicas-keops-v2.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Versión 2.0 (Bug-Fixed + Inmersión Full Bleed) · Preserva intacta la ruta
+ * original `/digitables/cronicas-keops/`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import WonderBoyKeopsChroniclesV2 from '../../components/trivia/WonderBoyKeopsChroniclesV2.svelte';
+---
+
+<Layout
+  title="Las Crónicas de Keops v2.0 · Full Bleed + Bug-Fixed | TGP Digitables"
+  description="Versión 2.0 de Wonder Boy Egipcio con Pantalla Completa (Full Bleed), controles táctiles blindados y limpieza de teclas."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/cronicas-keops-v2/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <div class="w-full max-w-190 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75">
+        <a href="/digitables/cronicas-keops/" class="hover:text-[#E5C158] transition">
+          ← Versión Original
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/digitables/giza-trivia-v2-0/" class="text-[#E5C158] hover:text-white transition">
+            🔺 Guiza Trivia v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/desafio-imhotep-v2/" class="text-[#E5C158] hover:text-white transition">
+            🧩 Imhotep v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/corredor-osireion-v2/" class="text-[#E5C158] hover:text-white transition">
+            🏛️ Osireion v2.0
+          </a>
+        </div>
+      </div>
+
+      <WonderBoyKeopsChroniclesV2 client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

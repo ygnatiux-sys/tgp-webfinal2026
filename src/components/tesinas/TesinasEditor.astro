@@ -1,0 +1,93 @@
+---
+// src/components/tesinas/TesinasEditor.astro
+// COLUMNA 2 (50% -> lg:col-span-5 xl:col-span-6): EL CUADERNO VIVO
+---
+
+<section class="lg:col-span-5 xl:col-span-6 bg-[#141619] flex flex-col h-[calc(100vh-110px)] overflow-hidden">
+  
+  <!-- Barra de Pestañas de la Columna Central -->
+  <div class="px-5 py-2.5 bg-[#191C20] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-1.5">
+      <button
+        id="tab-btn-live-notebook"
+        type="button"
+        class="px-3 py-1.5 rounded-[7px] text-xs font-medium bg-[#2DD4BF]/15 text-[#2DD4BF] border border-[#2DD4BF]/35 cursor-pointer transition"
+      >
+        🗂️ Cuaderno Vivo de Fichas (#ING)
+      </button>
+      <button
+        id="tab-btn-compiled-chapter"
+        type="button"
+        class="px-3 py-1.5 rounded-[7px] text-xs font-normal text-[#9AA0A6] hover:text-white border border-transparent cursor-pointer transition"
+      >
+        📜 Capítulo Compilado (Gemini Pro + Notas al Pie)
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2 text-[11px] text-[#9AA0A6]">
+      <span id="selected-node-filter-pill" class="hidden px-2.5 py-0.5 rounded-full bg-[#E5C158]/20 border border-[#E5C158]/40 text-[#E5C158] cursor-pointer">
+        Filtro Nodo Activo ✕
+      </span>
+    </div>
+  </div>
+
+  <!-- Estado / Notificación de Compilación o Ingesta -->
+  <div id="center-status-banner" class="hidden px-5 py-2.5 bg-[#1E262B] border-b border-[#2DD4BF]/30 text-xs text-[#2DD4BF] flex items-center justify-between">
+    <span id="center-status-text">Procesando...</span>
+  </div>
+
+  <!-- VISTA 2A: PILA DE FICHAS #ING APILADAS Y EDITABLES -->
+  <div id="panel-live-notebook" class="flex-1 overflow-y-auto p-5 space-y-5">
+    <!-- Caja de la Premisa Rectora de la Tesis -->
+    <div class="p-4 rounded-[10px] bg-[#1A1D22] border border-white/10 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-mono uppercase tracking-wider text-[#E5C158]">
+          🧭 Premisa Rectora / Hipótesis de Trabajo ([THESIS_HYPOTHESIS])
+        </span>
+        <span id="center-thesis-id-code" class="text-[10px] font-mono text-[#8E939B]"></span>
+      </div>
+      <p id="center-hypothesis-box" class="text-xs sm:text-sm text-[#E3E5E8] leading-relaxed font-light"></p>
+    </div>
+
+    <!-- Contenedor de Fichas #ING-0001, #ING-0002... -->
+    <div id="center-threads-stack" class="space-y-5"></div>
+  </div>
+
+  <!-- VISTA 2B: VISOR / EDITOR DEL CAPÍTULO COMPILADO CON GEMINI PRO -->
+  <div id="panel-compiled-chapter" class="hidden flex-1 overflow-y-auto p-6 space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+      <div>
+        <h2 id="compiled-chapter-title" class="text-base font-semibold text-white">
+          Capítulo Compilado con Aparato Crítico
+        </h2>
+        <p id="compiled-chapter-meta" class="text-[11px] text-[#9AA0A6] font-mono">
+          Motor: Gemini Pro Grounded (Orden 3 de Guía Maestra)
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-copy-compiled-md"
+          type="button"
+          class="px-3 py-1.5 rounded-[7px] bg-white/8 hover:bg-white/15 text-xs text-white cursor-pointer transition"
+        >
+          📋 Copiar Markdown
+        </button>
+        <button
+          id="btn-download-compiled-doc"
+          type="button"
+          class="px-3 py-1.5 rounded-[7px] bg-[#E5C158] hover:bg-[#F3D26B] text-[#1E1600] font-semibold text-xs cursor-pointer transition"
+        >
+          💾 Descargar .MD / Scriptorium
+        </button>
+      </div>
+    </div>
+
+    <article
+      id="compiled-chapter-prose"
+      class="prose prose-invert max-w-none text-sm leading-relaxed space-y-4 text-[#E3E5E8]"
+      style="font-family: 'Newsreader', Georgia, serif; font-size: 16px;"
+    ></article>
+  </div>
+
+</section>
+

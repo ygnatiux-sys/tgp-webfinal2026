@@ -1,0 +1,413 @@
+---
+/**
+ * src/components/DigitableLevelStage.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Contenedor genérico completo (Fases 5, 6 y 10) para los 12 niveles:
+ * - Badges curatoriales (Nivel, Bioma, Nombre científico, Región, Estado, Dato)
+ * - Página 1:1 (max-w-130) con papel algodón/acuarela, sello Ex-Libris y botón Easter Egg ✨
+ * - Paleta de 3 tintas + Paleta Libre (9 tintas desbloqueables) + Sonido + Goma + Reiniciar
+ * - Revelación de foto real (.webp) + Descargar Postal (.PNG) + Siguiente Nivel (→)
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import { FREE_STUDIO_PALETTE, type FaunaSpecies } from '../data/digitables/faunaArgentina';
+import { FREE_STUDIO_PALETTE_EN } from '../data/digitables/faunaArgentinaEn';
+
+export interface Props {
+  species: FaunaSpecies;
+  rootAttr: string;
+  lang?: 'es' | 'en';
+  compactHeader?: boolean;
+  nextHref?: string;
+  nextLevelIndex?: number;
+  nextButtonLabel?: string;
+}
+
+const {
+  species,
+  rootAttr,
+  lang = 'es',
+  compactHeader = false,
+  nextHref = '/digitables',
+  nextLevelIndex,
+  nextButtonLabel
+} = Astro.props;
+
+const isEn = lang === 'en';
+const resolvedNextLabel = nextButtonLabel ?? (isEn ? 'Next Level' : 'Siguiente Nivel');
+const freePalette = isEn ? FREE_STUDIO_PALETTE_EN : FREE_STUDIO_PALETTE;
+const rootDataAttrs = { [rootAttr]: '' };
+const grainFilterId = `paper-grain-${lang}-${species.id}`;
+---
+
+<section
+  class="digitable-stage-root w-full flex flex-col items-center justify-center select-none"
+  data-species-id={species.id}
+  data-lang={lang}
+  {...rootDataAttrs}
+>
+  <!-- CABECERA COMPACTA CON BADGES DE ESPECIE -->
+  <header class={`w-full max-w-130 ${compactHeader ? 'mb-3' : 'mb-5'} flex flex-col items-center text-center gap-2.5`}>
+    <div class="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-mono">
+      <span class="px-2.5 py-0.5 rounded-full bg-[#2D241E] text-[#FFFDF8] font-bold tracking-wider">
+        {isEn ? `LEVEL ${species.numberLabel} / 12` : `NIVEL ${species.numberLabel} / 12`}
+      </span>
+      <span class="px-2.5 py-0.5 rounded-full bg-[#EFE6D5] border border-[#2D241E]/15 text-[#5C4B3E] font-medium">
+        🌿 {species.biome}
+      </span>
+      <span class="px-2.5 py-0.5 rounded-full bg-[#FFFDF8] border border-[#2D241E]/15 text-[#6E5644] italic font-sans">
+        {species.scientificName}
+      </span>
+    </div>
+
+    {!compactHeader && (
+      <div class="flex flex-col items-center gap-1">
+        <h2 class="text-3xl sm:text-4xl font-bold text-[#2D241E] tracking-tight font-serif">
+          {species.name}
+        </h2>
+        {species.subtitle && (
+          <p class="text-sm sm:text-base text-[#6E5644] font-medium max-w-md leading-snug">
+            {species.subtitle}
+          </p>
+        )}
+      </div>
+    )}
+  </header>
+
+  <!-- PÁGINA DE LIBRO CUADRADO 1:1 (Máx 520x520px -> max-w-130) -->
+  <div class="relative w-full max-w-130">
+    <div
+      data-book-frame
+      class="relative w-full aspect-square rounded-[28px] bg-[#FFFDF8] p-3 sm:p-4 border-2 border-[#2D241E]/15 shadow-[0_18px_45px_rgba(45,36,30,0.14),0_4px_12px_rgba(45,36,30,0.08)]"
+    >
+      <!-- Badge flotante con nombre de la zona al hacer hover/tap -->
+      <div
+        data-zone-hint
+        class="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1 rounded-full bg-[#2D241E]/90 text-[#FFFDF8] text-xs font-medium tracking-wide shadow-md opacity-0 transition-opacity duration-200 whitespace-nowrap"
+      >
+        {isEn ? 'Tap to paint' : 'Tocá para pintar'}
+      </div>
+
+      <!-- Sello Postal Ex-Libris (se estampa con GSAP al completar 8/8) -->
+      <div
+        data-exlibris-stamp
+        aria-hidden="true"
+        class="pointer-events-none absolute top-6 right-6 z-25 opacity-0 scale-150 -rotate-12 select-none"
+      >
+        <div class="w-20 h-20 sm:w-22 sm:h-22 rounded-full border-[3px] border-dashed border-[#9E2A2B]/85 bg-[#FFFDF8]/92 shadow-md flex flex-col items-center justify-center text-center p-1.5 backdrop-blur-xs">
+          <span class="text-[8px] font-mono uppercase tracking-widest text-[#9E2A2B] font-bold">
+            EX-LIBRIS
+          </span>
+          <span class="text-xs font-serif font-extrabold text-[#9E2A2B] leading-none my-0.5">
+            {isEn ? 'UNLOCKED' : 'REVELADO'}
+          </span>
+          <span class="text-[8px] font-mono text-[#9E2A2B]/80 tracking-wider">
+            ARG · #{species.numberLabel}
+          </span>
+        </div>
+      </div>
+
+      <!-- Botón Easter Egg Secreto (aparece brillando al completar 8/8) -->
+      <button
+        type="button"
+        data-easter-egg-btn
+        title={species.easterEgg.label}
+        class="hidden absolute bottom-6 left-6 z-25 px-3 py-1.5 rounded-full bg-[#2D241E]/90 hover:bg-[#2D241E] text-[#FDE68A] border border-[#FDE68A]/50 shadow-lg text-xs font-mono font-bold cursor-pointer items-center gap-1.5 transition hover:scale-105"
+      >
+        <span>{species.easterEgg.emoji}</span>
+        <span>{isEn ? 'Secret' : 'Secreto'}</span>
+        <span class="animate-pulse">✨</span>
+      </button>
+
+      <!-- Lienzo SVG 1:1 con textura papel algodón / acuarela -->
+      <div class="relative w-full h-full rounded-[20px] overflow-hidden border-[3px] border-[#2D241E] bg-[#FFFDF8]">
+        <slot name="svg" />
+
+        <svg
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.14] mix-blend-multiply z-10"
+        >
+          <filter id={grainFilterId}>
+            <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+          <rect width="100%" height="100%" filter={`url(#${grainFilterId})`} />
+        </svg>
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 rounded-[17px] shadow-[inset_0_0_28px_rgba(92,75,62,0.18)] z-10"
+        ></div>
+      </div>
+    </div>
+
+    <!-- GLOBO DE EASTER EGG REVELADO -->
+    <div
+      data-easter-egg-panel
+      class="hidden mt-3 rounded-2xl border-2 border-[#E3A84F] bg-[#FFFBEB] p-3.5 shadow-sm text-xs text-[#2D241E]"
+    >
+      <div class="flex items-start gap-2.5">
+        <span class="text-xl leading-none">{species.easterEgg.emoji}</span>
+        <div class="space-y-0.5">
+          <div class="font-mono text-[10px] uppercase tracking-widest font-bold text-[#9A631A]">
+            ✨ {isEn ? 'Secret Field Note Unlocked' : 'Easter Egg Descubierto'} · {species.easterEgg.label}
+          </div>
+          <p class="text-[#4F4337] leading-relaxed">{species.easterEgg.fact}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CAJA DE HERRAMIENTAS DEBAJO DEL LIENZO -->
+    <div
+      class="mt-4 rounded-3xl bg-[#FFFDF8] border border-[#2D241E]/15 p-4 sm:p-5 shadow-[0_10px_25px_rgba(45,36,30,0.08)] flex flex-col gap-3.5"
+    >
+      <!-- Progreso -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#6E5644]">
+          <span>{isEn ? 'Progress' : 'Progreso'}</span>
+          <span
+            data-zone-active-label
+            class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#F4EDE1] text-[#2D241E] font-sans normal-case tracking-normal"
+          >
+            {isEn ? 'Pick a color and tap a shape' : 'Elegí un color y tocá una zona'}
+          </span>
+        </div>
+        <span data-progress-text class="text-sm font-bold font-mono text-[#2D241E]">
+          {isEn ? '0 / 8 shapes' : '0 / 8 zonas'}
+        </span>
+      </div>
+
+      <div class="w-full h-2.5 rounded-full bg-[#EFE6D5] overflow-hidden border border-[#2D241E]/10">
+        <div
+          data-progress-bar
+          class="h-full w-0 rounded-full transition-all duration-300 ease-out"
+          style={`background-color: ${species.accentColor};`}
+        ></div>
+      </div>
+
+      <!-- Paleta de 3 Colores + Paleta Libre + Sonido + Goma + Reiniciar -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+        <div
+          class="flex items-center gap-2.5"
+          role="radiogroup"
+          aria-label={isEn ? `${species.name} palette` : `Paleta de ${species.name}`}
+        >
+          {species.palette.map((swatch, idx) => (
+            <button
+              type="button"
+              data-tool="color"
+              data-color={swatch.hex}
+              aria-label={swatch.name}
+              aria-checked={idx === 0 ? 'true' : 'false'}
+              title={swatch.name}
+              class={`tool-swatch group relative w-11 h-11 rounded-2xl border-2 transition-all duration-200 cursor-pointer flex items-center justify-center ${
+                idx === 0
+                  ? 'border-[#2D241E] scale-110 ring-4 ring-[#2D241E]/15'
+                  : 'border-[#2D241E]/25 hover:scale-105'
+              }`}
+              style={`background-color: ${swatch.hex};`}
+            >
+              <span class="sr-only">{swatch.name}</span>
+              <span class="swatch-dot w-2.5 h-2.5 rounded-full bg-white/90 shadow-xs transition-transform scale-0"></span>
+            </button>
+          ))}
+
+          <button
+            type="button"
+            data-action="toggle-free-palette"
+            title={
+              isEn
+                ? 'Free Studio Palette (unlocks after completing 1 animal)'
+                : 'Paleta Libre (se desbloquea al completar al menos 1 lámina)'
+            }
+            class="px-2.5 py-2 rounded-2xl border border-dashed border-[#2D241E]/30 bg-[#FAF6EE] hover:bg-[#EFE6D5] text-[#6E5644] text-[11px] font-mono font-bold transition cursor-pointer flex items-center gap-1"
+          >
+            <span data-free-palette-icon>🔒</span>
+            <span class="hidden sm:inline">{isEn ? 'Free' : 'Libre'}</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            data-action="toggle-mute"
+            aria-pressed="false"
+            class="px-3 py-2.5 rounded-2xl border border-[#2D241E]/20 bg-[#FAF6EE] hover:bg-[#F1E8D8] text-[#2D241E] text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+          >
+            <span aria-hidden="true">🔊</span>
+            <span>{isEn ? 'Sound' : 'Sonido'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-tool="eraser"
+            data-color="#FFFFFF"
+            aria-label={isEn ? 'Eraser' : 'Goma de borrar'}
+            aria-checked="false"
+            class="tool-btn px-3 py-2.5 rounded-2xl border-2 border-[#2D241E]/20 bg-[#FAF6EE] hover:bg-[#F1E8D8] text-[#2D241E] text-xs font-semibold transition-all duration-200 cursor-pointer flex items-center gap-1.5"
+          >
+            <span aria-hidden="true">🧽</span>
+            <span>{isEn ? 'Eraser' : 'Goma'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-action="reset"
+            class="px-3 py-2.5 rounded-2xl border border-[#2D241E]/20 bg-white hover:bg-[#FEECEC] hover:border-[#C25342]/40 text-[#5C4B3E] hover:text-[#9E2A2B] text-xs font-semibold transition-colors cursor-pointer"
+          >
+            {isEn ? 'Reset' : 'Reiniciar'}
+          </button>
+        </div>
+      </div>
+
+      <!-- Bandeja expandible de Paleta Libre (9 tintas de fauna argentina) -->
+      <div
+        data-free-palette-row
+        class="hidden pt-3 border-t border-[#2D241E]/10 flex-wrap items-center justify-between gap-2"
+      >
+        <span class="text-[10px] font-mono uppercase tracking-widest text-[#6E5644] w-full">
+          {isEn ? '🎨 Free Studio · Natural Colors of Argentina' : '🎨 Estudio Libre · Tintas de toda Argentina'}
+        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          {freePalette.map((sw) => (
+            <button
+              type="button"
+              data-tool="color"
+              data-color={sw.hex}
+              aria-label={sw.name}
+              aria-checked="false"
+              title={sw.name}
+              class="tool-swatch w-8 h-8 rounded-xl border-2 border-[#2D241E]/25 hover:scale-110 transition-all cursor-pointer flex items-center justify-center"
+              style={`background-color: ${sw.hex};`}
+            >
+              <span class="sr-only">{sw.name}</span>
+              <span class="swatch-dot w-2 h-2 rounded-full bg-white/90 transition-transform scale-0"></span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL INFERIOR DE BADGES + REVELACIÓN FOTO REAL + POSTAL PNG + SIGUIENTE NIVEL -->
+    <div
+      data-unlock-card
+      class="relative mt-4 rounded-3xl border-2 border-[#2D241E]/15 bg-[#F7F2E7] p-4 sm:p-5 text-[#2D241E] shadow-sm transition-all duration-500 flex flex-col gap-3.5"
+    >
+      <!-- Badges de Data Naturalista -->
+      <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+        <span
+          data-status-badge
+          class="px-2.5 py-1 rounded-full bg-[#EFE6D5] text-[#6E5644] font-mono font-bold uppercase tracking-wider transition-colors"
+        >
+          {isEn ? '🔒 8 shapes left' : '🔒 Faltan 8 zonas'}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-[#FFFDF8] border border-[#2D241E]/12 text-[#5C4B3E]">
+          📍 {species.region}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-[#FFFDF8] border border-[#2D241E]/12 text-[#5C4B3E]">
+          🛡️ {species.conservationStatus}
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-[#FFFDF8] border border-[#2D241E]/12 text-[#2D241E]">
+          ✦ {species.funFactBadge}
+        </span>
+      </div>
+
+      <!-- TARJETA DE FOTO REAL REVELADA + DESCARGA POSTAL PNG -->
+      {species.realImagePath && (
+        <div
+          data-real-reveal-card
+          class="hidden overflow-hidden rounded-2xl border-2 border-[#68A357]/45 bg-[#FFFDF8] shadow-md"
+        >
+          <div class="relative aspect-4/3 w-full overflow-hidden bg-[#2D241E]/5">
+            <img
+              src={species.realImagePath}
+              alt={isEn ? `Real ${species.name} in ${species.biome}` : `${species.name} real en ${species.biome}`}
+              loading="lazy"
+              decoding="async"
+              class="w-full h-full object-cover"
+            />
+            <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#2D241E]/80 backdrop-blur-xs text-[#FFFDF8] text-[10px] font-mono uppercase tracking-widest">
+              {isEn ? '📸 Real Wildlife Photo Unlocked' : '📸 Especie Real Revelada'}
+            </span>
+          </div>
+          <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div>
+              <span class="font-serif font-bold text-sm text-[#2D241E]">{species.name}</span>
+              <span class="ml-1.5 font-mono text-[#6E5644] italic">{species.scientificName}</span>
+            </div>
+            <button
+              type="button"
+              data-action="download-postcard"
+              class="px-3 py-1.5 rounded-xl bg-[#EFE6D5] hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] font-mono font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5"
+            >
+              <span>🖼️</span>
+              <span>{isEn ? 'Download Postcard (.PNG)' : 'Descargar Postal (.PNG)'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      <!-- Fila de Pista + Acción de Pasaje de Nivel -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#2D241E]/10">
+        <span
+          data-clue-badge
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#EFE6D5]/70 border border-[#2D241E]/10 text-xs text-[#4F4337] opacity-60 transition-all duration-300"
+        >
+          {isEn ? '🔒 Next clue unlocks when you finish coloring' : '🔒 Pista del siguiente nivel oculta hasta completar'}
+        </span>
+
+        {nextLevelIndex !== undefined ? (
+          <button
+            type="button"
+            data-next-btn
+            data-locked="true"
+            data-next-level-index={String(nextLevelIndex)}
+            class="shrink-0 px-4 py-2.5 rounded-2xl text-xs font-bold tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer bg-[#E5DEC9] text-[#7A6F5E] border border-[#2D241E]/15"
+          >
+            <span>{resolvedNextLabel}</span>
+            <span>→</span>
+          </button>
+        ) : (
+          <a
+            href={nextHref}
+            data-next-btn
+            data-locked="true"
+            class="shrink-0 px-4 py-2.5 rounded-2xl text-xs font-bold tracking-wide transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer bg-[#E5DEC9] text-[#7A6F5E] border border-[#2D241E]/15"
+          >
+            <span>{resolvedNextLabel}</span>
+            <span>→</span>
+          </a>
+        )}
+      </div>
+
+      <!-- Toast cómico de error cuando toca un control bloqueado -->
+      <div
+        data-error-toast
+        role="status"
+        aria-live="polite"
+        class="pointer-events-none opacity-0 transition-opacity duration-200 text-center text-xs font-mono font-semibold text-[#9E2A2B] bg-[#FEECEC] border border-[#C25342]/30 rounded-xl py-1.5 px-3"
+      >
+        {isEn ? 'Oops! Color all 8 shapes first!' : '¡Ups! Pintá todas las zonas primero'}
+      </div>
+    </div>
+  </div>
+</section>
+
+<style is:global>
+  .digitable-stage-root .zona-pintable {
+    transition: fill 0.3s ease, filter 0.2s ease;
+  }
+
+  .digitable-stage-root .zona-pintable:hover {
+    filter: brightness(0.95) drop-shadow(0 0 6px rgba(45, 36, 30, 0.2));
+  }
+
+  .digitable-stage-root .tool-swatch[aria-checked='true'] .swatch-dot {
+    transform: scale(1);
+  }
+
+  .digitable-stage-root .tool-btn[aria-checked='true'] {
+    border-color: #2d241e;
+    background-color: #ede2cf;
+    box-shadow: 0 0 0 4px rgba(45, 36, 30, 0.12);
+  }
+</style>

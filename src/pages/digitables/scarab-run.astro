@@ -1,0 +1,53 @@
+---
+/**
+ * src/pages/digitables/scarab-run.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para el minijuego arcade minimalista "Scarab Run" (60 FPS Canvas).
+ * Funciona tanto como acceso directo tipo fichín (/digitables/scarab-run/) como
+ * Ronda Bonus desbloqueada al completar los 9 bloques de la Trivia de Guiza (?bonus=giza).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import ScarabRunArcade from '../../components/trivia/ScarabRunArcade.svelte';
+---
+
+<Layout
+  title="Scarab Run · El Giro de Khepri (Arcade 60 FPS) | TGP Digitables"
+  description="Minijuego arcade minimalista estilo Chrome Dino en la meseta de Guiza: hacé rodar la esfera solar con el escarabajo de Khepri, juntá Ankhs, Ojos de Horus y Papiros y cuidá tus 3 escarabajos dorados."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/scarab-run/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación rápida entre Trivia V2, V1 y Digitables -->
+      <div
+        class="w-full max-w-200 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Volver a Trivia Guiza V2 (Tablero 3×3)
+        </a>
+        <div class="flex items-center gap-3">
+          <a href="/digitables/giza-trivia/" class="hover:text-[#E5C158] transition">
+            Trivia V1 (Mazo 6 Cartas)
+          </a>
+          <span>•</span>
+          <a href="/digitables/" class="hover:text-[#E5C158] transition">
+            Digitables Fauna →
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Arcade HTML5 Canvas 60 FPS -->
+      <ScarabRunArcade client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

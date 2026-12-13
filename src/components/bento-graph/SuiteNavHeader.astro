@@ -1,0 +1,161 @@
+---
+// src/components/bento-graph/SuiteNavHeader.astro
+// Barra de Navegación de la Suite Visual Privada (grafo.thegreatpuzzleproject.com)
+export interface Props {
+  activeTab: 'bento' | 'ontologia' | 'revistero' | 'tesinas';
+}
+
+const { activeTab } = Astro.props;
+---
+
+<script is:inline>
+  (function() {
+    try {
+      const savedTheme = localStorage.getItem('tgp-m3-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+    } catch (e) {}
+  })();
+</script>
+
+<header class="w-full bg-[var(--surface-low,#121417)]/95 backdrop-blur-xl border-b border-[var(--surface-border,rgba(255,255,255,0.08))] px-4 sm:px-6 py-2.5 z-50 sticky top-0 font-sans select-none transition-colors duration-200">
+  <div class="max-w-430 mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+    
+    <!-- Lado Izquierdo: Volver a Scriptorium + Identidad -->
+    <div class="flex items-center gap-3">
+      <a
+        href="https://thegreatpuzzleproject.com/tgp-app/"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-card,#1B1F24)] hover:bg-[var(--surface-card-high,#22272E)] border border-[var(--surface-border,rgba(255,255,255,0.1))] text-xs font-light text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] transition"
+        title="Volver al panel maestro de TGP Scriptorium"
+      >
+        <span class="text-amber-500">←</span> Scriptorium
+      </a>
+
+      <div class="h-4 w-px bg-[var(--surface-border,rgba(255,255,255,0.15))] hidden sm:block"></div>
+
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-md bg-[var(--pastel-sand-alpha,rgba(223,190,130,0.15))] border border-[var(--pastel-sand,#DFBE82)]/30 flex items-center justify-center text-[var(--pastel-sand,#DFBE82)] text-xs font-bold font-mono">
+          TGP
+        </span>
+        <div class="leading-tight">
+          <div class="text-xs font-medium text-[var(--text-primary,#ffffff)] tracking-wide flex items-center gap-2">
+            Suite Visual de Investigación
+            <span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 uppercase font-mono tracking-wider font-semibold">
+              Zero Trust
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Centro: Conmutador Minimalista de los 4 Talleres Reales (Cero duplicados, Cero 404) -->
+    <nav class="flex items-center gap-1.5 bg-[var(--surface-card,#1A1C20)] border border-[var(--surface-border,rgba(255,255,255,0.1))] rounded-[10px] p-1 transition-colors duration-200">
+      
+      <!-- 1. BENTO HUBS (D3 / CYTOSCAPE) -->
+      <a
+        href="/tgp-app/bento-hubs"
+        class={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs transition ${
+          activeTab === 'bento'
+            ? 'bg-[#D3E3FD] text-[#041E49] font-medium shadow-xs'
+            : 'text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] hover:bg-[var(--surface-card-high,#22272E)] font-normal'
+        }`}
+        title="Lienzo Infinito Interactivo (Red Bento Hubs + Cytoscape + Puente 1.216 Semillas)"
+      >
+        <span>🪐</span>
+        <span class="hidden sm:inline">Red Bento Hubs</span>
+        <span class="sm:hidden">Bento</span>
+      </a>
+
+      <!-- 2. TGP GRAPHER (+1.514 LIBROS) -->
+      <a
+        href="https://thegreatpuzzleproject.com/tgp-app/laboratorio-ontologico"
+        class={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs transition ${
+          activeTab === 'ontologia'
+            ? 'bg-[#D3E3FD] text-[#041E49] font-medium shadow-xs'
+            : 'text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] hover:bg-[var(--surface-card-high,#22272E)] font-normal'
+        }`}
+        title="Laboratorio Ontológico (221 Nodos Base + 1.514 Libros Turso + Cypher Neo4j)"
+      >
+        <span>🕸️</span>
+        <span class="hidden sm:inline">TGP Grapher (+1.514)</span>
+        <span class="sm:hidden">Grapher</span>
+      </a>
+
+      <!-- 3. TGP SCRIPTORIUM (RAG + ATELIER #ING + CRONOLOGÍA) -->
+      <a
+        href="https://scriptorium.thegreatpuzzleproject.com/"
+        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs text-amber-300 hover:text-white hover:bg-amber-500/15 border border-amber-500/30 font-medium transition"
+        title="Taller de Escritura Privado: Buscador RAG (1.514 libros + 1.216 semillas) + Atelier (#ING) + Cronología"
+      >
+        <span>✦</span>
+        <span class="hidden sm:inline">Scriptorium</span>
+      </a>
+
+      <!-- 4. REVISTERO & IMPRENTA (SUBDOMINIO AISLADO) -->
+      <a
+        href="https://revistero.thegreatpuzzleproject.com/"
+        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs text-emerald-300 hover:text-white hover:bg-emerald-500/15 border border-emerald-500/30 font-medium transition"
+        title="Imprenta Visual Aislada: Hero 90vh + Flipbook 3D A5 + Compresor .WebP R2 + Soma-Wiki .DOCX"
+      >
+        <span>📸</span>
+        <span class="hidden sm:inline">Revistero</span>
+      </a>
+
+    </nav>
+
+    <!-- Lado Derecho: Switcher Modo Claro/Oscuro M3 (Día · Gemini / Noche Carbón) + Telemetría -->
+    <div class="flex items-center gap-3 text-[11px] font-mono text-[var(--text-secondary,#9AA0A6)]">
+      <button
+        id="btn-m3-theme-toggle"
+        type="button"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-card,#1B1F24)] hover:bg-[var(--surface-card-high,#22272E)] border border-[var(--surface-border,#282E37)] text-[var(--text-primary,#E3E7EE)] transition cursor-pointer shadow-xs active:scale-95"
+        title="Alternar entre Día · Gemini (Modo Claro) y Noche Carbón (Modo Oscuro)"
+        aria-label="Alternar tema visual"
+      >
+        <span id="theme-toggle-icon">☀️</span>
+        <span id="theme-toggle-label" class="font-sans text-xs font-medium">Día · Gemini</span>
+      </button>
+
+      <div class="hidden lg:flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-[var(--text-secondary,#E3E5E8)]">grafo.thegreatpuzzleproject.com</span>
+      </div>
+    </div>
+
+  </div>
+</header>
+
+<script>
+  function initThemeToggle() {
+    const btn = document.getElementById('btn-m3-theme-toggle');
+    const icon = document.getElementById('theme-toggle-icon');
+    const label = document.getElementById('theme-toggle-label');
+
+    function updateUI(theme: string) {
+      if (!icon || !label) return;
+      if (theme === 'light') {
+        icon.textContent = '🌙';
+        label.textContent = 'Noche Carbón';
+      } else {
+        icon.textContent = '☀️';
+        label.textContent = 'Día · Gemini';
+      }
+    }
+
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    updateUI(currentTheme);
+
+    btn?.addEventListener('click', () => {
+      const active = document.documentElement.getAttribute('data-theme') || 'dark';
+      const target = active === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', target);
+      try {
+        localStorage.setItem('tgp-m3-theme', target);
+      } catch {}
+      updateUI(target);
+    });
+  }
+
+  initThemeToggle();
+  document.addEventListener('DOMContentLoaded', initThemeToggle);
+  document.addEventListener('astro:page-load', initThemeToggle);
+</script>

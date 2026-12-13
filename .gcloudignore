@@ -1,0 +1,21 @@
+# Excluir del paquete que gcloud sube (deploy --source / builds desde la raiz)
+.gcloudignore
+.git
+.gitignore
+node_modules/
+dist/
+.astro/
+.history/
+.wrangler/
+.vscode/
+.agents/
+extra-kelvin/
+scratch/
+**/.venv/
+**/__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+*.bak
+

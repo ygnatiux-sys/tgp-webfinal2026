@@ -2,32 +2,287 @@
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
 
-interface Props {
-	title: string;
-	bodyClass?: string;
-	bodyStyle?: string;
+export interface BreadcrumbItem {
+  name: string;
+  item: string;
 }
 
-const { title, bodyClass = '', bodyStyle = '' } = Astro.props;
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+export interface ArticleMetadata {
+  title: string;
+  description?: string;
+  datePublished?: string;
+  dateModified?: string;
+  author?: string;
+  image?: string | string[];
+  url?: string;
+  category?: string;
+  keywords?: string[];
+}
+
+export interface Props {
+  title: string;
+  description?: string;
+  image?: string;
+  canonicalUrl?: string;
+  bodyClass?: string;
+  bodyStyle?: string;
+  article?: ArticleMetadata;
+  breadcrumb?: BreadcrumbItem[];
+  faq?: FaqItem[];
+  includeDefaultFaq?: boolean;
+  enablePlayroomPwa?: boolean;
+}
+
+const {
+  title,
+  description = 'The Great Puzzle Project — Una investigación sobre la arquitectura técnica del olvido, arqueología anómala y cronologías fracturadas.',
+  image = 'https://storage.thegreatpuzzleproject.com/vault-media/1792044297934-234333e7.webp',
+  canonicalUrl: customCanonical,
+  bodyClass = '',
+  bodyStyle = '',
+  article,
+  breadcrumb,
+  faq,
+  includeDefaultFaq = false,
+  enablePlayroomPwa = false
+} = Astro.props;
+
+const currentPath = Astro.url.pathname;
+const domain = 'https://thegreatpuzzleproject.com';
+const canonicalUrl = customCanonical || `${domain}${currentPath.endsWith('/') || currentPath === '' ? currentPath : currentPath + '/'}`;
+
+// ── 1. Entidades Fundacionales (Organization + Person) ──────────────────────
+const organizationEntity = {
+  "@type": "Organization",
+  "@id": `${domain}/#organization`,
+  "name": "The Great Puzzle Project",
+  "alternateName": "TGP Project",
+  "url": `${domain}/`,
+  "logo": {
+    "@type": "ImageObject",
+    "url": `${domain}/favicon-puzzle.png`,
+    "caption": "The Great Puzzle Project"
+  },
+  "founder": {
+    "@id": `${domain}/#xavier-benitez`
+  },
+  "sameAs": [
+    "https://ediciones.thegreatpuzzleproject.com/",
+    "https://about.thegreatpuzzleproject.com/",
+    "https://www.facebook.com/thegreatpuzzleprojects/"
+  ]
+};
+
+const personEntity = {
+  "@type": "Person",
+  "@id": `${domain}/#xavier-benitez`,
+  "name": "Xavier Benítez",
+  "jobTitle": "Investigador Principal, Historiador de las Ideas y Director Editorial",
+  "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Burzaco",
+    "addressRegion": "Buenos Aires",
+    "addressCountry": "AR"
+  },
+  "worksFor": {
+    "@id": `${domain}/#organization`
+  }
+};
+
+// ── 2. BreadcrumbList (Resultado Enriquecido Google) ────────────────────────
+const defaultBreadcrumbList = [
+  {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "The Great Puzzle Project (Hemeroteca TGP)",
+    "item": `${domain}/`
+  },
+  {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Portal Editorial (Ediciones TGP)",
+    "item": "https://ediciones.thegreatpuzzleproject.com/"
+  },
+  {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Identidad y Método (About TGP)",
+    "item": "https://about.thegreatpuzzleproject.com/"
+  }
+];
+
+const breadcrumbItems = breadcrumb && breadcrumb.length > 0
+  ? breadcrumb.map((b, idx) => ({
+      "@type": "ListItem",
+      "position": idx + 1,
+      "name": b.name,
+      "item": b.item.startsWith('http') ? b.item : `${domain}${b.item.startsWith('/') ? b.item : '/' + b.item}`
+    }))
+  : defaultBreadcrumbList;
+
+const breadcrumbEntity = {
+  "@type": "BreadcrumbList",
+  "@id": `${canonicalUrl}#breadcrumb`,
+  "itemListElement": breadcrumbItems
+};
+
+// ── 3. Grafo Base ────────────────────────────────────────────────────────────
+const jsonLdGraph: any[] = [
+  organizationEntity,
+  personEntity,
+  breadcrumbEntity
+];
+
+// ── 4. ScholarlyArticle (Resultados Enriquecidos en Artículos/Ensayos) ────────
+if (article) {
+  const images = Array.isArray(article.image)
+    ? article.image
+    : article.image
+    ? [article.image]
+    : [image];
+
+  let safeDate = new Date().toISOString();
+  if (article.datePublished) {
+    try {
+      safeDate = new Date(article.datePublished).toISOString();
+    } catch {}
+  }
+
+  jsonLdGraph.push({
+    "@type": "ScholarlyArticle",
+    "@id": `${canonicalUrl}#article`,
+    "isPartOf": {
+      "@id": `${domain}/#organization`
+    },
+    "headline": article.title,
+    "name": article.title,
+    "description": article.description || description,
+    "image": images,
+    "datePublished": safeDate,
+    "dateModified": article.dateModified ? new Date(article.dateModified).toISOString() : safeDate,
+    "mainEntityOfPage": canonicalUrl,
+    "author": {
+      "@type": "Person",
+      "@id": `${domain}/#xavier-benitez`,
+      "name": article.author || "Xavier Benítez"
+    },
+    "publisher": {
+      "@id": `${domain}/#organization`
+    },
+    "inLanguage": "es",
+    "genre": article.category || "Arqueología, Semiótica y Filosofía"
+  });
+}
+
+// ── 5. FAQPage Institucional (Resultados Enriquecidos en Portada/About) ───────
+const defaultFaqItems: FaqItem[] = [
+  {
+    question: "¿Qué es The Great Puzzle Project (TGP)?",
+    answer: "The Great Puzzle Project es un archivo vivo y laboratorio de investigación sobre arqueología anómala, arquitectura megalítica, catastrofismo geológico y la historia de las ideas, fundado y dirigido por Xavier Benítez."
+  },
+  {
+    question: "¿Quién dirige la investigación en The Great Puzzle Project?",
+    answer: "La investigación, curaduría y dirección editorial están a cargo de Xavier Benítez, ensayista, arqueosemiótico e historiador de las ideas con base en Buenos Aires, Argentina."
+  },
+  {
+    question: "¿Cómo consultar el archivo y hemeroteca de ensayos?",
+    answer: "El acervo documental, los modelos 3D y los ensayos analíticos están disponibles de forma abierta y continua a través de https://thegreatpuzzleproject.com/ y su red de publicaciones asociadas."
+  }
+];
+
+const effectiveFaq = faq && faq.length > 0
+  ? faq
+  : (includeDefaultFaq || currentPath === '/' || currentPath === '/about' || currentPath === '/home')
+  ? defaultFaqItems
+  : null;
+
+if (effectiveFaq && effectiveFaq.length > 0) {
+  jsonLdGraph.push({
+    "@type": "FAQPage",
+    "@id": `${canonicalUrl}#faq`,
+    "mainEntity": effectiveFaq.map(f => ({
+      "@type": "Question",
+      "name": f.question,
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": f.answer
+      }
+    }))
+  });
+}
+
+const jsonLdString = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": jsonLdGraph
+}, null, 2);
 ---
 
 <!doctype html>
 <html lang="es" class="dark">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="description" content="The Great Puzzle Project - Una investigación sobre la arquitectura técnica del olvido." />
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<link rel="icon" type="image/png" href="/favicon-puzzle.png" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
+		{enablePlayroomPwa && (
+			<>
+				<link rel="manifest" href="/digitables.webmanifest" />
+				<meta name="theme-color" content="#FAF6EE" />
+				<meta name="apple-mobile-web-app-capable" content="yes" />
+				<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+				<meta name="apple-mobile-web-app-title" content="Digitables" />
+				<link rel="apple-touch-icon" href="/icons/digitables-apple-touch-180.png" />
+			</>
+		)}
 		
-		<!-- Fonts: Gloock (h1), Literata (h2), Google Sans / Plus Jakarta Sans (h3), Bodoni Moda, Inter, Outfit -->
-		<link rel="preconnect" href="https://fonts.googleapis.com">
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-		<link href="https://fonts.googleapis.com/css2?family=Gloock&family=Literata:ital,opsz,wght@0,7..72,400..900;1,7..72,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=Inter:wght@100;300;400;700;800&family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+		<!-- Enrutador Instantáneo para el Subdominio grafo.thegreatpuzzleproject.com (solo redirige la raíz / a bento-hubs) -->
+		<script is:inline>
+			if (
+				typeof window !== 'undefined' &&
+				window.location.hostname.startsWith('grafo.') &&
+				(window.location.pathname === '/' || window.location.pathname === '')
+			) {
+				window.location.replace('/tgp-app/bento-hubs');
+			}
+		</script>
+		
+		<!-- Meta Tags Primarios de Indexación y SEO -->
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonicalUrl} />
+
+		<!-- Open Graph / Facebook -->
+		<meta property="og:type" content={article ? 'article' : 'website'} />
+		<meta property="og:site_name" content="The Great Puzzle Project" />
+		<meta property="og:url" content={canonicalUrl} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:image" content={image} />
+		<meta property="og:locale" content="es_AR" />
+
+		<!-- Twitter -->
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:url" content={canonicalUrl} />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={image} />
+
+		<!-- Google Rich Results / Schema.org JSON-LD (@graph consolidado) -->
+		<script type="application/ld+json" set:html={jsonLdString} />
+
+		<!-- Fuentes Locales Ultra-optimizadas (.woff2) + Preload selectivo de las 2 fuentes críticas (Inter y Gloock) -->
+		<link rel="preload" href="/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href="/fonts/gloock-latin.woff2" as="font" type="font/woff2" crossorigin />
 
 		<!-- Astro View Transitions Cinemáticas -->
 		<ClientRouter />
+
+		<slot name="head" />
 	</head>
 	<body class={`bg-bg text-primary ${bodyClass}`} style={bodyStyle}>
 		<slot />
@@ -64,4 +319,3 @@ const { title, bodyClass = '', bodyStyle = '' } = Astro.props;
 		</script>
 	</body>
 </html>
-

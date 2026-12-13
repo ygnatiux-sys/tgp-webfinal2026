@@ -1,0 +1,13 @@
+---
+// src/layouts/BaseLayout.astro
+// Alias canónico de Layout.astro para retrocompatibilidad y pruebas de SEO enriquecido
+import Layout from './Layout.astro';
+import type { Props } from './Layout.astro';
+
+const props = Astro.props as Props;
+---
+
+<Layout {...props}>
+  <slot name="head" slot="head" />
+  <slot />
+</Layout>

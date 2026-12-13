@@ -1,0 +1,83 @@
+---
+// src/components/bento-graph/InboxIaModal.astro
+// Cabina de Mando V4 (Modularizada):
+// - Pestaña 1: ⚡ Inyección Clásica (Linajes) -> inbox-tabs/ClassicIngestTab.astro
+// - Pestaña 2: 🗺️ Destilador KMZ / CSV + Bodega TGP -> inbox-tabs/DistillerTab.astro
+// - Pestaña 3: 🛰️ Cazador de Repos & Wikidata SPARQL -> inbox-tabs/RepoHunterTab.astro
+// - Cliente: src/scripts/bento/inboxIaApp.ts
+
+import ClassicIngestTab from './inbox-tabs/ClassicIngestTab.astro';
+import DistillerTab from './inbox-tabs/DistillerTab.astro';
+import RepoHunterTab from './inbox-tabs/RepoHunterTab.astro';
+---
+
+<dialog
+  id="bento-inbox-ia-modal"
+  class="backdrop:bg-black/75 backdrop:backdrop-blur-md bg-transparent text-[#E3E5E8] border-none max-w-3xl w-[94vw] max-h-[92vh] p-0 overflow-hidden rounded-xl shadow-2xl focus:outline-none m-auto font-sans"
+>
+  <div class="w-full max-h-[92vh] bg-[#1E2024] border border-white/10 rounded-xl flex flex-col overflow-hidden shadow-2xl">
+    
+    <!-- CABECERA -->
+    <div class="px-5 py-3.5 bg-[#25282E] border-b border-white/8 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <span class="w-7 h-7 rounded-[7px] bg-[#D3E3FD]/15 border border-[#D3E3FD]/30 flex items-center justify-center text-[#D3E3FD] text-sm">
+          📥
+        </span>
+        <div>
+          <h3 class="text-sm md:text-base font-medium tracking-wide text-white">
+            Cabina de Ingesta IA & Cartografía Geohistórica (V4)
+          </h3>
+          <p class="text-[11px] font-light text-[#9AA0A6]">
+            Arquitectura de Rooms Aisladas: Linajes Clásicos · Destilador KMZ/CSV + Bodega · Cazador SPARQL 1:1
+          </p>
+        </div>
+      </div>
+
+      <button
+        id="btn-close-inbox-ia"
+        type="button"
+        class="w-7 h-7 rounded-md bg-white/4 hover:bg-white/10 text-[#C4C7CE] flex items-center justify-center text-xs cursor-pointer transition"
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- BARRA DE PESTAÑAS (ROOMS AISLADAS) -->
+    <div class="px-5 pt-2.5 bg-[#212429] border-b border-white/8 flex items-center gap-1.5 overflow-x-auto">
+      <button
+        type="button"
+        data-inbox-tab="tab-classic"
+        class="inbox-tab-btn px-3.5 py-2 rounded-t-lg text-xs font-medium tracking-wide border-b-2 border-[#A8C7FA] bg-[#1E2024] text-[#A8C7FA] cursor-pointer transition whitespace-nowrap"
+      >
+        ⚡ 1. Inyección Clásica (Linajes)
+      </button>
+      <button
+        type="button"
+        data-inbox-tab="tab-distiller"
+        class="inbox-tab-btn px-3.5 py-2 rounded-t-lg text-xs font-normal tracking-wide border-b-2 border-transparent text-[#9AA0A6] hover:text-white cursor-pointer transition whitespace-nowrap"
+      >
+        🗺️ 2. Destilador KMZ / CSV + Bodega
+      </button>
+      <button
+        type="button"
+        data-inbox-tab="tab-hunter"
+        class="inbox-tab-btn px-3.5 py-2 rounded-t-lg text-xs font-normal tracking-wide border-b-2 border-transparent text-[#9AA0A6] hover:text-white cursor-pointer transition whitespace-nowrap"
+      >
+        🛰️ 3. Cazador de Repos & Wikidata SPARQL
+      </button>
+    </div>
+
+    <!-- SUBCOMPONENTES MODULARIZADOS POR PESTAÑA -->
+    <ClassicIngestTab />
+    <DistillerTab />
+    <RepoHunterTab />
+
+  </div>
+</dialog>
+
+<script>
+  import { initInboxIaV4 } from '../../scripts/bento/inboxIaApp';
+
+  document.addEventListener('astro:page-load', initInboxIaV4);
+  if (document.readyState !== 'loading') initInboxIaV4();
+</script>

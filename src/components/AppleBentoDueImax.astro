@@ -1,0 +1,539 @@
+---
+/**
+ * AppleBentoDueImax.astro
+ * Nomenclatura Estándar: Apple Editorial Feature Billboard Portrait (IMAX Edition · Secuencia 9:3).
+ * Proporción Maestra: 3:4 Vertical Widescreen IMAX con márgenes laterales calibrados al 15% (w-[72vw] / max-w-6xl).
+ * Altura monumental expandida (min-h-[820px] md:min-h-[940px]) para otorgar escala heroica a los artefactos de museo.
+ *
+ * Motor Cinemático GSAP (Secuencia 9:3 = 3 Tarjetas × 3 Piezas de Museo):
+ * - Card 1: El Mecanismo de Anticitera · Las Máscaras de Sanxingdui · El Disco de Festo
+ * - Card 2: Los Dodecaedros Romanos · El Bloque de Cascajal · El Manuscrito Voynich
+ * - Card 3: El Cinturón de Nanjing · Las Esferas de Piedra del Diquís · La Jarra Perforada Romana
+ */
+
+interface ImaxArtifact {
+  id: string;
+  kicker: string;
+  titleLine1: string;
+  titleLine2: string;
+  logline: string;
+  era: string;
+  imageWebp: string;
+  alt: string;
+  ctaText: string;
+  ctaLink: string;
+}
+
+const card1Artifacts: ImaxArtifact[] = [
+  {
+    "card": 1,
+    "id": "el-mecanismo-de-anticitera",
+    "kicker": "ATENAS · C. 150–100 A.C.",
+    "titleLine1": "La Computadora del Egeo.",
+    "titleLine2": "El Mecanismo de Anticitera.",
+    "logline": "Treinta engranajes diferenciales de bronce rescatados de un naufragio helenístico: una cosmología mecánica que predice eclipses mil quinientos años antes de la relojería moderna.",
+    "era": "Museo Arqueológico Nacional de Atenas",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189705893-6bb59e34.webp",
+    "alt": "Engranajes de bronce del Mecanismo de Anticitera",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/el-mecanismo-de-anticitera",
+    "taglineWou": "Treinta engranajes de bronce corroídos por el fondo del mar Egeo que calculaban la anomalía lunar quince siglos antes de los relojes astronómicos europeos. La memoria mecánica de una ciencia helenística cuya genealogía fue amputada.",
+    "h1Title": "El Mecanismo de Anticitera: La Cosmología Mecánica del Naufragio Helenístico",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-28"
+  },
+  {
+    "card": 1,
+    "id": "las-mascaras-de-sanxingdui",
+    "kicker": "SICHUAN · C. 1200–1000 A.C.",
+    "titleLine1": "El Rostro del Silencio Shu.",
+    "titleLine2": "Las Máscaras de Sanxingdui.",
+    "logline": "Pupilas cilíndricas proyectadas hacia el vacío y fundición monumental en bronce de una civilización que incineró y sepultó ritualmente su propio linaje fuera de las crónicas imperiales.",
+    "era": "Museo de Sanxingdui · Guanghan, China",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189707529-5646693d.webp",
+    "alt": "Máscara monumental de bronce de Sanxingdui",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/las-mascaras-de-sanxingdui",
+    "taglineWou": "Pupilas cilíndricas que sobresalen dieciséis centímetros hacia lo invisible y orejas monumentales fundidas por una cultura que ningún cronista dinástico registró jamás. El entierro ritual de Sanxingdui y la otra génesis del bronce en Asia.",
+    "h1Title": "Las Máscaras de Sanxingdui: Liturgia del Bronce y Amnesia en la Cuenca de Sichuan",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-27"
+  },
+  {
+    "card": 1,
+    "id": "el-disco-de-festo",
+    "kicker": "CRETA · C. 1700 A.C.",
+    "titleLine1": "La Espiral Indescifrable.",
+    "titleLine2": "El Disco de Festo.",
+    "logline": "Doscientos cuarenta y dos signos estampados mediante punzones móviles sobre arcilla minoica: el primer documento tipográfico del mundo cuyo código lingüístico permanece hermético.",
+    "era": "Museo Arqueológico de Heraclión · Creta",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189709382-6252e89b.webp",
+    "alt": "Disco de Festo en arcilla con inscripciones en espiral",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/el-disco-de-festo",
+    "taglineWou": "Doscientos cuarenta y dos glifos impresos en espiral con tipos móviles tres milenios antes de Gutenberg, pero en una lengua sin piedra de Rosetta. La paradoja tipográfica del palacio minoico de Festo.",
+    "h1Title": "El Disco de Festo: Tipografía Arcaica y Hermetismo en la Creta Minoica",
+    "category": "Hermenéutica del Símbolo",
+    "date": "2026-10-26"
+  }
+];
+
+const card2Artifacts: ImaxArtifact[] = [
+  {
+    "card": 2,
+    "id": "los-dodecaedros-romanos",
+    "kicker": "FRONTERA GALO-ROMANA · S. II–IV D.C.",
+    "titleLine1": "El Poliedro sin Nombre.",
+    "titleLine2": "Los Dodecaedros Romanos.",
+    "logline": "Más de un centenar de artefactos huecos de doce caras pentagonales con aberturas calibradas y esferas en los vértices, ausentes por completo de todo registro escrito de Roma.",
+    "era": "Museo de Corbridge · Reino Unido",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189710536-dd8bba0d.webp",
+    "alt": "Dodecaedro romano de bronce",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/los-dodecaedros-romanos",
+    "taglineWou": "Más de cien poliedros de bronce de doce caras pentagonales hallados desde Gales hasta el Danubio sin que un solo historiador, agrimensor o legionario romano los mencionara jamás en los textos imperiales.",
+    "h1Title": "Los Dodecaedros Romanos: Geometría Platónica y Silencio Documental en las Provincias del Norte",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-25"
+  },
+  {
+    "card": 2,
+    "id": "el-bloque-de-cascajal",
+    "kicker": "VERACRUZ · C. 900 A.C.",
+    "titleLine1": "La Primera Sintaxis de Piedra.",
+    "titleLine2": "El Bloque de Cascajal.",
+    "logline": "Sesenta y dos signos incisos sobre serpentina olmeca que inauguran la escritura en el continente americano con una gramática visual sin descendencia conocida.",
+    "era": "Museo de Antropología de Xalapa · México",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189712496-27bab05b.webp",
+    "alt": "Losa olmeca de serpentina del Bloque de Cascajal",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/el-bloque-de-cascajal",
+    "taglineWou": "Una losa de serpentina de once kilos rescatada de una cantera en Veracruz que retrocede medio milenio el origen de la escritura en América, escrita en un código olmeca que murió sin herederos.",
+    "h1Title": "El Bloque de Cascajal: El Alfabeto Huérfano de la Civilización Olmeca",
+    "category": "Hermenéutica del Símbolo",
+    "date": "2026-10-24"
+  },
+  {
+    "card": 2,
+    "id": "el-manuscrito-voynich",
+    "kicker": "EUROPA CENTRAL · C. 1404–1438",
+    "titleLine1": "El Herbario de otro Mundo.",
+    "titleLine2": "El Manuscrito Voynich.",
+    "logline": "Doscientas cuarenta páginas de vitela datadas por radiocarbono en el siglo XV, trazadas con fluidez caligráfica en un sistema lingüístico que ha derrotado a la criptografía moderna.",
+    "era": "Biblioteca Beinecke · Universidad de Yale",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189713848-10aee5f3.webp",
+    "alt": "Folio ilustrado del Manuscrito Voynich",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/el-manuscrito-voynich",
+    "taglineWou": "Flora que no pertenece a ningún catálogo botánico terrestre, diagramas astronómicos circulares y treinta y ocho mil palabras sujetas a la ley de Zipf que ningún criptógrafo militar ha logrado leer.",
+    "h1Title": "El Manuscrito Voynich: Criptografía, Botánica Imposible y el Códice Inexpugnable de Yale",
+    "category": "Hermenéutica del Símbolo",
+    "date": "2026-10-23"
+  }
+];
+
+const card3Artifacts: ImaxArtifact[] = [
+  {
+    "card": 3,
+    "id": "el-cinturon-de-nanjing",
+    "kicker": "YIXING · DINASTÍA JIN (265–316 D.C.)",
+    "titleLine1": "La Metalurgia Anacrónica.",
+    "titleLine2": "El Cinturón de Nanjing.",
+    "logline": "Placas ornamentales halladas en el sepulcro del general Zhou Chu (297 d.C.) cuya composición metalúrgica suscitó décadas de controversia sobre aleaciones imposibles antes del siglo XIX.",
+    "era": "Museo de Nanjing · China",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793191898915-22440824.webp",
+    "alt": "Placas del cinturón de Zhou Chu en el Museo de Nanjing",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/el-cinturon-de-nanjing",
+    "taglineWou": "Una sepultura sellada en el año 297 d.C. bajo la dinastía Jin Occidental y una controversia arqueometalúrgica sobre la presencia de aluminio y plata que obligó a reexaminar los límites de la fundición antigua.",
+    "h1Title": "El Cinturón de Nanjing: La Tumba de Zhou Chu y el Enigma de las Aleaciones Antiguas",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-22"
+  },
+  {
+    "card": 3,
+    "id": "las-esferas-de-piedra-de-costa-rica",
+    "kicker": "DELTA DEL DIQUÍS · C. 600–1500 D.C.",
+    "titleLine1": "La Perfección Litográfica.",
+    "titleLine2": "Esferas de Piedra del Diquís.",
+    "logline": "Más de trescientas esferas monolíticas de granodiorita y gabro de hasta dieciséis toneladas, labradas por piqueteo y abrasión hasta alcanzar una esfericidad del noventa y seis por ciento.",
+    "era": "Museo Nacional de Costa Rica · San José",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189716774-95ebfb54.webp",
+    "alt": "Esfera monolítica precolombina del Diquís",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/las-esferas-de-piedra-de-costa-rica",
+    "taglineWou": "Monolitos de granodiorita de quince toneladas pulidos con arena y piedra hasta rozar la esfericidad geométrica absoluta en la selva del Diquís. Mapas celestes o insignias de rango de una cultura sin escritura.",
+    "h1Title": "Las Esferas de Piedra del Diquís: Geometría Monolítica y Topografía Sagrada en Costa Rica",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-21"
+  },
+  {
+    "card": 3,
+    "id": "la-jarra-agujereada-romana",
+    "kicker": "MEDITERRÁNEO ROMANO · S. I–III D.C.",
+    "titleLine1": "La Vasija de la Paradoja.",
+    "titleLine2": "La Jarra Perforada Romana.",
+    "logline": "Recipientes rituales y neumáticos del mundo romano diseñados con perforaciones múltiples e ingenios sifónicos que desafían la función doméstica elemental de contener líquidos.",
+    "era": "Colección de Antigüedades · Archivo Museístico",
+    "imageWebp": "https://storage.thegreatpuzzleproject.com/vault-media/1793189718553-6508dea1.webp",
+    "alt": "Jarra de bronce romana con estructura perforada",
+    "ctaText": "Explorar investigación",
+    "ctaLink": "/ensayos/la-jarra-agujereada-romana",
+    "taglineWou": "Un recipiente concebido para no retener aquello que se vierte en él: ciento ochenta perforaciones y un cuello sellado que obligan a la arqueología a elegir entre la hidráulica lúdica de Herón y la libación funeraria.",
+    "h1Title": "La Jarra Agujereada Romana: Hidráulica Neumática y Paradoja Ritual en los Museos",
+    "category": "Arqueología Anómala",
+    "date": "2026-10-20"
+  }
+];
+
+const bentoSequences = [
+  { id: "bento-imax-card-1", cardId: "imax-1", artifacts: card1Artifacts },
+  { id: "bento-imax-card-2", cardId: "imax-2", artifacts: card2Artifacts },
+  { id: "bento-imax-card-3", cardId: "imax-3", artifacts: card3Artifacts }
+];
+---
+
+<section class="apple-bento-due-imax-section w-full px-4 sm:px-6 my-24 md:my-32 relative z-10" id="showcase-bento-imax">
+  <!-- ENCABEZADO EDITORIAL DE LA SECCIÓN IMAX -->
+  <div class="max-w-4xl mx-auto text-center mb-16 md:mb-24">
+    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/6 border border-white/10 text-white/70 text-[11px] font-mono tracking-widest uppercase mb-4 backdrop-blur-md">
+      <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+      Apple TV Editorial Billboard · IMAX Vertical Showcase (9:3)
+    </div>
+    <h2 class="font-gloock text-3xl sm:text-5xl md:text-6xl lg:text-7xl text-white tracking-tight leading-[1.05] mb-5">
+      Morfología Monumental &amp; Arquetipos
+    </h2>
+    <p class="font-inter text-sm sm:text-base md:text-lg text-white/60 max-w-2xl mx-auto leading-relaxed font-light">
+      Nueve enigmas arqueológicos custodiados en museos internacionales, dispuestos en tres lienzos verticales 3:4 con secuencia ternaria orquestada en GSAP y créditos cinematográficos.
+    </p>
+  </div>
+
+  <!-- CONTENEDOR EN COLUMNA CON MÁRGENES LATERALES DEL 15% (ANCHO EFECTIVO 70%-72%) -->
+  <div class="flex flex-col gap-20 sm:gap-28 md:gap-36 w-[92%] sm:w-[86%] lg:w-[72%] max-w-310 mx-auto items-center">
+    {bentoSequences.map((seq) => (
+      <div 
+        class="bento-imax-card group/imax relative w-full rounded-4xl sm:rounded-[44px] overflow-hidden bg-[#18181c] border border-white/10 text-[#f5f5f7] shadow-[0_36px_85px_rgba(0,0,0,0.75),inset_0_1px_1px_rgba(255,255,255,0.08)] flex flex-col justify-between aspect-3/4 sm:aspect-4/5 md:aspect-3/4 lg:aspect-10/12 min-h-190 sm:min-h-215 md:min-h-235 select-none transition-all duration-500 hover:shadow-[0_45px_100px_rgba(0,0,0,0.9)] hover:border-white/16 hover:-translate-y-1"
+        id={seq.id}
+        data-card-id={seq.cardId}
+      >
+        <!-- HEADER EDITORIAL CON GSAP CREDITS -->
+        <div class="imax-header-block pt-10 sm:pt-14 md:pt-16 px-6 sm:px-14 md:px-20 text-center flex flex-col items-center z-20 relative">
+          <!-- KICKER TELEMETRÍA -->
+          <div class="imax-kicker inline-flex items-center gap-2 text-[10px] sm:text-[11px] md:text-xs font-mono tracking-[0.26em] uppercase text-white/50 mb-3.5">
+            <span class="flex items-center justify-center w-5 h-5 rounded-full bg-white/8 text-amber-400 border border-white/10">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 3v18M3 12h18"/>
+              </svg>
+            </span>
+            <span class="imax-kicker-text">{seq.artifacts[0].kicker}</span>
+          </div>
+
+          <!-- H3 PRINCIPAL EN DOS LÍNEAS -->
+          <h3 class="imax-title-block font-inter font-bold text-2xl sm:text-4xl md:text-5xl lg:text-[54px] text-white tracking-tight leading-[1.08]">
+            <span class="imax-line-1 block">{seq.artifacts[0].titleLine1}</span>
+            <span class="imax-line-2 block font-medium text-white/70 mt-1">{seq.artifacts[0].titleLine2}</span>
+          </h3>
+
+          <!-- LOGLINE CRÉDITOS PASANTES -->
+          <p class="imax-logline font-inter text-xs sm:text-sm md:text-base text-white/60 font-normal leading-relaxed max-w-2xl mt-4 tracking-[0.01em]">
+            {seq.artifacts[0].logline}
+          </p>
+
+          <!-- CTA APPLE STYLE Y PILL DE MUSEO -->
+          <div class="imax-meta-row flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-4">
+            <a 
+              href={seq.artifacts[0].ctaLink} 
+              class="imax-cta-link inline-flex items-center gap-1.5 text-xs sm:text-sm font-normal text-[#2997ff] hover:text-[#52aaff] group/link transition-colors"
+            >
+              <span class="imax-cta-text">{seq.artifacts[0].ctaText}</span>
+              <svg class="w-3.5 h-3.5 transform transition-transform group-hover/link:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 18l6-6-6-6"/>
+              </svg>
+            </a>
+
+            <span class="text-white/20 hidden sm:inline">·</span>
+
+            <div class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/6 border border-white/8 text-[10px] sm:text-[11px] font-mono text-white/50 tracking-wider uppercase">
+              <span class="w-1 h-1 rounded-full bg-amber-400"></span>
+              <span class="imax-era-text">{seq.artifacts[0].era}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- STAGE: ESCENARIO IMAX VERTICAL GIGANTE -->
+        <div class="bento-imax-stage mt-auto w-full relative grow flex justify-center items-end px-6 pb-8 sm:pb-12 md:pb-16 overflow-hidden min-h-115 sm:min-h-140 md:min-h-160 z-10">
+          <!-- HALO DE CONTRALUZ AMBIENTAL DE ALTO CONTRASTE -->
+          <div class="imax-ambient-glow absolute inset-0 pointer-events-none"></div>
+
+          <!-- SOMBRA DE CONTACTO BASE MULTICAPA ESTRATIFICADA -->
+          <div class="imax-contact-shadow absolute bottom-7 sm:bottom-10 md:bottom-14 left-1/2 -translate-x-1/2 w-72 sm:w-96 md:w-125 h-8 bg-black/85 rounded-full blur-lg pointer-events-none transform scale-y-50"></div>
+          <div class="imax-contact-core absolute bottom-8 sm:bottom-11 md:bottom-15 left-1/2 -translate-x-1/2 w-48 sm:w-64 md:w-80 h-3 bg-black/95 rounded-full blur-xs pointer-events-none"></div>
+
+          <!-- ARRAY DE IMÁGENES RECORTADAS EN ESCALA HEROICA -->
+          {seq.artifacts.map((art, idx) => (
+            <div
+              class={`imax-artifact-wrapper absolute bottom-8 sm:bottom-12 md:bottom-16 left-1/2 -translate-x-1/2 w-full h-[88%] sm:h-[92%] md:h-[95%] flex justify-center items-end pointer-events-none ${
+                idx === 0 ? "z-10 opacity-100" : "z-0 opacity-0 invisible"
+              }`}
+              data-index={idx}
+            >
+              <picture class="h-full w-auto flex justify-center items-end">
+                <source srcset={art.imageWebp} type="image/webp" />
+                <img 
+                  src={art.imageWebp} 
+                  alt={art.alt}
+                  loading="lazy"
+                  decoding="async"
+                  class="imax-statue-img h-full w-auto max-w-[88%] sm:max-w-[82%] md:max-w-[76%] object-contain object-bottom imax-statue-shadow transition-transform duration-700 group-hover/imax:scale-[1.03]"
+                />
+              </picture>
+            </div>
+          ))}
+        </div>
+
+        <!-- MICRO-DOCK DE PAGINACIÓN EN LA ESQUINA SUPERIOR -->
+        <div class="absolute top-6 sm:top-8 right-6 sm:right-10 z-30 flex items-center gap-2 bg-white/6 border border-white/8 px-3 py-1.5 rounded-full backdrop-blur-md">
+          {seq.artifacts.map((_, idx) => (
+            <button 
+              type="button"
+              class={`imax-dot rounded-full transition-all duration-500 cursor-pointer ${
+                idx === 0 ? "bg-white w-4 h-1.5" : "bg-white/25 w-1.5 h-1.5 hover:bg-white/50"
+              }`}
+              data-target-idx={idx}
+              aria-label={`Ver artefacto ${idx + 1}`}
+            />
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<!-- CARGA SEGURA DE GSAP PARA LA COREOGRAFÍA DE SALA DE MUSEO -->
+<script is:inline src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+<script define:vars={{ card1Artifacts, card2Artifacts, card3Artifacts }}>
+  document.addEventListener("DOMContentLoaded", () => {
+    const gsap = window.gsap;
+
+    function initImaxGsapCard(cardElementId, artifacts, initialOffsetSeconds) {
+      const cardEl = document.getElementById(cardElementId);
+      if (!cardEl || !artifacts || artifacts.length === 0) return;
+
+      const kickerEl = cardEl.querySelector(".imax-kicker");
+      const kickerTextEl = cardEl.querySelector(".imax-kicker-text");
+      const line1El = cardEl.querySelector(".imax-line-1");
+      const line2El = cardEl.querySelector(".imax-line-2");
+      const loglineEl = cardEl.querySelector(".imax-logline");
+      const ctaLinkEl = cardEl.querySelector(".imax-cta-link");
+      const ctaTextEl = cardEl.querySelector(".imax-cta-text");
+      const eraTextEl = cardEl.querySelector(".imax-era-text");
+      const shadowEl = cardEl.querySelector(".imax-contact-shadow");
+      const wrappers = Array.from(cardEl.querySelectorAll(".imax-artifact-wrapper"));
+      const dots = Array.from(cardEl.querySelectorAll(".imax-dot"));
+
+      let currentIndex = 0;
+      let isPaused = false;
+      let isAnimating = false;
+      let loopTimer = null;
+
+      function updateDots(activeIdx) {
+        dots.forEach((dot, i) => {
+          if (i === activeIdx) {
+            dot.classList.remove("bg-white/25", "w-1.5");
+            dot.classList.add("bg-white", "w-4");
+          } else {
+            dot.classList.remove("bg-white", "w-4");
+            dot.classList.add("bg-white/25", "w-1.5");
+          }
+        });
+      }
+
+      function updateTexts(data) {
+        if (kickerTextEl) kickerTextEl.textContent = data.kicker;
+        if (line1El) line1El.textContent = data.titleLine1;
+        if (line2El) line2El.textContent = data.titleLine2;
+        if (loglineEl) loglineEl.textContent = data.logline;
+        if (ctaLinkEl) ctaLinkEl.setAttribute("href", data.ctaLink);
+        if (ctaTextEl) ctaTextEl.textContent = data.ctaText;
+        if (eraTextEl) eraTextEl.textContent = data.era;
+      }
+
+      function transitionTo(nextIdx) {
+        if (nextIdx === currentIndex || isAnimating) return;
+        isAnimating = true;
+
+        const currentWrap = wrappers[currentIndex];
+        const nextWrap = wrappers[nextIdx];
+        const nextData = artifacts[nextIdx];
+
+        if (gsap) {
+          const outroTl = gsap.timeline({
+            onComplete: () => {
+              if (currentWrap) {
+                currentWrap.classList.remove("z-10", "opacity-100");
+                currentWrap.classList.add("z-0", "opacity-0", "invisible");
+              }
+              if (nextWrap) {
+                nextWrap.classList.remove("z-0", "opacity-0", "invisible");
+                nextWrap.classList.add("z-10");
+              }
+
+              updateTexts(nextData);
+              updateDots(nextIdx);
+              currentIndex = nextIdx;
+
+              const introTl = gsap.timeline({
+                onComplete: () => {
+                  isAnimating = false;
+                }
+              });
+
+              introTl.fromTo(
+                kickerEl,
+                { opacity: 0, y: 14 },
+                { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }
+              );
+
+              introTl.fromTo(
+                [line1El, line2El],
+                { opacity: 0, y: 22 },
+                { opacity: 1, y: 0, duration: 0.8, stagger: 0.12, ease: "power3.out" },
+                "-=0.4"
+              );
+
+              introTl.fromTo(
+                loglineEl,
+                { opacity: 0, y: 16 },
+                { opacity: 1, y: 0, duration: 0.85, ease: "power2.out" },
+                "-=0.5"
+              );
+
+              introTl.fromTo(
+                [ctaLinkEl, eraTextEl?.parentElement],
+                { opacity: 0, y: 12 },
+                { opacity: 1, y: 0, duration: 0.6, stagger: 0.1, ease: "power2.out" },
+                "-=0.4"
+              );
+
+              if (nextWrap) {
+                introTl.fromTo(
+                  nextWrap,
+                  { opacity: 0, y: 35, scale: 0.94 },
+                  { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: "power2.out" },
+                  "-=0.9"
+                );
+              }
+
+              if (shadowEl) {
+                introTl.fromTo(
+                  shadowEl,
+                  { opacity: 0, scaleX: 0.75 },
+                  { opacity: 0.85, scaleX: 1, duration: 1.0, ease: "power2.out" },
+                  "-=1.1"
+                );
+              }
+            }
+          });
+
+          outroTl.to([kickerEl, line1El, line2El, loglineEl, ctaLinkEl, eraTextEl?.parentElement], {
+            opacity: 0,
+            y: -16,
+            duration: 0.5,
+            stagger: 0.05,
+            ease: "power2.in"
+          });
+
+          if (currentWrap) {
+            outroTl.to(
+              currentWrap,
+              { opacity: 0, y: -20, scale: 0.97, duration: 0.55, ease: "power2.in" },
+              "-=0.45"
+            );
+          }
+        } else {
+          wrappers.forEach((w, i) => {
+            if (i === nextIdx) {
+              w.classList.remove("opacity-0", "invisible", "z-0");
+              w.classList.add("opacity-100", "z-10");
+            } else {
+              w.classList.remove("opacity-100", "z-10");
+              w.classList.add("opacity-0", "invisible", "z-0");
+            }
+          });
+          updateTexts(nextData);
+          updateDots(nextIdx);
+          currentIndex = nextIdx;
+          isAnimating = false;
+        }
+      }
+
+      function next() {
+        const nextIdx = (currentIndex + 1) % artifacts.length;
+        transitionTo(nextIdx);
+      }
+
+      function startCycle() {
+        stopCycle();
+        loopTimer = setInterval(() => {
+          if (!isPaused) {
+            next();
+          }
+        }, 7500);
+      }
+
+      function stopCycle() {
+        if (loopTimer) clearInterval(loopTimer);
+      }
+
+      setTimeout(() => {
+        startCycle();
+      }, initialOffsetSeconds * 1000);
+
+      cardEl.addEventListener("mouseenter", () => {
+        isPaused = true;
+      });
+      cardEl.addEventListener("mouseleave", () => {
+        isPaused = false;
+      });
+
+      dots.forEach((dot) => {
+        dot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const target = parseInt(dot.getAttribute("data-target-idx") || "0", 10);
+          transitionTo(target);
+          startCycle();
+        });
+      });
+    }
+
+    initImaxGsapCard("bento-imax-card-1", card1Artifacts, 0.3);
+    initImaxGsapCard("bento-imax-card-2", card2Artifacts, 2.8);
+    initImaxGsapCard("bento-imax-card-3", card3Artifacts, 5.3);
+  });
+</script>
+
+<style>
+  .apple-bento-due-imax-section {
+    contain: layout style;
+  }
+
+  .bento-imax-card {
+    will-change: transform, box-shadow;
+  }
+
+  .imax-ambient-glow {
+    background: radial-gradient(circle at 50% 65%, rgba(255, 255, 255, 0.05) 0%, transparent 68%);
+  }
+
+  .imax-statue-shadow {
+    filter: drop-shadow(0 26px 38px rgba(0, 0, 0, 0.8)) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.52));
+  }
+
+  .bento-imax-stage picture img {
+    max-height: 100%;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+</style>

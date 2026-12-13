@@ -1,0 +1,96 @@
+---
+// src/components/tesinas/IngestThreadModal.astro
+// MODAL PARA INYECTAR NUEVO HILO (#ING-XXXX) CON GEMINI FLASH + R2 + D1
+---
+
+<dialog
+  id="modal-ingest-thread"
+  class="backdrop:bg-black/75 backdrop:backdrop-blur-md bg-transparent text-[#E3E5E8] border-none max-w-2xl w-[94vw] p-0 overflow-hidden rounded-[12px] shadow-2xl m-auto font-sans"
+>
+  <div class="bg-[#1C1F24] border border-white/15 rounded-[12px] overflow-hidden flex flex-col">
+    <div class="px-5 py-3.5 bg-[#23272E] border-b border-white/10 flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-semibold text-white">
+          📥 Inyectar Hilo de IA como Ficha Numerada (#ING-XXXX)
+        </h3>
+        <p class="text-[11px] text-[#9AA0A6]">
+          Orden 2: Guarda el crudo en R2 + Extrae Nodos/Cruces IA al Grafo + Hidrata Grounding D1/R2
+        </p>
+      </div>
+      <button
+        id="btn-close-ingest-thread-modal"
+        type="button"
+        class="w-7 h-7 rounded bg-white/5 hover:bg-white/10 text-xs text-[#C4C7CE] cursor-pointer"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="p-5 space-y-3.5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-[10px] uppercase tracking-wider text-[#9AA0A6] mb-1">
+            Cuaderno de Tesina Destino
+          </label>
+          <select
+            id="modal-thread-thesis-select"
+            class="w-full bg-[#141619] border border-white/15 rounded-[8px] px-3 py-2 text-xs text-white outline-none focus:border-[#2DD4BF]"
+          ></select>
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-[#9AA0A6] mb-1">
+            IA de Origen
+          </label>
+          <select
+            id="modal-thread-source-ai"
+            class="w-full bg-[#141619] border border-white/15 rounded-[8px] px-3 py-2 text-xs text-white outline-none focus:border-[#2DD4BF]"
+          >
+            <option value="CLAUDE">🤖 CLAUDE</option>
+            <option value="GEMINI">✨ GEMINI</option>
+            <option value="CHATGPT">💬 CHATGPT</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[10px] uppercase tracking-wider text-[#9AA0A6] mb-1">
+          Título del Tramo / Etapa (Opcional — Gemini Flash lo sugiere si queda vacío)
+        </label>
+        <input
+          id="modal-thread-stage-title"
+          type="text"
+          placeholder="Ej: Tramo III: El cruce entre Bailly, Voltaire y la Atlántida Ártica"
+          class="w-full bg-[#141619] border border-white/15 rounded-[8px] px-3 py-2 text-xs text-white outline-none focus:border-[#2DD4BF]"
+        />
+      </div>
+
+      <div>
+        <label class="block text-[10px] uppercase tracking-wider text-[#9AA0A6] mb-1">
+          Conversación / Hilo Crudo de Claude, ChatGPT o Gemini
+        </label>
+        <textarea
+          id="modal-thread-raw-text"
+          rows="8"
+          placeholder="Pegá acá el tramo de tu charla con Claude, GPT o Gemini (incluyendo observaciones como 'ojo, acá esto se cruza con aquello' o dudas 'de memoria' para que el sistema las contraste con D1/R2)..."
+          class="w-full bg-[#141619] border border-white/15 rounded-[8px] p-3 text-xs text-[#E3E5E8] leading-relaxed outline-none focus:border-[#2DD4BF]"
+        ></textarea>
+      </div>
+
+      <div id="modal-thread-status" class="hidden text-xs p-2.5 rounded-[8px] bg-[#141619] border border-[#2DD4BF]/40 text-[#2DD4BF]"></div>
+    </div>
+
+    <div class="px-5 py-3 bg-[#23272E] border-t border-white/10 flex items-center justify-between">
+      <span class="text-[11px] text-[#9AA0A6] font-mono">
+        Backup automático: <code class="text-[#2DD4BF]">r2://tgp-storage/tgp-ingestions/ING-XXXX.json</code>
+      </span>
+      <button
+        id="btn-submit-ingest-thread"
+        type="button"
+        class="px-5 py-2 rounded-[8px] bg-[#2DD4BF] hover:bg-[#5EEAD4] text-[#042F2E] font-semibold text-xs cursor-pointer transition"
+      >
+        ⚡ Procesar Hilo + Hidratar Grounding D1/R2
+      </button>
+    </div>
+  </div>
+</dialog>
+

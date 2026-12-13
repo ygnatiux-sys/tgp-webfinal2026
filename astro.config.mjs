@@ -17,8 +17,7 @@ function svelteCmsBanner() {
       'astro:server:start': ({ address }) => {
         const port = address.port || 4325;
         setTimeout(() => {
-          // ANSI 94m: azul visible en terminales oscuras y claras
-          console.log(`\x1b[90m┃\x1b[0m \x1b[1mSvelte CMS\x1b[0m \x1b[94mhttp://localhost:${port}/tgp-vault\x1b[0m`);
+          console.log(`\x1b[90m⚙️\x1b[0m \x1b[1mSvelte CMS\x1b[0m \x1b[94mhttp://localhost:${port}/tgp-vault\x1b[0m`);
         }, 80);
       },
     },
@@ -39,10 +38,10 @@ export default defineConfig({
     build: {
       rollupOptions: {
         onwarn(warning, defaultHandler) {
-          // Silenciar advertencia de directiva interna use astro:head-inject en MDX v8
+          const message = typeof warning === 'string' ? warning : warning.message;
           if (
             warning.code === 'MODULE_LEVEL_DIRECTIVE' &&
-            (warning.message?.includes('astro:head-inject') || (warning.text && warning.text.includes('astro:head-inject')))
+            message?.includes('astro:head-inject')
           ) {
             return;
           }
@@ -62,4 +61,4 @@ export default defineConfig({
   },
 
   integrations: [mdx(), react(), svelte(), svelteCmsBanner()]
-});
+});

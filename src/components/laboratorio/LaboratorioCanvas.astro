@@ -1,0 +1,29 @@
+---
+// src/components/laboratorio/LaboratorioCanvas.astro
+// Lienzo Principal con Soporte ForceGraph y Leyenda Taxonómica Material You 2026
+---
+
+<div class="canvas-panel">
+  <!-- BOTÓN FLOTANTE CUANDO EL PANEL ESTÁ PLEGADO -->
+  <button id="btn-floating-open" class="btn floating-open-btn" title="Abrir Consola y Auditoría">
+    ◨ Abrir Consola
+  </button>
+
+  <div id="graph-container"></div>
+  
+  <!-- LEYENDA TAXONÓMICA MATERIAL YOU -->
+  <div class="legend-bar">
+    <span style="display: flex; align-items: center; gap: 0.4rem;">
+      <span class="legend-dot" style="background: var(--pastel-sand); box-shadow: 0 0 6px var(--pastel-sand);"></span> Hub Categoría
+    </span>
+    <span style="display: flex; align-items: center; gap: 0.4rem;">
+      <span class="legend-dot" style="background: var(--pastel-ice); box-shadow: 0 0 6px var(--pastel-ice);"></span> Ensayo Hemeroteca
+    </span>
+    <span style="display: flex; align-items: center; gap: 0.4rem;">
+      <span class="legend-dot" style="background: var(--pastel-peach); box-shadow: 0 0 6px var(--pastel-peach);"></span> Arquetipo Global
+    </span>
+    <span style="display: flex; align-items: center; gap: 0.4rem;">
+      <span class="legend-dot" style="background: var(--pastel-mint); box-shadow: 0 0 6px var(--pastel-mint);"></span> Google KG / D1
+    </span>
+  </div>
+</div>

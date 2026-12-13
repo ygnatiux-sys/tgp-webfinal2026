@@ -1,0 +1,199 @@
+/**
+ * ============================================================================
+ * SOMA WIKI ENGINE v1.2 (GOLDEN EDITION) ? Motor de Extracci?n y Preparaci?n
+ * ============================================================================
+ * Blindado contra crasheos de memoria (TIFFs) y con Tipado estructural 
+ * preparado para el Smart Curator IA (Fase 1.5).
+ */
+
+
+
+
+// NUEVO: Capa preparatoria para inyecci?n de Gemini (Fase 1.5)
+
+
+
+
+const SOMA_PROMPTS = {
+  DOCUMENTALISTA_ONTOLOGICO: `
+Eres un bibliotecario experto de Wikimedia Commons, Europeana y Smithsonian.
+Tu ?nico trabajo es tomar la idea de b?squeda del usuario (en cualquier idioma) y devolver el T?RMINO DE B?SQUEDA EXACTO Y CAN?NICO en ingl?s enciclop?dico.
+Ejemplo: 'piramide sarcofago en roma' -> 'Pyramid of Cestius'
+DEVUELVE ?NICAMENTE EL T?RMINO EN INGL?S.`.trim()
+};
+
+const GARBAGE_TITLE_REGEX = /\b(flag|coat of arms|escudo|bandera|locator|blank map|icon|symbol|logo|signature|stamp|seal|coin|pdf|djvu|svg|user:|talk:|template:)\b/i;
+
+// REGLA DE ORO ANTI-OOM: Exclusi?n absoluta de TIFFs
+const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function stripHtmlAndClean(raw) {
+  if (!raw) return '';
+  return raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function computeGeometry(width, height, targetCanvas = { width: 1920, height: 1080 }) {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  const aspectRatio = Number((safeW / safeH).toFixed(4));
+  let orientation = 'square';
+  if (aspectRatio >= 1.15) orientation = 'landscape';
+  else if (aspectRatio <= 0.88) orientation = 'portrait';
+  const scaleToFitCanvas = Number(Math.min(targetCanvas.width / safeW, targetCanvas.height / safeH).toFixed(4));
+  return { width: safeW, height: safeH, aspectRatio, orientation, scaleToFitCanvas };
+}
+
+function classifyLicense(shortNameRaw, usageTermsRaw, artistClean, titleClean) {
+  const shortName = stripHtmlAndClean(shortNameRaw) || 'CC Archive';
+  const usageTerms = stripHtmlAndClean(usageTermsRaw) || shortName;
+  const isPublicDomainOrCC0 = /\b(cc0|public domain|pd|pdm|no restrictions)\b/i.test(`${shortName} ${usageTerms}`.toLowerCase());
+  const safeAuthor = artistClean || 'Archivo Patrimonial';
+  return {
+    shortName, usageTerms, isPublicDomainOrCC0, attributionRequired: !isPublicDomainOrCC0,
+    attributionPlainText: `${titleClean} ? Foto: ${safeAuthor} (${shortName})`,
+    attributionHtml: `<span><strong>${safeAuthor}</strong> ? <em>${shortName}</em></span>`
+  };
+}
+
+function computeEditorialScore(asset) {
+  let score = 50;
+  if (asset.geometry.width >= 2500) score += 20;
+  else if (asset.geometry.width >= 1600) score += 14;
+  if (asset.geometry.aspectRatio >= 1.33 && asset.geometry.aspectRatio <= 2.4) score += 15;
+  if (asset.description.length > 40) score += 8;
+  if (asset.license.isPublicDomainOrCC0) score += 5;
+  return Math.max(0, Math.min(100, score));
+}
+
+export async function translateToCanonicalQuery(rawQuery, geminiApiKey, timeoutMs = 5000) {
+  const cleanQuery = rawQuery.trim();
+  if (!geminiApiKey || !cleanQuery) return cleanQuery;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SOMA_PROMPTS.DOCUMENTALISTA_ONTOLOGICO }] },
+        contents: [{ role: 'user', parts: [{ text: cleanQuery }] }],
+        generationConfig: { temperature: 0.15, maxOutputTokens: 256, thinkingConfig: { thinkingBudget: 0 } }
+      })
+    });
+    if (!res.ok) return cleanQuery;
+    const data = await res.json();
+    const translated = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    return translated ? translated.replace(/^["']|["']$/g, '') : cleanQuery;
+  } catch { return cleanQuery; } finally { clearTimeout(timer); }
+}
+
+async function fetchFromWikimedia(
+  canonicalQuery, opts, warnings) {
+  const cirrusQuery = `${canonicalQuery} filetype:bitmap fileres:>900 -intitle:map -intitle:svg`;
+  const params = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6',
+    gsrsearch: cirrusQuery, gsrlimit: String(Math.min(50, opts.overfetchPool)),
+    prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(opts.cdnThumbWidth)
+  });
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
+  try {
+    const res = await fetch(`https://commons.wikimedia.org/w/api.php?${params.toString()}`, {
+      headers: { 'User-Agent': opts.userAgent, 'Api-User-Agent': opts.userAgent }, signal: controller.signal
+    });
+    if (!res.ok) throw new Error(`Wikimedia HTTP ${res.status}`);
+    const pages = (await res.json())?.query?.pages;
+    if (!pages) return [];
+
+    const results = [];
+    for (const page of Object.values(pages)) {
+      const info = page?.imageinfo?.[0];
+      if (!info) continue;
+
+      const rawTitle = String(page.title || '').replace(/^File:/i, '');
+      const mime = String(info.mime || '').toLowerCase();
+
+      if (!ALLOWED_MIMES.has(mime)) {
+        warnings.push(`[MIME Denegado] ${rawTitle} (${mime}) omitido para evitar OOM.`);
+        continue;
+      }
+      if (GARBAGE_TITLE_REGEX.test(rawTitle)) continue;
+
+      const geometry = computeGeometry(Number(info.width || 0), Number(info.height || 0), opts.targetCanvas);
+      if (geometry.width < opts.minWidth || geometry.height < opts.minHeight) continue;
+
+      const ext = info.extmetadata || {};
+      const partialAsset = {
+        id: `wiki-${page.pageid}`, sourceArchive: 'wikimedia',
+        title: rawTitle.replace(/\.[a-z0-9]{3,4}$/i, '').replace(/_/g, ' '),
+        canonicalQueryUsed: canonicalQuery,
+        cdnUrl: info.thumburl || info.url, rawUrl: info.url,
+        recordUrl: info.descriptionurl || `https://commons.wikimedia.org/?curid=${page.pageid}`,
+        mime,
+        author: stripHtmlAndClean(ext.Artist?.value) || 'Wikimedia',
+        description: stripHtmlAndClean(ext.ImageDescription?.value),
+        dateCreated: stripHtmlAndClean(ext.DateTimeOriginal?.value),
+        geometry,
+        license: classifyLicense(ext.LicenseShortName?.value, ext.UsageTerms?.value, stripHtmlAndClean(ext.Artist?.value), rawTitle)
+      };
+      results.push({ ...partialAsset, somaScore: computeEditorialScore(partialAsset) });
+    }
+    return results;
+  } finally { clearTimeout(timer); }
+}
+
+export async function somaSearch(query, options = {}) {
+  const cfg = {
+    limit: options.limit ?? 12, overfetchPool: options.overfetchPool ?? 40,
+    cdnThumbWidth: options.cdnThumbWidth ?? 1600, minWidth: options.minWidth ?? 1000,
+    minHeight: options.minHeight ?? 650, orientation: options.orientation ?? 'landscape',
+    onlyCC0OrPublicDomain: options.onlyCC0OrPublicDomain ?? false,
+    sources: options.sources ?? ['wikimedia'], targetCanvas: options.targetCanvas ?? { width: 1920, height: 1080 },
+    timeoutMs: options.timeoutMs ?? 10000,
+    userAgent: options.userAgent ?? 'TGP-Engine/1.2 (research@thegreatpuzzle.org)'
+  };
+
+  const canonicalQuery = await translateToCanonicalQuery(query, options.geminiApiKey);
+  const tasks = [];
+  const warnings = [];
+
+  if (cfg.sources.includes('wikimedia')) tasks.push(fetchFromWikimedia(canonicalQuery, cfg, warnings));
+  
+  const settled = await Promise.allSettled(tasks);
+  const allCandidates = settled.flatMap(res => res.status === 'fulfilled' ? res.value : []);
+
+  const uniqueRanked = Array.from(new Map(allCandidates.map(item => [item.rawUrl.split('?')[0].toLowerCase(), item])).values())
+    .sort((a, b) => b.somaScore - a.somaScore);
+
+  const curatedBatch = uniqueRanked.slice(0, cfg.limit);
+  const heroTop3 = uniqueRanked.filter(img => img.geometry.aspectRatio >= 1.33).slice(0, 3);
+
+  let cc0OrPdCount = 0;
+  let landscapeCount = 0;
+  curatedBatch.forEach(img => {
+    if (img.license.isPublicDomainOrCC0) cc0OrPdCount++;
+    if (img.geometry.orientation === 'landscape') landscapeCount++;
+  });
+
+  return {
+    originalQuery: query,
+    canonicalQuery,
+    totalCandidatesScanned: allCandidates.length,
+    curatedBatch,
+    heroTop3,
+    warnings,
+    stats: {
+      total: curatedBatch.length,
+      wikimediaCount: curatedBatch.length,
+      europeanaCount: 0,
+      smithsonianCount: 0,
+      cc0OrPdCount,
+      landscapeCount,
+    }
+  };
+}
+
+// ?? Alias de compatibilidad retroactiva para rutas y tests ??????????????????
+export async function executeSomaEngine(options) {
+  return somaSearch(options.query, options);
+}

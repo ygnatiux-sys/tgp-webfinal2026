@@ -1,0 +1,70 @@
+---
+/**
+ * src/pages/digitables/desafio-imhotep.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Pantalla dedicada para "El Desafío de Imhotep" (Chip's Challenge Egipcio · 12 Niveles
+ * en 3 Cámaras + Lector integrado del Códice / Ebook .md con fotos de Wikimedia Commons).
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import ImhotepChipsChallenge from '../../components/trivia/ImhotepChipsChallenge.svelte';
+---
+
+<Layout
+  title="El Desafío de Imhotep · Chip's Challenge Egipcio (12 Niveles) | TGP Digitables"
+  description="Juego de puzles por cuadrícula 12×12 inspirado en Chip's Challenge (1989) en el Antiguo Egipto: 12 niveles en 3 Cámaras, estelas epigráficas y Códice Ebook .md con fotos de Wikimedia Commons."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/desafio-imhotep/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-4xl mx-auto flex flex-col items-center">
+      <!-- Barra de navegación entre juegos egipcios y el Códice Ebook .md -->
+      <div
+        class="w-full mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75"
+      >
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Trivia Guiza 3×3
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/digitables/cronicas-keops/"
+            class="text-[#E5C158] hover:text-[#F5F0E6] font-bold transition"
+          >
+            🗡️ Wonder Boy: Crónicas de Keops
+          </a>
+          <span>•</span>
+          <a
+            href="/digitables/codice-imhotep/"
+            class="text-[#E5C158] hover:text-[#F5F0E6] font-bold transition"
+          >
+            📖 Códice Ebook (.md)
+          </a>
+          <span>•</span>
+          <a href="/digitables/andamio-keops/" class="hover:text-[#E5C158] transition">
+            🏗️ Andamio 2.5D
+          </a>
+          <span>•</span>
+          <a href="/digitables/nile-recon/" class="hover:text-[#E5C158] transition">
+            🛸 Nile Recon
+          </a>
+          <span>•</span>
+          <a href="/digitables/scarab-run/" class="hover:text-[#E5C158] transition">
+            🪲 Scarab Run
+          </a>
+        </div>
+      </div>
+
+      <!-- Motor Chip's Challenge Egipcio (12 Niveles + Drawer Ebook .md) -->
+      <ImhotepChipsChallenge client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

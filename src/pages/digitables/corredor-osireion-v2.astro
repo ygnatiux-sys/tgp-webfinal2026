@@ -1,0 +1,59 @@
+---
+/**
+ * src/pages/digitables/corredor-osireion-v2.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Versión 2.0 (Bug-Fixed + Inmersión Full Bleed + Pasos en Caverna Soft)
+ * Preserva intacta la ruta original `/digitables/corredor-osireion/`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import OsireionCorridorV2 from '../../components/trivia/OsireionCorridorV2.svelte';
+---
+
+<Layout
+  title="El Corredor del Osireion v2.0 · Full Bleed + Pasos en Caverna | TGP Digitables"
+  description="Versión 2.0 de El Corredor del Osireion en galería 2.5D: audio con pasos en caverna soft y lentos, bloqueo anti-doble clic en portales, Smart Chroma Key y Pantalla Completa Full Bleed."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/corredor-osireion-v2/"
+  bodyStyle="background-color: #121212; color: #F5F0E6; color-scheme: dark;"
+>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Egyptian+Hieroglyphs&display=swap"
+  />
+
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F5F0E6] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <div class="w-full max-w-200 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/75">
+        <a href="/digitables/corredor-osireion/" class="hover:text-[#E5C158] transition">
+          ← Versión Original
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/digitables/giza-trivia-v2-0/" class="text-[#E5C158] hover:text-white transition">
+            🔺 Guiza Trivia v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/cronicas-keops-v2/" class="text-[#E5C158] hover:text-white transition">
+            🗡️ Crónicas v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/desafio-imhotep-v2/" class="text-[#E5C158] hover:text-white transition">
+            🧩 Imhotep v2.0
+          </a>
+        </div>
+      </div>
+
+      <OsireionCorridorV2 client:load />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

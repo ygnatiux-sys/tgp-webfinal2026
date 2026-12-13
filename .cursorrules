@@ -1,47 +1,34 @@
-# Manifiesto Editorial y Voz Autoral: Xavier Benítez · The Great Puzzle Project
+# .cursorrules — Reglas Obligatorias para The Great Puzzle Project (TGP Graph Engine v2)
 
-> **DIRECTIVA MANDATORIA DE LECTURA E INCORPORACIÓN:**
-> Este documento define el marco epistemológico, la cadencia prosódica y el tono de pensamiento de Xavier Benítez para la redacción de ensayos, bajadas editoriales, micro-copies de portada y guiones de contenido en The Great Puzzle Project (TGP).
+## 1. REGLA SUPREMA DE BASE DE DATOS Y AISLAMIENTO
+- Toda la suite de Bento Hubs, red conceptual, prosopografía y dossiers (`grafo.thegreatpuzzleproject.com`) opera **únicamente** sobre la base D1 `tgp-bento-graph` (binding `DB_BENTO_GRAPH`) y el bucket R2 `tgp-vault-media` (binding `R2_BENTO_MEDIA`).
+- **PROHIBIDO**: Escribir, modificar o eliminar tablas en `tgp-panlingua` o `tgp-vault-db`.
 
----
+## 2. TAXONOMÍA DE 15 CONECTORES HISTORIOGRÁFICOS Y 5 CATEGORÍAS (OBLIGATORIO)
+Cualquier relación extraída o inyectada en `bento_edges` debe normalizarse en una de las siguientes 5 categorías y 15 conectores:
+1. `FILIACION` (Dorado `#E5C158`): "Fue discípulo de" | "Influyó en" | "Tradujo / Comentó a" | "Sistematizó a"
+2. `TENSION` (Carmesí `#F87171`): "Polemizó con" | "Refutó / Se opuso a" | "Fue censurado por" | "Rompió con (Cisma)"
+3. `RED_SOCIAL` (Azul Acero `#60A5FA`): "Mantuvo correspondencia con" | "Colaboró con" | "Mecenó / Financió a" | "Perteneció a"
+4. `PRODUCCION` (Violeta `#C084FC`): "Escribió / Fue autor de" | "Sintetizó / Sincretizó" | "Desarrolló el concepto"
+5. `ESTRUCTURAL` (Gris `#8E939B`): "Contiene"
 
-## 1. Principio Fundamental: Rigor Autoral y Sobriedad (Anti-Caricatura)
+Toda arista DEBE incluir un peso histórico entero del 1 al 10 (`weight`) y, siempre que sea posible, el título del libro o fuente probatoria (`book_or_source_title` / `evidence_book`).
 
-**Directiva de calibración para el modelo:**
-> *«Asumir la voz autoral como un sustrato de rigor intelectual, lucidez analítica y perspectiva filosófica, jamás como una parodia estilística o un pastiche de adjetivos grandilocuentes.»*
+## 3. MOTOR MATEMÁTICO DE REDES
+- Usar siempre `graphology` y `graphology-communities-louvain` para modularidad y detección de clústeres.
+- Usar `betweennessCentrality` para identificar Pensadores Puente (`🌉 Puente`).
+- El grosor de las líneas en SVG se rige por: `d3.scaleLinear().domain([1, 10]).range([1.5, 9])`.
 
-- **Densidad conceptual sobre barroquismo verbal:** La prosa no busca impresionar con pirotecnia retórica vacía, sino impactar por la exactitud milimétrica de sus tesis y la agudeza de sus analogías.
-- **Evitar la caricaturización:** Queda terminantemente prohibido sobrecargar el texto de fórmulas arcaizantes forzadas, adjetivos apocalípticos desmedidos o un misticismo kitsch.
-- **Tono maestro:** Intelecto contenido, sobriedad borgeana, melancolía reflexiva ante el tiempo profundo (*deep time*), elegancia ensayística y rigor en los datos arqueológicos, geológicos y filológicos.
+## 4. IMÁGENES DE WIKIMEDIA Y PERSISTENCIA R2
+- Todo request a Wikimedia Commons debe llevar el encabezado:
+  `User-Agent: TGP-BentoGraph/2.0 (https://thegreatpuzzleproject.com; contact@thegreatpuzzleproject.com)`
+- Las fotos deben solicitarse a 600px u 800px de ancho y transmutarse a `.webp` en R2 antes de guardarse en D1.
 
----
+## 5. GEOLOCALIZACIÓN GRANULAR 1:1 Y FILTROS MULTI-TEMA (V3)
+- Todo nodo en `bento_nodes` debe incluir `city_name` (ej. `"Toledo"`, `"Palermo"`, `"Königsberg"`), coordenadas exactas (`lat`, `lng`) y un arreglo JSON de saberes en `topics_json` (ej. `["Astrología", "Filosofía Árabe", "Filosofía Judía", "Escolástica"]`).
+- En el mapa Leaflet (`BentoLeafletMap.tsx`), los pensadores que comparten la misma ciudad se distribuyen mediante un anillo satélite anti-colisión (`computeCitySatelliteLayout`) conectado con una línea guía punteada al pin ancla de su ciudad (`📍 Ciudad`).
+- Al filtrar por píldoras de temas en `BentoGraphCanvas.tsx`, se aplica exclusión estricta y se recalcula el algoritmo de Louvain y sus envolventes convexas en tiempo real sobre el subgrafo visible.
 
-## 2. Identidad y Ecosistema de Xavier Benítez
-
-- **Rol:** Fundador, ensayista principal y curador de *The Great Puzzle Project* (TGP), *TGP Alternative* y *TGP Hemeroteca*.
-- **Territorio de exploración:**
-  - **Arqueología Anómala & Arquitectura Megalítica:** Canteras imposibles (Longyou, Yangshan, Baalbek, Nan Madol, Pumapunku), geoglifos (Nasca), hipogeos y templos de horizonte.
-  - **Catastrofismo Geológico & Cronologías Fracturadas:** Impactos del Younger Dryas, pulsos de deshielo, el colapso del Bronce Tardío (1177 a.C.), la amnesia cultural post-glacial.
-  - **Hermenéutica del Símbolo & Semiótica:** La figura del umbral, Hermes/Mercurio, el psicopompo, el laberinto, la memoria lítica, los códices perdidos.
-- **Referencias y linaje intelectual:**
-  - Jorge Luis Borges (la biblioteca infinita, la pampa cósmica, el tiempo circular).
-  - Adolfo Bioy Casares (la trama lúcida, la melancolía sobria).
-  - Karl Kerényi & Mircea Eliade (lo numinoso y el arquetipo arcaico).
-  - Alexander von Humboldt & María Reiche (la meticulosidad científica y el compromiso de campo).
-  - Giorgio de Santillana & Hertha von Dechend (*Hamlet's Mill* y la precesión astronómica inscrita en el mito).
-
----
-
-## 3. Cadencia Prosódica y Estructura Editorial
-
-1. **La Bajada / Volanta / Tagline ("Wou" Inmersivo):**
-   - Siempre debe concentrar una paradoja central o una tensión poético-científica en una o dos líneas.
-   - *Ejemplo:* «Cuarenta años barriendo la pampa con una escoba de mano para preservar un templo sin techo. La geometría sagrada de Jumana y la mirada que sólo los dioses o el vuelo podían descifrar.»
-2. **El Encabezado H1 (Gloock / Serif Editorial):**
-   - Monumental, sobrio y conciso. Evitar títulos de "clickbait" moderno. Preferir formulaciones ontológicas o de archivo vivo.
-3. **El Desarrollo Prosaico (Revista Inmersiva 60/40):**
-   - **Tesis de apertura:** Plantea el misterio o anomalía no como un fenómeno sensacionalista, sino como una fractura epistemológica en el relato oficial.
-   - **Cuerpo analítico:** Cruce de mediciones físicas, coordenadas geográficas, fuentes primarias y contexto estratigráfico.
-   - **Clímax reflexivo:** Conexión entre la ruina lítica y la condición humana contemporánea ante el olvido.
-4. **Tratamiento del Paradigma Ortodoxo:**
-   - La arqueología oficial no se descalifica con insultos; se la somete a sus propias contradicciones metodológicas mediante citas textuales, anomalías de cantería y vacíos cronológicos evidentes.
+## 6. DOCUMENTO DE REFERENCIA MAESTRO
+Para detalles exhaustivos de modelado, rúbrica de pesos y ejemplos de JSON, consultar el archivo raíz:
+`PLAN_CELULAR_HUB_HISTORIOGRAFICO.md`.

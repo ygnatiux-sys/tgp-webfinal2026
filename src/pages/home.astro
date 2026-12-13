@@ -9,6 +9,9 @@ import Footer from '../components/Footer.astro';
 import PageHeader from '../components/PageHeader.astro';
 import TgpFilmRoll from '../components/TgpFilmRoll.astro';
 import ImaxShowcaseHero, { type ImaxItem } from '../components/ImaxShowcaseHero.astro';
+import AppleTvPreviewModal from '../components/AppleTvPreviewModal.astro';
+import AppleDualBentoMuseum from '../components/AppleDualBentoMuseum.astro';
+import AppleBentoDueImax from '../components/AppleBentoDueImax.astro';
 import { getCollection } from 'astro:content';
 
 // Cargar ensayos para el Visor Principal IMAX MAX
@@ -125,7 +128,17 @@ const mubiCollection = [
 ];
 ---
 
-<Layout title="Home · Portal Principal | The Great Puzzle Project">
+<Layout
+  title="Home · Portal Principal | The Great Puzzle Project"
+  description="The Great Puzzle Project — Archivo vivo y laboratorio ontológico de arqueología anómala, arquitectura megalítica y cronologías fracturadas."
+  canonicalUrl="https://thegreatpuzzleproject.com/home/"
+  breadcrumb={[
+    { name: "The Great Puzzle Project (Hemeroteca TGP)", item: "https://thegreatpuzzleproject.com/" },
+    { name: "Portal Editorial (Ediciones TGP)", item: "https://ediciones.thegreatpuzzleproject.com/" },
+    { name: "Identidad y Método (About TGP)", item: "https://about.thegreatpuzzleproject.com/" }
+  ]}
+  includeDefaultFaq={true}
+>
   <!-- LENS GLOWS DE FONDO (HEREDADO DE ARCHIVO) -->
   <div class="lens-glow -top-50 -left-50"></div>
   <div class="lens-glow -bottom-50 -right-50"></div>
@@ -184,6 +197,13 @@ const mubiCollection = [
     />
 
     <!-- ═══════════════════════════════════════════════════════════════════════
+         SHOWCASE DUAL BENTO: APPLE TV 4K STYLE (ARQUETIPOS CLÁSICOS & ROTACIÓN ASÍNCRONA)
+         ═══════════════════════════════════════════════════════════════════════ -->
+    <div class="my-12 md:my-16 max-w-7xl mx-auto">
+      <AppleDualBentoMuseum showHeader={false} />
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════════
          MEMBRETE EDITORIAL: CARTEL DE BIENVENIDA EN FORMATO CINEMASCOPE / UNIVISIUM (2:1)
          - Proporción Cinemascope Widescreen 2:1
          - Título monumental en Bodoni Extra Bold
@@ -198,7 +218,7 @@ const mubiCollection = [
             src="https://storage.thegreatpuzzleproject.com/vault-media/1792044302723-ca67ae92.webp"
             alt="The Great Puzzle Project Ambient"
             class="w-full h-full object-cover object-[center_22%] opacity-25 group-hover:scale-105 group-hover:opacity-35 transition-all duration-1000 filter grayscale contrast-125 tgp-img-protected"
-          />
+           loading="lazy" decoding="async"/>
           <div class="absolute inset-0 bg-linear-to-t from-bg via-bg/70 to-bg/40"></div>
           <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(201,169,110,0.18)_0%,transparent_50%)] pointer-events-none"></div>
           <div class="absolute inset-0 bg-[radial-gradient(circle_at_80%_80%,rgba(159,140,174,0.12)_0%,transparent_50%)] pointer-events-none"></div>
@@ -258,6 +278,13 @@ const mubiCollection = [
     </section>
 
     <!-- ═══════════════════════════════════════════════════════════════════════
+         SHOWCASE DUAL BENTO IMAX: FORMATO VERTICAL APILADO (4:3 APPLE TV)
+         - Venus de Willendorf · Nefertiti · Gudea de Lagash
+         - Máscara de Agamenón · Dama de Elche · Hermes Psicopompo
+         ═══════════════════════════════════════════════════════════════════════ -->
+    <AppleBentoDueImax />
+
+    <!-- ═══════════════════════════════════════════════════════════════════════
          GRILLA DE COLECCIONES: MUBI & CRITERION EN FORMATO 19:10 UNIFORME
          - Cards uniformes en proporción panorámica 19:10
          - Telemetría limpia mono en el header de cada card
@@ -287,6 +314,14 @@ const mubiCollection = [
           return (
             <a
               href={item.url}
+              data-preview-post="true"
+              data-title={item.title}
+              data-abstract={item.subtitle + " — " + sanitizeSnippet(item.description)}
+              data-volanta={item.badge || item.category}
+              data-category={item.category}
+              data-era={item.date}
+              data-image={item.imageUrl}
+              data-url={item.url}
               class="cinemascope-card monumental relative isolate w-full min-h-130 sm:min-h-150 lg:min-h-165 aspect-4/3 sm:aspect-16/10 rounded-3xl sm:rounded-4xl overflow-hidden bg-[#121214] border border-white/10 hover:border-white/30 shadow-[0_30px_90px_rgba(0,0,0,0.85)] transition-all duration-700 flex flex-col justify-between p-6 sm:p-10 md:p-12 lg:p-14 group text-left select-none cursor-pointer"
             >
               <!-- 1. Fondo Cinemático Monumental con Gradiente Atmosférico Suave -->
@@ -296,7 +331,7 @@ const mubiCollection = [
                   alt={item.title}
                   class="w-full h-full object-cover object-[center_20%] filter brightness-[0.98] contrast-[1.04] transition-transform duration-1000 ease-out group-hover:scale-105 will-change-transform tgp-img-protected"
                   loading={index === 0 ? "eager" : "lazy"}
-                />
+                 decoding="async"/>
 
                 <!-- Degradado cinematográfico: el 60% superior respira libre para bustos y esculturas -->
                 <div class="absolute inset-0 bg-linear-to-t from-black/95 via-black/40 via-45% to-transparent pointer-events-none"></div>
@@ -344,4 +379,5 @@ const mubiCollection = [
   </main>
 
   <Footer />
+  <AppleTvPreviewModal />
 </Layout>

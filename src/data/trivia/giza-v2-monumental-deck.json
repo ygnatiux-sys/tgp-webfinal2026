@@ -1,0 +1,183 @@
+{
+  "deckId": "giza-v2-monumental-board",
+  "title": "TGP Culture & Heritage Trivia • Meseta de Guiza",
+  "subtitle": "Desafío del Tablero Monumental 3×3 · Despejá las 9 losas de caliza para desbloquear el Reverso Editorial",
+  "version": "2.0.0",
+  "updatedAt": "2026-11-21T18:45:00.000Z",
+  "monumentalImage": {
+    "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304734756-d2f41da6.webp",
+    "wikiCredit": "Ricardo Liberato · Wikimedia Commons / R2 Vault WebP",
+    "license": "CC BY-SA 4.0",
+    "caption": "Eje procesional oriental de la meseta de Guiza: la Gran Esfinge en primer plano alineada con la calzada y la Pirámide de Kefrén (Khafre), IV Dinastía (~2550 a. C.)."
+  },
+  "editorialTreasure": {
+    "badge": "TESORO DESBLOQUEADO · REVERSO EDITORIAL",
+    "title": "El Eje Solar de Kefrén y la Gran Esfinge de Guiza",
+    "era": "IV Dinastía · Antiguo Reino (~2550 a. C.)",
+    "coordinates": "29°58′31″N 31°08′15″E · Meseta Occidental de Guiza",
+    "chronicle": "Tallada directamente sobre un afloramiento de caliza numulítica de la formación Mokattam, la Gran Esfinge (73 m de longitud por 20 m de altura) custodia el complejo funerario de Kefrén. Durante los equinoccios de primavera y otoño, el sol poniente se alinea desde el Templo de la Esfinge rozando el hombro derecho del coloso y proyectándose hacia el flanco meridional de la pirámide de Kefrén, cuyo ápice aún conserva las hiladas originales de caliza blanca pulida de Tura.",
+    "telemetry": [
+      { "label": "Altura Kefrén", "value": "136,4 m (143,5 m orig.)" },
+      { "label": "Pendiente", "value": "53° 10′ (Triángulo 3-4-5)" },
+      { "label": "Longitud Esfinge", "value": "73,5 metros monolíticos" },
+      { "label": "Cantera Revestimiento", "value": "Caliza blanca de Tura" }
+    ]
+  },
+  "slabs": [
+    { "index": 0, "numeral": "01", "sector": "Cielo Occidental" },
+    { "index": 1, "numeral": "02", "sector": "Cúspide de Tura" },
+    { "index": 2, "numeral": "03", "sector": "Arista Oriental" },
+    { "index": 3, "numeral": "04", "sector": "Flanco Norte" },
+    { "index": 4, "numeral": "05", "sector": "Núcleo de Kefrén" },
+    { "index": 5, "numeral": "06", "sector": "Tocado Nemes" },
+    { "index": 6, "numeral": "07", "sector": "Calzada Procesional" },
+    { "index": 7, "numeral": "08", "sector": "Lomo Monolítico" },
+    { "index": 8, "numeral": "09", "sector": "Recinto de la Esfinge" }
+  ],
+  "questions": [
+    {
+      "id": "giza-v2-q01",
+      "sectorLabel": "Losa 01 · La Cumbre Intacta",
+      "question": "¿Cómo se denomina técnicamente la pieza monolítica que coronaba el vértice extremo de una pirámide egipcia, encima del revestimiento calizo que aún conserva Kefrén?",
+      "options": [
+        "Piramidión (Benbenet)",
+        "Arquitrabe de Horus",
+        "Obelisco Solar",
+        "Dintel de Tura"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q02",
+      "sectorLabel": "Losa 02 · El Manto Blanco",
+      "question": "¿De qué canteras de la ribera oriental del Nilo provino la piedra caliza blanca de grano fino que todavía recubre el tramo superior de la Pirámide de Kefrén?",
+      "options": [
+        "Canteras de Asuán",
+        "Canteras de Tura (Maasara)",
+        "Canteras de Gebel el-Silsila",
+        "Canteras de Hatnub"
+      ],
+      "correctIndex": 1
+    },
+    {
+      "id": "giza-v2-q03",
+      "sectorLabel": "Losa 03 · Ilusión Óptica de Altura",
+      "question": "Aunque la Pirámide de Kefrén es unos 3 metros más baja que la Gran Pirámide de Keops, suele parecer más alta a simple vista. ¿A qué se debe este efecto?",
+      "options": [
+        "Está construida sobre un zócalo de roca madre unos 10 metros más elevado y tiene mayor pendiente (53° 10′)",
+        "Fue ampliada con ladrillos de adobe durante el Imperio Nuevo",
+        "Se encuentra 2 kilómetros más cerca del río Nilo",
+        "Sus bloques superiores son de basalto negro reflectante"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q04",
+      "sectorLabel": "Losa 04 · Anatomía de la Gran Esfinge",
+      "question": "¿Mediante qué técnica constructiva fue creada la figura principal de la Gran Esfinge de Guiza?",
+      "options": [
+        "Apilando bloques transportados desde el Sinaí",
+        "Esculpiendo directamente un promontorio vivo de roca caliza in situ tras excavar un foso perimetral",
+        "Moldeando mortero de yeso sobre un núcleo de ladrillo cocido",
+        "Ensamblando tres monolitos de granito rojo de Asuán"
+      ],
+      "correctIndex": 1
+    },
+    {
+      "id": "giza-v2-q05",
+      "sectorLabel": "Losa 05 · La Estela del Sueño",
+      "question": "Entre las patas delanteras de la Gran Esfinge se alza una estela de granito rosado que narra cómo un joven príncipe desenterró al coloso de la arena a cambio del trono. ¿Qué faraón la erigió?",
+      "options": [
+        "Tutmosis IV (XVIII Dinastía)",
+        "Tutankamón (XVIII Dinastía)",
+        "Cleopatra VII (Dinastía Ptolemaica)",
+        "Narmer (I Dinastía)"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q06",
+      "sectorLabel": "Losa 06 · El Templo del Valle",
+      "question": "¿Con qué material ciclópeo están labrados los 16 pilares monolíticos de corte rectilíneo puro dentro del Templo del Valle de Kefrén, contiguo a la Esfinge?",
+      "options": [
+        "Arenisca nubia policromada",
+        "Granito rojo y rosado de Asuán",
+        "Madera de cedro del Líbano",
+        "Mármol blanco del Egeo"
+      ],
+      "correctIndex": 1
+    },
+    {
+      "id": "giza-v2-q07",
+      "sectorLabel": "Losa 07 · La Calzada Procesional",
+      "question": "¿Qué estructura ceremonial de casi 500 metros de longitud conecta el Templo del Valle (junto a la Esfinge) con el Templo Funerario Alto al pie de la Pirámide de Kefrén?",
+      "options": [
+        "La Calzada Procesional cubierta de piedra caliza",
+        "El Canal Subterráneo de Osiris",
+        "La Avenida de los Carneros de Karnak",
+        "El Corredor Ascendente de Hemiunu"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q08",
+      "sectorLabel": "Losa 08 · El Fósil de los Constructores",
+      "question": "La roca caliza de la meseta de Guiza y del cuerpo de la Esfinge pertenece a la Formación Mokattam (Eoceno). ¿Qué microfósiles marinos lenticulares abundan en su matriz?",
+      "options": [
+        "Trilobites cámbricos",
+        "Nummulites (foraminíferos con forma de pequeña moneda)",
+        "Amonites jurásicos gigantes",
+        "Ámbar báltico con insectos"
+      ],
+      "correctIndex": 1
+    },
+    {
+      "id": "giza-v2-q09",
+      "sectorLabel": "Losa 09 · El Descubrimiento de Caviglia y Mariette",
+      "question": "¿Qué célebre estatua real de diorita verdosa —con el halcón Horus protegiendo la nuca del soberano— fue hallada enterrada en una fosa del Templo del Valle en 1860?",
+      "options": [
+        "La estatua sedente de Kefrén (hoy en el Museo de El Cairo)",
+        "El Busto policromado de Nefertiti",
+        "El Escriba Sentado del Louvre",
+        "La Tríada de Micerinos en esquisto"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q10",
+      "sectorLabel": "Reserva de Arena · Geometría Sagrada",
+      "question": "La pendiente de 53° 10′ de la Pirámide de Kefrén corresponde a una proporción geométrica exacta entre su altura (4), media base (3) y apotema (5). ¿Cómo se conoce a este triángulo?",
+      "options": [
+        "Triángulo sagrado egipcio o pitagórico (3:4:5)",
+        "Triángulo equilátero de Imhotep (1:1:1)",
+        "Espiral logarítmica de Alejandría",
+        "Octaedro truncado de Tebas"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q11",
+      "sectorLabel": "Reserva de Arena · El Rostro del Coloso",
+      "question": "Además de la erosión eólica y la pérdida de la nariz, ¿dónde se conservan hoy fragmentos de la barba ceremonial trenzada que originalmente llevaba la Gran Esfinge?",
+      "options": [
+        "En el Museo Egipcio de El Cairo y en el Museo Británico de Londres",
+        "En lo alto de la cámara del rey de Keops",
+        "Sumergidos en el puerto antiguo de Alejandría",
+        "En el templo rupestre de Abu Simbel"
+      ],
+      "correctIndex": 0
+    },
+    {
+      "id": "giza-v2-q12",
+      "sectorLabel": "Reserva de Arena · El Explorador de la Cámara",
+      "question": "¿Qué explorador italiano logró penetrar en marzo de 1818 hasta la cámara sepulcral de la Pirámide de Kefrén y dejó su firma grabada en la pared junto al sarcófago de granito?",
+      "options": [
+        "Giovanni Battista Belzoni",
+        "Jean-François Champollion",
+        "Howard Carter",
+        "Flinders Petrie"
+      ],
+      "correctIndex": 0
+    }
+  ]
+}

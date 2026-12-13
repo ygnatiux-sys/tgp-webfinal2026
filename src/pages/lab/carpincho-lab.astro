@@ -1,0 +1,32 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import CarpinchoBookLab from '../../components/CarpinchoBookLab.astro';
+---
+
+<Layout
+  title="Carpincho Lab (1:1) | Digitables TGP"
+  description="Prototipo interactivo de libro cuadrado coleccionable: pintá y revelá al Carpincho de los Esteros del Iberá."
+  canonicalUrl="https://thegreatpuzzleproject.com/lab/carpincho-lab/"
+  bodyStyle="background-color: #FAF6EE; color: #2D241E; color-scheme: light;"
+>
+  <main class="min-h-screen w-full bg-[#FAF6EE] text-[#2D241E] px-4 sm:px-6 py-8 sm:py-12 flex flex-col items-center justify-center">
+    <nav class="w-full max-w-130 flex items-center justify-between text-xs font-mono text-[#6E5644] mb-6">
+      <a
+        href="/digitables"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFDF8] border border-[#2D241E]/15 hover:border-[#2D241E]/40 transition-colors"
+      >
+        <span>←</span>
+        <span>Álbum Digitables</span>
+      </a>
+      <a
+        href="/labs"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFDF8] border border-[#2D241E]/15 hover:border-[#2D241E]/40 transition-colors"
+      >
+        <span>Media Lab</span>
+        <span>↗</span>
+      </a>
+    </nav>
+
+    <CarpinchoBookLab nextHref="/digitables#aguara-lamina" />
+  </main>
+</Layout>

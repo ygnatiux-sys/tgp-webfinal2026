@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 /* ==========================================================================
    Opción 1: Archivo Cinematográfico
@@ -17,12 +18,12 @@
 }
 
 @theme {
-  --font-gloock: "Gloock", Georgia, serif;
-  --font-literata: "Literata", Georgia, serif;
-  --font-google-sans: "Google Sans", "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-bodoni: "Bodoni Moda", serif;
-  --font-inter: "Inter", sans-serif;
-  --font-outfit: "Outfit", sans-serif;
+  --font-gloock: "Gloock", Georgia, 'Times New Roman', Times, serif;
+  --font-literata: "Literata", Georgia, 'Times New Roman', Times, serif;
+  --font-google-sans: "Plus Jakarta Sans", system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-bodoni: "Bodoni Moda", Georgia, 'Times New Roman', Times, serif;
+  --font-inter: "Inter", system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-outfit: "Outfit", system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
   
   --color-main-bg: hsl(226 12% 12.5%);
   --color-card-bg: hsl(226 11% 17%);

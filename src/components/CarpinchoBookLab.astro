@@ -1,0 +1,304 @@
+---
+/**
+ * src/components/CarpinchoBookLab.astro
+ * Lámina 01 — El Carpincho de los Esteros (delegando el marco/UI a DigitableLevelStage)
+ */
+
+import DigitableLevelStage from './DigitableLevelStage.astro';
+import { FAUNA_BY_ID } from '../data/digitables/faunaArgentina';
+import { FAUNA_EN_BY_ID } from '../data/digitables/faunaArgentinaEn';
+
+export interface Props {
+  lang?: 'es' | 'en';
+  compactHeader?: boolean;
+  nextHref?: string;
+  nextLevelIndex?: number;
+}
+
+const { lang = 'es', compactHeader = false, nextHref = '/digitables', nextLevelIndex } = Astro.props;
+const isEn = lang === 'en';
+const species = isEn ? FAUNA_EN_BY_ID['carpincho'] : FAUNA_BY_ID['carpincho'];
+---
+
+<DigitableLevelStage
+  species={species}
+  rootAttr="data-carpincho-lab"
+  lang={lang}
+  compactHeader={compactHeader}
+  nextHref={nextHref}
+  nextLevelIndex={nextLevelIndex}
+  nextButtonLabel={isEn ? 'Level 02 · Aguará Guazú' : 'Nivel 02 · Aguará Guazú'}
+>
+  <svg
+    slot="svg"
+    viewBox="0 0 800 800"
+    class="w-full h-full block touch-manipulation"
+    role="img"
+    aria-label="Ilustración infantil para colorear de un carpincho en los Esteros del Iberá"
+  >
+    <g id="escena-completa" style="transform-origin: 400px 400px;">
+      <!-- ENTORNO -->
+      <g id="entorno">
+        <!-- Zona 1: Cielo -->
+        <rect
+          x="-30"
+          y="-30"
+          width="860"
+          height="530"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          class="zona-pintable cursor-pointer"
+          data-zona="Cielo"
+          data-zona-id="cielo"
+        />
+
+        <!-- Detalles decorativos del cielo -->
+        <g pointer-events="none" opacity="0.9">
+          <circle cx="135" cy="128" r="46" fill="#FDE68A" stroke="#2D241E" stroke-width="6" />
+          <path
+            d="M135 58 V42 M135 214 V198 M65 128 H49 M221 128 H205 M86 79 L74 67 M196 189 L184 177 M184 79 L196 67 M74 189 L86 177"
+            stroke="#2D241E"
+            stroke-width="6"
+            stroke-linecap="round"
+          />
+          <path
+            d="M545 148 C525 148 512 133 515 115 C518 96 536 86 553 92 C565 70 598 67 615 86 C633 82 652 95 654 114 C670 118 675 148 650 148 Z"
+            fill="#FFFDF8"
+            stroke="#2D241E"
+            stroke-width="6"
+            stroke-linejoin="round"
+          />
+        </g>
+
+        <!-- Zona 2: Laguna -->
+        <path
+          d="M -30 465 Q 190 438 400 465 T 830 465 L 830 830 L -30 830 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Laguna"
+          data-zona-id="laguna"
+        />
+
+        <!-- Ondas suaves y camalote -->
+        <g pointer-events="none">
+          <path
+            d="M 520 535 Q 565 526 610 535 M 575 568 Q 625 559 675 568 M 70 520 Q 115 512 160 520"
+            fill="none"
+            stroke="#2D241E"
+            stroke-width="5"
+            stroke-linecap="round"
+            opacity="0.35"
+          />
+          <ellipse cx="645" cy="512" rx="44" ry="15" fill="#A7C957" stroke="#2D241E" stroke-width="6" />
+          <path
+            d="M 632 504 C 626 484 640 476 645 492 C 650 476 664 484 658 504 Z"
+            fill="#F9A8D4"
+            stroke="#2D241E"
+            stroke-width="5"
+            stroke-linejoin="round"
+          />
+        </g>
+
+        <!-- Zona 3: Juncos -->
+        <path
+          d="M 92 605 C 58 495 45 385 68 310 C 98 375 112 480 122 598 C 122 475 126 355 152 278 C 176 355 170 480 156 598 C 175 495 202 410 232 350 C 234 435 205 520 182 608 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Juncos"
+          data-zona-id="juncos"
+        />
+
+        <g pointer-events="none">
+          <line x1="114" y1="560" x2="108" y2="262" stroke="#2D241E" stroke-width="6" stroke-linecap="round" />
+          <rect x="97" y="254" width="22" height="58" rx="11" fill="#7F5539" stroke="#2D241E" stroke-width="6" />
+        </g>
+
+        <!-- Zona 4: Orilla y Pasto -->
+        <path
+          d="M -20 825 C 15 635 165 555 415 562 C 645 568 770 640 820 825 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Orilla y Pasto"
+          data-zona-id="pasto"
+        />
+
+        <g pointer-events="none" stroke="#2D241E" stroke-width="6" stroke-linecap="round" fill="none">
+          <path d="M 155 685 Q 148 662 135 654 M 164 685 Q 168 658 178 650" />
+          <path d="M 650 702 Q 644 680 632 672 M 660 702 Q 664 676 676 668" />
+        </g>
+      </g>
+
+      <!-- CARPINCHO (Silueta naturalista estilizada) -->
+      <g id="cuerpo-carpincho" style="transform-origin: 425px 635px;">
+        <ellipse cx="435" cy="642" rx="185" ry="24" fill="#2D241E" opacity="0.15" pointer-events="none" />
+
+        <!-- Zona 5: Lomo y Cuartos Traseros (anatomía robusta real de Hydrochoerus) -->
+        <path
+          d="M 294 362 C 354 316 488 318 566 376 C 626 422 634 524 598 594 C 584 622 558 638 524 638 L 486 638 C 472 638 464 626 464 608 L 462 590 C 424 602 378 604 342 598 L 336 626 C 334 638 318 644 300 644 L 274 644 C 258 644 252 630 256 610 C 266 566 270 422 294 362 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Lomo"
+          data-zona-id="lomo"
+        />
+
+        <!-- Zona 6: Pecho y Flanco -->
+        <path
+          d="M 284 402 C 330 398 394 422 422 478 C 440 514 432 574 394 598 C 354 618 298 612 276 570 C 258 532 260 442 284 402 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Panza"
+          data-zona-id="panza"
+        />
+
+        <!-- Textura sutil de pelaje áspero + uñas cortas -->
+        <g pointer-events="none" stroke="#2D241E" stroke-width="5.5" stroke-linecap="round" fill="none">
+          <path d="M 278 640 V 624 M 298 640 V 624 M 498 634 V 618 M 520 634 V 618" />
+          <path d="M 465 392 Q 492 396 516 408 M 488 432 Q 520 438 544 452" opacity="0.28" />
+        </g>
+
+        <!-- Zona 7: Orejas Altas y Pequeñas -->
+        <g id="orejas" style="transform-origin: 392px 245px;">
+          <path
+            d="M 342 232 C 338 196 374 190 384 224 Z M 388 244 C 406 208 440 226 420 260 Z"
+            fill="#FFFFFF"
+            stroke="#2D241E"
+            stroke-width="8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="zona-pintable cursor-pointer"
+            data-zona="Orejas"
+            data-zona-id="orejas"
+          />
+        </g>
+
+        <!-- Zona 8: Cabeza Rectangular Naturalista (puente nasal plano característico) -->
+        <path
+          d="M 192 288 C 194 252 240 226 306 220 C 374 214 422 254 422 308 C 422 362 384 404 324 406 C 276 408 214 390 198 354 C 190 334 190 310 192 288 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Cabeza"
+          data-zona-id="cabeza"
+        />
+
+        <!-- Rasgos naturalistas serenos -->
+        <g pointer-events="none">
+          <g id="ojos" style="transform-origin: 312px 268px;">
+            <ellipse cx="308" cy="268" rx="13" ry="8" fill="#2D241E" />
+            <circle cx="304" cy="266" r="2.6" fill="#FFFDF8" />
+            <path d="M 290 256 Q 308 250 326 258" fill="none" stroke="#2D241E" stroke-width="4.5" stroke-linecap="round" opacity="0.55" />
+          </g>
+          <!-- Fosa nasal lateral alta (realista) -->
+          <path d="M 206 286 C 216 282 226 290 220 300 C 212 304 202 296 206 286 Z" fill="#2D241E" />
+          <!-- Labio superior hendido del carpincho -->
+          <path d="M 196 346 Q 230 356 266 348" fill="none" stroke="#2D241E" stroke-width="6" stroke-linecap="round" />
+          <path d="M 222 349 L 222 362" fill="none" stroke="#2D241E" stroke-width="5" stroke-linecap="round" />
+        </g>
+      </g>
+    </g>
+  </svg>
+</DigitableLevelStage>
+
+<script>
+  import gsap from 'gsap';
+  import { FAUNA_BY_ID } from '../data/digitables/faunaArgentina';
+  import { FAUNA_EN_BY_ID } from '../data/digitables/faunaArgentinaEn';
+  import { mountDigitableBook } from '../lib/digitableBookEngine';
+
+  function initCarpinchoLabs() {
+    document.querySelectorAll<HTMLElement>('[data-carpincho-lab]').forEach((root) => {
+      const sp = root.dataset.lang === 'en' ? FAUNA_EN_BY_ID['carpincho'] : FAUNA_BY_ID['carpincho'];
+      mountDigitableBook(root, {
+        animalId: sp.id,
+        storageKey: sp.storageKey,
+        defaultColor: sp.palette[0].hex,
+        confettiColors: sp.palette.map((p) => p.hex),
+        nextClueBadge: sp.nextClueBadge,
+        onStartReveal: (el) => {
+          const anims: Array<gsap.core.Tween | gsap.core.Timeline> = [];
+          const gEscena = el.querySelector<SVGGElement>('#escena-completa');
+          const gCuerpo = el.querySelector<SVGGElement>('#cuerpo-carpincho');
+          const gOjos = el.querySelector<SVGGElement>('#ojos');
+          const gOrejas = el.querySelector<SVGGElement>('#orejas');
+
+          if (gEscena) {
+            anims.push(
+              gsap.to(gEscena, {
+                scale: 1.04,
+                duration: 6.5,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut',
+                transformOrigin: '400px 400px'
+              })
+            );
+          }
+
+          if (gCuerpo) {
+            anims.push(
+              gsap.to(gCuerpo, {
+                scaleY: 1.025,
+                duration: 2.6,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut',
+                transformOrigin: '415px 625px'
+              })
+            );
+          }
+
+          if (gOjos || gOrejas) {
+            const microTl = gsap.timeline({ repeat: -1, repeatDelay: 2.9 });
+            if (gOjos) {
+              microTl
+                .to(gOjos, { scaleY: 0.12, duration: 0.11, ease: 'power1.in', transformOrigin: '312px 282px' })
+                .to(gOjos, { scaleY: 1, duration: 0.14, ease: 'power1.out', transformOrigin: '312px 282px' });
+            }
+            if (gOrejas) {
+              microTl
+                .to(gOrejas, { rotation: 4, duration: 0.18, ease: 'sine.inOut', transformOrigin: '375px 232px' }, '<0.05')
+                .to(gOrejas, { rotation: -3, duration: 0.18, ease: 'sine.inOut', transformOrigin: '375px 232px' })
+                .to(gOrejas, { rotation: 0, duration: 0.2, ease: 'sine.out', transformOrigin: '375px 232px' });
+            }
+            anims.push(microTl);
+          }
+
+          return anims;
+        },
+        onStopReveal: (el) => {
+          ['#escena-completa', '#cuerpo-carpincho', '#ojos', '#orejas'].forEach((sel) => {
+            const target = el.querySelector(sel);
+            if (target) gsap.set(target, { clearProps: 'transform' });
+          });
+        }
+      });
+    });
+  }
+
+  initCarpinchoLabs();
+  document.addEventListener('astro:page-load', initCarpinchoLabs);
+</script>

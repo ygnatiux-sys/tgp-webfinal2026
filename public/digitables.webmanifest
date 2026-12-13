@@ -1,0 +1,25 @@
+{
+  "name": "TGP Playroom — Digitables",
+  "short_name": "Digitables",
+  "description": "Mesa de trabajo Montessori 100% offline para pintar y descubrir fauna nativa.",
+  "start_url": "/digitables/playroom/",
+  "scope": "/digitables/playroom/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF6EE",
+  "theme_color": "#FAF6EE",
+  "icons": [
+    {
+      "src": "/icons/digitables-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/digitables-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+---
+// src/components/magazine/MagazineContentColumn.astro
+import type { MagazinePage } from '../../data/magazineCatalog';
+
+interface Props {
+  pages: MagazinePage[];
+  initialPage: MagazinePage;
+}
+
+const { pages, initialPage } = Astro.props;
+const hasNextPage = pages.length > 1;
+const nextPageTitle = hasNextPage ? pages[1].title : '';
+---
+<div class="mag-content" id="mag-content-col">
+  <span class="mag-tag" id="article-tag">
+    <span class="mag-tag__dot"></span>
+    <span id="tag-text">{initialPage.tag}</span>
+  </span>
+
+  <h1 class="mag-title" id="article-title">{initialPage.title}</h1>
+  <p class="mag-subtitle" id="article-subtitle">{initialPage.subtitle}</p>
+
+  <div class="mag-divider"></div>
+
+  <p class="mag-excerpt" id="article-excerpt">{initialPage.excerpt}</p>
+
+  <div class="mag-body" id="article-body">
+    {initialPage.body.split('\n\n').map((p: string) => <p>{p}</p>)}
+  </div>
+
+  <!-- Tira de Miniaturas de Folios / Capítulos -->
+  <div class="mag-spreads-nav" id="spreads-nav">
+    <div class="mag-spreads-header">
+      <span class="mag-spreads-title">✦ Folios de la Revista</span>
+      <span class="mag-spreads-hint">Usa flechas ← →</span>
+    </div>
+    <div class="mag-spreads-track" id="spreads-track">
+      {pages.map((page, idx) => (
+        <button
+          type="button"
+          class={`mag-spread-thumb ${idx === 0 ? 'active' : ''}`}
+          onclick={`goToPage(${idx})`}
+        >
+          <img src={page.imageUrl} alt={page.title} loading="lazy"  decoding="async"/>
+          <div class="mag-spread-thumb__info">
+            <span class="mag-spread-thumb__num">FOLIO {page.folio}</span>
+            <span class="mag-spread-thumb__title">{page.title}</span>
+          </div>
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <!-- Banner de siguiente página -->
+  <div class="mag-next-page-banner" id="next-page-banner" onclick="changePage(1)" style={hasNextPage ? 'display: flex;' : 'display: none;'}>
+    <span>Siguiente Folio →</span>
+    <strong id="next-page-title">{nextPageTitle}</strong>
+  </div>
+
+  <div class="mag-spacer"></div>
+
+  <div class="mag-meta">
+    <span class="mag-meta__date" id="meta-date">{initialPage.date}</span>
+    <span class="mag-meta__slug" id="meta-slug">/{initialPage.slug}</span>
+    <span class="mag-meta__read" id="meta-read">{initialPage.readingTime}</span>
+  </div>
+</div>
+

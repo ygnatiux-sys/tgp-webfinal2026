@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════
+# 🛡️ TRIPLE BLINDAJE · CAPA 2B: WRANGLER & ASSET PACKAGER (.ignore)
+# ═══════════════════════════════════════════════════════════════════
+scripts/
+scripts/**
+scratch/
+scratch/**
+extra-kelvin/
+extra-kelvin/**
+local/
+local/**
+.env
+.env*
+*.env
+*.env.*
+*.key
+*.pem
+*.secret
+*.token
+*.credentials
+credentials.json
+service-account*.json
+*.ps1
+*.bat
+*.cmd
+*.sh
+*-report.json
+doctor-report.json
+r2-audit-report.json
+node_modules/
+.wrangler/
+.history/
+.vscode/
+.agents/
+.gemini/
+.git/

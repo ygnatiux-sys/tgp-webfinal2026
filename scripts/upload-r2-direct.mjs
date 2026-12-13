@@ -60,8 +60,9 @@ async function main() {
 
   await r2Client.send(command);
 
-  const publicDomain = env.R2_PUBLIC_DOMAIN || 'storage.thegreatpuzzleproject.com';
-  const publicUrl = `https://${publicDomain}/${key}`;
+  const rawDomain = env.R2_PUBLIC_DOMAIN || 'storage.thegreatpuzzleproject.com';
+  const cleanDomain = rawDomain.replace(/^https?:\/\//, '');
+  const publicUrl = `https://${cleanDomain}/${key}`;
 
   console.log(`\n🎉 ¡VIDEO MP4 INMUTABLE EN CLOUDFLARE R2!`);
   console.log(`   URL PÚBLICA: ${publicUrl}`);

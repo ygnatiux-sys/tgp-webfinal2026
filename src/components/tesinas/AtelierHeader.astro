@@ -1,0 +1,105 @@
+---
+// src/components/tesinas/AtelierHeader.astro
+// Sub-Barra de Mando del Atelier de Tesinas + Glosario Hover de Colores IA + Acciones
+---
+
+<div class="bg-[#1A1D22] border-b border-white/10 px-4 sm:px-6 py-2.5 sticky top-[53px] z-40">
+  <div class="max-w-[1920px] mx-auto flex flex-wrap items-center justify-between gap-3">
+    
+    <!-- Identidad del Atelier y Tesis Activa -->
+    <div class="flex items-center gap-3 min-w-0">
+      <span class="w-8 h-8 rounded-[8px] bg-[#2DD4BF]/15 border border-[#2DD4BF]/40 flex items-center justify-center text-[#2DD4BF] text-sm shrink-0">
+        📖
+      </span>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 id="atelier-active-title" class="text-sm sm:text-base font-semibold text-white truncate">
+            Cargando Cuaderno de Tesina...
+          </h1>
+          <span id="atelier-active-status" class="px-2 py-0.5 rounded bg-[#2DD4BF]/15 border border-[#2DD4BF]/35 text-[#2DD4BF] text-[10px] font-mono uppercase">
+            ACTIVE
+          </span>
+        </div>
+        <p id="atelier-active-hypothesis" class="text-[11px] text-[#9AA0A6] line-clamp-1">
+          Arquitectura de Grafo Único + Múltiples Cuadernos de Tesina (#ING) + Grounding Privado D1/R2
+        </p>
+      </div>
+    </div>
+
+    <!-- Controles Globales Derecha: Glosario Hover de Colores IA + Inyectar Hilo #ING + Compilar con Gemini Pro -->
+    <div class="flex flex-wrap items-center gap-2">
+      
+      <!-- 🎨 GLOSARIO HOVER DE COLORES SEMÁNTICOS Y CRUCES IA -->
+      <div class="relative group/color-glossary">
+        <button
+          type="button"
+          class="px-3 py-1.5 rounded-[8px] bg-[#22262C] hover:bg-[#2A2F37] border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-medium cursor-pointer transition flex items-center gap-1.5"
+        >
+          <span>🎨 Glosario de Colores &amp; Cruces IA</span>
+          <span class="text-[10px] opacity-75">▾</span>
+        </button>
+
+        <div class="hidden group-hover/color-glossary:block absolute right-0 mt-2 w-96 bg-[#181B20]/98 backdrop-blur-xl border border-white/15 rounded-[12px] p-4 shadow-2xl z-50 space-y-2.5 text-left">
+          <div class="flex items-center justify-between border-b border-white/10 pb-2">
+            <span class="text-xs font-semibold text-white">🎨 Semántica de Líneas &amp; Sugerencias IA</span>
+            <span class="text-[10px] font-mono text-[#2DD4BF]">TGP Ontology v6</span>
+          </div>
+
+          <div class="p-2 rounded-[8px] bg-[#2DD4BF]/10 border border-[#2DD4BF]/35 space-y-1">
+            <div class="flex items-center justify-between text-xs font-semibold text-[#2DD4BF]">
+              <span class="flex items-center gap-2">
+                <span class="w-6 border-t-2 border-dashed border-[#2DD4BF] inline-block"></span>
+                🟢⚡ Cruce / Puente IA (CRUCE_IA)
+              </span>
+              <span class="text-[10px] font-mono">#2DD4BF</span>
+            </div>
+            <p class="text-[11px] text-[#E3E5E8] leading-snug">
+              Materializa cuando Claude, GPT o Gemini advierte <strong>"Ojo: acá esto se cruza con aquello"</strong>, señala un <strong>Trasbordo</strong> entre tradiciones (ej. Kircher → Bailly → Higgins) o tiende un <strong>Puente Trans-Tesis</strong> (ej. Donnelly → Velikovsky / Berlitz).
+            </p>
+          </div>
+
+          <div class="space-y-1.5 text-[11px]">
+            <div class="flex items-center gap-2.5">
+              <span class="w-5 h-0.5 bg-[#E5C158] inline-block shrink-0"></span>
+              <span class="text-[#E5C158] font-medium w-24 shrink-0">🟡 Filiación</span>
+              <span class="text-[#9AA0A6]">Discípulo de, Influyó en, Tradujo, Sistematizó a</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="w-5 h-0.5 bg-[#F87171] inline-block shrink-0"></span>
+              <span class="text-[#F87171] font-medium w-24 shrink-0">🔴 Tensión</span>
+              <span class="text-[#9AA0A6]">Refutó / Se opuso a (Contralínea Autoctonista), Polemizó</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="w-5 h-0.5 bg-[#60A5FA] inline-block shrink-0"></span>
+              <span class="text-[#60A5FA] font-medium w-24 shrink-0">🔵 Red Social</span>
+              <span class="text-[#9AA0A6]">Correspondencia, Colaboró con, Mecenazgo, Perteneció a</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="w-5 h-0.5 bg-[#C084FC] inline-block shrink-0"></span>
+              <span class="text-[#C084FC] font-medium w-24 shrink-0">🟣 Producción</span>
+              <span class="text-[#9AA0A6]">Escribió / Fue autor de, Sintetizó / Sincretizó, Concepto</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button
+        id="btn-open-ingest-thread-modal"
+        type="button"
+        class="px-3.5 py-1.5 rounded-[8px] bg-[#252930] hover:bg-[#2F343D] border border-white/15 text-white text-xs font-medium cursor-pointer transition flex items-center gap-1.5"
+      >
+        <span>📥 + Inyectar Hilo (#ING)</span>
+      </button>
+
+      <button
+        id="btn-compile-gemini-pro"
+        type="button"
+        class="px-4 py-1.5 rounded-[8px] bg-[#2DD4BF] hover:bg-[#5EEAD4] text-[#042F2E] text-xs font-semibold cursor-pointer transition shadow-sm flex items-center gap-1.5 active:scale-95"
+      >
+        <span>✨ Compilar Capítulo con Gemini Pro (Grounded)</span>
+      </button>
+    </div>
+
+  </div>
+</div>
+

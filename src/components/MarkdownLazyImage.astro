@@ -1,0 +1,9 @@
+---
+// src/components/MarkdownLazyImage.astro
+// Interceptor para inyectar loading="lazy" y decoding="async" automáticamente
+// en todas las imágenes dentro de los artículos sin tocar el Markdown original.
+const props = Astro.props;
+const { src, alt = '', class: className = '', loading = 'lazy', decoding = 'async', ...rest } = props;
+---
+<img src={src} alt={alt} class={className} loading={loading} decoding={decoding} {...rest} />
+

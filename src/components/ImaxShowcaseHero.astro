@@ -56,7 +56,7 @@ const DEFAULT_ITEMS: ImaxItem[] = [
     abstract: 'El busto de caliza y estuco de Amarna con su cuenca vacía: una fractura temporal que confronta la fragilidad de los imperios ante el arte.',
     category: 'Arqueología Anómala',
     era: '1350 a.C.',
-    imageUrl: 'https://upload.wikimedia.org/wikipedia/commons/4/46/Nefertiti_30-01-2006.jpg',
+    imageUrl: 'https://storage.thegreatpuzzleproject.com/vault-media/1792981359947-6bc921e4.webp',
     url: '/magazine/viewer?id=nefertiti'
   },
   {
@@ -123,7 +123,7 @@ const combinedServerItems = items && items.length > 0 ? items : DEFAULT_ITEMS;
             class="imax-slide-bg w-full h-full object-cover object-[center_22%] tgp-img-protected select-none will-change-transform scale-105"
             style="aspect-ratio: 19 / 10;"
             loading={idx === 0 ? "eager" : "lazy"}
-          />
+           decoding="async"/>
         </div>
       );
     })}
@@ -279,7 +279,7 @@ const combinedServerItems = items && items.length > 0 ? items : DEFAULT_ITEMS;
               abstract: d.excerpt || d.abstract || '',
               category: d.category || 'Revista Inmersiva',
               era: d.era || d.date || 'Reciente',
-              imageUrl: d.heroUrl || d.coverImage || (d.galeria?.slider?.[0]?.url) || 'https://storage.thegreatpuzzleproject.com/vault-media/1792044290145-53f05a9f.webp',
+              imageUrl: d.heroUrl || d.coverImage || d.imageUrl || (d.gallery?.[0]) || (d.galeria?.slider?.[0]?.url) || (d.data?.heroUrl) || (d.data?.coverImage) || (d.data?.galeria?.slider?.[0]?.url) || 'https://storage.thegreatpuzzleproject.com/vault-media/1792044290145-53f05a9f.webp',
               url: `/magazine/viewer?id=${d.slug || d.id}`,
               isDraft: d.draft !== false
             }));
@@ -311,7 +311,7 @@ const combinedServerItems = items && items.length > 0 ? items : DEFAULT_ITEMS;
             class="imax-slide-bg w-full h-full object-cover object-[center_22%] tgp-img-protected select-none will-change-transform scale-105"
             style="aspect-ratio: 19 / 10;"
             loading="${idx === 0 ? 'eager' : 'lazy'}"
-          />
+           decoding="async"/>
         `;
         viewport.prepend(layer);
       });

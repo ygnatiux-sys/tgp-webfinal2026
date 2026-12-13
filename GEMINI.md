@@ -45,3 +45,15 @@
    - **Clímax reflexivo:** Conexión entre la ruina lítica y la condición humana contemporánea ante el olvido.
 4. **Tratamiento del Paradigma Ortodoxo:**
    - La arqueología oficial no se descalifica con insultos; se la somete a sus propias contradicciones metodológicas mediante citas textuales, anomalías de cantería y vacíos cronológicos evidentes.
+
+---
+
+## 4. Directivas Operativas y Protocolos de Mantenimiento
+
+- **Actualizaciones de Astro y Dependencias:**
+  Siempre que el usuario solicite actualizar Astro o paquetes del proyecto por terminal, el agente debe activar y proporcionar obligatoriamente el procedimiento por etapas estipulado en [PROTOCOLO_ACTUALIZACION_ASTRO.md](file:///C:/Users/ygnat/WEB%20FINAL%202026/PROTOCOLO_ACTUALIZACION_ASTRO.md):
+  1. Aislamiento estricto en rama temporal (`test/astro-upgrade`).
+  2. Aplicación de versiones (`npx @astrojs/upgrade` o `npm install`).
+  3. Verificación de compilación (`npm run build`) y salud (`node scripts/doctor.mjs`).
+  4. Fusión a `main` y sincronización (`npm run sync`) únicamente tras código de salida `0`.
+  5. Proporcionar comandos listos para PowerShell y mecanismo de aborto inmediato si el build falla.

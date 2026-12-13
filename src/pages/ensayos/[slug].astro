@@ -10,6 +10,7 @@ import ArticleKenBurnsModal from '../../components/ArticleKenBurnsModal';
 import CinematicLoop16x9 from '../../components/CinematicLoop16x9.astro';
 import CinematicTimelineHero from '../../components/CinematicTimelineHero.astro';
 import { detectFocalPoint } from '../../lib/focalPointDetector';
+import MarkdownLazyImage from '../../components/MarkdownLazyImage.astro';
 
 export async function getStaticPaths() {
   const isDev = import.meta.env.DEV;
@@ -70,14 +71,24 @@ function formatDate(dateStr?: string) {
 
 const formattedDate = formatDate(data.date);
 
-// 1. Extraer imágenes explícitas de la galería
-const rawGallery: string[] = data.gallery || [];
+// 1. Extraer imágenes explícitas: coverImage, heroUrl y galería
+const explicitCovers: string[] = [
+  ...(data.coverImage ? [data.coverImage] : []),
+  ...(data.heroUrl && data.heroUrl !== data.coverImage ? [data.heroUrl] : []),
+  ...(data.gallery || [])
+];
 
-// 2. Extraer imágenes embebidas en el contenido si existen
+// 2. Extraer imágenes embebidas en el contenido (HTML <img loading="lazy" decoding="async"> y Markdown ![alt](url))
 const bodyImages: string[] = [];
 if (entry.body) {
-  const imgMatches = entry.body.matchAll(/<img[^>]+src=["']([^"']+)["']/g);
-  for (const match of imgMatches) {
+  const htmlImgMatches = entry.body.matchAll(/<img[^ loading="lazy" decoding="async">]+src=["']([^"']+)["']/g);
+  for (const match of htmlImgMatches) {
+    if (match[1] && !bodyImages.includes(match[1])) {
+      bodyImages.push(match[1]);
+    }
+  }
+  const mdImgMatches = entry.body.matchAll(/!\[[^\]]*\]\((https?:\/\/[^\s\)]+)\)/g);
+  for (const match of mdImgMatches) {
     if (match[1] && !bodyImages.includes(match[1])) {
       bodyImages.push(match[1]);
     }
@@ -92,9 +103,9 @@ const defaultFallback = (entry.id === 'the-caterpillar')
   : 'https://storage.thegreatpuzzleproject.com/vault-media/1792044290145-53f05a9f.webp';
 
 const allImages: string[] = Array.from(new Set([
-  ...rawGallery,
+  ...explicitCovers,
   ...bodyImages,
-  ...(rawGallery.length === 0 && bodyImages.length === 0 ? [defaultFallback] : [])
+  ...(explicitCovers.length === 0 && bodyImages.length === 0 ? [defaultFallback] : [])
 ])).filter((url): url is string => Boolean(url));
 
 const mainImage = allImages[0];
@@ -127,7 +138,26 @@ const NAN_MADOL_HERO_FRAMES = [
 const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vault-media/loops/nan-madol/nan-madol-hero-16x9.mp4';
 ---
 
-<Layout title={`${data.title} | The Great Puzzle Project`}>
+<Layout
+  title={`${data.title} | The Great Puzzle Project`}
+  description={data.abstract || data.volanta || `Investigación arqueológica y analítica sobre ${data.title} por Xavier Benítez.`}
+  image={mainImage}
+  canonicalUrl={`https://thegreatpuzzleproject.com/ensayos/${slug}/`}
+  article={{
+    title: data.title,
+    description: data.abstract || data.volanta || `Investigación arqueológica y analítica sobre ${data.title} por Xavier Benítez.`,
+    datePublished: data.date,
+    author: 'Xavier Benítez',
+    image: mainImage,
+    url: `https://thegreatpuzzleproject.com/ensayos/${slug}/`,
+    category: data.category || data.volanta || 'Historia y Arqueología'
+  }}
+  breadcrumb={[
+    { name: 'The Great Puzzle Project', item: 'https://thegreatpuzzleproject.com/' },
+    { name: isAlternativeCategory ? 'Historia Alternativa' : 'Archivo de Ensayos', item: backUrl },
+    { name: data.title, item: `https://thegreatpuzzleproject.com/ensayos/${slug}/` }
+  ]}
+>
   <div class="lens-glow -top-40 -left-40"></div>
   <div class="lens-glow top-1/2 -right-60"></div>
   <div class="lens-glow -bottom-50 left-1/4"></div>
@@ -241,7 +271,7 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
               src={mainImage}
               alt={data.title}
               class={`w-full h-full object-cover ${focal.objectPositionClass} ken-burns-cinematic tgp-img-protected will-change-transform`}
-            />
+             loading="eager" fetchpriority="high" decoding="async"/>
             <div class="absolute inset-0 bg-linear-to-t from-bg/95 via-transparent via-55% to-transparent pointer-events-none"></div>
             <div class="absolute inset-0 ring-1 ring-inset ring-white/10 rounded-4xl pointer-events-none"></div>
 
@@ -270,7 +300,7 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
                   alt={`Registro ${idx + 2}`}
                   class="w-full h-full object-cover object-[center_22%] rounded-xl group-hover/sub:scale-105 transition-all duration-500"
                   loading="lazy"
-                />
+                 decoding="async"/>
                 <div class="absolute inset-0 bg-black/20 group-hover/sub:bg-transparent transition-colors rounded-xl pointer-events-none"></div>
               </div>
             ))}
@@ -291,7 +321,7 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
       )}
 
       <div class="max-w-[66ch] mx-auto text-base md:text-lg text-primary/85 leading-[1.85] font-light space-y-8 tracking-wide font-inter ensayo-prose">
-        {Content ? <Content /> : renderError && <p class="text-red-400 font-mono p-4 bg-red-950/40 rounded-xl border border-red-500/30">Error al compilar MDX: {renderError}</p>}
+        {Content ? <Content components={{ img: MarkdownLazyImage }} /> : renderError && <p class="text-red-400 font-mono p-4 bg-red-950/40 rounded-xl border border-red-500/30">Error al compilar MDX: {renderError}</p>}
 
         {isNanMadol && (
           <div class="my-16 pt-8 border-t border-white/10">

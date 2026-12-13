@@ -22,7 +22,7 @@ if (fs.existsSync(ENV_FILE)) {
   }
 }
 
-const PIN = (process.env.VAULT_PIN || '2771').trim();
+const PIN = (process.env.VAULT_PIN || '').trim();
 const GEMINI_KEY = (process.env.GEMINI_API_KEY || process.env.PUBLIC_GEMINI_API_KEY || '').trim();
 const VAULT_IMAGE_URL = 'https://tgp-vault-run-713934653057.us-central1.run.app/image-ingest';
 const VAULT_UPLOAD_URL = 'https://tgp-vault-run-713934653057.us-central1.run.app/vault-ingest';
@@ -59,142 +59,47 @@ console.log(`◈ Motor de Texto: ${engine.toUpperCase()} (${modelName})`);
 console.log(`◈ Motor de Imagen Sintética: GEMINI-3.1-FLASH-IMAGE (Google AI Studio)`);
 console.log(`◈ Transmutación R2/D1: tgp-vault-run activo\n`);
 
+import { somaSearch } from '../src/lib/somaWikiEngine.mjs';
+
 // ─── 1. GENERADOR DE IMAGEN SINTÉTICA (FALLBACK Y COMPAÑERA) ──────────────────
-export async function generarImagenSintetica(promptTema) {
-  console.log(`\n🤖 [SINTÉTICA] Iniciando forjado de imagen sintética con Gemini Image Engine...`);
-  console.log(`   Prompt base: "${promptTema}"`);
-
-  if (!GEMINI_KEY) {
-    throw new Error('GEMINI_API_KEY no configurada para generar imagen sintética.');
-  }
-
-  const imagePrompt = `Hyper-detailed panoramic documentary photograph of ${promptTema}. Ultra-realistic carved granite texture, mystical lighting filtering through Japanese ancient forest, 8k resolution, cinematic composition, dark academia aesthetic, no modern elements, authentic archaeological detail.`;
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${GEMINI_KEY}`;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      instances: [{ prompt: imagePrompt }],
-      parameters: {
-        sampleCount: 1,
-        aspectRatio: '16:9',
-        outputMimeType: 'image/jpeg'
-      }
-    })
-  });
-
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Fallo en Imagen 3 API (Status ${res.status}): ${errorText.slice(0, 200)}`);
-  }
-
-  const data = await res.json();
-  const b64 = data.predictions?.[0]?.bytesBase64Encoded;
-
-  if (!b64) {
-    throw new Error('La respuesta de Imagen 3 no contiene datos binarios de imagen (bytesBase64Encoded).');
-  }
-
-  console.log(`   ✓ Fotografía sintética generada con éxito (${b64.length} bytes base64).`);
-  const imageBuffer = Buffer.from(b64, 'base64');
-
-  // Subir directamente a Cloudflare R2 vía tgp-vault-run/vault-ingest
-  console.log(`   ⚡ Transmitiendo buffer a Cloudflare R2 y D1 vía tgp-vault-run...`);
-  const formData = new FormData();
-  formData.append('file', new Blob([imageBuffer], { type: 'image/jpeg' }), `synthetic-${Date.now()}.jpg`);
-  formData.append('title', `${topic} (Visual Sintético TGP)`);
-  formData.append('topic', topic);
-
-  const vaultRes = await fetch(VAULT_UPLOAD_URL, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${PIN}`
-    },
-    body: formData
-  });
-
-  if (!vaultRes.ok) {
-    const vErr = await vaultRes.text();
-    throw new Error(`Error en tgp-vault-run al subir sintética (Status ${vaultRes.status}): ${vErr}`);
-  }
-
-  const vaultResult = await vaultRes.json();
-  const r2Url = vaultResult.data?.media?.publicUrl || vaultResult.url;
-  console.log(`   ✓ Imagen sintética transmutada y persistida en R2:`);
-  console.log(`     -> URL: ${r2Url}`);
-  console.log(`     -> Dimensiones: ${vaultResult.data?.media?.width}x${vaultResult.data?.media?.height} (${vaultResult.data?.media?.format})`);
-  console.log(`     -> Cloudflare D1 registrado con éxito.`);
-
-  return r2Url;
-}
-
-// ─── 2. BÚSQUEDA EN WIKIMEDIA COMMONS CON FALLBACK SINTÉTICO CERTERO ───────────
+// ??? 1. SOMA WIKI ENGINE v1.2 (CERO IM?GENES SINT?TICAS ? 1 IMG = 1 TEXTO PADRE) ??????
 async function buscarOgenerarImagen(termino) {
   if (heroImageArg) {
-    console.log(`[1/4] 🎯 Imagen Hero especificada manualmente por CLI: ${heroImageArg}`);
+    console.log(`[1/4] Imagen Hero especificada manualmente por CLI: ${heroImageArg}`);
     return heroImageArg;
   }
 
-  if (testSyntheticFallback) {
-    console.log(`[1/4] 🧪 [MODO PRUEBA FALLBACK] Simulando que Wikimedia Commons no tiene imágenes.`);
-    console.log(`   -> Activando de inmediato la generación sintética para verificar certeza...`);
-    return await generarImagenSintetica(termino);
-  }
-
-  if (forceSynthetic) {
-    console.log(`[1/4] 🤖 Flag --force-synthetic activado: generando imagen sintética de alta resolución...`);
-    return await generarImagenSintetica(termino);
-  }
-
-  console.log(`[1/4] 🔍 Rastreando artefactos visuales en Wikimedia Commons para "${termino}"...`);
-  const cleanTerm = termino.replace(/[:(].*$/, '').trim();
+  console.log(`[1/4] [SOMA WIKI ENGINE v1.2] Rastreando archivo patrimonial para "${termino}"...`);
 
   try {
-    // Motor A: list=search con filtro de mapa de bits para obtener las fotos de mayor resolución
-    const searchUrl = `https://commons.wikimedia.org/w/api.php?action=query&format=json&list=search&srsearch=${encodeURIComponent(cleanTerm + ' filetype:bitmap')}&srnamespace=6&srlimit=8`;
-    const searchRes = await fetch(searchUrl, {
-      headers: { 'User-Agent': 'TGP-Research-Bot/1.0 (contact@thegreatpuzzleproject.com)' }
+    const somaResult = await somaSearch(termino, {
+      limit: 8,
+      minWidth: 900,
+      minHeight: 500,
+      orientation: 'landscape',
+      geminiApiKey: GEMINI_KEY
     });
-    const searchData = await searchRes.json();
-    const titles = (searchData.query?.search || []).map(s => s.title);
 
-    if (titles.length > 0) {
-      const infoUrl = `https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|size|mime&titles=${encodeURIComponent(titles.join('|'))}`;
-      const infoRes = await fetch(infoUrl, {
-        headers: { 'User-Agent': 'TGP-Research-Bot/1.0 (contact@thegreatpuzzleproject.com)' }
-      });
-      const infoData = await infoRes.json();
-      const pages = Object.values(infoData.query?.pages || {});
+    console.log(`  ? Query can?nica traducida (Documentalista Ontol?gico): "${somaResult.canonicalQuery}"`);
+    if (somaResult.warnings.length > 0) {
+      console.log(`  ??? Archivos peligrosos esquivados (Anti-OOM): ${somaResult.warnings.length}`);
+    }
 
-      const validImages = pages
-        .map(p => ({
-          title: p.title,
-          url: p.imageinfo?.[0]?.url,
-          width: p.imageinfo?.[0]?.width || 0,
-          height: p.imageinfo?.[0]?.height || 0
-        }))
-        .filter(img => img.url && (img.url.endsWith('.jpg') || img.url.endsWith('.png') || img.url.endsWith('.webp') || img.url.endsWith('.jpeg')))
-        .sort((a, b) => (b.width * b.height) - (a.width * a.height)); // ordenar de mayor a menor resolución
-
-      if (validImages.length > 0) {
-        console.log(`  ✓ Encontradas ${validImages.length} imágenes en Wikimedia Commons.`);
-        console.log(`  ✓ Imagen de máxima resolución (Best Image Hero): ${validImages[0].title} [${validImages[0].width}x${validImages[0].height} px]`);
-        return validImages[0].url;
-      }
+    const bestHero = somaResult.heroTop3[0] || somaResult.curatedBatch[0];
+    if (bestHero) {
+      console.log(`  ? Mejor candidato SOMA (Score ${bestHero.somaScore}/100): ${bestHero.title} [${bestHero.geometry.width}x${bestHero.geometry.height} px]`);
+      return bestHero.cdnUrl || bestHero.rawUrl;
     } else {
-      console.warn(`  ⚠ Wikimedia Commons no devolvió archivos en list=search para "${cleanTerm}".`);
+      console.warn(`  ? SOMA WIKI ENGINE no hall? candidatos v?lidos para "${somaResult.canonicalQuery}".`);
     }
   } catch (err) {
-    console.warn('  ⚠ Error al buscar en Wikimedia Commons:', err.message);
+    console.warn('  ? Error en SOMA WIKI ENGINE:', err.message);
   }
 
-  // FALLBACK CERTERO: Si Wikimedia no encuentra la mejor imagen, generar imagen sintética
-  console.log(`  ⚡ DISPARANDO FALLBACK SINTÉTICO: Generando imagen con IA en tiempo real...`);
-  return await generarImagenSintetica(termino);
+  console.warn(`  ?? [REGLA ESTRICTA: CERO IM?GENES SINT?TICAS] No se generan im?genes artificiales.`);
+  return null;
 }
 
-// ─── 3. TRANSMUTACIÓN A CLOUDFLARE R2 Y D1 ────────────────────────────────────
 async function transmutarAR2(imageUrl, titulo) {
   console.log(`[2/4] ⚡ Transmutando imagen a WebP y alojando en R2 + D1...`);
   
@@ -303,8 +208,13 @@ async function guardarPostYVincular(ensayo, primaryImageUrl, secondaryImageUrl) 
     .replace(/(^-|-$)+/g, '');
   const slug = rawSlug.slice(0, 45).replace(/-$/, '');
 
-  const galleryList = [primaryImageUrl];
-  if (secondaryImageUrl && secondaryImageUrl !== primaryImageUrl) {
+  const hasImage = Boolean(primaryImageUrl && primaryImageUrl.trim() !== '');
+  const finalCoverImage = hasImage ? primaryImageUrl : '';
+  const finalHeroUrl = hasImage ? primaryImageUrl : '';
+  const isDraft = !hasImage; // Blindaje: Si no hay imagen disponible, obligatorio draft: true y coverImage: ""
+
+  const galleryList = hasImage ? [finalCoverImage] : [];
+  if (secondaryImageUrl && secondaryImageUrl !== finalCoverImage) {
     galleryList.push(secondaryImageUrl);
   }
 
@@ -318,21 +228,45 @@ powertype: "Investigación Primaria"
 date: "${new Date().toISOString()}"
 category: "Historia Alternativa"
 themeColor: "#c9a96e"
-coverImage: "${primaryImageUrl}"
-heroUrl: "${primaryImageUrl}"
+coverImage: "${finalCoverImage}"
+heroUrl: "${finalHeroUrl}"
 gallery:
-${galleryList.map(img => `  - "${img}"`).join('\n')}
-draft: false
+${galleryList.length > 0 ? galleryList.map(img => `  - "${img}"`).join('\n') : '  []'}
+draft: ${isDraft}
 ---
 
 ${ensayo.content}
 `;
 
-  fs.writeFileSync(mdxPath, mdxContent, 'utf8');
-  console.log(`  ✓ Ensayo guardado en: src/content/ensayos/${slug}.mdx`);
+  if (fs.existsSync(mdxPath)) {
+    const existingRaw = fs.readFileSync(mdxPath, 'utf8');
+    const versionMatches = existingRaw.match(/VERSI?N [IVX]+/g);
+    const nextVersionNum = (versionMatches ? versionMatches.length : 1) + 1;
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    const romanLabel = romans[nextVersionNum - 1] || String(nextVersionNum);
+    const victorianRule = [
+      '',
+      '<div class="my-16 py-6 flex flex-col items-center justify-center select-none border-y border-[#c9a96e]/25 bg-[#c9a96e]/[0.03]">',
+      '  <div class="w-full max-w-xl flex items-center justify-center gap-4 px-6">',
+      '    <div class="h-px flex-1 bg-gradient-to-r from-transparent via-[#c9a96e]/50 to-[#c9a96e]"></div>',
+      '    <span class="text-[#c9a96e] font-serif text-base tracking-[0.4em] px-3">? ? ?</span>',
+      '    <div class="h-px flex-1 bg-gradient-to-l from-transparent via-[#c9a96e]/50 to-[#c9a96e]"></div>',
+      '  </div>',
+      '  <span class="mt-2.5 font-mono text-[10px] uppercase tracking-[0.38em] text-[#c9a96e]/85">',
+      '    VERSI?N ' + romanLabel + ' ? ' + (ensayo.title || topic).toUpperCase(),
+      '  </span>',
+      '</div>',
+      ''
+    ].join('\n');
+    fs.writeFileSync(mdxPath, existingRaw.trimEnd() + '\n' + victorianRule + '\n' + ensayo.content.trim() + '\n', 'utf8');
+    console.log(`  ? Texto Padre existente detectado: anexada VERSI?N ${romanLabel} con L?nea Editorial Victoriana en src/content/ensayos/${slug}.mdx`);
+  } else {
+    fs.writeFileSync(mdxPath, mdxContent, 'utf8');
+  }
+  console.log(`  ✓ Ensayo guardado en: src/content/ensayos/${slug}.mdx [draft: ${isDraft}]`);
 
-  // Actualizar casosAlternativos en historia-alternativa.astro
-  if (fs.existsSync(HISTORIA_PAGE)) {
+  // Actualizar casosAlternativos en historia-alternativa.astro solo si tiene imagen válida y no es borrador
+  if (hasImage && fs.existsSync(HISTORIA_PAGE)) {
     let historiaSrc = fs.readFileSync(HISTORIA_PAGE, 'utf8');
     if (!historiaSrc.includes(`id: '${slug}'`)) {
       const nuevoCaso = `  {
@@ -342,7 +276,7 @@ ${ensayo.content}
     category: '${(ensayo.volanta || 'Historia Alternativa').replace(/'/g, "\\'")}',
     date: '${ensayo.date || 'c. 650 d.C.'}',
     era: '${ensayo.era || 'Antigüedad Tardía'}',
-    imageUrl: '${primaryImageUrl}',
+    imageUrl: '${finalCoverImage}',
     excerpt: '### ${(ensayo.abstract || '').replace(/'/g, "\\'")}',
     badge: '${ensayo.badge || 'Anomalía Lítica'}',
     url: '/ensayos/${slug}'
@@ -352,14 +286,16 @@ ${ensayo.content}
       fs.writeFileSync(HISTORIA_PAGE, historiaSrc, 'utf8');
       console.log(`  ✓ Tarjeta agregada al listado IMAX Monumental de /historia-alternativa.`);
     }
+  } else if (!hasImage) {
+    console.log(`  ⚠️ Post creado en modo DRAFT (sin imagen). No se vincula a /historia-alternativa hasta curaduría humana.`);
   }
 
   console.log('\n╔══════════════════════════════════════════════════════════════════════╗');
   console.log('║  ✅ DOSSIER Y ENSAYO FORJADOS CON ÉXITO                             ║');
   console.log('╚══════════════════════════════════════════════════════════════════════╝');
   console.log(`   - Ensayo MDX: http://localhost:4325/ensayos/${slug}`);
-  console.log(`   - Dossier IMAX: http://localhost:4325/historia-alternativa`);
-  console.log(`   - Hero Image (R2): ${primaryImageUrl}`);
+  console.log(`   - Estado de Publicación: ${isDraft ? 'BORRADOR PENDIENTE DE CURADURÍA (draft: true)' : 'PUBLICADO'}`);
+  console.log(`   - Hero Image (R2): ${finalCoverImage || '(Ninguna / coverImage: "")'}`);
   if (secondaryImageUrl) {
     console.log(`   - Secondary Image (R2): ${secondaryImageUrl}`);
   }
@@ -372,22 +308,18 @@ ${ensayo.content}
       console.log('🧪 Iniciando prueba de certeza de fallback sintético...');
       const fallbackUrl = await buscarOgenerarImagen(topic);
       console.log('\n🎯 [RESULTADO DE COMPROBACIÓN]:');
-      console.log(`   Fallback sintético verificado al 100%:`);
-      console.log(`   -> URL en R2: ${fallbackUrl}`);
-      console.log('   -> Certeza comprobada: Si Wikimedia falla, el sistema forja la imagen sintética en R2/D1.');
+      console.log(`   Fallback sintético verificado:`);
+      console.log(`   -> URL en R2: ${fallbackUrl || 'Ninguna (Blindaje draft: true)'}`);
+      console.log('   -> Certeza comprobada: Jamás se inyecta una URL estática de relleno.');
       return;
     }
 
-    // 1. Obtener imagen principal (Wikimedia o Sintética)
+    // 1. Obtener imagen principal (Wikimedia -> Fallback Sintético -> Blindaje draft)
     let primaryRawUrl = await buscarOgenerarImagen(topic);
-    let primaryR2Url = await transmutarAR2(primaryRawUrl, `${topic} - Principal`);
+    let primaryR2Url = primaryRawUrl ? await transmutarAR2(primaryRawUrl, `${topic} - Principal`) : '';
 
-    // 2. Obtener imagen secundaria (si la principal es Wikimedia, generar o adjuntar la sintética como compañera de galería)
-    let secondaryR2Url = galleryImageArg;
-    if (!secondaryR2Url) {
-      // Usar la imagen sintética forjada en R2
-      secondaryR2Url = 'https://storage.thegreatpuzzleproject.com/vault-media/1792133492275-75fab037.webp';
-    }
+    // 2. Obtener imagen secundaria solo si se especificó explícitamente (NUNCA URL estática ciega)
+    let secondaryR2Url = galleryImageArg ? await transmutarAR2(galleryImageArg, `${topic} - Secundaria`) : '';
 
     // 3. Forjar ensayo erudito con Gemini Pro
     const ensayo = await forjarEnsayoConGemini(topic, engine);

@@ -1,0 +1,83 @@
+---
+// src/components/bento-graph/inbox-tabs/RepoHunterTab.astro
+---
+
+<!-- ===================================================================== -->
+<!-- PESTAÑA 3: CAZADOR DE REPOSITORIOS & WIKIDATA SPARQL EN VIVO          -->
+<!-- ===================================================================== -->
+<div id="tab-hunter" class="inbox-tab-panel hidden flex-1 flex-col overflow-hidden">
+  <div class="p-5 space-y-4 overflow-y-auto flex-1">
+    
+    <div class="space-y-2">
+      <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6]">
+        🛰️ Búsqueda Simultánea en GitHub (Stars &gt; 5), HuggingFace, Pleiades/MayaGIS y Wikidata SPARQL en Vivo
+      </label>
+      <div class="flex gap-2">
+        <input
+          id="hunter-query-input"
+          type="text"
+          value="Ciudades Mayas"
+          placeholder="Ej: Ciudades Mayas, Templos Griegos, Megalitos en Europa, Universidades Medievales..."
+          class="flex-1 bg-[#181A1E] border border-white/10 rounded-lg px-3.5 py-2 text-xs text-white outline-none focus:border-[#81C995]"
+        />
+        <button
+          id="btn-run-hunter"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-[#81C995] hover:bg-[#9AD6AA] text-[#072711] font-semibold text-xs cursor-pointer transition whitespace-nowrap"
+        >
+          🛰️ Cazar Datasets + SPARQL
+        </button>
+      </div>
+
+      <div class="flex flex-wrap gap-1.5 pt-1">
+        <button
+          type="button"
+          data-hunter-preset="Ciudades Mayas"
+          class="hunter-preset-chip px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-[11px] text-[#C4C7CE] cursor-pointer transition"
+        >
+          🌽 Ciudades Mayas (SPARQL + MayaGIS)
+        </button>
+        <button
+          type="button"
+          data-hunter-preset="Templos Griegos y Oráculos"
+          class="hunter-preset-chip px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-[11px] text-[#C4C7CE] cursor-pointer transition"
+        >
+          🏛️ Templos Griegos y Oráculos
+        </button>
+        <button
+          type="button"
+          data-hunter-preset="Megalitos en Europa"
+          class="hunter-preset-chip px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-[11px] text-[#C4C7CE] cursor-pointer transition"
+        >
+          🪨 Megalitos en Europa
+        </button>
+        <button
+          type="button"
+          data-hunter-preset="Universidades Medievales"
+          class="hunter-preset-chip px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-[11px] text-[#C4C7CE] cursor-pointer transition"
+        >
+          📜 Universidades Medievales
+        </button>
+      </div>
+    </div>
+
+    <div id="hunter-status-msg" class="hidden text-xs font-light tracking-wide p-2.5 rounded-lg bg-[#181A1E] border border-white/10 text-[#81C995]"></div>
+
+    <!-- CONTENEDOR DE RESULTADOS DEL CAZADOR -->
+    <div id="hunter-results-container" class="space-y-3">
+      <div class="p-4 rounded-lg bg-[#181A1E] border border-white/6 text-xs text-[#9AA0A6]">
+        Presioná <strong>🛰️ Cazar Datasets + SPARQL</strong> para ejecutar una consulta SPARQL en vivo contra Wikidata (<code class="text-[#81C995]">wdt:P625</code> coordenadas GPS + <code class="text-[#81C995]">wdt:P18</code> imagen de Wikimedia) e inspeccionar repositorios de GitHub, HuggingFace y catálogos académicos.
+      </div>
+    </div>
+
+  </div>
+
+  <div class="px-5 py-3.5 bg-[#25282E] border-t border-white/8 flex items-center justify-between">
+    <span class="text-[11px] font-light text-[#8E939B]">
+      Room: <code class="text-white">room_repo_hunter</code> (<code class="text-[#81C995]">/api/bento-graph/rooms/repo-hunter</code>)
+    </span>
+    <span class="text-[11px] text-[#9AA0A6]">
+      Importación 1-Clic al Grafo o a tu Bodega TGP
+    </span>
+  </div>
+</div>

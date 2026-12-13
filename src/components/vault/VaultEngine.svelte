@@ -353,6 +353,8 @@
               layoutMode: 'magazine',
               powertype: 'Revista Inmersiva 60/40',
               draft: false,
+              coverImage: item.heroUrl || item.coverImage || galleryUrls[0] || '',
+              heroUrl: item.heroUrl || item.coverImage || galleryUrls[0] || '',
               gallery: galleryUrls,
               category: item.category || 'Magazine',
               date: new Date().toISOString(),
@@ -462,6 +464,8 @@
             layoutMode: 'magazine',
             powertype: 'Revista Inmersiva 60/40',
             draft: true,
+            coverImage: resJson.heroUrl || resJson.coverImage || galleryUrls[0] || '',
+            heroUrl: resJson.heroUrl || resJson.coverImage || galleryUrls[0] || '',
             gallery: galleryUrls,
             category: resJson.category || 'Magazine',
             date: new Date().toISOString(),
@@ -1087,7 +1091,7 @@
                   src={lastGeneratedUrl}
                   alt="Previsualización forjada"
                   class="w-32 h-32 object-cover rounded-xl border border-white/10"
-                />
+                 loading="lazy" decoding="async"/>
                 <div class="flex-1 w-full overflow-hidden">
                   <p class="font-mono text-xs text-primary/80 break-all select-all bg-black/40 p-3 rounded border border-white/5">
                     {lastGeneratedUrl}
@@ -1157,7 +1161,7 @@
                         alt="Wiki Artifact"
                         class="w-full h-32 object-cover rounded-lg"
                         loading="lazy"
-                      />
+                       decoding="async"/>
                     {/if}
                     <p class="text-xs font-mono text-primary/70 break-all">
                       {typeof item === 'string' ? item : item.title || JSON.stringify(item)}
@@ -1345,7 +1349,7 @@
                     src={mindCoverImage}
                     alt={mindTitle}
                     class="w-full sm:w-40 h-28 object-cover rounded-lg border border-white/10 shadow-lg"
-                  />
+                   loading="lazy" decoding="async"/>
                   <div class="flex-1 space-y-1.5 text-xs font-mono">
                     <div class="text-vault-accent uppercase tracking-wider font-bold">🖼️ Portada Forjada (R2 Storage)</div>
                     <div class="text-white/90 truncate font-sans text-sm font-semibold">{mindTitle}</div>
@@ -1376,7 +1380,7 @@
                         src={imgUrl}
                         alt="Artefacto"
                         class="w-full h-20 object-cover rounded-lg border border-white/10 hover:border-vault-accent/50 transition-colors"
-                      />
+                       loading="lazy" decoding="async"/>
                     {/each}
                   </div>
                 </div>
@@ -1511,7 +1515,7 @@
                     src={magazineArticle.heroUrl}
                     alt={magazineArticle.titulo}
                     class="w-full h-36 object-cover rounded-xl border border-white/10 shadow-lg"
-                  />
+                   loading="lazy" decoding="async"/>
                 {/if}
                 <div class="sm:col-span-2 space-y-2">
                   <h3 class="font-bodoni text-xl text-highlight font-normal">{magazineArticle.titulo}</h3>
@@ -1677,7 +1681,7 @@
                       alt={item.title}
                       class="w-20 h-20 object-cover rounded-xl border border-white/10 shrink-0"
                       loading="lazy"
-                    />
+                     decoding="async"/>
                   {/if}
                   <div class="flex-1 min-w-0 space-y-1">
                     <div class="flex items-center justify-between gap-2">

@@ -1,0 +1,162 @@
+---
+/**
+ * src/components/FaunaBookLevel.astro
+ * Componente unificado para renderizar cualquiera de las 10 nuevas láminas SVG (03..12)
+ * con DigitableLevelStage, persistencia, confeti, Howler y animaciones GSAP por especie.
+ */
+
+import DigitableLevelStage from './DigitableLevelStage.astro';
+import type { FaunaSpecies } from '../data/digitables/faunaArgentina';
+import { FAUNA_SVG_MARKUP } from '../data/digitables/faunaSvgs';
+
+export interface Props {
+  species: FaunaSpecies;
+  lang?: 'es' | 'en';
+  compactHeader?: boolean;
+  nextHref?: string;
+  nextLevelIndex?: number;
+  nextButtonLabel?: string;
+}
+
+const {
+  species,
+  lang = 'es',
+  compactHeader = false,
+  nextHref = '/digitables',
+  nextLevelIndex,
+  nextButtonLabel
+} = Astro.props;
+
+const svgInner = FAUNA_SVG_MARKUP[species.id] || '';
+---
+
+<DigitableLevelStage
+  species={species}
+  rootAttr="data-fauna-book"
+  lang={lang}
+  compactHeader={compactHeader}
+  nextHref={nextHref}
+  nextLevelIndex={nextLevelIndex}
+  nextButtonLabel={nextButtonLabel}
+>
+  <svg
+    slot="svg"
+    viewBox="0 0 800 800"
+    class="w-full h-full block touch-manipulation"
+    role="img"
+    aria-label={`Ilustración naturalista estilizada para colorear: ${species.name} (${species.scientificName})`}
+    set:html={svgInner}
+  />
+</DigitableLevelStage>
+
+<script>
+  import gsap from 'gsap';
+  import { FAUNA_BY_ID, type DigitableAnimalId } from '../data/digitables/faunaArgentina';
+  import { FAUNA_EN_BY_ID } from '../data/digitables/faunaArgentinaEn';
+  import { mountDigitableBook } from '../lib/digitableBookEngine';
+
+  function initFaunaBookLevels() {
+    document.querySelectorAll<HTMLElement>('[data-fauna-book]').forEach((root) => {
+      const id = root.dataset.speciesId as DigitableAnimalId | undefined;
+      if (!id || !FAUNA_BY_ID[id]) return;
+      const sp = root.dataset.lang === 'en' ? FAUNA_EN_BY_ID[id] : FAUNA_BY_ID[id];
+
+      mountDigitableBook(root, {
+        animalId: sp.id,
+        storageKey: sp.storageKey,
+        defaultColor: sp.palette[0].hex,
+        confettiColors: sp.palette.map((p) => p.hex),
+        nextClueBadge: sp.nextClueBadge,
+        onStartReveal: (el) => {
+          const anims: Array<gsap.core.Tween | gsap.core.Timeline> = [];
+          const gEscena = el.querySelector<SVGElement>('[data-anim="escena"]');
+          const gCuerpo = el.querySelector<SVGElement>('[data-anim="cuerpo"]');
+          const gCola = el.querySelector<SVGElement>('[data-anim="cola"]');
+          const gOjos = el.querySelector<SVGElement>('[data-anim="ojos"]');
+          const gOrejas = el.querySelector<SVGElement>('[data-anim="orejas"]');
+          const gCabeza = el.querySelector<SVGElement>('[data-anim="cabeza"]');
+          const gLengua = el.querySelector<SVGElement>('[data-anim="lengua"]');
+
+          if (gEscena) {
+            anims.push(
+              gsap.to(gEscena, {
+                scale: 1.04,
+                duration: 6.5,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut'
+              })
+            );
+          }
+
+          if (gCuerpo) {
+            anims.push(
+              gsap.to(gCuerpo, {
+                scaleY: 1.022,
+                duration: 2.7,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut'
+              })
+            );
+          }
+
+          if (gCola) {
+            anims.push(
+              gsap.to(gCola, {
+                rotation: 5,
+                duration: 2.1,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut'
+              })
+            );
+          }
+
+          if (gOjos || gOrejas || gCabeza || gLengua) {
+            const tl = gsap.timeline({ repeat: -1, repeatDelay: 2.8 });
+
+            if (gOjos) {
+              tl.to(gOjos, { scaleY: 0.12, duration: 0.1, ease: 'power1.in' }).to(gOjos, {
+                scaleY: 1,
+                duration: 0.14,
+                ease: 'power1.out'
+              });
+            }
+
+            if (gOrejas) {
+              tl.to(gOrejas, { rotation: 4, duration: 0.16, ease: 'sine.inOut' }, '<0.05')
+                .to(gOrejas, { rotation: -3, duration: 0.16, ease: 'sine.inOut' })
+                .to(gOrejas, { rotation: 0, duration: 0.18, ease: 'sine.out' });
+            }
+
+            if (gCabeza) {
+              tl.to(gCabeza, { rotation: -2.2, duration: 0.35, ease: 'sine.inOut' }, '<0.08').to(
+                gCabeza,
+                { rotation: 0, duration: 0.4, ease: 'sine.out' }
+              );
+            }
+
+            if (gLengua) {
+              tl.to(gLengua, { scaleX: 1.25, duration: 0.12, ease: 'power1.out' }, '<0.05')
+                .to(gLengua, { scaleX: 0.75, duration: 0.12, ease: 'power1.in' })
+                .to(gLengua, { scaleX: 1, duration: 0.12, ease: 'power1.out' });
+            }
+
+            anims.push(tl);
+          }
+
+          return anims;
+        },
+        onStopReveal: (el) => {
+          el.querySelectorAll('[data-anim]').forEach((node) => {
+            gsap.set(node, { clearProps: 'transform' });
+          });
+        }
+      });
+    });
+  }
+
+  initFaunaBookLevels();
+  document.addEventListener('astro:page-load', initFaunaBookLevels);
+</script>

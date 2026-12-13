@@ -1,0 +1,84 @@
+---
+// src/components/tesinas/TesinasSidebar.astro
+// COLUMNA 1 (20% -> lg:col-span-3): MIS TESINAS ABIERTAS E HILOS #ID
+---
+
+<aside class="lg:col-span-3 xl:col-span-2 bg-[#16181C] flex flex-col h-[calc(100vh-110px)] overflow-y-auto p-3.5 space-y-5">
+  
+  <!-- SECCIÓN A: SELECTOR DE TESIS ABIERTAS -->
+  <div class="space-y-2.5">
+    <div class="flex items-center justify-between">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#9AA0A6]">
+        📚 Mis Cuadernos de Tesina
+      </h2>
+      <button
+        id="btn-toggle-new-thesis-box"
+        type="button"
+        class="text-[11px] text-[#2DD4BF] hover:underline cursor-pointer font-medium"
+      >
+        + Nueva Tesis
+      </button>
+    </div>
+
+    <!-- Formulario rápido para + Nueva Tesis de Inspiración -->
+    <div id="new-thesis-form-box" class="hidden p-2.5 rounded-[9px] bg-[#1E2127] border border-[#2DD4BF]/35 space-y-2">
+      <input
+        id="new-thesis-title-input"
+        type="text"
+        placeholder="Ej: Tesis #03: El Mito Hiperbóreo..."
+        class="w-full bg-[#141619] border border-white/12 rounded-[6px] px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#2DD4BF]"
+      />
+      <textarea
+        id="new-thesis-hypothesis-input"
+        rows="2"
+        placeholder="Premisa central o hipótesis..."
+        class="w-full bg-[#141619] border border-white/12 rounded-[6px] p-2 text-[11px] text-[#C4C7CE] outline-none focus:border-[#2DD4BF]"
+      ></textarea>
+      <button
+        id="btn-create-new-thesis"
+        type="button"
+        class="w-full py-1.5 rounded-[6px] bg-[#2DD4BF] text-[#042F2E] font-semibold text-xs cursor-pointer"
+      >
+        Crear Cuaderno de Tesina
+      </button>
+    </div>
+
+    <!-- Lista dinámica de Tesinas -->
+    <div id="notebooks-list-container" class="space-y-2"></div>
+  </div>
+
+  <hr class="border-white/8" />
+
+  <!-- SECCIÓN B: HILOS INGERIDOS EN ESTA TESIS (#ING-0001, #ING-0002...) -->
+  <div class="space-y-2.5">
+    <div class="flex items-center justify-between">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#9AA0A6]">
+        🧵 Hilos Ingeridos (#IDs)
+      </h2>
+      <span id="threads-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/8 text-[#C4C7CE]">
+        0
+      </span>
+    </div>
+    <p class="text-[10px] text-[#8E939B] leading-snug">
+      Tildá los hilos <code class="text-[#2DD4BF]">#ING</code> que quieras incluir al compilar con Gemini Pro o hacé clic para saltar al bloque:
+    </p>
+    <div id="sidebar-threads-list" class="space-y-1.5"></div>
+  </div>
+
+  <hr class="border-white/8" />
+
+  <!-- SECCIÓN C: CAPÍTULOS COMPILADOS CON GEMINI PRO -->
+  <div class="space-y-2">
+    <div class="flex items-center justify-between">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#9AA0A6]">
+        📜 Capítulos Compilados
+      </h2>
+      <span id="chapters-count-badge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#E5C158]/20 text-[#E5C158]">
+        0
+      </span>
+    </div>
+    <div id="sidebar-chapters-list" class="space-y-1.5"></div>
+  </div>
+
+</aside>
+

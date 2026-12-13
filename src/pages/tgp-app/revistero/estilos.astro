@@ -1,0 +1,466 @@
+---
+/**
+ * src/pages/tgp-app/revistero/estilos.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * LABORATORIO DE ESTILOS EDITORIALES & VISORES DE REVISTA (TGP SCRIPTORIUM)
+ *
+ * Muestra el catálogo completo de estilos de revista reciclados del código GAS,
+ * apilados verticalmente con 1 scroll de separación, alimentados por una Mesa
+ * de Curaduría Desk-First (búsqueda cliente en Wikimedia Commons) y un dump
+ * inicial curado de 12 láminas de alta resolución de Teotihuacán.
+ *
+ * Incluye:
+ * - Botón 1: Descargar .ZIP a Desk con JSZip (imágenes + HTML autónomo del estilo).
+ * - Botón 2: Conversión Array a .WebP ultraligero local mediante Canvas en cliente.
+ * - Enlaces directos / anclas (#) a cada visor de estilo.
+ * - Soporte nativo para Material You (M3 Google Products / Pixel / Gemini).
+ * - GUÍA TÉCNICA AGENTIDE: Manual integrado de tokens y directivas de diseño.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+
+import Layout from '../../../layouts/Layout.astro';
+import SuiteNavHeader from '../../../components/bento-graph/SuiteNavHeader.astro';
+import '../../../styles/global.css';
+import '../../../components/laboratorio/laboratorio.css';
+import { TEOTIHUACAN_BATCH, STYLES_LIST } from '../../../data/revistero/teotihuacanBatch';
+---
+
+<Layout 
+  title="Laboratorio de Estilos de Revista & Mesa de Curaduría · TGP Scriptorium"
+  description="Catálogo vertical de estilos de revista digital con búsqueda Desk-First en Wikimedia y exportación .ZIP / .WebP en local"
+  canonicalUrl="https://grafo.thegreatpuzzleproject.com/tgp-app/revistero/estilos/"
+>
+  <div class="w-full min-h-screen bg-(--bg-app) text-(--text-primary) flex flex-col items-center justify-start selection:bg-(--google-blue-container,#D3E3FD) selection:text-(--google-blue-on-container,#041E49) transition-colors duration-200">
+    
+    <!-- 1. SUITE HEADER UNIFICADO -->
+    <SuiteNavHeader activeTab="revistero" />
+
+    <!-- 2. SUB-NAVBAR STICKY: ACCESO RÁPIDO & ANCLAS VERTICALES -->
+    <nav class="w-full bg-(--surface-low)/90 border-b border-(--surface-border) sticky top-12.25 z-40 backdrop-blur-xl px-4 sm:px-6 py-2 transition-colors duration-200">
+      <div class="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <a 
+            href="/tgp-app/revistero/" 
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-(--surface-card) hover:bg-(--surface-card-high) border border-(--surface-border) text-xs font-mono text-(--text-secondary) hover:text-(--text-primary) transition shadow-xs"
+            title="Volver al Flipbook 3D Canónico"
+          >
+            <span>📖</span>
+            <span class="hidden sm:inline">Flipbook 3D A5</span>
+          </a>
+          <span class="text-(--text-muted)">|</span>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-(--google-blue) bg-(--google-blue-container,#D3E3FD)/20 border border-(--google-blue)/30 px-3 py-1 rounded-xl flex items-center gap-1.5">
+            <span>🎨</span> Laboratorio Vertical de Estilos
+          </span>
+        </div>
+
+        <!-- Anclas Rápidas de Navegación Vertical -->
+        <div class="flex items-center gap-1 overflow-x-auto py-0.5 text-xs font-mono">
+          {STYLES_LIST.map((style) => (
+            <a 
+              href={`#${style.id}`}
+              class="px-2.5 py-1 rounded-lg bg-(--surface-card) hover:bg-(--google-blue-container,#D3E3FD)/30 border border-(--surface-border) hover:border-(--google-blue)/40 text-(--text-secondary) hover:text-(--google-blue) transition whitespace-nowrap shadow-2xs"
+            >
+              #{style.number} {style.title.split(' ')[0]}
+            </a>
+          ))}
+        </div>
+      </div>
+    </nav>
+
+    <!-- 3. MESA DE LUZ & CONTROL MAESTRO DESK-FIRST (COMPACTA / CERO PUSH DOWN) -->
+    <header class="w-full border-b border-(--surface-border) bg-(--surface-low)/80 backdrop-blur-md px-4 sm:px-6 lg:px-8 py-3 transition-colors duration-200">
+      <div class="w-full max-w-7xl mx-auto flex flex-col gap-3">
+        
+        <!-- Fila Compacta de Control Principal: Visores Inmediatos sin Push Down -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h1 class="text-base sm:text-lg font-serif font-bold text-(--text-primary)">
+              Dump Teotihuacán
+            </h1>
+            <span class="text-xs font-mono text-(--google-blue) bg-(--google-blue-container,#D3E3FD)/20 border border-(--google-blue)/30 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-(--google-blue) shadow-[0_0_6px_var(--google-blue)] animate-pulse"></span>
+              <span>12 láminas activas</span>
+            </span>
+          </div>
+
+          <!-- Acciones Clave y Desplegable de Curaduría -->
+          <div class="flex items-center gap-2">
+            <!-- Botón 1: Descargar .ZIP a Desk con Tooltip -->
+            <div class="tip-anchor">
+              <button 
+                id="btn-zip-desk"
+                type="button"
+                class="px-3.5 py-1.5 rounded-xl bg-(--google-blue) hover:brightness-110 text-white font-semibold text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
+              >
+                <span>📦</span>
+                <span class="hidden sm:inline">Enviar .ZIP a Desk</span>
+                <span class="sm:hidden">.ZIP</span>
+              </button>
+              <div class="tgp-tooltip tip-bottom">
+                <div class="tip-header">
+                  <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+                  <span class="tip-title">Empaquetador JSZip Local</span>
+                </div>
+                <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Descarga y empaqueta en local las 12 láminas seleccionadas + manifiesto JSON en tu navegador con 0 consumo.</p>
+              </div>
+            </div>
+
+            <!-- Botón 2: Convertir Array a WebP en Local con Tooltip -->
+            <div class="tip-anchor">
+              <button 
+                id="btn-webp-convert"
+                type="button"
+                class="px-3 py-1.5 rounded-xl bg-(--surface-card) hover:bg-(--surface-card-high) border border-(--surface-border) text-(--text-primary) hover:text-(--google-blue) font-medium text-xs transition flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+              >
+                <span class="text-(--google-blue)">⚡</span>
+                <span class="hidden sm:inline">Convertir a .WebP</span>
+                <span class="sm:hidden">.WebP</span>
+              </button>
+              <div class="tgp-tooltip tip-bottom">
+                <div class="tip-header">
+                  <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+                  <span class="tip-title">Compresor Canvas WebP</span>
+                </div>
+                <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Transmuta las imágenes a WebP q82 ultraligero (~190 KB/foto) procesando los pixeles 100% en tu procesador local.</p>
+              </div>
+            </div>
+
+            <!-- Botón Desplegable: Abrir Mesa de Curaduría y Búsqueda -->
+            <button 
+              id="btn-toggle-curaduria"
+              type="button"
+              class="px-3 py-1.5 rounded-xl bg-(--surface-card) hover:bg-(--surface-card-high) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) text-xs font-mono transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            >
+              <span>🛠️</span>
+              <span>Mesa de Curaduría</span>
+              <span id="curaduria-toggle-arrow" class="transition-transform duration-200 text-[10px]">▼</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cajón Desplegable de Curaduría (Oculto por defecto para Cero Push Down) -->
+        <div id="curaduria-drawer" class="hidden flex-col gap-4 pt-3 border-t border-(--surface-border)">
+          <p class="text-xs text-(--text-secondary) max-w-3xl leading-relaxed">
+            Compara cómo cada diseño editorial trata el mismo lote de láminas de Teotihuacán. Las búsquedas en Wikimedia Commons se ejecutan directamente en tu navegador (<span class="text-(--pastel-mint) font-mono font-medium">Desk-First</span>) sin intermediarios.
+          </p>
+
+          <!-- GUÍA DE DISEÑO & REFERENCIA TÉCNICA MATERIAL YOU M3 (AGENTIDE ROADMAP) -->
+          <details class="w-full bg-(--surface-card) border border-(--surface-border) rounded-2xl p-4 transition-colors duration-200 group shadow-xs">
+            <summary class="cursor-pointer font-mono text-xs font-semibold text-(--google-blue) flex items-center justify-between select-none">
+              <span class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full bg-(--google-blue-container,#D3E3FD) text-(--google-blue-on-container,#041E49) font-bold text-[10px]">GUÍA TÉCNICA AGENTIDE</span>
+                <span>Manual de Tokens Material You (Google Products & Gemini M3) & Protocolo Antirregresiones</span>
+              </span>
+              <span class="text-(--text-secondary) text-[11px] group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-4 pt-3 border-t border-(--surface-border) text-xs text-(--text-secondary) leading-relaxed space-y-3 font-sans">
+              <p>
+                <strong class="text-(--text-primary)">Objetivo de Diseño:</strong> Unificar las interfaces de la suite privada (<code class="bg-(--surface-low) px-1.5 py-0.5 rounded text-(--text-primary)">grafo.thegreatpuzzleproject.com</code>) bajo la gramática visual amigable de <strong class="text-(--text-primary)">Google Material Design 3 (Pixel / Gemini / Workspace)</strong>. Admite alternancia instantánea sin FOUC entre <strong class="text-(--text-primary)">Día · Gemini</strong> (fondo celeste atmosférico <code class="bg-(--surface-low) px-1 py-0.5 rounded">#F8FAFD</code>) y <strong class="text-(--text-primary)">Noche Carbón</strong> (<code class="bg-(--surface-low) px-1 py-0.5 rounded">#131314</code>).
+              </p>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+                <div class="p-3 rounded-xl bg-(--surface-low) border border-(--surface-border)">
+                  <div class="text-(--text-primary) font-bold mb-1.5 flex items-center gap-1.5">
+                    <span>🎨</span> Mapeo Canónico de Tokens a Tailwind v4
+                  </div>
+                  <ul class="space-y-1 text-(--text-secondary)">
+                    <li>• Fondo Global: <code class="text-(--google-blue)">bg-(--bg-app)</code></li>
+                    <li>• Paneles/Navs: <code class="text-(--google-blue)">bg-(--surface-low)</code></li>
+                    <li>• Tarjetas Blancas/M3: <code class="text-(--google-blue)">bg-(--surface-card)</code></li>
+                    <li>• Hover/Activo: <code class="text-(--google-blue)">hover:bg-(--surface-card-high)</code></li>
+                    <li>• Biseles Tonales: <code class="text-(--google-blue)">border-(--surface-border)</code></li>
+                    <li>• Acento Google: <code class="text-(--google-blue)">text-(--google-blue)</code></li>
+                    <li>• Textos: <code class="text-(--google-blue)">text-(--text-primary)</code></li>
+                  </ul>
+                </div>
+                <div class="p-3 rounded-xl bg-(--surface-low) border border-(--surface-border)">
+                  <div class="text-(--text-primary) font-bold mb-1.5 flex items-center gap-1.5">
+                    <span>🛡️</span> Reglas de Seguridad para Agentes
+                  </div>
+                  <ul class="space-y-1 text-(--text-secondary)">
+                    <li>• <strong class="text-(--text-primary)">Aislamiento total:</strong> No tocar <code class="text-(--google-blue)">global.css</code> (sitio madre TGP).</li>
+                    <li>• <strong class="text-(--text-primary)">Cero Hardcoded HEX:</strong> Reemplazar <code class="text-(--google-blue)">#111315</code> por variables M3.</li>
+                    <li>• <strong class="text-(--text-primary)">Consistencia de radio:</strong> <code class="text-(--google-blue)">rounded-2xl / rounded-3xl</code> para módulos.</li>
+                    <li>• <strong class="text-(--text-primary)">Botón Switcher:</strong> Conmuta atributo <code class="text-(--google-blue)">data-theme="light|dark"</code> en raíz.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- Barra de Búsqueda Lineal & Comandos Masivos -->
+          <div class="w-full bg-(--surface-card) border border-(--surface-border) rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3 shadow-md transition-colors duration-200">
+            <div class="flex flex-col sm:flex-row items-center gap-2">
+              <div class="relative flex-1 w-full">
+                <input 
+                  id="search-input"
+                  type="text"
+                  value="Pirámide de Teotihuacán"
+                  placeholder="Ingresá un término para buscar en Wikimedia Commons (ej: Pirámide de Teotihuacán, Moais, Pompeya)..."
+                  class="w-full px-4 py-2.5 rounded-xl bg-(--bg-app) border border-(--surface-border) text-sm text-(--text-primary) placeholder-(--text-muted) focus:outline-none focus:border-(--google-blue) focus:ring-2 focus:ring-(--google-blue)/15 font-sans transition"
+                />
+                <span id="search-lang-pill" class="absolute right-3 top-2.5 px-2 py-0.5 text-[10px] font-mono bg-(--surface-low) border border-(--surface-border) rounded-md text-(--text-secondary)">
+                  EN: Teotihuacan Pyramid
+                </span>
+              </div>
+
+              <div class="flex items-center gap-1.5 w-full sm:w-auto justify-end overflow-x-auto">
+                <div class="tip-anchor">
+                  <button 
+                    id="btn-run-search"
+                    type="button"
+                    class="px-4 py-2.5 rounded-xl bg-(--google-blue) hover:brightness-110 text-white font-semibold text-xs transition cursor-pointer shadow-xs active:scale-95 whitespace-nowrap"
+                  >
+                    Buscar (40)
+                  </button>
+                  <div class="tgp-tooltip tip-bottom">
+                    <div class="tip-header">
+                      <span class="tip-badge tip-badge-amber">WARN: RUN NUBE (NO CRÍTICO)</span>
+                      <span class="tip-title">Wikimedia Commons API</span>
+                    </div>
+                    <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Consulta pública gratuita a Wikimedia Commons para recolectar metadatos y thumbs en alta resolución.</p>
+                  </div>
+                </div>
+
+                <button 
+                  id="btn-clear-search"
+                  type="button"
+                  class="px-3 py-2.5 rounded-xl bg-(--surface-low) hover:bg-(--surface-card-high) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) text-xs transition cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  Limpiar
+                </button>
+
+                <button 
+                  id="btn-select-top12"
+                  type="button"
+                  class="px-3.5 py-2.5 rounded-xl bg-(--google-blue-container,#D3E3FD)/30 hover:bg-(--google-blue-container,#D3E3FD)/50 border border-(--google-blue)/30 text-(--google-blue) font-medium text-xs transition cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  Top 12 Revista
+                </button>
+
+                <button 
+                  id="btn-select-all"
+                  type="button"
+                  class="px-3 py-2.5 rounded-xl bg-(--surface-low) hover:bg-(--surface-card-high) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) text-xs transition cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  Todas (<span id="total-pool-count">12</span>)
+                </button>
+
+                <button 
+                  id="btn-deselect-all"
+                  type="button"
+                  class="px-3 py-2.5 rounded-xl bg-(--surface-low) hover:bg-(--surface-card-high) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) text-xs transition cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  Desmarcar
+                </button>
+              </div>
+            </div>
+
+            <!-- Fila Inferior: Píldoras de Filtro + Conteo de Selección y Peso Estimado -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-(--surface-border) text-xs font-mono">
+              <div class="flex items-center gap-1.5 overflow-x-auto">
+                <button data-filter="all" class="filter-pill active px-3 py-1 rounded-lg bg-(--google-blue) text-white font-semibold transition cursor-pointer shadow-2xs">
+                  Todas (<span id="count-all-pills">12</span>)
+                </button>
+                <button data-filter="cc0" class="filter-pill px-3 py-1 rounded-lg border border-transparent text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--surface-low) transition cursor-pointer">
+                  Solo CC0
+                </button>
+                <button data-filter="landscape" class="filter-pill px-3 py-1 rounded-lg border border-transparent text-(--text-secondary) hover:text-(--text-primary) hover:bg-(--surface-low) transition cursor-pointer">
+                  Panorámicas (≥16:10)
+                </button>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <div class="text-(--text-secondary)">
+                  Selección: <strong id="lbl-selected-count" class="text-(--text-primary)">12</strong> 
+                  <span id="lbl-weight-est" class="text-(--text-muted)">(~2.4 MB en .webP comprimido)</span>
+                </div>
+
+                <!-- Botón Sincronizar hacia los Frames -->
+                <div class="tip-anchor">
+                  <button 
+                    id="btn-sync-frames"
+                    type="button"
+                    class="px-3.5 py-1.5 rounded-xl bg-(--pastel-mint-alpha) hover:bg-(--pastel-mint)/25 border border-(--pastel-mint)/35 text-(--pastel-mint) hover:text-(--text-primary) font-semibold transition flex items-center gap-1.5 cursor-pointer active:scale-95 shadow-2xs"
+                  >
+                    <span>🔄</span>
+                    <span>Actualizar Todos los Visores</span>
+                  </button>
+                  <div class="tgp-tooltip tip-bottom">
+                    <div class="tip-header">
+                      <span class="tip-badge tip-badge-green">WARN: FREE (LOCAL)</span>
+                      <span class="tip-title">Broadcast Local postMessage</span>
+                    </div>
+                    <p class="tip-desc"><span class="tip-highlight">Beneficio:</span> Inyecta en caliente el lote activo de láminas a los visores editoriales en memoria sin recargar la página.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Grilla de Selección de Mini-Tarjetas (Checkboxes #01 a #12) -->
+          <div id="cards-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-2">
+            {TEOTIHUACAN_BATCH.map((item, idx) => (
+              <div 
+                class="batch-card group relative rounded-2xl border border-(--surface-border) bg-(--surface-card) overflow-hidden flex flex-col transition hover:border-(--google-blue)/50 shadow-xs"
+                data-json={JSON.stringify(item)}
+                data-license={item.licenseShortName}
+                data-is-cc0={item.isCC0OrPublicDomain ? 'true' : 'false'}
+                data-aspect={item.width / item.height >= 1.6 ? 'landscape' : 'standard'}
+              >
+                <div class="relative w-full aspect-video bg-(--bg-canvas) overflow-hidden">
+                  <img 
+                    src={item.thumbUrl} 
+                    alt={item.cleanTitle}
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-(--surface-low)/90 backdrop-blur-md border border-(--surface-border) text-[10px] font-mono font-bold text-(--google-blue)">
+                    #{String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <label class="absolute top-1.5 right-1.5 cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked 
+                      class="card-cb w-5 h-5 rounded-md accent-(--google-blue) cursor-pointer shadow-md"
+                    />
+                  </label>
+                </div>
+                <div class="p-2 flex flex-col justify-between flex-1 text-[11px] font-mono leading-tight">
+                  <div class="font-sans font-medium text-(--text-primary) line-clamp-1" title={item.cleanTitle}>
+                    {item.cleanTitle}
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] text-(--text-secondary) mt-2">
+                    <span class="truncate max-w-22.5">{item.author}</span>
+                    <span class="text-(--google-blue) font-semibold">{item.licenseShortName}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+        </div>
+
+      </div>
+    </header>
+
+    <!-- 4. CONTENEDOR VERTICAL: VISORES EDITORIALES FLOTANTES EN MAIN BG -->
+    <main class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col items-center justify-center gap-20">
+      
+      {STYLES_LIST.map((style) => (
+        <section 
+          id={style.id} 
+          class="magazine-section scroll-mt-24 w-full flex flex-col items-center justify-center gap-3 py-4 relative"
+        >
+          <!-- Barra Minimalista Discreta Flotante (Zero Bento Card) -->
+          <div class="w-full max-w-7xl flex items-center justify-between gap-4 px-2 text-xs font-mono">
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-(--google-blue) tracking-wider">#{style.number}</span>
+              <span class="text-(--text-muted)">·</span>
+              <span class="text-(--text-secondary) font-sans font-medium tracking-wide">{style.title}</span>
+            </div>
+
+            <!-- Acciones Sutiles -->
+            <div class="flex items-center gap-2">
+              <button 
+                type="button"
+                data-export-style={style.id}
+                class="btn-export-single-style px-2.5 py-1 rounded-lg bg-(--surface-card)/60 hover:bg-(--surface-card) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) transition flex items-center gap-1 cursor-pointer text-[11px]"
+                title="Descargar paquete .ZIP del estilo"
+              >
+                <span>📦</span>
+                <span>.ZIP</span>
+              </button>
+              <a 
+                href={style.frameUrl} 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                class="px-2.5 py-1 rounded-lg bg-(--surface-card)/60 hover:bg-(--surface-card) border border-(--surface-border) text-(--text-secondary) hover:text-(--text-primary) transition flex items-center gap-1 text-[11px]"
+                title="Abrir en pantalla completa aislada"
+              >
+                <span>↗</span>
+                <span class="hidden sm:inline">Pantalla Completa</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Escenario Flotante Iframe (Zero Bento Box, 100% Seamless en Main BG) -->
+          <div class="w-full max-w-7xl h-[88dvh] min-h-[580px] max-h-[92dvh] overflow-hidden bg-[#131314] border-0 relative flex items-center justify-center">
+            <iframe 
+              id={`frame-${style.id}`}
+              src={style.frameUrl} 
+              class="w-full h-full border-0 bg-[#131314]"
+              style="background-color: #131314;"
+              loading="lazy"
+              allowtransparency="true"
+              sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+            ></iframe>
+          </div>
+
+          <!-- Pie de Sección con enlace para volver arriba -->
+          <div class="w-full max-w-7xl flex items-center justify-between text-[11px] font-mono text-(--text-muted) pt-1">
+            <span>Frame autónomo · Arquitectura editorial pura zero-CDN</span>
+            <a href="#top" class="hover:text-(--google-blue) transition flex items-center gap-1">
+              <span>↑</span> Subir a la mesa de control
+            </a>
+          </div>
+        </section>
+      ))}
+
+    </main>
+
+    <!-- Modal de Feedback de Descarga / Conversión -->
+    <dialog id="toast-modal" class="fixed inset-0 m-auto bg-(--surface-card) border border-(--surface-border) text-(--text-primary) rounded-2xl p-6 shadow-2xl max-w-md w-full backdrop:bg-black/60">
+      <div class="flex flex-col gap-4 text-center">
+        <div id="toast-icon" class="text-4xl">📦</div>
+        <div>
+          <h3 id="toast-title" class="text-lg font-bold text-(--text-primary) font-serif">Generando archivo...</h3>
+          <p id="toast-msg" class="text-xs text-(--text-secondary) mt-1">Por favor espera un momento mientras procesamos los activos en local.</p>
+        </div>
+        <div id="toast-progress" class="w-full bg-(--bg-app) rounded-full h-2 overflow-hidden border border-(--surface-border)">
+          <div id="toast-bar" class="bg-(--google-blue) h-2 w-0 transition-all duration-300"></div>
+        </div>
+        <button id="toast-close" type="button" class="mt-2 py-2 px-4 rounded-xl bg-(--surface-low) hover:bg-(--surface-card-high) border border-(--surface-border) text-xs font-mono text-(--text-secondary) hover:text-(--text-primary) transition cursor-pointer shadow-xs">
+          Cerrar
+        </button>
+      </div>
+    </dialog>
+
+  </div>
+</Layout>
+
+<script>
+  import { initLab } from '../../../scripts/revistero/laboratorioLab';
+
+  function setupCuraduriaToggle() {
+    const btnToggle = document.getElementById('btn-toggle-curaduria');
+    const drawer = document.getElementById('curaduria-drawer');
+    const arrow = document.getElementById('curaduria-toggle-arrow');
+    if (!btnToggle || !drawer) return;
+
+    btnToggle.addEventListener('click', () => {
+      const isHidden = drawer.classList.contains('hidden');
+      if (isHidden) {
+        drawer.classList.remove('hidden');
+        drawer.classList.add('flex');
+        arrow?.classList.add('rotate-180');
+      } else {
+        drawer.classList.remove('flex');
+        drawer.classList.add('hidden');
+        arrow?.classList.remove('rotate-180');
+      }
+    });
+  }
+
+  initLab();
+  setupCuraduriaToggle();
+  document.addEventListener('DOMContentLoaded', () => {
+    initLab();
+    setupCuraduriaToggle();
+  });
+  document.addEventListener('astro:page-load', () => {
+    initLab();
+    setupCuraduriaToggle();
+  });
+</script>

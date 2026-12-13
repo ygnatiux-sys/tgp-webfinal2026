@@ -684,7 +684,7 @@
                   alt={mag.title}
                   class="w-full h-full object-cover {focal.objectPositionClass} filter brightness-[1.04] contrast-[1.02] transition-transform duration-1000 ease-out group-hover/cinemascope:scale-105 will-change-transform tgp-img-protected"
                   loading={idx === 0 ? "eager" : "lazy"}
-                />
+                 decoding="async"/>
 
                 <!-- Degradado cinematográfico aireado: 60% superior libre -->
                 <div class="absolute inset-0 {focal.gradientClass} pointer-events-none"></div>
@@ -876,7 +876,7 @@
                   alt={ensayo.title}
                   class="w-full h-full object-cover {focal.objectPositionClass} filter brightness-[1.04] contrast-[1.02] transition-transform duration-1000 ease-out group-hover/cinemascope:scale-105 will-change-transform tgp-img-protected"
                   loading="lazy"
-                />
+                 decoding="async"/>
 
                 <!-- Degradado cinematográfico aireado: 60% superior libre -->
                 <div class="absolute inset-0 {focal.gradientClass} pointer-events-none"></div>
@@ -976,7 +976,7 @@
                   alt={item.title}
                   class="w-full h-full object-cover {focal.objectPositionClass} filter brightness-[1.04] contrast-[1.02] transition-transform duration-1000 ease-out group-hover/cinemascope:scale-105 will-change-transform tgp-img-protected"
                   loading="lazy"
-                />
+                 decoding="async"/>
 
                 <!-- Degradado cinematográfico aireado: 60% superior libre -->
                 <div class="absolute inset-0 {focal.gradientClass} pointer-events-none"></div>
@@ -1177,7 +1177,7 @@
             src={selectedArtifact.imageUrl}
             alt={selectedArtifact.title}
             class="w-full h-full object-cover"
-          />
+           loading="lazy" decoding="async"/>
           <div class="absolute bottom-3 left-3 px-3 py-1 rounded-md bg-black/80 backdrop-blur-md text-[9px] font-mono text-vault-accent uppercase tracking-widest border border-vault-accent/30">
             Almacenamiento Cloudflare R2
           </div>

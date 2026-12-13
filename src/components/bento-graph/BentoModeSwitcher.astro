@@ -1,0 +1,44 @@
+---
+// src/components/bento-graph/BentoModeSwitcher.astro
+// Selector Maestro de Modo: [ 🌐 Lienzo Infinito Interactivo (D3) ] vs [ 🏛️ Galería Epocal Bento ]
+---
+
+<div class="border-b border-white/6 bg-[#202328] px-4 sm:px-6 py-2">
+  <div class="max-w-420 mx-auto flex flex-wrap items-center justify-between gap-3">
+    
+    <div class="inline-flex items-center p-0.5 rounded-[10px] bg-[#16181B] border border-white/8">
+      <button
+        id="btn-mode-canvas"
+        type="button"
+        class="px-4 py-1.5 rounded-lg bg-[#D3E3FD] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition shadow-xs"
+      >
+        🌐 Lienzo Infinito Interactivo (D3)
+      </button>
+      <button
+        id="btn-mode-gallery"
+        type="button"
+        class="px-4 py-1.5 rounded-lg text-[#C4C7CE] hover:text-white font-light text-xs tracking-wider cursor-pointer transition"
+      >
+        🏛️ Galería Epocal Bento
+      </button>
+    </div>
+
+    <div id="gallery-controls-bar" class="hidden items-center gap-3 text-xs font-light tracking-wider text-[#C4C7CE]">
+      <div class="inline-flex items-center p-0.5 rounded-lg bg-[#16181B] border border-white/[0.07] text-[11px]">
+        <button id="btn-ratio-4-3" type="button" class="px-2.5 py-1 rounded-md bg-[#2E3239] text-white font-normal cursor-pointer">4:3 Lectura</button>
+        <button id="btn-ratio-1-1" type="button" class="px-2.5 py-1 rounded-md text-[#9AA0A6] hover:text-white cursor-pointer">1:1 Bento</button>
+      </div>
+      <div class="flex items-center gap-2 bg-[#16181B] border border-white/[0.07] rounded-lg px-3 py-1">
+        <span class="text-[11px] text-[#9AA0A6]">🔍 Zoom</span>
+        <input id="optical-zoom-slider" type="range" min="2" max="4" step="1" value="3" class="w-18 accent-[#A8C7FA] cursor-pointer" />
+        <span id="optical-zoom-label" class="text-[11px] text-white min-w-10 text-right">Confort</span>
+      </div>
+    </div>
+
+    <div class="text-[11px] font-light text-[#9AA0A6] hidden sm:block">
+      Split-View 28% al seleccionar cualquier entidad · Hover en flechas revela libro probatorio
+    </div>
+
+  </div>
+</div>
+

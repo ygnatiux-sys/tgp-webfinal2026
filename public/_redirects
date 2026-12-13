@@ -1,0 +1,8 @@
+# Redirecciones limpias de talleres migrados fuera de grafo.thegreatpuzzleproject.com
+# NO afecta Red Bento Hubs (/tgp-app/bento-hubs) ni artículos públicos de alternative.thegreatpuzzleproject.com
+/tgp-app/laboratorio-ontologico https://thegreatpuzzleproject.com/tgp-app/laboratorio-ontologico 302
+/tgp-app/laboratorio-ontologico/ https://thegreatpuzzleproject.com/tgp-app/laboratorio-ontologico 302
+/tgp-app/revistero https://revistero.thegreatpuzzleproject.com/ 302
+/tgp-app/revistero/ https://revistero.thegreatpuzzleproject.com/ 302
+/tgp-app/tesinas https://scriptorium.thegreatpuzzleproject.com/#atelier 302
+/tgp-app/tesinas/ https://scriptorium.thegreatpuzzleproject.com/#atelier 302

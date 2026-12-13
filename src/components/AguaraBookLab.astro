@@ -1,0 +1,309 @@
+---
+/**
+ * src/components/AguaraBookLab.astro
+ * Lámina 02 — El Aguará Guazú (delegando el marco/UI a DigitableLevelStage)
+ */
+
+import DigitableLevelStage from './DigitableLevelStage.astro';
+import { FAUNA_BY_ID } from '../data/digitables/faunaArgentina';
+import { FAUNA_EN_BY_ID } from '../data/digitables/faunaArgentinaEn';
+
+export interface Props {
+  lang?: 'es' | 'en';
+  compactHeader?: boolean;
+  nextHref?: string;
+  nextLevelIndex?: number;
+}
+
+const { lang = 'es', compactHeader = false, nextHref = '/digitables', nextLevelIndex } = Astro.props;
+const isEn = lang === 'en';
+const species = isEn ? FAUNA_EN_BY_ID['aguara'] : FAUNA_BY_ID['aguara'];
+---
+
+<DigitableLevelStage
+  species={species}
+  rootAttr="data-aguara-lab"
+  lang={lang}
+  compactHeader={compactHeader}
+  nextHref={nextHref}
+  nextLevelIndex={nextLevelIndex}
+  nextButtonLabel={isEn ? 'Level 03 · Lagarto Overo' : 'Nivel 03 · Lagarto Overo'}
+>
+  <svg
+    slot="svg"
+    viewBox="0 0 800 800"
+    class="w-full h-full block touch-manipulation"
+    role="img"
+    aria-label="Ilustración infantil para colorear de un aguará guazú en el pastizal del Iberá"
+  >
+    <g id="aguara-escena-completa" style="transform-origin: 400px 400px;">
+      <!-- ENTORNO CREPUSCULAR -->
+      <g id="aguara-entorno">
+        <!-- Zona 1: Cielo Crepuscular -->
+        <rect
+          x="-30"
+          y="-30"
+          width="860"
+          height="590"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          class="zona-pintable cursor-pointer"
+          data-zona="Cielo Crepuscular"
+          data-zona-id="cielo"
+        />
+
+        <g pointer-events="none" fill="#2D241E" opacity="0.28">
+          <circle cx="135" cy="115" r="5" />
+          <circle cx="245" cy="88" r="4" />
+          <circle cx="480" cy="105" r="5" />
+          <circle cx="675" cy="190" r="4" />
+        </g>
+
+        <!-- Zona 2: Luna -->
+        <circle
+          cx="625"
+          cy="145"
+          r="66"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          class="zona-pintable cursor-pointer"
+          data-zona="Luna"
+          data-zona-id="luna"
+        />
+
+        <!-- Zona 3: Pastizal del Iberá -->
+        <path
+          d="M -30 535 Q 200 495 415 535 T 830 520 L 830 830 L -30 830 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Pastizal"
+          data-zona-id="pastizal"
+        />
+
+        <g pointer-events="none" stroke="#2D241E" stroke-width="6" stroke-linecap="round" fill="none">
+          <path d="M 92 665 Q 86 600 66 566 M 112 670 Q 116 595 130 558" />
+          <path d="M 678 672 Q 674 612 658 580 M 696 675 Q 704 606 720 572" />
+          <path d="M 320 715 Q 315 688 302 676 M 332 715 Q 338 686 350 676" />
+        </g>
+
+        <!-- Luciérnagas crepusculares (se encienden suavemente con GSAP al revelar) -->
+        <g id="aguara-luciernagas" pointer-events="none" opacity="0">
+          <circle class="luciernaga" cx="150" cy="480" r="6" fill="#FDE68A" />
+          <circle class="luciernaga" cx="220" cy="410" r="4.5" fill="#FEF08A" />
+          <circle class="luciernaga" cx="620" cy="450" r="5.5" fill="#FDE68A" />
+          <circle class="luciernaga" cx="700" cy="510" r="4" fill="#FEF08A" />
+          <circle class="luciernaga" cx="515" cy="300" r="4.5" fill="#FDE68A" />
+        </g>
+      </g>
+
+      <!-- AGUARÁ GUAZÚ -->
+      <g id="aguara-cuerpo" style="transform-origin: 410px 630px;">
+        <ellipse cx="425" cy="642" rx="160" ry="22" fill="#2D241E" opacity="0.14" pointer-events="none" />
+
+        <!-- Zona 4: Cola esponjosa -->
+        <g id="aguara-cola" style="transform-origin: 545px 385px;">
+          <path
+            d="M 540 385 C 610 345 680 392 652 460 C 632 508 580 518 545 480 C 525 458 522 405 540 385 Z"
+            fill="#FFFFFF"
+            stroke="#2D241E"
+            stroke-width="8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="zona-pintable cursor-pointer"
+            data-zona="Cola Esponjosa"
+            data-zona-id="cola"
+          />
+          <path d="M 622 456 Q 638 446 648 456" fill="none" stroke="#2D241E" stroke-width="5" stroke-linecap="round" pointer-events="none" />
+        </g>
+
+        <!-- Zona 5: Cuerpo y Patas Largas -->
+        <path
+          d="M 320 335 C 378 320 485 332 544 378 C 570 398 576 445 552 474 L 542 624 C 542 638 520 638 518 624 L 512 490 C 460 494 405 492 365 486 L 352 626 C 352 640 328 640 326 626 L 326 480 L 298 626 C 296 640 272 640 272 624 L 290 455 C 282 415 294 345 320 335 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Cuerpo y Patas"
+          data-zona-id="cuerpo"
+        />
+
+        <!-- Zona 6: Crin Oscura Dorsal -->
+        <path
+          d="M 326 292 C 370 288 432 308 472 346 C 455 376 402 384 342 364 C 318 355 314 316 326 292 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Crin Oscura"
+          data-zona-id="crin"
+        />
+
+        <!-- Zona 7: Orejas Grandes -->
+        <g id="aguara-orejas" style="transform-origin: 315px 212px;">
+          <path
+            d="M 278 214 C 266 132 306 118 324 196 Z M 332 210 C 356 126 396 144 366 220 Z"
+            fill="#FFFFFF"
+            stroke="#2D241E"
+            stroke-width="8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="zona-pintable cursor-pointer"
+            data-zona="Orejas Grandes"
+            data-zona-id="orejas"
+          />
+        </g>
+
+        <!-- Zona 8: Cabeza y Hocico -->
+        <path
+          d="M 184 294 C 194 266 232 246 266 218 C 304 190 364 205 378 248 C 390 286 368 332 320 342 C 275 352 210 334 186 312 C 178 305 178 298 184 294 Z"
+          fill="#FFFFFF"
+          stroke="#2D241E"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="zona-pintable cursor-pointer"
+          data-zona="Cabeza y Hocico"
+          data-zona-id="cabeza"
+        />
+
+        <g pointer-events="none">
+          <circle cx="188" cy="298" r="10" fill="#2D241E" />
+          <path d="M 200 314 Q 218 324 236 314" fill="none" stroke="#2D241E" stroke-width="6" stroke-linecap="round" />
+          <ellipse cx="298" cy="296" rx="14" ry="8" fill="#F4A28C" opacity="0.5" />
+          <g id="aguara-ojos" style="transform-origin: 284px 258px;">
+            <circle cx="264" cy="260" r="7" fill="#2D241E" />
+            <circle cx="316" cy="256" r="7" fill="#2D241E" />
+            <circle cx="262" cy="257" r="2.2" fill="#FFFDF8" />
+            <circle cx="314" cy="253" r="2.2" fill="#FFFDF8" />
+          </g>
+          <path d="M 276 595 H 302 M 328 595 H 352 M 517 595 H 542" stroke="#2D241E" stroke-width="6" stroke-linecap="round" />
+        </g>
+      </g>
+    </g>
+  </svg>
+</DigitableLevelStage>
+
+<script>
+  import gsap from 'gsap';
+  import { FAUNA_BY_ID } from '../data/digitables/faunaArgentina';
+  import { FAUNA_EN_BY_ID } from '../data/digitables/faunaArgentinaEn';
+  import { mountDigitableBook } from '../lib/digitableBookEngine';
+
+  function initAguaraBooks() {
+    document.querySelectorAll<HTMLElement>('[data-aguara-lab]').forEach((root) => {
+      const sp = root.dataset.lang === 'en' ? FAUNA_EN_BY_ID['aguara'] : FAUNA_BY_ID['aguara'];
+      mountDigitableBook(root, {
+        animalId: sp.id,
+        storageKey: sp.storageKey,
+        defaultColor: sp.palette[0].hex,
+        confettiColors: sp.palette.map((p) => p.hex),
+        nextClueBadge: sp.nextClueBadge,
+        onStartReveal: (el) => {
+          const anims: Array<gsap.core.Tween | gsap.core.Timeline> = [];
+          const gEscena = el.querySelector<SVGGElement>('#aguara-escena-completa');
+          const gCuerpo = el.querySelector<SVGGElement>('#aguara-cuerpo');
+          const gCola = el.querySelector<SVGGElement>('#aguara-cola');
+          const gOjos = el.querySelector<SVGGElement>('#aguara-ojos');
+          const gOrejas = el.querySelector<SVGGElement>('#aguara-orejas');
+          const gLuciernagas = el.querySelector<SVGGElement>('#aguara-luciernagas');
+          const dots = Array.from(el.querySelectorAll<SVGCircleElement>('.luciernaga'));
+
+          if (gLuciernagas) {
+            anims.push(gsap.to(gLuciernagas, { opacity: 1, duration: 0.9, ease: 'power2.out' }));
+            dots.forEach((dot, idx) => {
+              anims.push(
+                gsap.to(dot, {
+                  y: -14 - idx * 3,
+                  x: idx % 2 === 0 ? 10 : -10,
+                  opacity: 0.25,
+                  duration: 2.2 + idx * 0.4,
+                  repeat: -1,
+                  yoyo: true,
+                  ease: 'sine.inOut'
+                })
+              );
+            });
+          }
+
+          if (gEscena) {
+            anims.push(
+              gsap.to(gEscena, {
+                scale: 1.04,
+                duration: 6.5,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut',
+                transformOrigin: '400px 400px'
+              })
+            );
+          }
+
+          if (gCuerpo) {
+            anims.push(
+              gsap.to(gCuerpo, {
+                scaleY: 1.02,
+                duration: 2.8,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut',
+                transformOrigin: '410px 630px'
+              })
+            );
+          }
+
+          if (gCola) {
+            anims.push(
+              gsap.to(gCola, {
+                rotation: 5,
+                duration: 2.2,
+                repeat: -1,
+                yoyo: true,
+                ease: 'sine.inOut',
+                transformOrigin: '545px 385px'
+              })
+            );
+          }
+
+          if (gOjos || gOrejas) {
+            const tl = gsap.timeline({ repeat: -1, repeatDelay: 3.1 });
+            if (gOjos) {
+              tl.to(gOjos, { scaleY: 0.12, duration: 0.1, ease: 'power1.in', transformOrigin: '284px 258px' })
+                .to(gOjos, { scaleY: 1, duration: 0.14, ease: 'power1.out', transformOrigin: '284px 258px' });
+            }
+            if (gOrejas) {
+              tl.to(gOrejas, { rotation: -3, duration: 0.18, ease: 'sine.inOut', transformOrigin: '315px 212px' }, '<0.05')
+                .to(gOrejas, { rotation: 0, duration: 0.22, ease: 'sine.out', transformOrigin: '315px 212px' });
+            }
+            anims.push(tl);
+          }
+
+          return anims;
+        },
+        onStopReveal: (el) => {
+          ['#aguara-escena-completa', '#aguara-cuerpo', '#aguara-cola', '#aguara-ojos', '#aguara-orejas'].forEach(
+            (sel) => {
+              const target = el.querySelector(sel);
+              if (target) gsap.set(target, { clearProps: 'transform' });
+            }
+          );
+          const gLuciernagas = el.querySelector('#aguara-luciernagas');
+          if (gLuciernagas) gsap.set(gLuciernagas, { opacity: 0 });
+          el.querySelectorAll('.luciernaga').forEach((d) => gsap.set(d, { clearProps: 'transform,opacity' }));
+        }
+      });
+    });
+  }
+
+  initAguaraBooks();
+  document.addEventListener('astro:page-load', initAguaraBooks);
+</script>

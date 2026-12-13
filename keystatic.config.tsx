@@ -149,7 +149,7 @@ export default config({
           fields.text({ label: 'Nombre del Artista / Intérprete' }),
           {
             label: 'Artistas Integrantes de la Serie',
-            itemLabel: (props) => props.value || 'Artista',
+            itemLabel: (props: { value: string | null }) => props.value || 'Artista',
           }
         ),
         flipbookSlug: fields.text({

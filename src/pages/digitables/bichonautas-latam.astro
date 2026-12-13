@@ -1,0 +1,437 @@
+---
+/**
+ * bichonautas-latam.astro
+ * -----------------------
+ * Página de entrada para "Bichonautas Gastronómicos".
+ * Sprint 1: Integración completa de Phaser 3 (Ruta en Cinta con Drag & Drop)
+ * + Svelte UI (FichaDesbloqueada modal + BichonautaPanel reactivo).
+ *
+ * Esta página NO está conectada a la navegación principal del sitio (aún).
+ * Para acceder localmente: /digitables/bichonautas-latam/
+ */
+
+import PhaserCanvas from '../../components/game/phaser/PhaserCanvas.astro';
+import FichaDesbloqueada from '../../components/game/ui/FichaDesbloqueada.svelte';
+import BichonautaPanel from '../../components/game/ui/BichonautaPanel.svelte';
+import { BICHONAUTAS } from '../../data/digitables/tgp-game-lab/bichonautas';
+
+const title = 'Bichonautas Gastronómicos · TGP Game Lab';
+const description =
+  'Juego interactivo sobre historia, geografía y gastronomía latinoamericana. ' +
+  'Arrastrá alimentos a su región de origen y desbloqueá fichas sobre cultivos autóctonos.';
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+
+    <!-- Bloquear indexación hasta Sprint 3 (versión pública) -->
+    <meta name="robots" content="noindex, nofollow" />
+
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        background: #0d0d1a;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        color: #fff;
+        padding: 1.5rem 1rem;
+      }
+
+      .game-header {
+        text-align: center;
+        margin-bottom: 1.5rem;
+        max-width: 760px;
+        width: 100%;
+      }
+
+      .game-header h1 {
+        font-size: clamp(1.6rem, 4vw, 2.4rem);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        background: linear-gradient(135deg, #1abc9c, #3498db, #9b59b6);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        background-clip: text;
+        margin-bottom: 0.5rem;
+      }
+
+      .game-header p {
+        font-size: 0.9rem;
+        color: #8b8ba7;
+        line-height: 1.5;
+        max-width: 540px;
+        margin: 0 auto;
+      }
+
+      .sprint-badge {
+        display: inline-block;
+        background: #1abc9c22;
+        border: 1px solid #1abc9c55;
+        color: #1abc9c;
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        margin-bottom: 0.75rem;
+        letter-spacing: 0.05em;
+        font-family: monospace;
+      }
+
+      .main-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 2rem;
+        width: 100%;
+        max-width: 1160px;
+      }
+
+      @media (min-width: 960px) {
+        .main-grid {
+          grid-template-columns: 480px 1fr;
+          align-items: start;
+        }
+      }
+
+      .game-container {
+        width: 100%;
+      }
+
+      /* Panel lateral de personajes y controles */
+      .roster-card {
+        background: #131325;
+        border: 1px solid #252542;
+        border-radius: 24px;
+        padding: 1.75rem;
+        box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+      }
+
+      .roster-card h2 {
+        font-size: 1.2rem;
+        font-weight: 800;
+        color: #fff;
+        margin-bottom: 0.25rem;
+      }
+
+      .roster-subtitle {
+        font-size: 0.82rem;
+        color: #6b6b8a;
+        margin-bottom: 1.25rem;
+        line-height: 1.4;
+      }
+
+      .characters-selector {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 0.6rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .char-btn {
+        background: #1c1c33;
+        border: 1px solid #2d2d4d;
+        color: #b5b5ce;
+        padding: 0.55rem 0.95rem;
+        border-radius: 14px;
+        cursor: pointer;
+        font-size: 0.82rem;
+        font-weight: 700;
+        white-space: nowrap;
+        transition: all 0.2s ease;
+      }
+
+      .char-btn:hover {
+        background: #272747;
+        color: #fff;
+      }
+
+      .char-btn.active {
+        border-color: #1abc9c;
+        background: #1abc9c22;
+        color: #1abc9c;
+        box-shadow: 0 4px 16px rgba(26, 188, 156, 0.25);
+      }
+
+      .character-detail {
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+
+      .character-hero {
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+        background: #17172e;
+        border: 1px solid #252548;
+        border-radius: 20px;
+        padding: 1.25rem;
+      }
+
+      .hero-portrait {
+        width: 110px;
+        height: 140px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle, #252548 0%, transparent 70%);
+        flex-shrink: 0;
+      }
+
+      .hero-portrait img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+      }
+
+      .hero-meta h3 {
+        font-size: 1.3rem;
+        font-weight: 800;
+        margin-bottom: 0.35rem;
+      }
+
+      .hero-biome {
+        display: inline-block;
+        font-size: 0.72rem;
+        color: #1abc9c;
+        background: #1abc9c18;
+        border: 1px solid #1abc9c44;
+        padding: 0.2rem 0.6rem;
+        border-radius: 8px;
+        margin-bottom: 0.6rem;
+        text-transform: uppercase;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+
+      .hero-trait {
+        font-size: 0.85rem;
+        color: #a0a0bd;
+        line-height: 1.45;
+      }
+
+      .instructions-box {
+        background: rgba(26, 188, 156, 0.08);
+        border: 1px solid rgba(26, 188, 156, 0.25);
+        border-radius: 16px;
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .instructions-box h4 {
+        color: #1abc9c;
+        font-size: 0.85rem;
+        font-weight: 800;
+        margin-bottom: 0.35rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .instructions-box p {
+        font-size: 0.82rem;
+        color: #cfcfe2;
+        line-height: 1.45;
+      }
+
+      /* Grilla de 6 expresiones */
+      .expressions-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #b5b5ce;
+        margin-bottom: 0.5rem;
+      }
+
+      .expressions-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.75rem;
+      }
+
+      .expression-cell {
+        background: #17172e;
+        border: 1px solid #252545;
+        border-radius: 14px;
+        padding: 0.75rem 0.5rem;
+        text-align: center;
+        transition: transform 0.2s, border-color 0.2s;
+      }
+
+      .expression-cell:hover {
+        transform: translateY(-2px);
+        border-color: #1abc9c;
+      }
+
+      .expr-thumb {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 0.4rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .expr-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .expr-name {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #d1d1e0;
+      }
+
+      .game-footer {
+        margin-top: 3rem;
+        text-align: center;
+        font-size: 0.75rem;
+        color: #4a4a6a;
+        max-width: 480px;
+      }
+
+      .game-footer a {
+        color: #1abc9c;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Modal de ficha desbloqueada reactivo con GSAP -->
+    <FichaDesbloqueada client:load />
+
+    <header class="game-header">
+      <span class="sprint-badge">SPRINT 1 · RUTA EN CINTA ACTIVA 🎮</span>
+      <h1>🦙 Bichonautas Gastronómicos</h1>
+      <p>
+        Arrastrá cada comida típica desde la cinta en movimiento hacia el diorama del
+        Bichonauta para alimentarlo y desbloquear los secretos de la domesticación precolombina.
+      </p>
+    </header>
+
+    <div class="main-grid">
+      <!-- Motor Phaser 3 (Ruta en Cinta con Drag & Drop) -->
+      <main class="game-container">
+        <PhaserCanvas
+          width={720}
+          height={1280}
+          gameId="bichonautas-game"
+          debug={false}
+        />
+      </main>
+
+      <!-- Panel de Control y Roster de Personajes -->
+      <aside class="roster-card">
+        <h2>Bichonautas Activos</h2>
+        <p class="roster-subtitle">Seleccioná un personaje para cambiarlo en el diorama o probalos todos en la partida.</p>
+
+        <div class="instructions-box">
+          <h4>💡 Cómo Jugar</h4>
+          <p>
+            1. Observá el bioma y el antojo del Bichonauta en su globo de diálogo.<br />
+            2. Arrastrá el plato correcto desde la cinta hacia su pedestal.<br />
+            3. Si acertás, sumás racha y desbloqueás la ficha histórica del alimento.
+          </p>
+        </div>
+
+        <div class="characters-selector" id="char-selector">
+          {BICHONAUTAS.map((b, idx) => (
+            <button
+              class={`char-btn ${idx === 0 ? 'active' : ''}`}
+              data-char-id={b.id}
+            >
+              {b.fullName}
+            </button>
+          ))}
+        </div>
+
+        {BICHONAUTAS.map((b, idx) => (
+          <div
+            class="character-detail"
+            id={`detail-${b.id}`}
+            style={idx === 0 ? 'display: flex;' : 'display: none;'}
+          >
+            <div class="character-hero">
+              <div class="hero-portrait">
+                <img
+                  src={`/game/characters/${b.id}/${b.id}-full.png`}
+                  alt={b.fullName}
+                />
+              </div>
+              <div class="hero-meta">
+                <h3>{b.fullName}</h3>
+                <span class="hero-biome">Bioma: {b.biome}</span>
+                <p class="hero-trait">{b.trait}</p>
+              </div>
+            </div>
+
+            <div>
+              <p class="expressions-title">Expresiones Faciales Reactivas:</p>
+              <div class="expressions-grid">
+                {b.expressionKeys.map((key, eIdx) => (
+                  <div class="expression-cell">
+                    <div class="expr-thumb">
+                      <img
+                        src={`/game/characters/${b.id}/${b.id}-expr-${eIdx}-${key}.png`}
+                        alt={b.expressionLabels[key] || key}
+                        loading="lazy"
+                      />
+                    </div>
+                    <span class="expr-name">{b.expressionLabels[key] || key}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+      </aside>
+    </div>
+
+    <script>
+      // Conectar selector de personajes lateral con Phaser via EventBus
+      const buttons = document.querySelectorAll('.char-btn');
+      const details = document.querySelectorAll('.character-detail');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const charId = btn.getAttribute('data-char-id');
+          if (!charId) return;
+
+          buttons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+
+          details.forEach((d) => {
+            (d as HTMLElement).style.display = 'none';
+          });
+          const target = document.getElementById(`detail-${charId}`);
+          if (target) {
+            target.style.display = 'flex';
+          }
+
+          // Emitir al EventBus para cambiar personaje en Phaser
+          window.dispatchEvent(
+            new CustomEvent('tgp:select_bichonauta', { detail: charId })
+          );
+        });
+      });
+    </script>
+
+    <footer class="game-footer">
+      <p>
+        TGP Game Lab · <a href="/">The Great Puzzle Project</a><br />
+        Sprint 1 completado · Siguiente: Merge-2 Precolombino y Audio FX
+      </p>
+    </footer>
+  </body>
+</html>

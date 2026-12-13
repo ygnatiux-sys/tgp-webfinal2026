@@ -1,0 +1,141 @@
+---
+// src/components/bento-graph/BentoTopBar.astro
+// Topbar Material You para TGP Bento Hubs
+// Incluye: Identidad TGP, barra "⚡ Run Soma", botón Inbox IA (1=1), Dossiers y botón + Inyectar
+---
+
+<header class="sticky top-0 z-40 bg-[#1A1C1E]/95 backdrop-blur-xl border-b border-white/[0.07] px-4 sm:px-6 py-2.5">
+  <div class="max-w-420 mx-auto flex flex-col xl:flex-row gap-3 items-stretch xl:items-center justify-between">
+    
+    <!-- Identidad -->
+    <div class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a
+          href="https://thegreatpuzzleproject.com"
+          class="w-9 h-9 rounded-[10px] bg-[#282B30] border border-white/8 flex items-center justify-center text-[#E3E5E8] font-medium text-xs tracking-wider hover:bg-[#32363D] transition"
+          title="Volver a The Great Puzzle Project"
+        >
+          TGP
+        </a>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-normal tracking-wide text-white">
+              Bento Hubs · Red Conceptual
+            </h1>
+            <span class="px-2 py-0.5 rounded-md bg-white/6 border border-white/8 text-[10px] font-light tracking-[0.08em] text-[#C4C7CE] uppercase">
+              D1 + R2 .WebP
+            </span>
+          </div>
+          <p class="text-[11px] text-[#9AA0A6] font-light tracking-[0.04em]">
+            Lienzo Infinito D3 · Árbol MyHeritage · Red Orbital Kumu · Mapa Geográfico Leaflet · Galería Bento
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 xl:hidden">
+        <button
+          id="btn-open-inbox-ia-mobile"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-[#D3E3FD]/20 border border-[#D3E3FD]/30 text-[#D3E3FD] text-xs font-light tracking-wider"
+        >
+          📥 Inbox IA
+        </button>
+        <button
+          id="btn-open-dual-injector"
+          type="button"
+          class="px-3 py-1.5 rounded-lg bg-[#D3E3FD] text-[#041E49] font-medium text-xs tracking-wider"
+        >
+          + Inyectar
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA "⚡ RUN INFORME CON SOMA-WIKI-LIGHT" -->
+    <div class="flex-1 max-w-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-[#23262B] border border-white/8 rounded-[10px] p-1.5">
+      <select
+        id="soma-hub-selector"
+        class="bg-[#1A1C1E] border border-white/8 rounded-lg px-3 py-2 text-xs font-light tracking-wider text-[#E3E5E8] outline-none focus:border-[#A8C7FA] shrink-0"
+      >
+        <option value="">🌐 Red Global TGP</option>
+      </select>
+
+      <input
+        id="soma-prompt-input"
+        type="text"
+        value="Haceme un resumen Word/Doc con imágenes del tema: Las utopías de la Edad Moderna europeas"
+        placeholder="Escribí tu consulta para Soma-Wiki-Light..."
+        class="flex-1 bg-transparent px-3 py-1 text-xs sm:text-sm font-light tracking-wide text-white placeholder-[#8E939B] outline-none"
+      />
+
+      <button
+        id="btn-run-soma-report"
+        type="button"
+        title="⚡ Usa Gemini API (consume tokens · pide confirmación antes de ejecutar)"
+        class="group relative px-4 py-2 rounded-lg bg-[#D3E3FD] hover:bg-[#B8D1FC] text-[#041E49] font-medium text-xs tracking-wider cursor-pointer transition shrink-0 active:scale-95 flex items-center justify-center gap-1.5"
+      >
+        <span>⚡ Run Soma</span>
+        <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute top-full right-0 mt-2 w-60 p-2 rounded-lg bg-[#14171F] border border-[#DFBE82]/60 text-[#F3E4C3] text-[10.5px] font-normal tracking-normal text-left leading-snug shadow-xl z-50">
+          ⚡ Consume tokens de Gemini API y guarda dossier en D1. Pide confirmación antes de correr.
+        </span>
+      </button>
+    </div>
+
+    <!-- Acciones Globales Derecha (INBOX IA + DOSSIERS + INYECTOR) -->
+    <div class="hidden xl:flex items-center gap-2">
+      <!-- 📥 BOTÓN INBOX IA (1=1) -->
+      <button
+        id="btn-open-inbox-ia"
+        type="button"
+        class="px-3.5 py-2 rounded-[10px] bg-[#D3E3FD]/15 hover:bg-[#D3E3FD]/25 border border-[#D3E3FD]/35 text-[#D3E3FD] text-xs font-medium tracking-wider cursor-pointer transition flex items-center gap-1.5"
+        title="Pegar texto de ChatGPT/Claude y extraer genealogías con fotos 1=1"
+      >
+        <span>📥 Inbox IA (1=1)</span>
+      </button>
+
+      <a
+        href="/tgp-app/tesinas"
+        class="px-3.5 py-2 rounded-[10px] bg-[#2DD4BF]/15 hover:bg-[#2DD4BF]/25 border border-[#2DD4BF]/40 text-[#2DD4BF] text-xs font-medium tracking-wider cursor-pointer transition flex items-center gap-1.5"
+        title="Abrir Atelier de Tesinas a pantalla completa (3 Columnas: Cuadernos #ING + Grounding D1/R2 + Compilador Gemini Pro)"
+      >
+        <span>📖 Atelier Tesinas</span>
+        <span class="px-1.5 py-0.5 rounded-[5px] bg-[#2DD4BF]/20 text-white text-[10px]">#ING</span>
+      </a>
+
+      <button
+        id="btn-toggle-reports-drawer"
+        type="button"
+        class="px-3.5 py-2 rounded-[10px] bg-[#25282E] hover:bg-[#2E3239] border border-white/8 text-[#E3E5E8] text-xs font-light tracking-wider cursor-pointer transition flex items-center gap-1.5"
+      >
+        <span>📚 Dossiers</span>
+        <span id="badge-reports-count" class="px-1.5 py-0.5 rounded-[5px] bg-white/10 text-white text-[10px]">0</span>
+      </button>
+
+      <button
+        id="btn-open-dual-injector-desktop"
+        type="button"
+        class="px-3.5 py-2 rounded-[10px] bg-[#E3E5E8] hover:bg-white text-[#1A1C1E] font-medium text-xs tracking-wider cursor-pointer transition active:scale-95"
+      >
+        + Inyectar Nodo / Libro
+      </button>
+    </div>
+
+  </div>
+</header>
+
+<!-- AVISO DE AUTO-SOMA -->
+<div
+  id="soma-auto-nodes-alert"
+  class="hidden bg-[#252A34] border-b border-white/10 px-6 py-2 text-xs font-light tracking-wider text-[#D3E3FD]"
+>
+  <div class="max-w-420 mx-auto flex flex-wrap items-center justify-between gap-2">
+    <span id="soma-auto-nodes-text"></span>
+    <button
+      id="btn-open-latest-report"
+      type="button"
+      class="px-3 py-0.5 rounded-md bg-[#D3E3FD] text-[#041E49] font-medium cursor-pointer"
+    >
+      📄 Abrir Dossier (.DOCX)
+    </button>
+  </div>
+</div>
+

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="Token de intento · Piramidión dorado">
+  <defs>
+    <linearGradient id="tokenGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4E4C1"/>
+      <stop offset="100%" stop-color="#E6C38E"/>
+    </linearGradient>
+  </defs>
+  <!-- Marco octogonal suave M3 -->
+  <rect x="2.5" y="2.5" width="27" height="27" rx="9" fill="#252A34" stroke="#E6C38E" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Piramidión sagrado con faceta de luz -->
+  <polygon points="16,6.5 6.5,23.5 25.5,23.5" fill="#E6C38E" fill-opacity="0.22" stroke="url(#tokenGold)" stroke-width="1.75" stroke-linejoin="round"/>
+  <polygon points="16,6.5 12.5,15 19.5,15" fill="url(#tokenGold)" fill-opacity="0.85"/>
+  <line x1="16" y1="6.5" x2="14" y2="23.5" stroke="#F4E4C1" stroke-opacity="0.6" stroke-width="1.1"/>
+</svg>

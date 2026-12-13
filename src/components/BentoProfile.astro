@@ -1,0 +1,112 @@
+---
+// src/components/BentoProfile.astro
+interface Props {
+  title?: string;
+  tagline?: string;
+  image?: string;
+  avatarImage?: string;
+  cardImage?: string;
+  showProfileBadge?: boolean;
+}
+
+const { 
+  title = "Donde la historia oficial termina, el Puzzle comienza.", 
+  tagline = "Exégesis para una civilización en palimpsesto.",
+  image = "https://storage.thegreatpuzzleproject.com/vault-media/1795304728339-a6c1a2d6.webp",
+  avatarImage = "https://storage.thegreatpuzzleproject.com/vault-media/1792044297934-234333e7.webp",
+  cardImage = image,
+  showProfileBadge = true
+} = Astro.props;
+---
+
+<!-- Contenedor Base con fondo oscuro -->
+<section class="flex flex-col items-center justify-center py-20 bg-neutral-950 px-4 md:px-6 overflow-hidden relative border-t border-white/5">
+  
+  <!-- Encabezado de Muestreo / Telemetría Editorial -->
+  <div class="mb-8 flex items-center gap-3">
+    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+    <span class="font-mono text-xs uppercase tracking-[0.25em] text-neutral-400">
+      Muestreo de Portada · LinkedIn Banner Canvas (1584 × 396)
+    </span>
+  </div>
+
+  <!-- Contenedor scrolleable responsivo para preservar la escala nativa 1584x396 -->
+  <div class="w-full flex justify-center overflow-x-auto pb-6 scrollbar-thin scrollbar-thumb-neutral-800 scrollbar-track-transparent">
+    <!-- Canvas con las proporciones nativas de LinkedIn (1584x396) -->
+    <div class="relative w-396 h-99 shrink-0 bg-linear-to-r from-neutral-950 via-neutral-900 to-neutral-950 border border-white/10 rounded-2xl overflow-hidden shadow-[0_25px_60px_-15px_rgba(0,0,0,0.9)] perspective-[1500px] group select-none">
+      
+      <!-- Contenido Interno con inclinación 3D sutil para el Mockup -->
+      <div class="absolute inset-0 w-full h-full p-8 flex items-center justify-between gap-8 transform-[rotateX(3deg)_rotateY(-5deg)] transform-3d transition-all duration-700 group-hover:transform-[rotateX(1deg)_rotateY(-2deg)]">
+        
+        <!-- COLUMNA 1: ESPACIO DE RESERVA (Para la foto de perfil de LinkedIn con sample de Xavier Benítez) -->
+        <div class="w-1/4 h-full flex items-end p-4">
+          <!-- Espacio circular de LinkedIn con imagen de muestra de Xavier Benítez -->
+          <div class="relative w-36 h-36 rounded-full border-2 border-dashed border-amber-500/40 hidden lg:block overflow-hidden shadow-2xl group/avatar bg-neutral-900/40 backdrop-blur-xs">
+            <img 
+              src={avatarImage} 
+              alt="Xavier Benítez" 
+              class="w-full h-full object-cover grayscale brightness-90 contrast-110 group-hover/avatar:grayscale-0 group-hover/avatar:brightness-100 transition-all duration-700" 
+             loading="lazy" decoding="async"/>
+            <div class="absolute inset-0 bg-linear-to-t from-black/70 via-transparent to-transparent pointer-events-none"></div>
+            {showProfileBadge && (
+              <div class="absolute bottom-2 inset-x-0 text-center pointer-events-none">
+                <span class="text-[8px] font-mono tracking-widest text-amber-400 bg-black/80 px-2 py-0.5 rounded-full border border-amber-500/30">
+                  Xavier Benítez
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <!-- COLUMNA 2: BLOQUE EDITORIAL (Texto con Hook) -->
+        <div class="w-2/5 flex flex-col justify-center transform-[translateZ(40px)] z-10">
+          <span class="text-xs font-bold tracking-[0.2em] uppercase text-amber-500 mb-2">Investigación Histórica Alternativa</span>
+          <h1 class="text-3xl font-extrabold text-white tracking-tight leading-snug drop-shadow-md">
+            {title}
+          </h1>
+          <p class="mt-3 text-sm text-neutral-400 italic font-light max-w-sm">
+            {tagline}
+          </p>
+        </div>
+
+        <!-- COLUMNA 3: EL BENTO GRID (Componentes visuales del portafolio) -->
+        <div class="w-1/3 h-full flex gap-4 items-center justify-center transform-[translateZ(20px)]">
+          
+          <!-- Tarjeta Bento Mini 1: Imagen Arqueológica / Evidencia con muestra de Xavier Benítez -->
+          <div class="w-1/2 h-[85%] bg-neutral-900/80 border border-white/10 rounded-xl overflow-hidden relative group-hover:border-amber-500/30 transition-colors shadow-lg">
+            <div 
+              class="absolute inset-0 bg-cover bg-center mix-blend-luminosity opacity-40 group-hover:opacity-60 transition-opacity duration-500"
+              style={`background-image: url('${cardImage}');`}
+            ></div>
+            <div class="absolute inset-0 bg-linear-to-t from-black via-transparent to-transparent"></div>
+            <div class="absolute bottom-3 left-3 right-3 z-10">
+              <p class="text-[11px] font-medium tracking-wider text-neutral-300 uppercase">Evidencia & Símbolos</p>
+            </div>
+          </div>
+
+          <!-- Tarjeta Bento Mini 2: Metadata / Status -->
+          <div class="w-1/2 h-[85%] flex flex-col gap-4">
+            <!-- Sub-tarjeta Superior -->
+            <div class="h-1/2 bg-neutral-900/60 backdrop-blur-md border border-white/5 rounded-xl p-4 flex flex-col justify-between shadow-md transform-[translateZ(10px)]">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] tracking-widest text-neutral-400 uppercase font-semibold">Proyecto</span>
+                <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              </div>
+              <p class="text-xs font-bold text-neutral-200">The Great Puzzle Project</p>
+            </div>
+            <!-- Sub-tarjeta Inferior -->
+            <div class="h-1/2 bg-linear-to-br from-neutral-900 to-neutral-950 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
+              <span class="text-[9px] tracking-widest text-amber-500 uppercase font-bold">Línea de Enfoque</span>
+              <p class="text-[11px] text-neutral-400 font-mono">Arqueología de la Ideas_</p>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- Iluminación ambiental de fondo (Glow) -->
+      <div class="absolute top-1/2 right-12 -translate-y-1/2 w-80 h-80 bg-amber-500/10 rounded-full blur-[100px] opacity-60 pointer-events-none"></div>
+    </div>
+  </div>
+</section>

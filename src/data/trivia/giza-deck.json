@@ -1,0 +1,207 @@
+{
+  "deckId": "giza-plateau-pilot",
+  "title": "TGP Culture & Heritage Trivia · Meseta de Guiza",
+  "subtitle": "Identificación monumental y revelación progresiva de cúspides y aparejos megalíticos",
+  "version": "1.0.0",
+  "updatedAt": "2026-11-21T08:36:08.654Z",
+  "cards": [
+    {
+      "id": "giza-01-khufu",
+      "deckId": "giza-plateau-pilot",
+      "mode": "identify",
+      "title": "Horizonte Oriental de la Meseta",
+      "question": "¿Cuál de las tres grandes pirámides de Guiza protagoniza esta toma, reconocible por su cumbre truncada sin revestimiento y sus 146,6 metros de altura original?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304797934-00755114.webp",
+      "wikiCredit": "Nina · Wikimedia Commons (Kheops-Pyramid.jpg)",
+      "license": "CC BY 2.5",
+      "focalPoint": {
+        "x": 50,
+        "y": 42
+      },
+      "zoomSteps": [
+        1,
+        1,
+        1
+      ],
+      "options": [
+        "Gran Pirámide de Keops (Khufu)",
+        "Pirámide de Kefrén (Khafre)",
+        "Pirámide de Micerinos (Menkaure)",
+        "Pirámide Roja de Seneferu (Dahshur)"
+      ],
+      "correctIndex": 0,
+      "hints": [
+        "Es la estructura más septentrional y voluminosa de la meseta (~2,3 millones de bloques calizos).",
+        "Carece del capuchón de caliza blanca pulida en la cúspide que sí conserva su vecina central."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "Erigida durante la IV Dinastía (~2560 a. C.) por el visir y arquitecto Hemiunu para el faraón Khufu (Keops). Su plataforma superior actual, de unos 10×10 metros, perdió tanto el piramidión original como el revestimiento de caliza blanca de Tura tras los terremotos medievales de El Cairo.",
+      "difficulty": 1
+    },
+    {
+      "id": "giza-02-khafre",
+      "deckId": "giza-plateau-pilot",
+      "mode": "identify",
+      "title": "El Guardián del Eje Procesional",
+      "question": "Elevada sobre un zócalo rocoso más alto y custodiada en su calzada inferior por la Gran Esfinge, ¿qué complejo piramidal observamos aquí?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304799101-a11490a8.webp",
+      "wikiCredit": "Daniel Mayer · Wikimedia Commons (Giza_Plateau_-_Great_Sphinx_with_Pyramid_of_Khafre_in_background.JPG)",
+      "license": "CC BY-SA 4.0",
+      "focalPoint": {
+        "x": 52,
+        "y": 38
+      },
+      "zoomSteps": [
+        1,
+        1,
+        1
+      ],
+      "options": [
+        "Pirámide de Micerinos (Menkaure)",
+        "Pirámide de Kefrén (Khafre)",
+        "Gran Pirámide de Keops (Khufu)",
+        "Pirámide Acodada de Dahshur"
+      ],
+      "correctIndex": 1,
+      "hints": [
+        "Su pendiente de 53° 10’ es ligeramente más pronunciada que la de Keops y parece superar su altura por estar fundada 10 metros más arriba en la roca madre.",
+        "Conserva intacto en su tercio superior el manto de revestimiento de piedra caliza fina."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "La Pirámide de Kefrén (Khafre) mide 136,4 metros actuales (143,5 m originales). Su complejo funerario es el mejor articulado de Guiza: conecta el Templo Alto con el célebre Templo del Valle de pilares monolíticos de granito de Asuán a través de una calzada cubierta de 494 metros junto a la Gran Esfinge.",
+      "difficulty": 1
+    },
+    {
+      "id": "giza-03-menkaure",
+      "deckId": "giza-plateau-pilot",
+      "mode": "identify",
+      "title": "La Tríada Meridional y las Pirámides de las Reinas",
+      "question": "Flanqueada por tres pirámides satélites menores en el extremo sur de la diagonal de Guiza, ¿a qué faraón pertenece esta pirámide?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304799932-36cdd855.webp",
+      "wikiCredit": "Vyacheslav Argenberg · Wikimedia Commons (Cairo,_Gizeh,_Pyramid_of_Menkaure,_Egypt,_Oct_2005.jpg)",
+      "license": "CC BY-SA 2.5",
+      "focalPoint": {
+        "x": 50,
+        "y": 48
+      },
+      "zoomSteps": [
+        1,
+        1,
+        1
+      ],
+      "options": [
+        "Pirámide de Djedefre (Abu Roash)",
+        "Gran Pirámide de Keops (Khufu)",
+        "Pirámide de Micerinos (Menkaure)",
+        "Pirámide de Unas (Saqqara)"
+      ],
+      "correctIndex": 2,
+      "hints": [
+        "Alcanza ~65 metros de altura (menos de la mitad que Keops), pero introdujo un costoso revestimiento basal de granito rojo traído desde Asuán.",
+        "En primer plano o flanco sur la acompañan las pirámides subsidiarias G-IIIa, G-IIIb y G-IIIc."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "Denominada en el Antiguo Reino «Menkaure es Divino» (Netjer-er-Menkaure). Pese representar solo una décima parte del volumen de Keops, compensó la escala con materiales de lujo: las primeras 16 hiladas exteriores se revistieron con bloques ciclópeos de granito rosado de Asuán transportados más de 800 km por el Nilo.",
+      "difficulty": 2
+    },
+    {
+      "id": "giza-04-khafre-apex",
+      "deckId": "giza-plateau-pilot",
+      "mode": "reveal_detail",
+      "title": "Revelación de Cumbre · El Manto de Tura",
+      "question": "Observás un encuadre cerrado de alta tensión a 136 metros sobre la meseta. ¿Qué elemento arquitectónico y de qué monumento es este detalle?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304800843-140673db.webp",
+      "wikiCredit": "MusikAnimal · Wikimedia Commons (Pyramid_of_Khafre_Giza_Egypt_in_2015_2.jpg)",
+      "license": "CC BY-SA 3.0",
+      "focalPoint": {
+        "x": 50,
+        "y": 26
+      },
+      "zoomSteps": [
+        2.8,
+        1.8,
+        1.25
+      ],
+      "options": [
+        "Capuchón de revestimiento calizo bajo el ápice de la Pirámide de Kefrén",
+        "Piramidión monolítico de basalto negro de Amenemhat III en Dahshur",
+        "Revestimiento quebrado de la Pirámide Acodada de Seneferu",
+        "Cumbre escalonada del núcleo de la Gran Pirámide de Keops"
+      ],
+      "correctIndex": 0,
+      "hints": [
+        "Pista 1 (Zoom 1.8x): Los bloques superiores lisos forman un «voladizo» sobre el núcleo escalonado inferior cuyos sillares fueron desmantelados en la Edad Media.",
+        "Pista 2 (Zoom 1.25x): Es la única de las tres pirámides de Guiza que conserva esta corona de piedra caliza blanca de las canteras de Tura junto a su vértice."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "Aunque el piramidión (benbenet) del vértice extremo desapareció en la antigüedad, la cima de Kefrén conserva las últimas hiladas originales de revestimiento de caliza blanca de Tura con juntas inferiores a 0,5 milímetros, ancladas mediante mortero de sulfato cálcico.",
+      "difficulty": 2
+    },
+    {
+      "id": "giza-05-menkaure-breach",
+      "deckId": "giza-plateau-pilot",
+      "mode": "reveal_detail",
+      "title": "Revelación de Aparejo · La Cicatriz del Sultán",
+      "question": "Este primer plano revela sillares almohadillados y una profunda brecha vertical en la cara norte. ¿Qué episodio e hito constructivo estás viendo?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304801800-ccf67b79.webp",
+      "wikiCredit": "kallerna · Wikimedia Commons (Menkaure's pyramid.jpg)",
+      "license": "CC BY-SA 3.0",
+      "focalPoint": {
+        "x": 49,
+        "y": 55
+      },
+      "zoomSteps": [
+        2.8,
+        1.8,
+        1.25
+      ],
+      "options": [
+        "Brecha de Al-Mamún (820 d. C.) en la cara norte de Keops",
+        "Brecha de Al-Aziz Uthman (1196 d. C.) y zócalo de granito en Micerinos",
+        "Toma de cantera romana en el Templo de la Esfinge",
+        "Colapso sísmico de la pirámide de Meidum"
+      ],
+      "correctIndex": 1,
+      "hints": [
+        "Pista 1 (Zoom 1.8x): En la sección inferior aún se distinguen las hiladas de granito rojo de Asuán sin alisar del todo (protuberancias de manejo o «bosses»).",
+        "Pista 2 (Zoom 1.25x): La gran hendidura vertical fue abierta en 1196 d. C. por orden del sultán ayubí Al-Aziz Uthman, quien abandonó la demolición tras ocho meses por su costo extremo."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "En 1196 d. C., el sultán Al-Aziz Uthman (hijo de Saladino) intentó demoler las pirámides empezando por Micerinos. Sus obreros apenas lograban desprender uno o dos bloques por día con cuñas y palancas; tras ocho meses desistieron, dejando esta herida vertical que hoy permite estudiar la anatomía interna del núcleo.",
+      "difficulty": 3
+    },
+    {
+      "id": "giza-06-osireion-bonus",
+      "deckId": "giza-plateau-pilot",
+      "mode": "reveal_detail",
+      "title": "Carta Trampa Megalítica · Arquitrabes Ciclópeos",
+      "question": "¡Atención al detalle! Muchos lo confunden con el Templo del Valle de Kefrén en Guiza por sus pilares monolíticos de granito sin inscripciones. ¿Qué recinto subterráneo es en realidad?",
+      "imageUrl": "https://storage.thegreatpuzzleproject.com/vault-media/1795304802865-033e552f.webp",
+      "wikiCredit": "No machine-readable author provided. RsAzevedo assumed (based on copyright claims). · Wikimedia Commons (Osireion at Abydos.jpg)",
+      "license": "CC BY-SA 3.0",
+      "focalPoint": {
+        "x": 48,
+        "y": 46
+      },
+      "zoomSteps": [
+        2.8,
+        1.8,
+        1.25
+      ],
+      "options": [
+        "Templo del Valle de Kefrén en la meseta de Guiza",
+        "El Osireion de Abidos (detrás del templo de Seti I)",
+        "Serapeum subterráneo de Saqqara",
+        "Cámara del Rey dentro de la Gran Pirámide de Keops"
+      ],
+      "correctIndex": 1,
+      "hints": [
+        "Pista 1 (Zoom 1.8x): Los pilares monolíticos de granito rosado superan las 70 toneladas y su nivel de piso está inundado por el nivel freático del Nilo.",
+        "Pista 2 (Zoom 1.25x): Aunque su sobriedad geométrica evoca la IV Dinastía de Guiza, se halla a 450 km al sur, adosado al eje posterior del templo de Seti I en Abidos."
+      ],
+      "maxAttempts": 2,
+      "editorialBack": "El Osireion de Abidos es el «gemelo arquitectónico» del Templo del Valle de Kefrén: ambos emplean pilares monolíticos de granito de Asuán de corte rectilíneo puro, dinteles ciclópeos y juntas poligonales en esquina sin jeroglíficos originales, alimentando un intenso debate arqueológico sobre su cronología y función cenotáfica.",
+      "difficulty": 3
+    }
+  ]
+}

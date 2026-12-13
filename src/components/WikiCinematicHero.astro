@@ -1,0 +1,417 @@
+---
+// src/components/WikiCinematicHero.astro
+export interface WikiHeroImage {
+  id: string;
+  title: string;
+  cleanTitle?: string;
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  license: string;
+  licenseShortName?: string;
+  isCC0OrPublicDomain?: boolean;
+  author: string;
+  description: string;
+}
+
+export interface Props {
+  title?: string;
+  subtitle?: string;
+  images?: any[];
+  headline?: string;
+  tagline?: string;
+}
+
+const { 
+  title = Astro.props.title || Astro.props.headline || "Acervo Documental TGP", 
+  subtitle = Astro.props.subtitle || Astro.props.tagline || "Wikimedia Commons Scale", 
+  images = [] 
+} = Astro.props;
+
+const FONT_CLASSES = [
+  "font-['Gloock',serif] tracking-tight font-normal text-[clamp(1.35rem,2.4vw,2.1rem)] capitalize leading-[1.12]",
+  "font-['Oswald',sans-serif] tracking-wide uppercase font-bold text-[clamp(1.4rem,2.5vw,2.2rem)] leading-[1.05]",
+  "font-['Syne',sans-serif] tracking-tight font-black text-[clamp(1.35rem,2.4vw,2.1rem)] leading-[1.08]",
+  "font-['League_Spartan',sans-serif] tracking-tight uppercase font-black text-[clamp(1.4rem,2.5vw,2.2rem)] leading-[1.02]",
+  "font-['Cinzel',serif] tracking-wide uppercase font-bold text-[clamp(1.25rem,2.2vw,1.95rem)] leading-[1.12]",
+];
+---
+
+<!-- Importación directa de las fuentes cinematográficas para rotación algorítmica -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link 
+  href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=League+Spartan:wght@700;800;900&family=Oswald:wght@600;700&family=Syne:wght@700;800;900&display=swap" 
+  rel="stylesheet" 
+/>
+
+<section 
+  id="tgp-apple-visor" 
+  class="relative w-full max-w-full m-0 p-0 bg-black select-none border-none group/hero"
+>
+  <!-- 1. VISOR PRINCIPAL (90vh): Máxima Visión Inmersiva Apple TV Moderno -->
+  <div 
+    id="tgp-cinemax-hero" 
+    class="relative w-screen max-w-full m-0 p-0 h-[90vh] bg-black overflow-hidden"
+    style="width: 100vw; max-width: 100%; margin: 0; padding: 0; height: 90vh;"
+  >
+    <!-- Barra superior de control del Hero (Vuelta Scriptorium solo en Hover, cero números) -->
+    <div class="absolute top-0 left-0 z-20 w-full px-6 sm:px-10 py-5 bg-linear-to-b from-black/70 via-black/20 to-transparent flex items-center justify-between text-xs font-mono pointer-events-none opacity-0 group-hover/hero:opacity-100 transition-opacity duration-300">
+      <div class="pointer-events-auto">
+        <a 
+          href="/tgp-app/" 
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-black/90 text-zinc-300 hover:text-white border border-white/10 hover:border-white/30 backdrop-blur-md transition-all text-xs font-sans tracking-wide cursor-pointer shadow-lg active:scale-95"
+          title="Volver a TGP Scriptorium"
+        >
+          <svg class="w-4 h-4 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span class="font-medium">Scriptorium</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Controles de Navegación Directa en el Visor (Invisibles en reposo, sugeridos suavemente al hover) -->
+    <button 
+      id="hero-nav-prev" 
+      type="button" 
+      class="absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/35 hover:bg-black/80 text-white/70 hover:text-white border border-white/10 hover:border-white/30 backdrop-blur-xs flex items-center justify-center transition-all duration-300 opacity-0 group-hover/hero:opacity-25 hover:opacity-85! focus:opacity-85 cursor-pointer"
+      title="Fotografía anterior"
+      aria-label="Fotografía anterior"
+    >
+      <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" />
+      </svg>
+    </button>
+    <button 
+      id="hero-nav-next" 
+      type="button" 
+      class="absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/35 hover:bg-black/80 text-white/70 hover:text-white border border-white/10 hover:border-white/30 backdrop-blur-xs flex items-center justify-center transition-all duration-300 opacity-0 group-hover/hero:opacity-25 hover:opacity-85! focus:opacity-85 cursor-pointer"
+      title="Siguiente fotografía"
+      aria-label="Siguiente fotografía"
+    >
+      <svg class="w-4.5 h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
+
+    <!-- Escenario de Imágenes Nativas: Frame Congelado y Centrado (sin transformaciones ni Ken Burns) -->
+    <div id="hero-stage" class="absolute inset-0 z-0 bg-black overflow-hidden">
+      {images.map((img, idx) => (
+        <div 
+          class={`hero-slide absolute inset-0 w-full h-full overflow-hidden ${idx === 0 ? 'opacity-100' : 'opacity-0'}`}
+          data-index={idx}
+        >
+          <img
+            src={img.thumbUrl || img.url}
+            alt={img.description || img.title}
+            crossorigin="anonymous"
+            class="hero-zoom-img absolute top-0 left-0 w-full h-full object-cover object-center"
+           loading="lazy" decoding="async"/>
+        </div>
+      ))}
+      <!-- Un único gradiente estático exterior: protege la legibilidad sin cortes, sin flicker y sin z-fighting -->
+      <div 
+        class="absolute inset-0 pointer-events-none z-5"
+        style="background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.35) 22%, transparent 45%);"
+      ></div>
+    </div>
+
+    <!-- Posicionamiento de Tipografía y Layout Apple TV Moderno -->
+    <div 
+      class="absolute inset-0 z-10 w-full h-full flex flex-col justify-end px-6 sm:px-12 pb-8 pointer-events-none"
+      style="z-index: 10; display: flex; flex-direction: column; justify-content: flex-end;"
+    >
+      <div id="hero-meta-stage" class="relative w-full min-h-36 sm:min-h-40">
+        {images.map((img, idx) => {
+          const fontClass = FONT_CLASSES[idx % FONT_CLASSES.length];
+          const cleanTitle = (img.cleanTitle || img.title || title)
+            .replace(/^File:/i, "")
+            .replace(/\.[a-zA-Z0-9]+$/, "")
+            .replace(/[-_]/g, " ")
+            .trim();
+          const descriptionText = img.description || "Registro histórico y arqueológico preservado en el acervo digital.";
+
+          return (
+            <div 
+              class={`hero-meta-item absolute inset-0 flex flex-col md:flex-row md:items-end justify-between gap-6 ${idx === 0 ? 'opacity-100' : 'opacity-0'}`}
+              data-index={idx}
+            >
+              <!-- Bloque Principal Izquierdo: Titular Compacto, Sinopsis y Botones -->
+              <div class="max-w-xl pointer-events-auto">
+                <!-- Micro-Categoría Editorial limpia sin dimensiones ni números -->
+                <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400 mb-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-white/60"></span>
+                  <span class="uppercase tracking-wider text-white/80 font-medium">Acervo TGP</span>
+                  <span class="text-zinc-600">·</span>
+                  <span class="text-zinc-400">Patrimonio Histórico</span>
+                </div>
+
+                <!-- H1 Cinematográfico Compacto (no invade la imagen) -->
+                <h1 class={`${fontClass} text-white drop-shadow-2xl mb-2 max-w-xl line-clamp-1 sm:line-clamp-2`}>
+                  {cleanTitle}
+                </h1>
+
+                <!-- Sinopsis compacta -->
+                <p class="text-xs text-zinc-300/80 leading-relaxed line-clamp-1 sm:line-clamp-2 mb-3.5 font-sans max-w-lg drop-shadow">
+                  {descriptionText}
+                </p>
+
+                <!-- Botonera Minimalista Apple TV -->
+                <div class="flex items-center gap-2.5 pt-0.5">
+                  <a 
+                    href="#wb-grid-viewport" 
+                    class="hero-btn-explore inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-all shadow-md active:scale-95 cursor-pointer"
+                  >
+                    <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span>Explorar en Mesa</span>
+                  </a>
+
+                  <button 
+                    type="button" 
+                    class="hero-btn-save w-9 h-9 rounded-full bg-black/50 hover:bg-black/90 border border-white/20 hover:border-white/40 text-white flex items-center justify-center transition-all shadow-md active:scale-95 text-lg font-light cursor-pointer" 
+                    title="Guardar en selección de revista"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+
+    <!-- Barra de progreso ultra-fina (1.5px) al pie del visor -->
+    <div class="absolute bottom-0 inset-x-0 h-[1.5px] bg-white/10 z-20 overflow-hidden">
+      <div id="hero-progress-bar" class="h-full bg-white/70 w-0"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap } from "gsap";
+
+  let activeTimeline: gsap.core.Timeline | null = null;
+  let currentIndex = 0;
+
+  const FONT_CLASSES = [
+    "font-['Gloock',serif] tracking-tight font-normal text-[clamp(1.35rem,2.4vw,2.1rem)] capitalize leading-[1.12]",
+    "font-['Oswald',sans-serif] tracking-wide uppercase font-bold text-[clamp(1.4rem,2.5vw,2.2rem)] leading-[1.05]",
+    "font-['Syne',sans-serif] tracking-tight font-black text-[clamp(1.35rem,2.4vw,2.1rem)] leading-[1.08]",
+    "font-['League_Spartan',sans-serif] tracking-tight uppercase font-black text-[clamp(1.4rem,2.5vw,2.2rem)] leading-[1.02]",
+    "font-['Cinzel',serif] tracking-wide uppercase font-bold text-[clamp(1.25rem,2.2vw,1.95rem)] leading-[1.12]",
+  ];
+
+  function computeAdaptiveTiming(count: number) {
+    if (count <= 4) {
+      return { hold: 6.0, fade: 0.9, ease: "power2.inOut" };
+    }
+    if (count <= 8) {
+      return { hold: 4.5, fade: 0.65, ease: "power2.inOut" };
+    }
+    return { hold: 3.5, fade: 0.45, ease: "power2.inOut" };
+  }
+
+  function jumpToSlide(targetIdx: number) {
+    const container = document.getElementById("tgp-cinemax-hero");
+    if (!container) return;
+
+    const slides = container.querySelectorAll<HTMLElement>(".hero-slide");
+    const metas = container.querySelectorAll<HTMLElement>(".hero-meta-item");
+    const counter = document.getElementById("hero-counter");
+    const progressBar = document.getElementById("hero-progress-bar");
+    const total = slides.length;
+
+    if (total === 0 || targetIdx < 0 || targetIdx >= total) return;
+
+    if (activeTimeline) {
+      activeTimeline.kill();
+      activeTimeline = null;
+    }
+
+    slides.forEach((s, i) => {
+      gsap.to(s, { opacity: i === targetIdx ? 1 : 0, duration: 0.4, ease: "power2.out" });
+    });
+    metas.forEach((m, i) => {
+      gsap.to(m, { opacity: i === targetIdx ? 1 : 0, duration: 0.4, ease: "power2.out" });
+    });
+
+    if (counter) {
+      counter.textContent = `${String(targetIdx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+    }
+    if (progressBar) {
+      gsap.fromTo(progressBar, { width: "0%" }, { width: "100%", duration: 4, ease: "none" });
+    }
+
+    currentIndex = targetIdx;
+    initHeroTimeline(targetIdx);
+  }
+
+  function initHeroTimeline(startIndex = 0) {
+    if (activeTimeline) {
+      activeTimeline.kill();
+      activeTimeline = null;
+    }
+
+    const container = document.getElementById("tgp-cinemax-hero");
+    if (!container) return;
+
+    const slides = container.querySelectorAll<HTMLElement>(".hero-slide");
+    const metas = container.querySelectorAll<HTMLElement>(".hero-meta-item");
+    const counter = document.getElementById("hero-counter");
+    const progressBar = document.getElementById("hero-progress-bar");
+
+    const total = slides.length;
+    if (total === 0) return;
+
+    const cfg = computeAdaptiveTiming(total);
+
+    if (total === 1) {
+      slides.forEach((s) => gsap.set(s, { opacity: 1 }));
+      metas.forEach((m) => gsap.set(m, { opacity: 1 }));
+      return;
+    }
+
+    // Configuración inicial limpia respetando el índice inicial (sin escala / transform)
+    slides.forEach((s, i) => gsap.set(s, { opacity: i === startIndex ? 1 : 0 }));
+    metas.forEach((m, i) => gsap.set(m, { opacity: i === startIndex ? 1 : 0 }));
+
+    const tl = gsap.timeline({ repeat: -1 });
+    activeTimeline = tl;
+
+    for (let offset = 0; offset < total; offset++) {
+      const i = (startIndex + offset) % total;
+      const next = (i + 1) % total;
+
+      tl.call(() => {
+        currentIndex = i;
+        if (counter) {
+          counter.textContent = `${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        }
+      });
+
+      if (progressBar) {
+        tl.fromTo(progressBar, { width: "0%" }, { width: "100%", duration: cfg.hold, ease: "none" });
+      }
+
+      // Tiempo de permanencia estática
+      tl.to({}, { duration: Math.max(0.1, cfg.hold - cfg.fade) });
+
+      // Transición limpia de pura opacidad
+      tl.to([slides[i], metas[i]], {
+        opacity: 0,
+        duration: cfg.fade,
+        ease: cfg.ease
+      });
+
+      tl.to([slides[next], metas[next]], {
+        opacity: 1,
+        duration: cfg.fade,
+        ease: cfg.ease
+      }, `<`);
+    }
+  }
+
+  function bindNavButtons() {
+    const prevBtn = document.getElementById("hero-nav-prev");
+    const nextBtn = document.getElementById("hero-nav-next");
+    const container = document.getElementById("tgp-cinemax-hero");
+    if (!container) return;
+
+    if (prevBtn) {
+      prevBtn.onclick = (e) => {
+        e.stopPropagation();
+        const slides = container.querySelectorAll<HTMLElement>(".hero-slide");
+        const total = slides.length;
+        if (total > 0) {
+          jumpToSlide((currentIndex - 1 + total) % total);
+        }
+      };
+    }
+
+    if (nextBtn) {
+      nextBtn.onclick = (e) => {
+        e.stopPropagation();
+        const slides = container.querySelectorAll<HTMLElement>(".hero-slide");
+        const total = slides.length;
+        if (total > 0) {
+          jumpToSlide((currentIndex + 1) % total);
+        }
+      };
+    }
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    initHeroTimeline();
+    bindNavButtons();
+  });
+
+  if (document.readyState !== "loading") {
+    initHeroTimeline();
+    bindNavButtons();
+  }
+
+  // Escucha en tiempo real cuando el Developer actualiza el lote desde el Lightbox Curador
+  window.addEventListener("tgp:preview-batch", ((e: CustomEvent) => {
+    const { images, queryTitle } = e.detail;
+    const stage = document.getElementById("hero-stage");
+    const metaStage = document.getElementById("hero-meta-stage");
+    const counter = document.getElementById("hero-counter");
+
+    if (!stage || !metaStage || !images?.length) return;
+
+    // 1. Reconstruir Visor de Imágenes
+    stage.innerHTML = images.map((img: any, idx: number) => `
+      <div class="hero-slide absolute inset-0 w-full h-full overflow-hidden ${idx === 0 ? 'opacity-100' : 'opacity-0'}" data-index="${idx}">
+        <img src="${img.thumbUrl || img.url}" alt="${img.title}" crossorigin="anonymous" class="hero-zoom-img absolute top-0 left-0 w-full h-full object-cover object-center"  loading="lazy" decoding="async"/>
+      </div>
+    `).join("") + `
+      <div class="absolute inset-0 pointer-events-none z-5" style="background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.4) 22%, transparent 50%);"></div>
+    `;
+
+    // 2. Reconstruir Bloque Apple TV Minimalista con Tipografía Algorítmica Compacta
+    metaStage.innerHTML = images.map((img: any, idx: number) => {
+      const fontClass = FONT_CLASSES[idx % FONT_CLASSES.length];
+      const cleanTitle = (img.cleanTitle || img.title || queryTitle || "Obra Documental")
+        .replace(/^File:/i, "")
+        .replace(/\.[a-zA-Z0-9]+$/, "")
+        .replace(/[-_]/g, " ")
+        .trim();
+      const descriptionText = img.description || "Registro histórico y arqueológico preservado en el acervo digital.";
+
+      return `
+        <div class="hero-meta-item absolute inset-0 flex flex-col md:flex-row md:items-end justify-between gap-6 ${idx === 0 ? 'opacity-100' : 'opacity-0'}" data-index="${idx}">
+          <div class="max-w-xl pointer-events-auto">
+            <div class="flex items-center gap-2 text-[11px] font-mono text-zinc-400 mb-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-white/60"></span>
+              <span class="uppercase tracking-wider text-white/80 font-medium">Acervo TGP</span>
+              <span class="text-zinc-600">·</span>
+              <span class="text-zinc-400">Patrimonio Histórico</span>
+            </div>
+            <h1 class="${fontClass} text-white drop-shadow-2xl mb-2 max-w-xl line-clamp-1 sm:line-clamp-2">
+              ${cleanTitle}
+            </h1>
+            <p class="text-xs text-zinc-300/80 leading-relaxed line-clamp-1 sm:line-clamp-2 mb-3.5 font-sans max-w-lg drop-shadow">
+              ${descriptionText}
+            </p>
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <a href="#wb-grid-viewport" class="hero-btn-explore inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-zinc-200 text-black font-semibold text-xs transition-all shadow-md active:scale-95 cursor-pointer">
+                <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Explorar en Mesa</span>
+              </a>
+              <button type="button" class="hero-btn-save w-9 h-9 rounded-full bg-black/50 hover:bg-black/90 border border-white/20 hover:border-white/40 text-white flex items-center justify-center transition-all shadow-md active:scale-95 text-lg font-light cursor-pointer" title="Guardar en selección de revista">
+                +
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    bindNavButtons();
+    initHeroTimeline(0);
+    document.getElementById("tgp-apple-visor")?.scrollIntoView({ behavior: "smooth" });
+  }) as EventListener);
+</script>

@@ -1,0 +1,58 @@
+---
+/**
+ * src/pages/digitables/giza-trivia-v2-0.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Versión 2.0 (Bug-Fixed + Inmersión Full Bleed) · Preserva intacta la ruta
+ * original `/digitables/giza-trivia-v2/`.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import Navbar from '../../components/Navbar.astro';
+import Footer from '../../components/Footer.astro';
+import GizaMinimalEngineV2_0 from '../../components/trivia/GizaMinimalEngineV2_0.svelte';
+import v2Data from '../../data/trivia/giza-v2-monumental-deck.json';
+import gizaDeckV1 from '../../data/trivia/giza-deck.json';
+---
+
+<Layout
+  title="Guiza Trivia v2.0 · Full Bleed + Bug-Fixed | TGP Digitables"
+  description="Versión 2.0 de Giza Trivia con Pantalla Completa (Full Bleed), corrección de timers en reinicio y atajos de teclado."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/giza-trivia-v2-0/"
+  bodyStyle="background-color: #121212; color: #F3F0EA; color-scheme: dark;"
+>
+  <Navbar />
+
+  <main
+    id="top"
+    class="min-h-screen w-full bg-[#121212] text-[#F3F0EA] pt-24 pb-20 px-4 sm:px-6 overflow-x-hidden"
+  >
+    <div class="max-w-3xl mx-auto flex flex-col items-center">
+      <div class="w-full max-w-145 mb-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#C9C5B8]/70">
+        <a href="/digitables/giza-trivia-v2/" class="hover:text-[#E5C158] transition">
+          ← Versión Original
+        </a>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/digitables/cronicas-keops-v2/" class="text-[#E5C158] hover:text-white transition">
+            🗡️ Crónicas v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/desafio-imhotep-v2/" class="text-[#E5C158] hover:text-white transition">
+            🧩 Imhotep v2.0
+          </a>
+          <span>•</span>
+          <a href="/digitables/corredor-osireion-v2/" class="text-[#E5C158] hover:text-white transition">
+            🏛️ Osireion v2.0
+          </a>
+        </div>
+      </div>
+
+      <GizaMinimalEngineV2_0
+        client:load
+        v2Data={v2Data}
+        legacyDeckForCurator={gizaDeckV1}
+      />
+    </div>
+  </main>
+
+  <Footer />
+</Layout>

@@ -18,7 +18,7 @@ if (fs.existsSync(ENV_FILE)) {
   }
 }
 
-const PIN = (process.env.VAULT_PIN || '2771').trim();
+const PIN = (process.env.VAULT_PIN || '').trim();
 const VAULT_FILE_URL = 'https://tgp-vault-run-713934653057.us-central1.run.app/vault-ingest';
 const MP4_FILE = path.join(ROOT_DIR, 'scratch', 'nan-madol-loop', 'nan-madol-hero-16x9.mp4');
 

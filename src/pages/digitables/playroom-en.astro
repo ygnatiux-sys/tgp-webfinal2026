@@ -1,0 +1,820 @@
+---
+/**
+ * src/pages/digitables/playroom-en.astro
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Fullscreen Playroom (100dvh) for Digitables EN (Montessori Kids & Family).
+ * Leaves `/digitables-en/` completely intact.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+import Layout from '../../layouts/Layout.astro';
+import FaunaPlayroomLevel from '../../components/FaunaPlayroomLevel.astro';
+import DiscoveryCelebrationModal from '../../components/DiscoveryCelebrationModal.astro';
+import InstallPlayroomButton from '../../components/InstallPlayroomButton.astro';
+import { READY_SPECIES_COUNT } from '../../data/digitables/faunaArgentina';
+import { FAUNA_ARGENTINA_EN } from '../../data/digitables/faunaArgentinaEn';
+---
+
+<Layout
+  title="Playroom 100dvh · Wild Argentina Coloring Studio | TGP"
+  description="Full-screen 100dvh Montessori Playroom to paint, listen to, and collect 12 native wild animals of Argentina."
+  canonicalUrl="https://thegreatpuzzleproject.com/digitables/playroom-en/"
+  bodyStyle="background-color: #FAF6EE; color: #2D241E; color-scheme: light;"
+  enablePlayroomPwa={true}
+>
+  <main
+    id="playroom-en-root"
+    class="relative w-full min-h-dvh md:h-dvh overflow-x-hidden md:overflow-hidden bg-[#FAF6EE] text-[#2D241E] flex flex-col items-center justify-center px-3 sm:px-6 pt-[max(56px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] md:py-0"
+  >
+    <!-- TOP-LEFT FLOATING HUD -->
+    <div class="fixed top-[max(12px,env(safe-area-inset-top))] left-[max(12px,env(safe-area-inset-left))] sm:left-5 z-40 flex items-center gap-3">
+      <a
+        href="/"
+        data-hold-exit
+        class="min-h-[48px] px-4 rounded-full bg-[#FFFDF8]/92 hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] border border-[#2D241E]/15 backdrop-blur-md text-base font-semibold flex items-center gap-1.5 shadow-sm transition"
+      >
+        <span>←</span>
+        <span>TGP</span>
+      </a>
+
+      <span
+        data-album-count
+        class="min-h-[48px] px-4 rounded-full bg-[#EFE6D5]/90 border border-[#2D241E]/12 backdrop-blur-md text-base font-mono font-semibold text-[#2D241E] flex items-center shadow-sm tabular-nums"
+      >
+        0 / {READY_SPECIES_COUNT}
+      </span>
+
+      <a
+        href="/digitables-en/"
+        class="hidden lg:flex min-h-[44px] px-3 rounded-full bg-[#FFFDF8]/75 hover:bg-[#EFE6D5] border border-[#2D241E]/10 text-[11px] font-mono text-[#6E5644] items-center transition"
+      >
+        Classic
+      </a>
+    </div>
+
+    <!-- TOP-RIGHT FLOATING HUD -->
+    <div class="fixed top-[max(12px,env(safe-area-inset-top))] right-[max(12px,env(safe-area-inset-right))] sm:right-5 z-40 flex items-center gap-3">
+      <div
+        role="tablist"
+        aria-label="Playroom view mode"
+        class="inline-flex items-center p-1 rounded-full bg-[#EFE6D5]/92 border border-[#2D241E]/15 backdrop-blur-md shadow-sm gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-view-mode="rail"
+          class="min-h-[44px] px-4 rounded-full bg-[#2D241E] text-[#FFFDF8] text-base font-semibold transition cursor-pointer"
+        >
+          🎨 Studio
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-view-mode="flipbook"
+          class="min-h-[44px] px-4 rounded-full text-[#5C4B3E] hover:text-[#2D241E] text-base font-semibold transition cursor-pointer"
+        >
+          📖 3D Book
+        </button>
+      </div>
+
+      <button
+        type="button"
+        data-hud-mute
+        aria-label="Toggle sound"
+        aria-pressed="false"
+        class="min-w-[48px] min-h-[48px] px-3 rounded-full bg-[#FFFDF8]/92 hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] border border-[#2D241E]/15 backdrop-blur-md text-base flex items-center justify-center shadow-sm transition cursor-pointer"
+      >
+        🔊
+      </button>
+
+      <button
+        type="button"
+        data-kids-mode-toggle
+        aria-pressed="true"
+        title="Protects Exit and Reset with a 2s hold"
+        class="min-h-[48px] px-3.5 rounded-full bg-[#E4B04A]/25 border border-[#E4B04A]/60 text-[#2D241E] text-sm sm:text-base font-semibold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+      >
+        <span>🔒</span>
+        <span class="hidden md:inline" data-kids-label>Kids Mode</span>
+      </button>
+
+      <InstallPlayroomButton lang="en" />
+
+      <a
+        href="/digitables/playroom/"
+        class="min-h-[48px] px-4 rounded-full bg-[#FFFDF8]/92 hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] border border-[#2D241E]/15 backdrop-blur-md text-base font-semibold flex items-center shadow-sm transition"
+      >
+        ES / EN
+      </a>
+    </div>
+
+    <!-- LATERAL TOUCH NAVIGATION (52px × 64px + Safe Areas) -->
+    <button
+      type="button"
+      data-stage-prev
+      aria-label="Previous"
+      class="fixed left-[max(8px,env(safe-area-inset-left))] sm:left-5 top-1/2 -translate-y-1/2 z-35 w-[52px] h-[64px] rounded-full bg-[#FFFDF8]/92 hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] border border-[#2D241E]/20 backdrop-blur-md text-xl font-bold flex items-center justify-center shadow-md cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed"
+    >
+      ←
+    </button>
+
+    <button
+      type="button"
+      data-stage-next
+      aria-label="Next"
+      class="fixed right-[max(8px,env(safe-area-inset-right))] sm:right-5 top-1/2 -translate-y-1/2 z-35 w-[52px] h-[64px] rounded-full bg-[#FFFDF8]/92 hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] border border-[#2D241E]/20 backdrop-blur-md text-xl font-bold flex items-center justify-center shadow-md cursor-pointer transition disabled:opacity-30 disabled:cursor-not-allowed"
+    >
+      →
+    </button>
+
+    <!-- CENTRAL STAGE (82dvh – 88dvh) -->
+    <div class="w-full max-w-5xl h-auto md:h-[85dvh] flex items-center justify-center">
+      <div data-rail-view class="w-full h-full flex flex-col items-center justify-center relative">
+        <div
+          data-triumph-flash
+          class="pointer-events-none fixed inset-0 z-30 opacity-0 bg-radial from-[#FDE68A]/55 via-[#FFFDF8]/25 to-transparent"
+        ></div>
+
+        <div data-level-stage-wrapper class="w-full h-full flex items-center justify-center touch-pan-x snap-x snap-mandatory">
+          {FAUNA_ARGENTINA_EN.map((sp, idx) => {
+            const nextSpecies = FAUNA_ARGENTINA_EN[idx + 1];
+            const nextIndex = nextSpecies ? idx + 1 : 0;
+            const nextLabel = nextSpecies
+              ? `${nextSpecies.numberLabel} · ${nextSpecies.name.split(' ')[0]}`
+              : 'Back to 01';
+
+            return (
+              <div
+                data-level-panel={String(idx)}
+                class={`level-panel w-full h-full items-center justify-center ${
+                  idx === 0 ? 'flex' : 'hidden'
+                }`}
+              >
+                <FaunaPlayroomLevel
+                  species={sp}
+                  lang="en"
+                  nextLevelIndex={nextIndex}
+                  nextButtonLabel={nextLabel}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-35 hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFDF8]/85 border border-[#2D241E]/10 backdrop-blur-md">
+          {FAUNA_ARGENTINA_EN.map((sp, idx) => (
+            <button
+              type="button"
+              data-level-pill={String(idx)}
+              data-species-id={sp.id}
+              title={`${sp.numberLabel} · ${sp.name}`}
+              class={`h-2.5 rounded-full transition-all cursor-pointer ${
+                idx === 0 ? 'w-6 bg-[#2D241E]' : 'w-2.5 bg-[#2D241E]/25 hover:bg-[#2D241E]/55'
+              }`}
+            >
+              <span class="sr-only">{sp.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <!-- VIEW B: 3D BOOK -->
+      <section data-flipbook-view class="hidden w-full h-full flex-col items-center justify-center gap-3">
+        <div class="w-full flex justify-center items-center py-8 px-4 overflow-hidden">
+          <div id="playroom-flipbook-en" class="relative mx-auto rounded-2xl shadow-2xl">
+            <div class="album-page bg-[#2D241E] text-[#FAF6EE] p-8 flex flex-col justify-between">
+              <div class="text-[11px] font-mono uppercase tracking-[0.25em] text-[#DFBE82]">
+                Montessori Playroom · 1:1 Edition
+              </div>
+              <div class="space-y-3">
+                <div class="text-5xl">🌿</div>
+                <h2 class="text-3xl sm:text-4xl font-serif font-bold leading-tight text-white">
+                  Wild Argentina Explorer Book
+                </h2>
+                <p class="text-sm text-[#EFE6D5]/80 leading-relaxed">
+                  12 collectible wildlife cards from Argentina’s real biomes.
+                </p>
+              </div>
+              <div class="text-xs font-mono text-[#DFBE82] border-t border-white/15 pt-3 flex justify-between">
+                <span>12 SPECIES</span>
+                <span>TURN PAGE →</span>
+              </div>
+            </div>
+
+            {FAUNA_ARGENTINA_EN.map((sp, idx) => (
+              <div
+                class="album-page bg-[#FFFDF8] text-[#2D241E] p-4 sm:p-5 flex flex-col justify-between border border-[#2D241E]/12"
+                data-flip-species-page={sp.id}
+              >
+                <div class="flex items-baseline justify-between gap-2">
+                  <div class="flex items-baseline gap-2 min-w-0">
+                    <span class="font-mono text-xs font-bold text-[#6E5644]">#{sp.numberLabel}</span>
+                    <h3 class="text-xl sm:text-2xl font-serif font-bold text-[#2D241E] truncate">
+                      {sp.name}
+                    </h3>
+                  </div>
+                  <span data-flip-status class="shrink-0 text-[10px] font-mono text-[#6E5644]">
+                    🔒
+                  </span>
+                </div>
+
+                <div class="relative flex-1 my-2.5 rounded-2xl overflow-hidden bg-[#EFE6D5]">
+                  {sp.realImagePath && (
+                    <img
+                      src={sp.realImagePath}
+                      alt={sp.name}
+                      loading="lazy"
+                      decoding="async"
+                      data-flip-img
+                      class="w-full h-full object-cover transition-all duration-500 blur-md grayscale opacity-45 scale-105"
+                    />
+                  )}
+                  <div
+                    data-flip-lock-overlay
+                    class="absolute inset-0 flex flex-col items-center justify-center bg-[#2D241E]/30 text-white text-center p-4"
+                  >
+                    <span class="text-3xl mb-1">🎨</span>
+                    <span class="text-xs font-mono font-bold uppercase tracking-wider">
+                      Level {sp.numberLabel} locked
+                    </span>
+                  </div>
+                  <span
+                    data-flip-discovered-badge
+                    class="hidden absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#E4B04A]/95 text-[#2D241E] text-[10px] font-mono font-bold uppercase tracking-wider shadow-sm"
+                  >
+                    ✦ Discovered
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-open-encyclopedia={sp.id}
+                    class="hidden min-h-[44px] px-4 rounded-full bg-[#2D241E] hover:bg-[#46382F] text-[#FFFDF8] text-xs font-mono font-bold cursor-pointer transition"
+                  >
+                    📖 Field Note
+                  </button>
+
+                  <button
+                    type="button"
+                    data-open-in-rail={String(idx)}
+                    class="min-h-[44px] px-4 rounded-full bg-[#EFE6D5] hover:bg-[#2D241E] text-[#2D241E] hover:text-[#FFFDF8] text-xs font-mono font-bold cursor-pointer transition ml-auto"
+                  >
+                    Paint to discover →
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <div class="album-page bg-[#2D241E] text-[#FAF6EE] p-8 flex flex-col justify-between items-center text-center">
+              <span class="text-[11px] font-mono uppercase tracking-[0.25em] text-[#DFBE82]">
+                Collection Complete
+              </span>
+              <div class="space-y-3">
+                <div class="text-5xl">🏆</div>
+                <h2 class="text-2xl sm:text-3xl font-serif font-bold text-white">
+                  Guardian of Wild Argentina
+                </h2>
+                <p data-flip-diploma-count class="text-sm font-mono text-[#DFBE82]">
+                  0 / 12 unlocked
+                </p>
+              </div>
+              <span class="text-[10px] font-mono uppercase tracking-widest text-white/50">
+                The Great Puzzle Project
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <span
+          data-flip-page-indicator
+          class="text-xs font-mono text-[#6E5644] bg-[#FFFDF8]/85 px-3 py-1 rounded-full border border-[#2D241E]/10"
+        >
+          Cover · 1 / 14
+        </span>
+      </section>
+    </div>
+    <DiscoveryCelebrationModal lang="en" />
+  </main>
+</Layout>
+
+<script>
+  import gsap from 'gsap';
+  import { PageFlip } from 'page-flip';
+  import 'page-flip/src/Style/stPageFlip.css';
+  import { READY_SPECIES_COUNT } from '../../data/digitables/faunaArgentina';
+  import { FAUNA_ARGENTINA_EN } from '../../data/digitables/faunaArgentinaEn';
+  import {
+    $activeLevelIndex,
+    $completedAnimals,
+    $completedCount,
+    $digitableProgress,
+    $paintedArtworks,
+    hydrateDigitablesStore,
+    setActiveLevelIndex,
+    type DigitableAnimalId
+  } from '../../stores/digitablesStore';
+  import {
+    usePlayroomAudio
+  } from '../../lib/soundEngine';
+  import { bindHoldButton, useKidsMode } from '../../lib/kidsMode';
+  import { fireTriumphConfetti } from '../../lib/digitableBookEngine';
+  import { renderPaintedArtworkDataUrl } from '../../lib/digitablePostcardExport';
+
+  function initPlayroomEn() {
+    const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-level-panel]'));
+    const dots = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-level-pill]'));
+    const prevBtn = document.querySelector<HTMLButtonElement>('[data-stage-prev]');
+    const nextBtn = document.querySelector<HTMLButtonElement>('[data-stage-next]');
+    const albumCountEl = document.querySelector<HTMLElement>('[data-album-count]');
+    const railView = document.querySelector<HTMLElement>('[data-rail-view]');
+    const flipView = document.querySelector<HTMLElement>('[data-flipbook-view]');
+    const viewBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-view-mode]'));
+    const flipContainer = document.getElementById('playroom-flipbook-en');
+    const flipIndicator = document.querySelector<HTMLElement>('[data-flip-page-indicator]');
+    const triumphFlash = document.querySelector<HTMLElement>('[data-triumph-flash]');
+
+    if (!panels.length) return;
+    hydrateDigitablesStore();
+    const audio = usePlayroomAudio();
+    const hudMuteBtn = document.querySelector<HTMLButtonElement>('[data-hud-mute]');
+    const syncHudMute = (muted: boolean) => {
+      if (!hudMuteBtn) return;
+      hudMuteBtn.textContent = muted ? '🔇' : '🔊';
+      hudMuteBtn.setAttribute('aria-pressed', String(muted));
+    };
+    syncHudMute(audio.isMuted);
+    audio.subscribeMute(syncHudMute);
+    hudMuteBtn?.addEventListener('click', () => audio.toggleMute());
+
+    const kids = useKidsMode();
+    const kidsBtn = document.querySelector<HTMLButtonElement>('[data-kids-mode-toggle]');
+    const kidsLabel = kidsBtn?.querySelector<HTMLElement>('[data-kids-label]');
+    const syncKidsUi = (enabled: boolean) => {
+      if (!kidsBtn) return;
+      kidsBtn.setAttribute('aria-pressed', String(enabled));
+      kidsBtn.classList.toggle('bg-[#E4B04A]/25', enabled);
+      kidsBtn.classList.toggle('border-[#E4B04A]/60', enabled);
+      kidsBtn.classList.toggle('bg-[#FFFDF8]/92', !enabled);
+      kidsBtn.classList.toggle('border-[#2D241E]/15', !enabled);
+      if (kidsLabel) kidsLabel.textContent = enabled ? 'Kids Mode' : 'Free';
+      const iconSpan = kidsBtn.querySelector('span');
+      if (iconSpan) iconSpan.textContent = enabled ? '🔒' : '🔓';
+    };
+    syncKidsUi(kids.isKidsMode);
+    kids.subscribe(syncKidsUi);
+
+    if (kidsBtn) {
+      bindHoldButton(kidsBtn, {
+        shouldRequireHold: () => kids.isKidsMode,
+        holdingText: '2s...',
+        onConfirm: () => kids.setKidsMode(!kids.isKidsMode)
+      });
+    }
+
+    const exitLink = document.querySelector<HTMLAnchorElement>('[data-hold-exit]');
+    if (exitLink) {
+      bindHoldButton(exitLink, {
+        shouldRequireHold: () => kids.isKidsMode,
+        holdingText: '2s...',
+        onConfirm: () => {
+          window.location.href = exitLink.getAttribute('href') || '/';
+        }
+      });
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-playroom-book] [data-action="reset"]').forEach((resetBtn) => {
+      let allowNextReset = false;
+      bindHoldButton(resetBtn, {
+        shouldRequireHold: () => kids.isKidsMode && !allowNextReset,
+        holdingText: '2s',
+        onConfirm: () => {
+          allowNextReset = true;
+          resetBtn.click();
+        }
+      });
+    });
+
+    let currentMode: 'rail' | 'flipbook' = 'rail';
+    let currentIdx = $activeLevelIndex.get() || 0;
+    let isAnimating = false;
+    let flipInstance: InstanceType<typeof PageFlip> | null = null;
+
+    panels.forEach((p, i) => {
+      p.classList.toggle('flex', i === currentIdx);
+      p.classList.toggle('hidden', i !== currentIdx);
+    });
+
+    function syncHeaderCounters() {
+      const done = $completedCount.get();
+      if (albumCountEl) albumCountEl.textContent = `${done} / ${READY_SPECIES_COUNT}`;
+
+      const completedMap = $completedAnimals.get();
+      dots.forEach((dot, i) => {
+        const sp = FAUNA_ARGENTINA_EN[i];
+        const active = i === currentIdx;
+        const isDone = Boolean(sp && completedMap[sp.id]);
+        dot.className = `h-2.5 rounded-full transition-all cursor-pointer ${
+          active
+            ? 'w-6 bg-[#2D241E]'
+            : isDone
+              ? 'w-2.5 bg-[#68A357]'
+              : 'w-2.5 bg-[#2D241E]/25 hover:bg-[#2D241E]/55'
+        }`;
+      });
+    }
+
+    function syncFlipbookUnlockedPages() {
+      const completedMap = $completedAnimals.get();
+      const artworks = $paintedArtworks.get();
+      const progressMap = $digitableProgress.get();
+      document.querySelectorAll<HTMLElement>('[data-flip-species-page]').forEach((pageEl) => {
+        const spId = pageEl.dataset.flipSpeciesPage as DigitableAnimalId | undefined;
+        const userArt = spId ? artworks[spId] : undefined;
+        const prog = spId ? progressMap[spId] : undefined;
+        const isDone = Boolean((spId && completedMap[spId]) || userArt || prog?.unlocked);
+        const img = pageEl.querySelector<HTMLImageElement>('[data-flip-img]');
+        const overlay = pageEl.querySelector<HTMLElement>('[data-flip-lock-overlay]');
+        const status = pageEl.querySelector<HTMLElement>('[data-flip-status]');
+        const discBadge = pageEl.querySelector<HTMLElement>('[data-flip-discovered-badge]');
+        const encBtn = pageEl.querySelector<HTMLButtonElement>('[data-open-encyclopedia]');
+        const railBtn = pageEl.querySelector<HTMLButtonElement>('[data-open-in-rail]');
+
+        if (isDone) {
+          if (img && userArt) {
+            img.src = userArt;
+            img.classList.remove('object-cover');
+            img.classList.add('object-contain', 'bg-[#FAF6EE]', 'cursor-pointer');
+          }
+          img?.classList.remove('blur-md', 'grayscale', 'opacity-45', 'scale-105');
+          overlay?.classList.add('hidden');
+          discBadge?.classList.remove('hidden');
+          if (discBadge && prog?.unlockedAt) {
+            discBadge.textContent = `✦ ${prog.unlockedAt}`;
+          }
+          encBtn?.classList.remove('hidden');
+          if (railBtn) railBtn.textContent = '🖌️ Paint again';
+          if (status) status.textContent = '✓';
+        }
+      });
+
+      const diplomaCount = document.querySelector<HTMLElement>('[data-flip-diploma-count]');
+      if (diplomaCount) {
+        diplomaCount.textContent = `${$completedCount.get()} / ${READY_SPECIES_COUNT} unlocked`;
+      }
+    }
+
+    function ensureFlipbookMounted() {
+      if (flipInstance || !flipContainer) return;
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const pageH = Math.max(460, Math.min(640, Math.round(vh * 0.78)));
+      const pageW = vw < 680 ? Math.min(340, Math.round(vw * 0.86)) : Math.min(512, Math.round(pageH * 0.8), Math.round(vw * 0.41));
+
+      flipInstance = new PageFlip(flipContainer, {
+        width: pageW,
+        height: pageH,
+        size: 'fixed',
+        showCover: true,
+        maxShadowOpacity: 0.3,
+        mobileScrollSupport: true
+      });
+      flipInstance.loadFromHTML(flipContainer.querySelectorAll<HTMLElement>('.album-page'));
+      flipInstance.on('flip', (e: { data?: number | string }) => {
+        audio.playPageTurn();
+        const pageNum = Number(e?.data ?? 0) + 1;
+        if (flipIndicator) {
+          flipIndicator.textContent = `Page ${pageNum} / ${FAUNA_ARGENTINA_EN.length + 2}`;
+        }
+      });
+      syncFlipbookUnlockedPages();
+    }
+
+    function updateNavButtons() {
+      if (currentMode === 'rail') {
+        if (prevBtn) prevBtn.disabled = currentIdx <= 0;
+        if (nextBtn) nextBtn.disabled = currentIdx >= panels.length - 1;
+      } else {
+        if (prevBtn) prevBtn.disabled = false;
+        if (nextBtn) nextBtn.disabled = false;
+      }
+    }
+
+    function goToLevel(nextIdx: number, withCelebration = false) {
+      const target = Math.max(0, Math.min(panels.length - 1, nextIdx));
+      if (target === currentIdx || isAnimating) return;
+
+      const prevIdx = currentIdx;
+      const prevPanel = panels[prevIdx];
+      const nextPanel = panels[target];
+      if (!prevPanel || !nextPanel) return;
+
+      isAnimating = true;
+      const dir = target > prevIdx ? 1 : -1;
+      currentIdx = target;
+      setActiveLevelIndex(target);
+      syncHeaderCounters();
+      updateNavButtons();
+
+      if (withCelebration) {
+        const palette = FAUNA_ARGENTINA_EN[target]?.palette.map((p) => p.hex) ?? ['#DFBE82', '#68A357'];
+        fireTriumphConfetti(palette);
+        if (triumphFlash) {
+          gsap.fromTo(triumphFlash, { opacity: 0.85 }, { opacity: 0, duration: 0.7, ease: 'power2.out' });
+        }
+      }
+      audio.playPageTurn();
+
+      nextPanel.classList.remove('hidden');
+      nextPanel.classList.add('flex');
+
+      gsap.fromTo(
+        nextPanel,
+        { x: dir * 60, opacity: 0 },
+        {
+          x: 0,
+          opacity: 1,
+          duration: 0.42,
+          ease: 'power3.out',
+          onComplete: () => {
+            prevPanel.classList.add('hidden');
+            prevPanel.classList.remove('flex');
+            isAnimating = false;
+          }
+        }
+      );
+    }
+
+    function setViewMode(mode: 'rail' | 'flipbook') {
+      currentMode = mode;
+      const isFlip = mode === 'flipbook';
+      railView?.classList.toggle('hidden', isFlip);
+      flipView?.classList.toggle('hidden', !isFlip);
+      flipView?.classList.toggle('flex', isFlip);
+
+      viewBtns.forEach((btn) => {
+        const active = btn.dataset.viewMode === mode;
+        btn.setAttribute('aria-selected', String(active));
+        btn.classList.toggle('bg-[#2D241E]', active);
+        btn.classList.toggle('text-[#FFFDF8]', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-[#5C4B3E]', !active);
+      });
+
+      updateNavButtons();
+      if (isFlip) {
+        syncFlipbookUnlockedPages();
+        requestAnimationFrame(() => ensureFlipbookMounted());
+      }
+    }
+
+    prevBtn?.addEventListener('click', () => {
+      if (currentMode === 'rail') goToLevel(currentIdx - 1);
+      else flipInstance?.flipPrev();
+    });
+
+    nextBtn?.addEventListener('click', () => {
+      if (currentMode === 'rail') goToLevel(currentIdx + 1);
+      else flipInstance?.flipNext();
+    });
+
+    dots.forEach((dot, i) => dot.addEventListener('click', () => goToLevel(i)));
+    viewBtns.forEach((btn) =>
+      btn.addEventListener('click', () =>
+        setViewMode(btn.dataset.viewMode === 'flipbook' ? 'flipbook' : 'rail')
+      )
+    );
+
+    document.querySelectorAll<HTMLButtonElement>('[data-open-in-rail]').forEach((btn) => {
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((evt) =>
+        btn.addEventListener(evt, (e) => e.stopPropagation())
+      );
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.openInRail ?? '0');
+        setViewMode('rail');
+        goToLevel(idx);
+      });
+    });
+
+    function openEncyclopediaForSpecies(spId: DigitableAnimalId) {
+      const idx = FAUNA_ARGENTINA_EN.findIndex((s) => s.id === spId);
+      const sp = FAUNA_ARGENTINA_EN[idx];
+      if (!sp) return;
+      const prog = $digitableProgress.get()[spId];
+      const stagePanel = panels[idx];
+      const svgEl = stagePanel?.querySelector<SVGSVGElement>('svg[viewBox]') ?? null;
+      window.dispatchEvent(
+        new CustomEvent('digitable:view-encyclopedia', {
+          detail: {
+            species: sp,
+            artworkDataUrl: prog?.artworkDataUrl || sp.realImagePath || '',
+            svgEl,
+            levelIndex: idx,
+            lang: 'en',
+            unlockedAt: prog?.unlockedAt
+          }
+        })
+      );
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-open-encyclopedia]').forEach((btn) => {
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((evt) =>
+        btn.addEventListener(evt, (e) => e.stopPropagation())
+      );
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const spId = btn.dataset.openEncyclopedia as DigitableAnimalId | undefined;
+        if (spId) openEncyclopediaForSpecies(spId);
+      });
+    });
+
+    document.querySelectorAll<HTMLImageElement>('[data-flip-img]').forEach((imgEl) => {
+      ['pointerdown', 'mousedown', 'touchstart'].forEach((evt) =>
+        imgEl.addEventListener(evt, (e) => e.stopPropagation())
+      );
+      imgEl.addEventListener('click', (e) => {
+        const pageEl = imgEl.closest<HTMLElement>('[data-flip-species-page]');
+        const spId = pageEl?.dataset.flipSpeciesPage as DigitableAnimalId | undefined;
+        if (!spId) return;
+        const prog = $digitableProgress.get()[spId];
+        if (!prog?.unlocked && !$completedAnimals.get()[spId]) return;
+        e.stopPropagation();
+        openEncyclopediaForSpecies(spId);
+      });
+    });
+
+    window.addEventListener('digitable:open-rail-level', (e: Event) => {
+      const idx = (e as CustomEvent<{ levelIndex: number }>).detail?.levelIndex;
+      if (typeof idx === 'number') {
+        setViewMode('rail');
+        goToLevel(idx);
+      }
+    });
+
+    window.addEventListener('digitable:next-level', (e: Event) => {
+      const detail = (e as CustomEvent<{ nextLevelIndex: number; celebrate?: boolean }>).detail;
+      if (typeof detail?.nextLevelIndex === 'number') {
+        goToLevel(detail.nextLevelIndex, Boolean(detail.celebrate));
+      }
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-playroom-done]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const spId = btn.dataset.speciesId as DigitableAnimalId | undefined;
+        const idx = FAUNA_ARGENTINA_EN.findIndex((s) => s.id === spId);
+        const sp = FAUNA_ARGENTINA_EN[idx];
+        const stageRoot = btn.closest<HTMLElement>('[data-playroom-book]');
+        const svgEl = stageRoot?.querySelector<SVGSVGElement>('svg[viewBox]') ?? null;
+        if (!sp || !svgEl) return;
+
+        const artworkDataUrl = await renderPaintedArtworkDataUrl(svgEl);
+        window.dispatchEvent(
+          new CustomEvent('digitable:celebrate', {
+            detail: { species: sp, artworkDataUrl, svgEl, levelIndex: idx, lang: 'en' }
+          })
+        );
+      });
+    });
+
+    if (flipContainer) {
+      let swipeStartX = 0;
+      flipContainer.addEventListener(
+        'pointerdown',
+        (e) => {
+          swipeStartX = e.clientX;
+        },
+        true
+      );
+      flipContainer.addEventListener(
+        'pointermove',
+        (e) => {
+          if (e.buttons === 1 && Math.abs(e.clientX - swipeStartX) < 45) {
+            e.stopPropagation();
+          }
+        },
+        true
+      );
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-playroom-book] [data-tool]').forEach((tBtn) => {
+      tBtn.addEventListener('click', () => audio.playColorPick());
+    });
+    document.querySelectorAll<HTMLElement>('[data-playroom-book]').forEach((bookRoot) => {
+      const svg = bookRoot.querySelector<SVGElement>('svg[viewBox]');
+      const undoBtn = bookRoot.querySelector<HTMLButtonElement>('[data-action="undo"]');
+      if (!svg) return;
+
+      const undoStack: Array<Record<string, string>> = [];
+      const captureZones = (): Record<string, string> => {
+        const snap: Record<string, string> = {};
+        svg.querySelectorAll<SVGElement>('[data-zone]').forEach((z, idx) => {
+          snap[z.dataset.zone || String(idx)] = z.getAttribute('fill') || '#FFFFFF';
+        });
+        return snap;
+      };
+      const performUndo = () => {
+        const prev = undoStack.pop();
+        if (!prev) return;
+        svg.querySelectorAll<SVGElement>('[data-zone]').forEach((z, idx) => {
+          const key = z.dataset.zone || String(idx);
+          if (prev[key]) z.setAttribute('fill', prev[key]);
+        });
+        audio.playColorPick();
+      };
+
+      undoBtn?.addEventListener('click', performUndo);
+
+      let lastX = 0;
+      let lastY = 0;
+      let twoFingerStart = 0;
+      let twoFingerMoved = false;
+
+      svg.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          twoFingerStart = performance.now();
+          twoFingerMoved = false;
+        }
+      });
+      svg.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) twoFingerMoved = true;
+      });
+      svg.addEventListener('touchend', (e) => {
+        if (twoFingerStart > 0 && !twoFingerMoved && performance.now() - twoFingerStart < 250 && e.touches.length === 0) {
+          performUndo();
+        }
+        twoFingerStart = 0;
+      });
+
+      svg.addEventListener('pointerdown', (e) => {
+        const target = e.target as Element | null;
+        if (target?.closest('[data-zone]')) {
+          undoStack.push(captureZones());
+          if (undoStack.length > 25) undoStack.shift();
+          audio.playMagicFill();
+        }
+        lastX = e.clientX;
+        lastY = e.clientY;
+        audio.startBrushStroke();
+      });
+      svg.addEventListener('pointermove', (e) => {
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        audio.updateBrushStroke(Math.hypot(dx, dy));
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
+        svg.addEventListener(evt, () => audio.stopBrushStroke());
+      });
+    });
+
+    window.addEventListener('digitable:goto-album-page', (e: Event) => {
+      const detail = (e as CustomEvent<{ speciesId: string; levelIndex: number }>).detail;
+      setViewMode('flipbook');
+      requestAnimationFrame(() => {
+        ensureFlipbookMounted();
+        const targetPage = Math.max(1, (detail?.levelIndex ?? 0) + 1);
+        setTimeout(() => {
+          try {
+            flipInstance?.flip(targetPage);
+          } catch {}
+        }, 60);
+        const pageEl = document.querySelector<HTMLElement>(
+          `[data-flip-species-page="${detail?.speciesId}"]`
+        );
+        if (pageEl) {
+          pageEl.classList.add('ring-4', 'ring-[#E4B04A]');
+          setTimeout(() => pageEl.classList.remove('ring-4', 'ring-[#E4B04A]'), 1800);
+        }
+      });
+    });
+
+    const highlightParam = new URLSearchParams(window.location.search).get('highlight');
+    if (highlightParam) {
+      const hiIdx = FAUNA_ARGENTINA_EN.findIndex((s) => s.id === highlightParam);
+      if (hiIdx >= 0) {
+        window.dispatchEvent(
+          new CustomEvent('digitable:goto-album-page', {
+            detail: { speciesId: highlightParam, levelIndex: hiIdx }
+          })
+        );
+      }
+    }
+
+    $completedAnimals.subscribe(() => {
+      syncHeaderCounters();
+      syncFlipbookUnlockedPages();
+    });
+    $paintedArtworks.subscribe(() => {
+      syncFlipbookUnlockedPages();
+    });
+
+    syncHeaderCounters();
+    updateNavButtons();
+  }
+
+  initPlayroomEn();
+  document.addEventListener('astro:after-swap', initPlayroomEn);
+</script>

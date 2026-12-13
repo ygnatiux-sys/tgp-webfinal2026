@@ -2,9 +2,20 @@
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import AppleTvPreviewModal from '../components/AppleTvPreviewModal.astro';
 ---
 
-<Layout title="The Great Puzzle Project | Landing">
+<Layout
+	title="The Great Puzzle Project | Landing"
+	description="The Great Puzzle Project — Una investigación sobre la arquitectura técnica del olvido, arqueología anómala y cronologías fracturadas."
+	canonicalUrl="https://thegreatpuzzleproject.com/"
+	breadcrumb={[
+		{ name: "The Great Puzzle Project (Hemeroteca TGP)", item: "https://thegreatpuzzleproject.com/" },
+		{ name: "Portal Editorial (Ediciones TGP)", item: "https://ediciones.thegreatpuzzleproject.com/" },
+		{ name: "Identidad y Método (About TGP)", item: "https://about.thegreatpuzzleproject.com/" }
+	]}
+	includeDefaultFaq={true}
+>
 	<!-- LENS GLOWS -->
 	<div class="lens-glow -top-50 -left-50"></div>
 	<div class="lens-glow -bottom-50 -right-50"></div>
@@ -15,7 +26,7 @@ import Footer from '../components/Footer.astro';
 		<!-- HERO SECTION CINEMÁTICO -->
 		<section id="hero" class="relative min-h-[calc(100vh-120px)] flex flex-col items-center justify-center text-center px-6 overflow-hidden py-16">
 			<div class="absolute -z-10 opacity-5 w-[70%] max-w-225 pointer-events-none">
-				<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044296735-9c9d6816.webp" alt="" class="w-full h-auto blur-[1px]" />
+				<img src="https://storage.thegreatpuzzleproject.com/vault-media/1792044296735-9c9d6816.webp" alt="" class="w-full h-auto blur-[1px]"  loading="eager" fetchpriority="high" decoding="async"/>
 			</div>
 
 			<!-- Telemetría superior -->
@@ -58,6 +69,6 @@ import Footer from '../components/Footer.astro';
 
 	<!-- FOOTER -->
 	<Footer />
-
+	<AppleTvPreviewModal />
 </Layout>
 

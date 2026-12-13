@@ -23,7 +23,7 @@ let initialD1Items: any[] = [];
 
 try {
   const ensayos = await getCollection('ensayos', ({ data }) => {
-    return Boolean(data.title && data.title !== 'asado argentino');
+    return Boolean(data.title);
   });
   if (Array.isArray(ensayos)) {
     // Ordenar ensayos para priorizar piezas maestras con portada e información completa
@@ -72,7 +72,15 @@ try {
 }
 ---
 
-<Layout title="Archivo & Magazines | The Great Puzzle Project">
+<Layout
+  title="Archivo & Magazines | The Great Puzzle Project"
+  description="Catálogo cronológico y temático de ensayos, investigaciones primarias y revistas del archivo The Great Puzzle Project."
+  canonicalUrl="https://thegreatpuzzleproject.com/archivo/"
+  breadcrumb={[
+    { name: "The Great Puzzle Project", item: "https://thegreatpuzzleproject.com/" },
+    { name: "Archivo & Magazines", item: "https://thegreatpuzzleproject.com/archivo/" }
+  ]}
+>
   <!-- LUZ CENITAL CINEMATOGRÁFICA Y RESPLANDOR AMBIENTAL -->
   <div class="ambient-spotlight"></div>
   <div class="lens-glow -top-50 -left-50 opacity-70"></div>

@@ -1,0 +1,148 @@
+---
+/**
+ * PhaserCanvas.astro
+ * ------------------
+ * Wrapper isométrico para el motor Phaser 3.
+ * Sprint 1: Integración de PreloaderScene + ConveyorScene (Ruta Gastronómica en Cinta).
+ *
+ * Phaser y sus escenas se cargan con import() dinámico para mantener
+ * el bundle del sitio principal liviano e independiente.
+ */
+interface Props {
+  width?: number;
+  height?: number;
+  gameId?: string;
+  debug?: boolean;
+}
+
+const {
+  width = 720,
+  height = 1280,
+  gameId = 'bichonautas-game',
+  debug = false,
+} = Astro.props;
+---
+
+<div
+  id={gameId}
+  class="phaser-canvas-wrapper"
+  data-width={width}
+  data-height={height}
+  data-debug={debug}
+  aria-label="Bichonautas Gastronómicos — Ruta en Cinta"
+  role="application"
+>
+  <div class="phaser-loading-state" id={`${gameId}-loading`}>
+    <div class="loading-bichonauta">
+      <span class="loading-emoji">🦙</span>
+      <p class="loading-text">Cargando diorama y bichonautas…</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { eventBus } from './EventBus';
+
+  async function initGame() {
+    const container = document.getElementById('bichonautas-game');
+    const loadingEl = document.getElementById('bichonautas-game-loading');
+    if (!container) return;
+
+    try {
+      // ── 1. Importación dinámica de Phaser y Escenas ───────────────────────
+      const Phaser = (await import('phaser')).default;
+      const { PreloaderScene } = await import('./scenes/PreloaderScene');
+      const { ConveyorScene } = await import('./scenes/ConveyorScene');
+
+      // ── 2. Configuración del Juego 720x1280 (Vertical Toy-Box) ────────────
+      /** @type {import('phaser').Types.Core.GameConfig} */
+      const config = {
+        type: Phaser.AUTO,
+        width: 720,
+        height: 1280,
+        parent: 'bichonautas-game',
+        backgroundColor: '#0a0a16',
+        scene: [PreloaderScene, ConveyorScene],
+        scale: {
+          mode: Phaser.Scale.FIT,
+          autoCenter: Phaser.Scale.CENTER_BOTH,
+        },
+        physics: {
+          default: 'arcade',
+          arcade: { debug: false },
+        },
+        input: {
+          activePointers: 2, // Soporte táctil multitouch para mobile
+        },
+      };
+
+      const game = new Phaser.Game(config);
+
+      // Ocultar pantalla de carga inicial una vez que Phaser toma el control
+      if (loadingEl) {
+        setTimeout(() => {
+          loadingEl.style.display = 'none';
+        }, 300);
+      }
+    } catch (err) {
+      console.error('[PhaserCanvas] Error inicializando escenas:', err);
+      if (loadingEl) {
+        loadingEl.innerHTML =
+          '<p style="color:#e74c3c;padding:1rem;font-family:sans-serif;">Error al cargar el motor de juego.</p>';
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGame);
+  } else {
+    initGame();
+  }
+</script>
+
+<style>
+  .phaser-canvas-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 720px;
+    aspect-ratio: 720 / 1280;
+    margin: 0 auto;
+    background: #0a0a16;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px #22223a;
+  }
+
+  .phaser-loading-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0d0d1a;
+    z-index: 10;
+  }
+
+  .loading-bichonauta {
+    text-align: center;
+  }
+
+  .loading-emoji {
+    font-size: 3.5rem;
+    display: block;
+    animation: bounce 1.2s ease infinite;
+  }
+
+  .loading-text {
+    color: #8b8ba7;
+    font-family: system-ui, sans-serif;
+    font-size: 0.95rem;
+    margin-top: 0.85rem;
+    font-weight: 600;
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-14px); }
+  }
+</style>

@@ -1,0 +1,438 @@
+// src/components/bento-graph/canvas/useBentoGraphData.ts
+import { useState, useEffect, useRef, useMemo } from 'react';
+import * as d3 from 'd3';
+import {
+  SEED_HUBS,
+  SEED_NODES,
+  SEED_EDGES,
+  parseNodeTopics,
+  type BentoHub,
+  type BentoNode,
+  type BentoEdge,
+  type BentoReport
+} from '../../../lib/bentoGraphDb';
+import { computeMindmapLayout, type VisualNode, type VisualEdge } from '../layouts/mindmapLayout';
+import { computeOrbitalLayout } from '../layouts/orbitalLayout';
+import { computeLineageLayout } from '../layouts/lineageLayout';
+import { computeTimelineLayout } from '../layouts/timelineLayout';
+import { resolveCityAnchor } from '../../../lib/geoCoordinates';
+import {
+  normalizeConnectorAndCategory,
+  getEdgeStrokeWidth,
+  type EdgeCategory
+} from '../../../lib/graphOntology';
+import {
+  analyzeIntellectualNetwork,
+  computeClusterHulls
+} from '../../../lib/graphAnalyzer';
+import type { CanvasViewMode } from '../BentoGraphCanvas';
+
+interface UseBentoGraphDataProps {
+  initialHubs?: BentoHub[];
+  initialNodes?: BentoNode[];
+  initialEdges?: BentoEdge[];
+  initialReports?: BentoReport[];
+  activeHubId?: string;
+}
+
+export function useBentoGraphData({
+  initialHubs = [],
+  initialNodes = [],
+  initialEdges = [],
+  initialReports = [],
+  activeHubId
+}: UseBentoGraphDataProps) {
+  const [hubs, setHubs] = useState<BentoHub[]>(initialHubs.length > 0 ? initialHubs : SEED_HUBS);
+  const [nodes, setNodes] = useState<BentoNode[]>(initialNodes.length > 0 ? initialNodes : SEED_NODES);
+  const [edges, setEdges] = useState<BentoEdge[]>(initialEdges.length > 0 ? initialEdges : SEED_EDGES);
+  const [, setReports] = useState<BentoReport[]>(initialReports);
+
+  // Selector de Universo / Hub Histórico (Aislamiento Macro de Época)
+  const [currentHubId, setCurrentHubId] = useState<string | undefined>(activeHubId);
+  const [viewMode, setViewMode] = useState<CanvasViewMode>('mindmap');
+
+  // V3: Filtro Dinámico Multi-Tema (Píldoras de Saberes) + Modo Híbrido Fondo Geo 1:1
+  const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  const [showGeoBackdrop, setShowGeoBackdrop] = useState<boolean>(false);
+  const [geoFocusHubId, setGeoFocusHubId] = useState<string | undefined>(undefined);
+
+  // Menús desplegables
+  const [isTopicsMenuOpen, setIsTopicsMenuOpen] = useState<boolean>(false);
+  const [isRelationsMenuOpen, setIsRelationsMenuOpen] = useState<boolean>(false);
+  const topicsMenuRef = useRef<HTMLDivElement | null>(null);
+  const relationsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (topicsMenuRef.current && !topicsMenuRef.current.contains(e.target as Node)) {
+        setIsTopicsMenuOpen(false);
+      }
+      if (relationsMenuRef.current && !relationsMenuRef.current.contains(e.target as Node)) {
+        setIsRelationsMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  // Filtros semánticos, Capas Encendibles (Analítica / Analógica) y Clústeres
+  const [categoryFilter, setCategoryFilter] = useState<EdgeCategory | 'ALL'>('ALL');
+  const [showAnaliticaLayer, setShowAnaliticaLayer] = useState<boolean>(true);
+  const [showAnalogicaLayer, setShowAnalogicaLayer] = useState<boolean>(true);
+  const [showClusterHulls, setShowClusterHulls] = useState<boolean>(true);
+
+  // LOD y Filtro Temporal
+  const [zoomScale, setZoomScale] = useState<number>(0.86);
+  const [showTimeFilter, setShowTimeFilter] = useState<boolean>(false);
+  const [timeMinYear, setTimeMinYear] = useState<number>(1100);
+  const [timeMaxYear, setTimeMaxYear] = useState<number>(1750);
+
+  // Panel Lateral Izquierdo
+  const [selectedEntity, setSelectedEntity] = useState<VisualNode | null>(null);
+  const [activeCarouselIdx, setActiveCarouselIdx] = useState<number>(0);
+
+  // Arista en Hover
+  const [hoveredEdge, setHoveredEdge] = useState<{
+    edge: VisualEdge;
+    category: EdgeCategory;
+    relationType: string;
+    weight: number;
+    x: number;
+    y: number;
+  } | null>(null);
+
+  // Nodos colapsados
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(new Set());
+
+  // Referencias Zoom D3
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const gRef = useRef<SVGGElement | null>(null);
+  const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
+
+  // Cargar datos en vivo + función reutilizable tras plantar en Aduana IA
+  const reloadGraph = () => {
+    fetch('/api/bento-graph/nodes')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.ok && ((data.nodes && data.nodes.length > 0) || (data.hubs && data.hubs.length > 0))) {
+          setHubs(data.hubs?.length ? data.hubs : SEED_HUBS);
+          setNodes(data.nodes?.length ? data.nodes : SEED_NODES);
+          setEdges(data.edges?.length ? data.edges : SEED_EDGES);
+          setReports(data.reports || []);
+        }
+      })
+      .catch(console.error);
+  };
+
+  useEffect(() => {
+    reloadGraph();
+  }, []);
+
+  // Sincronización con barra superior
+  useEffect(() => {
+    const onSelectHubEvent = (e: Event) => {
+      const custom = e as CustomEvent;
+      const nextHubId = custom.detail?.hubId || undefined;
+      setCurrentHubId(nextHubId);
+      setGeoFocusHubId(nextHubId);
+      setSelectedTopics([]);
+      setSelectedEntity(null);
+    };
+    window.addEventListener('tgp:select-hub', onSelectHubEvent);
+    return () => window.removeEventListener('tgp:select-hub', onSelectHubEvent);
+  }, []);
+
+  const handleSelectHub = (nextHubId?: string) => {
+    setCurrentHubId(nextHubId);
+    setGeoFocusHubId(nextHubId);
+    setSelectedTopics([]);
+    setSelectedEntity(null);
+    window.dispatchEvent(
+      new CustomEvent('tgp:hub-changed', { detail: { hubId: nextHubId } })
+    );
+  };
+
+  const hubScopedNodes = useMemo(() => {
+    if (!currentHubId) return nodes;
+    return nodes.filter((n) => n.hub_id === currentHubId || (Array.isArray(n.hub_ids) && n.hub_ids.includes(currentHubId)));
+  }, [nodes, currentHubId]);
+
+  const availableTopics = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const node of hubScopedNodes) {
+      const tList = parseNodeTopics(node);
+      for (const t of tList) {
+        counts.set(t, (counts.get(t) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([topic, count]) => ({ topic, count }))
+      .sort((a, b) => b.count - a.count);
+  }, [hubScopedNodes]);
+
+  const filteredNodes = useMemo(() => {
+    let result = hubScopedNodes;
+    if (selectedTopics.length > 0) {
+      result = result.filter((node) => {
+        const nodeT = parseNodeTopics(node);
+        return selectedTopics.some((st) => nodeT.includes(st));
+      });
+    }
+    return result;
+  }, [hubScopedNodes, selectedTopics]);
+
+  const filteredNodeIds = useMemo(() => new Set(filteredNodes.map((n) => n.id)), [filteredNodes]);
+
+  const filteredEdges = useMemo(
+    () =>
+      edges.filter((e) => {
+        if (!filteredNodeIds.has(e.source_id) || !filteredNodeIds.has(e.target_id)) return false;
+        const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
+        const edgeLayer = e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica';
+        if (edgeLayer === 'analitica' && !showAnaliticaLayer) return false;
+        if (edgeLayer === 'analogica' && !showAnalogicaLayer) return false;
+        return true;
+      }),
+    [edges, filteredNodeIds, showAnaliticaLayer, showAnalogicaLayer]
+  );
+
+  const filteredHubs = useMemo(() => {
+    if (!currentHubId) return hubs;
+    const single = hubs.find((h) => h.id === currentHubId);
+    return single ? [single] : hubs;
+  }, [hubs, currentHubId]);
+
+  const networkAnalysis = useMemo(
+    () => analyzeIntellectualNetwork(filteredNodes, filteredEdges),
+    [filteredNodes, filteredEdges]
+  );
+
+  const backdropMapNodes = useMemo(() => {
+    if (!currentHubId) return filteredNodes;
+    const inHub = filteredNodes.filter((n) => n.hub_id === currentHubId);
+    return inHub.length > 0 ? inHub : filteredNodes;
+  }, [filteredNodes, currentHubId]);
+
+  const edgeWeightScale = useMemo(
+    () => (w: number) => getEdgeStrokeWidth(w),
+    []
+  );
+
+  // Zoom D3 Setup
+  useEffect(() => {
+    if (!svgRef.current || !gRef.current) return;
+
+    const zoom = d3
+      .zoom<SVGSVGElement, unknown>()
+      .scaleExtent([0.15, 3.5])
+      .on('zoom', (event) => {
+        if (gRef.current) {
+          d3.select(gRef.current).attr('transform', event.transform);
+          setZoomScale(event.transform.k);
+        }
+      });
+
+    d3.select(svgRef.current).call(zoom);
+    zoomBehaviorRef.current = zoom;
+
+    d3.select(svgRef.current).call(
+      zoom.transform,
+      d3.zoomIdentity.translate(80, 125).scale(0.84)
+    );
+  }, [viewMode, currentHubId]);
+
+  const handleZoomIn = () => {
+    if (svgRef.current && zoomBehaviorRef.current) {
+      d3.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.scaleBy, 1.25);
+    }
+  };
+
+  const handleZoomOut = () => {
+    if (svgRef.current && zoomBehaviorRef.current) {
+      d3.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.scaleBy, 0.8);
+    }
+  };
+
+  const handleCenter = () => {
+    if (svgRef.current && zoomBehaviorRef.current) {
+      d3.select(svgRef.current)
+        .transition()
+        .duration(350)
+        .call(zoomBehaviorRef.current.transform, d3.zoomIdentity.translate(80, 125).scale(0.84));
+    }
+  };
+
+  const toggleCollapse = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      const willExpand = next.has(id);
+      if (willExpand) {
+        next.delete(id);
+        if (id.startsWith('hub-')) {
+          setGeoFocusHubId(id);
+        }
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleTopicPill = (topic: string) => {
+    setSelectedTopics((prev) =>
+      prev.includes(topic) ? prev.filter((t) => t !== topic) : [...prev, topic]
+    );
+  };
+
+  // Layouts
+  let visualNodes: VisualNode[] = [];
+  let visualEdges: VisualEdge[] = [];
+  let timelineDecades: { decade: string; x: number }[] = [];
+
+  if (viewMode === 'mindmap') {
+    const res = computeMindmapLayout(filteredHubs, filteredNodes, filteredEdges, collapsedIds, currentHubId);
+    visualNodes = res.visualNodes;
+    visualEdges = res.visualEdges;
+  } else if (viewMode === 'orbital') {
+    const res = computeOrbitalLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    visualNodes = res.visualNodes;
+    visualEdges = res.visualEdges;
+  } else if (viewMode === 'lineage') {
+    const res = computeLineageLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    visualNodes = res.visualNodes;
+    visualEdges = res.visualEdges;
+  } else if (viewMode === 'timeline') {
+    const res = computeTimelineLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    visualNodes = res.visualNodes;
+    visualEdges = res.visualEdges;
+    timelineDecades = res.timelineDecades;
+  }
+
+  const clusterHulls = useMemo(() => {
+    if (!showClusterHulls || viewMode === 'map') return [];
+    const coordsMap = new Map<string, { x: number; y: number }>();
+    for (const vn of visualNodes) {
+      if (vn.type === 'root' || vn.type === 'hub') continue;
+      coordsMap.set(vn.id, {
+        x: vn.x + vn.width / 2,
+        y: vn.y + vn.height / 2
+      });
+    }
+    return computeClusterHulls(
+      networkAnalysis.clusters,
+      coordsMap,
+      viewMode === 'orbital' ? 62 : 76
+    );
+  }, [showClusterHulls, viewMode, visualNodes, networkAnalysis.clusters]);
+
+  const isLODMode = zoomScale < 0.45;
+
+  const getNodeYear = (epochText?: string | null, yStart?: number | null): number => {
+    if (yStart) return yStart;
+    if (!epochText) return 1600;
+    const match = epochText.match(/\b(1[0-9]{3}|20[0-2][0-9])\b/);
+    return match ? parseInt(match[1], 10) : 1600;
+  };
+
+  const isNodeDimmedByTime = (vn: VisualNode): boolean => {
+    if (!showTimeFilter) return false;
+    if (vn.type === 'root' || vn.type === 'hub') return false;
+    const yr = getNodeYear(vn.epoch, vn.rawNode?.year_start);
+    return yr < timeMinYear || yr > timeMaxYear;
+  };
+
+  const nodeYearMap = useMemo(() => {
+    const map = new Map<string, boolean>();
+    for (const vn of visualNodes) {
+      map.set(vn.id, isNodeDimmedByTime(vn));
+    }
+    return map;
+  }, [visualNodes, showTimeFilter, timeMinYear, timeMaxYear]);
+
+  const selectedPhotos = selectedEntity?.rawNode
+    ? (() => {
+        try {
+          return JSON.parse(selectedEntity.rawNode.images_array_json || '[]');
+        } catch {
+          return selectedEntity.rawNode.primary_image_url ? [selectedEntity.rawNode.primary_image_url] : [];
+        }
+      })()
+    : selectedEntity?.imageUrl
+      ? [selectedEntity.imageUrl]
+      : [];
+
+  const selectedMetrics = selectedEntity ? networkAnalysis.nodeMetrics[selectedEntity.id] : undefined;
+  const selectedCityInfo = selectedEntity?.rawNode ? resolveCityAnchor(selectedEntity.rawNode) : null;
+  const selectedNodeTopics = selectedEntity?.rawNode ? parseNodeTopics(selectedEntity.rawNode) : [];
+
+  return {
+    hubs,
+    nodes,
+    edges,
+    currentHubId,
+    setCurrentHubId,
+    handleSelectHub,
+    viewMode,
+    setViewMode,
+    selectedTopics,
+    toggleTopicPill,
+    setSelectedTopics,
+    showGeoBackdrop,
+    setShowGeoBackdrop,
+    geoFocusHubId,
+    setGeoFocusHubId,
+    isTopicsMenuOpen,
+    setIsTopicsMenuOpen,
+    isRelationsMenuOpen,
+    setIsRelationsMenuOpen,
+    topicsMenuRef,
+    relationsMenuRef,
+    categoryFilter,
+    setCategoryFilter,
+    showAnaliticaLayer,
+    setShowAnaliticaLayer,
+    showAnalogicaLayer,
+    setShowAnalogicaLayer,
+    reloadGraph,
+    showClusterHulls,
+    setShowClusterHulls,
+    showTimeFilter,
+    setShowTimeFilter,
+    timeMinYear,
+    setTimeMinYear,
+    timeMaxYear,
+    setTimeMaxYear,
+    selectedEntity,
+    setSelectedEntity,
+    activeCarouselIdx,
+    setActiveCarouselIdx,
+    hoveredEdge,
+    setHoveredEdge,
+    svgRef,
+    gRef,
+    handleZoomIn,
+    handleZoomOut,
+    handleCenter,
+    toggleCollapse,
+    hubScopedNodes,
+    availableTopics,
+    filteredNodes,
+    filteredEdges,
+    filteredHubs,
+    networkAnalysis,
+    backdropMapNodes,
+    edgeWeightScale,
+    visualNodes,
+    visualEdges,
+    timelineDecades,
+    clusterHulls,
+    isLODMode,
+    nodeYearMap,
+    selectedPhotos,
+    selectedMetrics,
+    selectedCityInfo,
+    selectedNodeTopics
+  };
+}
+

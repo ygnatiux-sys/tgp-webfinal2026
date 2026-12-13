@@ -1,0 +1,176 @@
+---
+// src/components/bento-graph/inbox-tabs/DistillerTab.astro
+---
+
+<!-- ===================================================================== -->
+<!-- PESTAÑA 2: DESTILADOR KMZ / CSV + BODEGA PERSISTENTE TGP              -->
+<!-- ===================================================================== -->
+<div id="tab-distiller" class="inbox-tab-panel hidden flex-1 flex-col overflow-hidden">
+  <div class="p-5 space-y-4 overflow-y-auto flex-1">
+    
+    <!-- PASO A: ELEGIR DE BODEGA PERSISTENTE O SUBIR ARCHIVO -->
+    <div class="p-3.5 rounded-[10px] bg-[#181A1E] border border-[#FDD663]/25 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <label class="text-[11px] font-medium tracking-wider uppercase text-[#FDD663]">
+          📦 1. Fuente de Datos: Bodega Persistente TGP (Guardar 1 vez, filtrar infinitas veces)
+        </label>
+        <span class="text-[10px] px-2 py-0.5 rounded bg-[#FDD663]/15 text-[#FDD663]">
+          D1 + R2 Ready
+        </span>
+      </div>
+
+      <select
+        id="distiller-bodega-select"
+        class="w-full bg-[#212429] border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#FDD663]"
+      >
+        <option value="__datalake_fts5__">
+          ⚡ Data Lake D1 FTS5 (historical_entities + entities_fts) — Etimologías Maya / Griego + Taxonomía Nativa
+        </option>
+        <option value="bodega-mayagis-mesoamerica">
+          🌽 MayaGIS · Metrópolis y Sitios Mayas (Clásico y Posclásico) — 14 sitios georreferenciados
+        </option>
+        <option value="bodega-pleiades-helenistico">
+          🏛️ Pleiades / ToposText · Escuelas, Bibliotecas y Oráculos del Mediterráneo Antiguo — 8 sitios
+        </option>
+        <option value="__upload__">
+          📂 Subir un archivo local (.KMZ, .KML, .CSV o .GeoJSON) desde mi equipo...
+        </option>
+      </select>
+
+      <!-- PRESETS DE PRUEBA RÁPIDA SOBRE D1 FTS5 (ETIMOLOGÍA MAYA Y GRIEGA NATIVA) -->
+      <div class="space-y-1.5 pt-1">
+        <div class="text-[10px] uppercase tracking-wider text-[#9AA0A6]">
+          ⚡ Consultas Francotirador sobre Data Lake D1 FTS5 (Topónimos Nativos + Tags Arqueológicos):
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            data-preset-bodega="__datalake_fts5__"
+            data-preset-title="Liga de Mayapán (Ichpaa · Uuc Yabnal · Oxmal · Zamá)"
+            data-preset-sniper="Mayapán Ichpaa Chichén Uuc Yabnal Uxmal Tulum Zamá Izamal Cobá Dzibilchaltún"
+            data-preset-max="7"
+            class="distiller-preset-btn px-2.5 py-1.5 rounded-[7px] bg-[#FDD663]/15 hover:bg-[#FDD663]/25 border border-[#FDD663]/35 text-[#FDD663] text-[11px] cursor-pointer transition"
+          >
+            🌽 FTS5 Maya 1: Liga de Mayapán (Ichpaa / Uuc Yabnal / Zamá)
+          </button>
+          <button
+            type="button"
+            data-preset-bodega="__datalake_fts5__"
+            data-preset-title="Guerra de las Estrellas (Yax Mutal vs Kaanu'l · Lakamha')"
+            data-preset-sniper="Tikal Mutal Calakmul Uxte'tuun Palenque Lakamha' Yaxchilán Piedras Negras Caracol Copán Oxwitik"
+            data-preset-max="7"
+            class="distiller-preset-btn px-2.5 py-1.5 rounded-[7px] bg-[#81C995]/15 hover:bg-[#81C995]/25 border border-[#81C995]/35 text-[#81C995] text-[11px] cursor-pointer transition"
+          >
+            ⚔️ FTS5 Maya 2: Yax Mutal vs Kaanu'l (Clásico · Glifos Emblema)
+          </button>
+          <button
+            type="button"
+            data-preset-bodega="__datalake_fts5__"
+            data-preset-title="Pleiades & ToposText: Museion, Delfos, Academia y Apamea"
+            data-preset-sniper="Alejandría Museion Delfos Pytho Atenas Akademeia Pérgamo Apamea Siwa"
+            data-preset-max="6"
+            class="distiller-preset-btn px-2.5 py-1.5 rounded-[7px] bg-[#A8C7FA]/15 hover:bg-[#A8C7FA]/25 border border-[#A8C7FA]/35 text-[#A8C7FA] text-[11px] cursor-pointer transition"
+          >
+            🏛️ FTS5 Griego: Ἀλεξάνδρεια · Δελφοί · Ἀκαδήμεια · Ἀπάμεια
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ZONA DRAG & DROP DE ARCHIVO LOCAL (.KMZ / .KML / .CSV / .GeoJSON) -->
+    <div class="p-3.5 rounded-[10px] bg-[#181A1E] border border-dashed border-white/15 space-y-2.5">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <label class="text-[11px] font-light tracking-wider uppercase text-[#9AA0A6]">
+          📂 O subí un archivo local (.KMZ, .KML, .CSV, .GeoJSON) — Pre-destilado en cliente
+        </label>
+        <input
+          id="distiller-file-input"
+          type="file"
+          accept=".kmz,.kml,.csv,.geojson,.json"
+          class="text-[11px] text-[#C4C7CE] file:mr-2.5 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:bg-white/10 file:text-white hover:file:bg-white/20 cursor-pointer"
+        />
+      </div>
+
+      <div id="distiller-file-summary" class="hidden text-[11px] text-[#81C995] bg-[#81C995]/10 border border-[#81C995]/30 rounded-[7px] px-3 py-2"></div>
+
+      <label class="flex items-center gap-2 text-[11px] text-[#C4C7CE] cursor-pointer select-none pt-0.5">
+        <input
+          id="distiller-save-bodega-check"
+          type="checkbox"
+          checked
+          class="rounded border-white/20 bg-[#25282E] text-[#FDD663]"
+        />
+        <span>💾 Guardar este dataset limpio en mi <strong>Bodega TGP</strong> (D1 + R2) para futuros recortes sin volver a subirlo</span>
+      </label>
+    </div>
+
+    <!-- PASO B: TÍTULO DEL HUB Y FILTRO FRANCOTIRADOR -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div class="md:col-span-3">
+        <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">
+          Título del Nuevo Hub Geohistórico
+        </label>
+        <input
+          id="distiller-hub-title"
+          type="text"
+          value="Liga de Mayapán: Confederación del Posclásico en Yucatán"
+          placeholder="Ej: Liga de Mayapán (Posclásico)"
+          class="w-full bg-[#181A1E] border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#FDD663]"
+        />
+      </div>
+      <div>
+        <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6] mb-1">
+          Máx. Sitios (Nodos)
+        </label>
+        <input
+          id="distiller-max-nodes"
+          type="number"
+          min="2"
+          max="25"
+          value="7"
+          class="w-full bg-[#181A1E] border border-white/10 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#FDD663]"
+        />
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <label class="block text-[11px] font-light tracking-wider uppercase text-[#9AA0A6]">
+          🎯 Buscador Francotirador en D1 FTS5 (Topónimos Nativos, Etimologías, Tags Arqueológicos)
+        </label>
+        <button
+          id="btn-preview-fts5"
+          type="button"
+          class="px-2.5 py-1 rounded-md bg-[#81C995]/20 hover:bg-[#81C995]/30 border border-[#81C995]/40 text-[#81C995] text-[11px] font-medium cursor-pointer transition"
+        >
+          ⚡ Previsualizar en D1 FTS5 (&lt;5 ms)
+        </button>
+      </div>
+      <textarea
+        id="distiller-sniper-prompt"
+        rows="2"
+        placeholder="Buscá por nombre nativo (ej. Lakamha', Ichpaa, Uuc Yabnal, Kaanu'l, Δελφοί), tag nativo (astronomical-alignment, sanctuary, sacbe)..."
+        class="w-full bg-[#181A1E] border border-white/10 rounded-lg p-3 text-xs font-light text-[#E3E5E8] leading-relaxed outline-none focus:border-[#FDD663]"
+      >Mayapán Ichpaa Chichén Uuc Yabnal Uxmal Tulum Zamá Izamal Cobá Dzibilchaltún</textarea>
+    </div>
+
+    <!-- PREVISUALIZACIÓN EN VIVO DE RESULTADOS FTS5 (TOPÓNIMOS NATIVOS + URIs + LAZY DEEP PAYLOAD) -->
+    <div id="datalake-fts5-preview" class="hidden p-3 rounded-[9px] bg-[#14181D] border border-[#81C995]/30 space-y-2 max-h-52 overflow-y-auto"></div>
+
+    <div id="distiller-status-msg" class="hidden text-xs font-light tracking-wide p-2.5 rounded-lg bg-[#181A1E] border border-white/10 text-[#FDD663]"></div>
+  </div>
+
+  <div class="px-5 py-3.5 bg-[#25282E] border-t border-white/8 flex items-center justify-between">
+    <span class="text-[11px] font-light text-[#8E939B]">
+      Room: <code class="text-white">room_file_distiller</code> · Preserva <code class="text-[#81C995]">lat/lng</code> 1:1 + Fotos R2
+    </span>
+
+    <button
+      id="btn-submit-distiller"
+      type="button"
+      class="px-5 py-2.5 rounded-lg bg-[#FDD663] hover:bg-[#FCE28A] text-[#2A1F00] font-semibold text-xs tracking-wider cursor-pointer transition shadow-xs active:scale-95"
+    >
+      🎯 Destilar Subgrafo + Mapa 1:1 en D1
+    </button>
+  </div>
+</div>
