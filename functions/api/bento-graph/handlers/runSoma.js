@@ -3,6 +3,7 @@
  * Síntesis dialéctica ponderada con tripletas semánticas (Motor GraphRAG v2)
  */
 import { ensureSchema } from '../shared/schema.js';
+import { fetchGeminiWithFallback } from '../shared/models.js';
 import { normalizeConnector } from '../shared/connectors.js';
 
 export async function handleRunSoma(request, env, jsonHeaders) {
@@ -59,28 +60,23 @@ export async function handleRunSoma(request, env, jsonHeaders) {
     ].join('\n\n');
 
     try {
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+      const { data: gData } = await fetchGeminiWithFallback(
+        env,
+        'SMART',
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `Sos Soma-Wiki-Light (Motor GraphRAG v2 de The Great Puzzle Project). Redactá un ensayo historiográfico y prosopográfico en Markdown académico riguroso que responda a la consulta articulando los pesos de las relaciones, las polémicas/tensiones, las filiaciones y las obras probatorias del siguiente subgrafo:\n\n${ragContext}`
-                  }
-                ]
-              }
-            ]
-          })
-        }
+          contents: [
+            {
+              parts: [
+                {
+                  text: `Sos Soma-Wiki-Light (Motor GraphRAG v2 de The Great Puzzle Project). Redactá un ensayo historiográfico y prosopográfico en Markdown académico riguroso que responda a la consulta articulando los pesos de las relaciones, las polémicas/tensiones, las filiaciones y las obras probatorias del siguiente subgrafo:\n\n${ragContext}`
+                }
+              ]
+            }
+          ]
+        },
+        { thinkingLevel: 'medium' }
       );
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        aiNarrative = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      }
+      aiNarrative = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     } catch {}
   }
 

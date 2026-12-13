@@ -8,6 +8,7 @@
  */
 
 import { ensureSchema } from '../shared/schema.js';
+import { fetchGeminiWithFallback } from '../shared/models.js';
 import { migrateLegacyConnector, upsertOrReinforceEdge } from '../shared/connectors.js';
 import { findSeedByFolioReadOnly } from './semillasBridgeRoom.js';
 
@@ -175,44 +176,24 @@ Devolvé ÚNICAMENTE un JSON válido con esta estructura exacta:
   ]
 }`;
 
-  const modelsToTry = ['gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
   let parsed = null;
-  let modelUsed = modelsToTry[0];
+  let modelUsed = (env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
   let lastError = '';
 
-  for (const modelName of modelsToTry) {
-    try {
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: 'application/json',
-              temperature: 0.25,
-              maxOutputTokens: 2048
-            }
-          })
-        }
-      );
-
-      if (!gRes.ok) {
-        const errTxt = await gRes.text();
-        lastError = `${modelName} HTTP ${gRes.status}: ${errTxt.slice(0, 180)}`;
-        continue;
-      }
-
-      const gData = await gRes.json();
-      const rawText = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!rawText) continue;
+  try {
+    const out = await fetchGeminiWithFallback(
+      env,
+      'SMART',
+      { contents: [{ parts: [{ text: prompt }] }] },
+      { responseMimeType: 'application/json', maxOutputTokens: 2048, thinkingLevel: 'low' }
+    );
+    const rawText = out.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    if (rawText) {
       parsed = JSON.parse(rawText);
-      modelUsed = modelName;
-      break;
-    } catch (err) {
-      lastError = `${modelName}: ${err.message}`;
+      modelUsed = out.modelUsed;
     }
+  } catch (err) {
+    lastError = err?.message || String(err);
   }
 
   if (!parsed) {

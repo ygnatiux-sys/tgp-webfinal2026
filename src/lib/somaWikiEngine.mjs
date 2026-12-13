@@ -71,12 +71,13 @@ export async function translateToCanonicalQuery(rawQuery, geminiApiKey, timeoutM
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`, {
+    const fastModel = (process.env.GEMINI_MODEL_FAST || 'gemini-3.5-flash-lite').trim();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${fastModel}:generateContent?key=${geminiApiKey}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SOMA_PROMPTS.DOCUMENTALISTA_ONTOLOGICO }] },
         contents: [{ role: 'user', parts: [{ text: cleanQuery }] }],
-        generationConfig: { temperature: 0.15, maxOutputTokens: 256, thinkingConfig: { thinkingBudget: 0 } }
+        generationConfig: { maxOutputTokens: 256, thinkingConfig: { thinkingLevel: 'minimal' } }
       })
     });
     if (!res.ok) return cleanQuery;

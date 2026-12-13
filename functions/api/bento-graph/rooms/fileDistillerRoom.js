@@ -436,8 +436,9 @@ export async function handleFileDistillerRoom(request, env, jsonHeaders) {
       const geminiController = new AbortController();
       const geminiTimer = setTimeout(() => geminiController.abort(), 9500);
 
+      const smartModel = (env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
       const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${smartModel}:generateContent?key=${env.GEMINI_API_KEY}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

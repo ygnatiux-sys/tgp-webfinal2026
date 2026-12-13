@@ -3,6 +3,7 @@
  * Ingesta prosopográfica y extracción histórica mediante Gemini Flash + Wikimedia en paralelo
  */
 import { ensureSchema } from '../shared/schema.js';
+import { fetchGeminiWithFallback } from '../shared/models.js';
 import { migrateLegacyConnector, upsertOrReinforceEdge } from '../shared/connectors.js';
 import { resolveBatchImagesParallel } from '../rooms/mediaDelegator.js';
 
@@ -57,36 +58,15 @@ Formato JSON:
 }`;
 
     try {
-      let gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `${systemInstruction}\n\nTEXTO:\n${rawText}` }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-          })
-        }
+      const { data: gData } = await fetchGeminiWithFallback(
+        env,
+        'SMART',
+        { contents: [{ parts: [{ text: `${systemInstruction}\n\nTEXTO:\n${rawText}` }] }] },
+        { responseMimeType: 'application/json', thinkingLevel: 'low' }
       );
-      if (!gRes.ok) {
-        gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: `${systemInstruction}\n\nTEXTO:\n${rawText}` }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-            })
-          }
-        );
-      }
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-        entities = parsed.entities || [];
-        relations = parsed.relations || [];
-      }
+      const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      entities = parsed.entities || [];
+      relations = parsed.relations || [];
     } catch {}
   }
 

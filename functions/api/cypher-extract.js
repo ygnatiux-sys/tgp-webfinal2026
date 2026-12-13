@@ -91,14 +91,18 @@ Reglas para labelTGP:
 - "Event": Batallas, concilios, cataclismos, períodos históricos, revoluciones.
 - "Concept": Ideas filosóficas, doctrinas, mitos, textos sagrados, símbolos.`;
 
+        const smartModel = (context.env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
         const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${aiApiKey}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${smartModel}:generateContent?key=${aiApiKey}`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+              generationConfig: {
+                responseMimeType: 'application/json',
+                thinkingConfig: { thinkingLevel: 'low' }
+              }
             })
           }
         );

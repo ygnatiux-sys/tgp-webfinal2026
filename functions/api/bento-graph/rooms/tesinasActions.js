@@ -8,6 +8,7 @@
  */
 
 import { canonicalNodeSlug, formatIngCode } from './tesinasSeed.js';
+import { fetchGeminiWithFallback } from '../shared/models.js';
 import { autoHydrateGroundingForNodes } from './tesinasGrounding.js';
 import { normalizeConnector, resolveBatchImagesParallel } from './mediaDelegator.js';
 
@@ -147,29 +148,21 @@ Analizá el siguiente hilo de conversación de IA (${sourceAi}) y devolvé un JS
 6. "verification_alerts": Array de objetos {"claim":"","status":"NEEDS_D1_CHECK","node_id":"node-...","resolution":""} capturando cualquier dato que el chat haya dicho "de memoria", dudoso o que requiera contraste con el Grounding Privado D1/R2.`;
 
     try {
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `${flashSystemPrompt}\n\nHILO A PROCESAR:\n${rawText}` }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-          })
-        }
+      const { data: gData } = await fetchGeminiWithFallback(
+        env,
+        'SMART',
+        { contents: [{ parts: [{ text: `${flashSystemPrompt}\n\nHILO A PROCESAR:\n${rawText}` }] }] },
+        { responseMimeType: 'application/json', thinkingLevel: 'low' }
       );
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-        extracted = {
-          stage_title: customStageTitle || parsed.stage_title || `Tramo Ingerido (${sourceAi})`,
-          pulpa_markdown: parsed.pulpa_markdown || rawText,
-          extracted_quotes: Array.isArray(parsed.extracted_quotes) ? parsed.extracted_quotes : [],
-          verification_alerts: Array.isArray(parsed.verification_alerts) ? parsed.verification_alerts : [],
-          entities: Array.isArray(parsed.entities) ? parsed.entities : [],
-          relations: Array.isArray(parsed.relations) ? parsed.relations : []
-        };
-      }
+      const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      extracted = {
+        stage_title: customStageTitle || parsed.stage_title || `Tramo Ingerido (${sourceAi})`,
+        pulpa_markdown: parsed.pulpa_markdown || rawText,
+        extracted_quotes: Array.isArray(parsed.extracted_quotes) ? parsed.extracted_quotes : [],
+        verification_alerts: Array.isArray(parsed.verification_alerts) ? parsed.verification_alerts : [],
+        entities: Array.isArray(parsed.entities) ? parsed.entities : [],
+        relations: Array.isArray(parsed.relations) ? parsed.relations : []
+      };
     } catch {}
   }
 
@@ -502,27 +495,15 @@ export async function handleCompileChapter(db, env, body, jsonHeaders) {
 
   let compiledMarkdown = '';
   if (env.GEMINI_API_KEY) {
-    const modelsToTry = ['gemini-2.5-pro', 'gemini-2.5-flash'];
-    for (const modelName of modelsToTry) {
-      if (compiledMarkdown) break;
-      try {
-        const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${env.GEMINI_API_KEY}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: fullPayloadPrompt }] }],
-              generationConfig: { temperature: 0.25 }
-            })
-          }
-        );
-        if (gRes.ok) {
-          const gData = await gRes.json();
-          compiledMarkdown = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        }
-      } catch {}
-    }
+    try {
+      const { data: gData } = await fetchGeminiWithFallback(
+        env,
+        'PRO',
+        { contents: [{ parts: [{ text: fullPayloadPrompt }] }] },
+        { thinkingLevel: 'medium' }
+      );
+      compiledMarkdown = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } catch {}
   }
 
   if (!compiledMarkdown) {
