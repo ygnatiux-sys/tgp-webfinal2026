@@ -1,21 +1,11 @@
 ---
 // src/pages/tgp-app/bento-hubs/index.astro
-// TGP Bento Hubs · Red Conceptual Gráfica (Arquitectura Modular v2)
-// Ensambla:
-// 1. SuiteNavHeader: Navegación de la suite (Bento Hubs, Cypher Grapher, Revistero Maker)
-// 2. BentoTopBar: Identidad, selector de Hub, barra "⚡ Run Soma", Inbox IA, Dossiers
-// 3. BentoModeSwitcher: Conmutador entre Lienzo D3 y Galería Epocal 4:3
-// 4. BentoGraphCanvas: Lienzo interactivo React con 5 vistas, D3 zoom, Graphology Louvain y Split-View 28%
-// 5. BentoGalleryView: Catálogo visual 4:3 de hipernodos, entidades y conexiones documentadas
-// 6. Modales: DualVisualInjectorModal, InboxIaModal, SomaReportModal
-// 7. Controlador: bentoHubsController.ts (lógica desacoplada en TypeScript)
+// TGP Bento Hubs · Red Conceptual Gráfica (v4 Dark Material You Minimalista)
+// Cero cabina de avión: Rail fino 54px + Barra única 48px + Protagonista 94% + Asistente Gemini retráctil.
+// Los modales legacy (Injector, Inbox IA, Soma Report) quedan montados como <dialog> bajo demanda desde el Asistente.
 
 import Layout from '../../../layouts/Layout.astro';
-import SuiteNavHeader from '../../../components/bento-graph/SuiteNavHeader.astro';
-import BentoTopBar from '../../../components/bento-graph/BentoTopBar.astro';
-import BentoModeSwitcher from '../../../components/bento-graph/BentoModeSwitcher.astro';
 import BentoGraphCanvas from '../../../components/bento-graph/BentoGraphCanvas';
-import BentoGalleryView from '../../../components/bento-graph/BentoGalleryView.astro';
 import DualVisualInjectorModal from '../../../components/bento-graph/DualVisualInjectorModal.astro';
 import InboxIaModal from '../../../components/bento-graph/InboxIaModal.astro';
 import SomaReportModal from '../../../components/bento-graph/SomaReportModal.astro';
@@ -23,10 +13,10 @@ import SomaReportModal from '../../../components/bento-graph/SomaReportModal.ast
 
 <Layout
   title="TGP Bento Hubs · Red Conceptual Gráfica"
-  description="Lienzo infinito interactivo D3, árbol de linaje MyHeritage, red orbital Kumu y dossiers con Soma-Wiki-Light."
+  description="Lienzo infinito interactivo, árbol de linaje, red orbital, Cytoscape 2 capas y Asistente Editorial TGP."
   canonicalUrl="https://grafo.thegreatpuzzleproject.com/"
 >
-<link
+  <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
@@ -35,27 +25,12 @@ import SomaReportModal from '../../../components/bento-graph/SomaReportModal.ast
 
   <div
     id="bento-material-root"
-    class="min-h-screen bg-[#1A1C1E] text-[#E3E5E8] flex flex-col transition-colors duration-300 overflow-x-hidden"
+    class="h-screen w-screen bg-[#131314] text-[#E3E3E3] overflow-hidden"
     style="font-family: 'Google Sans', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;"
   >
-    <!-- Navegación de la Suite -->
-    <SuiteNavHeader activeTab="bento" />
+    <BentoGraphCanvas client:only="react" />
 
-    <!-- Barra Superior Material You -->
-    <BentoTopBar />
-
-    <!-- Conmutador Maestro: Lienzo Infinito D3 vs Galería Epocal -->
-    <BentoModeSwitcher />
-
-    <!-- CONTENEDOR 1: Lienzo Infinito Interactivo D3 (5 Vistas + Split-View 28%) -->
-    <section id="view-infinite-canvas" class="w-full flex-1 relative overflow-hidden">
-      <BentoGraphCanvas client:only="react" />
-    </section>
-
-    <!-- CONTENEDOR 2: Galería Epocal Bento 4:3 -->
-    <BentoGalleryView />
-
-    <!-- Modales Auxiliares -->
+    <!-- Modales Auxiliares (invocados bajo demanda desde el Asistente Smart) -->
     <DualVisualInjectorModal />
     <InboxIaModal />
     <SomaReportModal />
@@ -63,8 +38,9 @@ import SomaReportModal from '../../../components/bento-graph/SomaReportModal.ast
 </Layout>
 
 <script>
-  import { initBentoHubsPage } from '../../../components/bento-graph/controllers/bentoHubsController';
+  import { initBentoHubsPage, triggerSomaSynthesis } from '../../../components/bento-graph/controllers/bentoHubsController';
 
+  (window as any).__tgpRunSomaSynthesis = triggerSomaSynthesis;
   document.addEventListener('astro:page-load', initBentoHubsPage);
   if (document.readyState !== 'loading') initBentoHubsPage();
 </script>

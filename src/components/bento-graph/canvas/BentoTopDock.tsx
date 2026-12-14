@@ -1,11 +1,13 @@
 // src/components/bento-graph/canvas/BentoTopDock.tsx
+// Barra superior única minimalista estilo Google Search Dark Material You (48px)
+// Un único selector de Universo, filtros limpios y botón pill del Asistente Smart.
+
 import React from 'react';
 import type { BentoHub } from '../../../lib/bentoGraphDb';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 
 interface BentoTopDockProps {
-  viewMode: CanvasViewMode;
-  setViewMode: (mode: CanvasViewMode) => void;
+  viewMode: CanvasViewMode | 'gallery';
   currentHubId?: string;
   onSelectHub: (hubId?: string) => void;
   hubs: BentoHub[];
@@ -22,11 +24,27 @@ interface BentoTopDockProps {
   clustersCount: number;
   showGeoBackdrop: boolean;
   setShowGeoBackdrop: React.Dispatch<React.SetStateAction<boolean>>;
+  showAnaliticaLayer?: boolean;
+  setShowAnaliticaLayer?: React.Dispatch<React.SetStateAction<boolean>>;
+  showAnalogicaLayer?: boolean;
+  setShowAnalogicaLayer?: React.Dispatch<React.SetStateAction<boolean>>;
+  isAssistantOpen: boolean;
+  onToggleAssistant: () => void;
+  focusCount: number;
 }
+
+const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
+  mindmap: 'Mapa Mental',
+  orbital: 'Red Orbital',
+  lineage: 'Árbol de Linaje',
+  timeline: 'Línea Temporal',
+  map: 'Mapa Geográfico',
+  cytoscape: 'Red Cytoscape',
+  gallery: 'Galería Epocal'
+};
 
 export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   viewMode,
-  setViewMode,
   currentHubId,
   onSelectHub,
   hubs,
@@ -42,93 +60,116 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   filteredNodesCount,
   clustersCount,
   showGeoBackdrop,
-  setShowGeoBackdrop
+  setShowGeoBackdrop,
+  showAnaliticaLayer = true,
+  setShowAnaliticaLayer,
+  showAnalogicaLayer = true,
+  setShowAnalogicaLayer,
+  isAssistantOpen,
+  onToggleAssistant,
+  focusCount
 }) => {
   return (
-    <div className="absolute top-3 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-2.5 pointer-events-auto">
-      {/* GRUPO IZQUIERDO: SELECTOR DE MODO + UNIVERSO / HUB */}
-      <div className="flex flex-wrap items-center gap-2 bg-[#1E2024]/92 backdrop-blur-md p-1.5 rounded-[10px] border border-white/10 shadow-lg">
-        {/* Selector de Modo */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-light text-[#9AA0A6] pl-1">Modo:</span>
-          <select
-            value={viewMode}
-            onChange={(e) => setViewMode(e.target.value as CanvasViewMode)}
-            className="bg-[#141619] border border-white/12 rounded-lg px-2.5 py-1 text-xs font-normal text-white outline-none focus:border-[#A8C7FA] cursor-pointer"
+    <header className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none">
+      {/* IZQUIERDA: CÁPSULA ÚNICA DE UNIVERSO ESTILO GOOGLE SEARCH */}
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-[#1E1F20] text-[11px] font-medium text-[#C4C7C5] border border-white/[0.06] shrink-0">
+          {MODE_TITLES[viewMode]}
+        </span>
+
+        <div className="flex items-center bg-[#1E1F20] hover:bg-[#242628] border border-white/[0.08] focus-within:border-[#8AB4F8]/50 rounded-full px-3 py-1 transition max-w-full">
+          <svg
+            className="w-3.5 h-3.5 text-[#9AA0A6] mr-2 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
           >
-            <option value="mindmap">🧠 Mapa Mental (Notebook)</option>
-            <option value="orbital">🪐 Red Orbital (Kumu)</option>
-            <option value="lineage">🌳 Árbol de Linaje (MyHeritage)</option>
-            <option value="timeline">⏳ Timeline por Décadas</option>
-            <option value="map">🗺️ Mapa Geográfico 1:1 (Leaflet)</option>
-            <option value="cytoscape">🔮 Red Cytoscape (Retratos + Semillas)</option>
-          </select>
-        </div>
-
-        <span className="text-white/15 mx-0.5">|</span>
-
-        {/* Selector de Universo / Hub Histórico */}
-        <div className="flex items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-[#9AA0A6]">Universo:</span>
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+          </svg>
           <select
+            aria-label="Seleccionar Universo o Hub"
             value={currentHubId || ''}
             onChange={(e) => onSelectHub(e.target.value || undefined)}
-            className="bg-[#141619] border border-white/12 rounded-lg px-2.5 py-1 text-xs font-light text-white outline-none focus:border-[#A8C7FA] cursor-pointer max-w-56 sm:max-w-72 truncate"
+            className="bg-transparent text-xs font-normal text-[#E3E3E3] outline-none cursor-pointer max-w-[200px] sm:max-w-[300px] truncate"
           >
-            <option value="">🌐 Red Global TGP ({nodesCount} nodos)</option>
+            <option value="" className="bg-[#1E1F20] text-[#E3E3E3]">
+              Red Global TGP ({nodesCount} nodos)
+            </option>
             {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                🏛️ {h.title} {h.era ? `(${h.era})` : ''}
+              <option key={h.id} value={h.id} className="bg-[#1E1F20] text-[#E3E3E3]">
+                {h.title} {h.era ? `(${h.era})` : ''}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* GRUPO DERECHO: FILTRO DE TEMAS DESPLEGABLE + MODO HÍBRIDO FONDO GEO */}
-      <div className="flex items-center gap-2">
-        {/* DESPLEGABLE DE TEMAS / SABERES */}
-        {availableTopics.length > 0 && (
+      {/* DERECHA: FILTROS LIMPIOS + CAPAS + BOTÓN SPARKLE ASISTENTE */}
+      <div className="flex items-center gap-2 shrink-0">
+        {/* Capas Analítica / Analógica (solo en vistas de red) */}
+        {viewMode !== 'map' && viewMode !== 'gallery' && setShowAnaliticaLayer && setShowAnalogicaLayer && (
+          <div className="hidden lg:flex items-center bg-[#1E1F20] border border-white/[0.07] rounded-full p-0.5">
+            <button
+              type="button"
+              onClick={() => setShowAnaliticaLayer((v) => !v)}
+              title="Capa Analítica: hechos, cronología y archivo (trazo continuo)"
+              className={`px-2.5 py-1 rounded-full text-[11px] transition cursor-pointer ${
+                showAnaliticaLayer
+                  ? 'bg-[#282A2C] text-[#A8C7FA] font-medium'
+                  : 'text-[#9AA0A6] hover:text-[#E3E3E3]'
+              }`}
+            >
+              Analítica
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAnalogicaLayer((v) => !v)}
+              title="Capa Analógica: resonancias y puentes de sentido TGP (trazo punteado)"
+              className={`px-2.5 py-1 rounded-full text-[11px] transition cursor-pointer ${
+                showAnalogicaLayer
+                  ? 'bg-[#282A2C] text-[#F2C97D] font-medium'
+                  : 'text-[#9AA0A6] hover:text-[#E3E3E3]'
+              }`}
+            >
+              Analógica
+            </button>
+          </div>
+        )}
+
+        {/* Desplegable de Temas */}
+        {availableTopics.length > 0 && viewMode !== 'gallery' && (
           <div ref={topicsMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setIsTopicsMenuOpen((v) => !v)}
-              className={`px-3 py-1.5 rounded-[10px] text-xs font-medium tracking-wide cursor-pointer transition border flex items-center gap-1.5 shadow-lg ${
+              className={`px-3 py-1.5 rounded-full text-xs cursor-pointer transition border flex items-center gap-1.5 ${
                 selectedTopics.length > 0
-                  ? 'bg-[#E5C158]/22 text-[#E5C158] border-[#E5C158]/60 shadow-xs'
-                  : 'bg-[#1E2024]/92 backdrop-blur-md text-[#C4C7CE] border-white/10 hover:text-white hover:border-white/25'
+                  ? 'bg-[#282A2C] text-[#A8C7FA] border-[#8AB4F8]/40 font-medium'
+                  : 'bg-[#1E1F20] text-[#C4C7C5] border-white/[0.08] hover:bg-[#282A2C] hover:text-white'
               }`}
-              title="Filtrar pensadores por temas y recalcular Louvain en tiempo real"
+              title="Filtrar pensadores por temas"
             >
-              <span>🏷️ Temas</span>
-              <span
-                className={`px-1.5 py-0.2 rounded text-[10px] ${
-                  selectedTopics.length > 0
-                    ? 'bg-[#E5C158] text-[#141619] font-bold'
-                    : 'bg-white/10 text-[#9AA0A6]'
-                }`}
-              >
-                {selectedTopics.length > 0 ? selectedTopics.length : 'Todos'}
-              </span>
-              <span className="text-[9px] opacity-70 ml-0.5">{isTopicsMenuOpen ? '▲' : '▼'}</span>
+              <span>Temas</span>
+              {selectedTopics.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#A8C7FA] text-[#041E49] text-[10px] font-semibold">
+                  {selectedTopics.length}
+                </span>
+              )}
+              <span className="text-[9px] opacity-65">{isTopicsMenuOpen ? '▲' : '▼'}</span>
             </button>
 
-            {/* MENÚ FLOTANTE DESPLEGABLE DE TEMAS */}
             {isTopicsMenuOpen && (
-              <div className="absolute right-0 mt-2 w-72 max-h-84 overflow-y-auto bg-[#1E2024]/98 backdrop-blur-xl border border-white/15 rounded-[12px] p-3 shadow-2xl z-50 animate-fade-in space-y-2.5">
-                <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                  <div>
-                    <div className="text-[11px] font-medium text-white tracking-wide">
-                      Filtro de Saberes / Temas
-                    </div>
-                    <div className="text-[9px] text-[#9AA0A6]">Recalcula Louvain en tiempo real</div>
-                  </div>
+              <div className="absolute right-0 mt-2 w-72 max-h-84 overflow-y-auto bg-[#1E1F20] border border-white/10 rounded-2xl p-3 shadow-2xl z-50 space-y-2.5">
+                <div className="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                  <div className="text-xs font-medium text-[#E3E3E3]">Filtrar por temas</div>
                   <button
                     type="button"
                     onClick={onClearTopics}
-                    className="text-[10px] text-[#A8C7FA] hover:underline cursor-pointer"
+                    className="text-[11px] text-[#A8C7FA] hover:underline cursor-pointer"
                   >
-                    Restablecer ({hubScopedNodesCount})
+                    Todos ({hubScopedNodesCount})
                   </button>
                 </div>
 
@@ -138,10 +179,10 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                     return (
                       <div
                         key={topic}
-                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition select-none ${
+                        className={`flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs cursor-pointer transition select-none ${
                           isSelected
-                            ? 'bg-[#E5C158]/18 text-[#E5C158] font-medium'
-                            : 'text-[#C4C7CE] hover:bg-white/6 hover:text-white'
+                            ? 'bg-[#004A77]/50 text-[#C2E7FF] font-medium'
+                            : 'text-[#C4C7C5] hover:bg-[#282A2C] hover:text-white'
                         }`}
                         onClick={() => toggleTopicPill(topic)}
                       >
@@ -149,7 +190,7 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                           <span
                             className={`w-3.5 h-3.5 rounded flex items-center justify-center text-[10px] border ${
                               isSelected
-                                ? 'bg-[#E5C158] border-[#E5C158] text-[#141619] font-bold'
+                                ? 'bg-[#A8C7FA] border-[#A8C7FA] text-[#041E49] font-bold'
                                 : 'border-white/20'
                             }`}
                           >
@@ -157,19 +198,19 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                           </span>
                           <span>{topic}</span>
                         </div>
-                        <span className="text-[10px] text-[#8E939B] font-light">({count})</span>
+                        <span className="text-[10px] text-[#9AA0A6]">{count}</span>
                       </div>
                     );
                   })}
                 </div>
 
                 {selectedTopics.length > 0 && (
-                  <div className="pt-2 border-t border-white/10 text-[10px] text-[#A8C7FA] flex items-center justify-between">
+                  <div className="pt-2 border-t border-white/[0.08] text-[10px] text-[#9AA0A6] flex items-center justify-between">
                     <span>
-                      Subgrafo: <strong className="text-white">{filteredNodesCount}</strong> pensadores
+                      Mostrando <strong className="text-[#E3E3E3]">{filteredNodesCount}</strong> nodos
                     </span>
                     <span>
-                      <strong className="text-[#E5C158]">{clustersCount}</strong> clústeres
+                      <strong className="text-[#A8C7FA]">{clustersCount}</strong> racimos
                     </span>
                   </div>
                 )}
@@ -178,22 +219,44 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
           </div>
         )}
 
-        {/* Toggle Modo Híbrido: Mapa de Fondo 1:1 detrás del Grafo D3 */}
-        {viewMode !== 'map' && (
+        {/* Toggle discreto de Fondo Geo */}
+        {viewMode !== 'map' && viewMode !== 'gallery' && viewMode !== 'cytoscape' && (
           <button
+            type="button"
             onClick={() => setShowGeoBackdrop((v) => !v)}
-            className={`px-3 py-1.5 rounded-[10px] text-xs tracking-wide cursor-pointer transition border shadow-lg ${
+            className={`px-2.5 py-1.5 rounded-full text-xs cursor-pointer transition border ${
               showGeoBackdrop
-                ? 'bg-[#E5C158]/20 border-[#E5C158]/60 text-[#E5C158] font-medium shadow-xs'
-                : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#C4C7CE] hover:text-white'
+                ? 'bg-[#282A2C] border-[#8AB4F8]/40 text-[#A8C7FA]'
+                : 'bg-[#1E1F20] border-white/[0.08] text-[#9AA0A6] hover:text-[#E3E3E3]'
             }`}
-            title="Desvanecer el fondo negro y activar el Mapa Geográfico 1:1 detrás del grafo D3"
+            title="Activar/ocultar mapa geográfico de fondo"
           >
-            🌍 Fondo Geo: {showGeoBackdrop ? 'ON' : 'OFF'}
+            Geo
           </button>
         )}
+
+        {/* Botón Pill Estilo Gemini App: ✨ Asistente */}
+        <button
+          type="button"
+          onClick={onToggleAssistant}
+          className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition border ${
+            isAssistantOpen
+              ? 'bg-[#004A77] border-[#8AB4F8]/40 text-[#C2E7FF]'
+              : 'bg-[#1E1F20] border-white/[0.08] text-[#E3E3E3] hover:bg-[#282A2C]'
+          }`}
+          title="Abrir Asistente Smart TGP (Biblioteca Turso · Abierto · Híbrido · Crear Post)"
+        >
+          <svg className="w-3.5 h-3.5 text-[#A8C7FA]" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2c.4 4.8 3.2 7.6 8 8-4.8.4-7.6 3.2-8 8-.4-4.8-3.2-7.6-8-8 4.8-.4 7.6-3.2 8-8Z" />
+          </svg>
+          <span>Asistente</span>
+          {focusCount > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-[#A8C7FA]/20 text-[#A8C7FA] text-[10px]">
+              {focusCount}
+            </span>
+          )}
+        </button>
       </div>
-    </div>
+    </header>
   );
 };
-

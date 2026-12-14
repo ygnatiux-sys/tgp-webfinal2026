@@ -1,0 +1,346 @@
+/**
+ * functions/api/bento-graph/handlers/smartAssistant.js
+ * Backend unificado del Asistente Smart del Grafo (Estilo Gemini App + HITL)
+ * - Lentes de fuente: 'turso' (Biblioteca TGP 1.514 libros) | 'open' (Abierto) | 'hybrid' (Contrastado)
+ * - Modos: 'chat' | 'draft-post' | 'dispatch-post'
+ * - Modelos reales: models.js (GEMINI_MODEL_SMART = gemini-3.8-flash / FAST = gemini-3.5-flash-lite)
+ */
+
+import { fetchGeminiWithFallback } from '../shared/models.js';
+
+async function queryTursoContext(env, queryText, limit = 4) {
+  const rawUrl = (env?.TURSO_DATABASE_URL || '').trim();
+  const token = (env?.TURSO_AUTH_TOKEN || '').trim();
+  if (!rawUrl || !token || !queryText) return { hits: [], source: 'unavailable' };
+
+  const httpUrl = rawUrl.replace(/^libsql:\/\//i, 'https://').replace(/\/$/, '') + '/v2/pipeline';
+  const cleanTokens = queryText
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4)
+    .slice(0, 5);
+
+  if (!cleanTokens.length) return { hits: [], source: 'empty_query' };
+  const ftsQuery = cleanTokens.map((t) => `"${t}"`).join(' OR ');
+
+  try {
+    const sql = `
+      SELECT f.texto, l.titulo_canonico, l.autor, l.corpus_estatuto
+      FROM (
+        SELECT rowid FROM fragmentos_fts WHERE fragmentos_fts MATCH ? ORDER BY rank LIMIT ?
+      ) m
+      JOIN fragmentos f ON f.id = m.rowid
+      LEFT JOIN libros l ON l.book_hash = f.book_hash
+    `;
+    const res = await fetch(httpUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        requests: [
+          {
+            type: 'execute',
+            stmt: {
+              sql,
+              args: [
+                { type: 'text', value: ftsQuery },
+                { type: 'integer', value: String(limit) }
+              ]
+            }
+          },
+          { type: 'close' }
+        ]
+      })
+    });
+
+    if (!res.ok) return { hits: [], source: `turso_http_${res.status}` };
+    const data = await res.json();
+    const rows = data?.results?.[0]?.response?.result?.rows || [];
+    const hits = rows.map((r) => ({
+      excerpt: String(r[0]?.value || '').slice(0, 620),
+      book: String(r[1]?.value || 'Libro del corpus TGP'),
+      author: String(r[2]?.value || 'Autor no especificado'),
+      estatuto: String(r[3]?.value || 'archivo')
+    }));
+    return { hits, source: 'turso' };
+  } catch (err) {
+    return { hits: [], source: `turso_err:${err?.message || 'unknown'}` };
+  }
+}
+
+function buildFocusBlock(focusNodes = [], focusEdges = [], hubTitle = '') {
+  const nodesText = focusNodes.length
+    ? focusNodes
+        .slice(0, 14)
+        .map((n) => `- ${n.label}${n.epoch ? ` (${n.epoch})` : ''}: ${(n.summary || '').slice(0, 180)}`)
+        .join('\n')
+    : '- Vista general del Universo activo.';
+
+  const edgesText = focusEdges.length
+    ? focusEdges
+        .slice(0, 16)
+        .map(
+          (e) =>
+            `- [${e.sourceLabel || e.source_id}] --(${e.relation_type} · ${e.layer || 'analitica'})--> [${e.targetLabel || e.target_id}]${e.evidence_note ? ` | Nota: ${e.evidence_note.slice(0, 120)}` : ''}`
+        )
+        .join('\n')
+    : '- Sin aristas específicas seleccionadas.';
+
+  return [
+    `UNIVERSO ACTIVO: ${hubTitle || 'Red Global TGP'}`,
+    `NODOS EN FOCO (${focusNodes.length}):\n${nodesText}`,
+    `CONEXIONES EN FOCO (${focusEdges.length}):\n${edgesText}`
+  ].join('\n\n');
+}
+
+export async function handleSmartAssistant(request, env, jsonHeaders) {
+  if (request.method !== 'POST') {
+    return new Response(JSON.stringify({ ok: false, error: 'Método no permitido' }), {
+      status: 405,
+      headers: jsonHeaders
+    });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const mode = body.mode || 'chat'; // 'chat' | 'draft-post' | 'dispatch-post'
+  const lens = body.lens || 'hybrid'; // 'turso' | 'open' | 'hybrid'
+  const prompt = String(body.prompt || '').trim();
+  const focusNodes = Array.isArray(body.focusNodes) ? body.focusNodes : [];
+  const focusEdges = Array.isArray(body.focusEdges) ? body.focusEdges : [];
+  const hubTitle = String(body.hubTitle || '').trim();
+
+  // ── MODO 3: DESPACHAR POST APROBADO POR HITL ──────────────────────────────
+  if (mode === 'dispatch-post') {
+    const destination = String(body.destination || 'scriptorium'); // 'hemeroteca' | 'alternative' | 'scriptorium'
+    const draft = body.draft || {};
+    const title = String(draft.title || 'Ensayo desde el Grafo TGP').trim();
+    const markdownBody = String(draft.markdownBody || '').trim();
+    const summary = String(draft.summary || '').trim();
+
+    if (!markdownBody) {
+      return new Response(JSON.stringify({ ok: false, error: 'No hay borrador para despachar.' }), {
+        status: 400,
+        headers: jsonHeaders
+      });
+    }
+
+    const slug = title
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 64);
+
+    if (destination === 'scriptorium') {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          destination: 'scriptorium',
+          slug,
+          filename: `${slug || 'borrador-grafo'}.md`,
+          markdown: `---\ntitle: "${title.replace(/"/g, "'")}"\nsummary: "${summary.replace(/"/g, "'")}"\nsource: "grafo-bento-hubs"\n---\n\n${markdownBody}`,
+          targetUrl: 'https://scriptorium.thegreatpuzzleproject.com/'
+        }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+
+    // Despacho real hacia GitHub (Hemeroteca o Alternative) si existe GITHUB_TOKEN en Cloudflare Pages
+    const isAlt = destination === 'alternative';
+    const ghToken = isAlt
+      ? (env?.GITHUB_TOKEN_ALTERNATIVE || env?.GITHUB_TOKEN || '').trim()
+      : (env?.GITHUB_TOKEN || '').trim();
+    const repo = isAlt ? 'ygnatiux-sys/tgp-webfinal2026' : 'ygnatiux-sys/tgp-hemeroteca';
+    const filePath = isAlt
+      ? `src/content/ensayos/${slug}.mdx`
+      : `src/content/hemeroteca/${slug}/index.mdoc`;
+    const today = new Date().toISOString().slice(0, 10);
+
+    const fileContent = isAlt
+      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\n---\n\n${markdownBody}\n`
+      : `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\nsummary: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncollection: "historia-de-las-ideas"\n---\n\n${markdownBody}\n`;
+
+    if (!ghToken) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          queuedLocally: true,
+          destination,
+          slug,
+          filename: `${slug}.md`,
+          markdown: fileContent,
+          message:
+            'Borrador empaquetado listo para publicar (GITHUB_TOKEN no configurado en Pages para escritura directa; podés descargarlo en .md o pegarlo en Scriptorium/Telegram).'
+        }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+    const encoded = btoa(unescape(encodeURIComponent(fileContent)));
+    const ghRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${ghToken}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'TGP-Grafo-Smart-Assistant'
+      },
+      body: JSON.stringify({
+        message: `feat(grafo-hitl): publicar ${slug}`,
+        content: encoded,
+        branch: 'main'
+      })
+    });
+
+    if (!ghRes.ok) {
+      const errText = await ghRes.text().catch(() => '');
+      return new Response(
+        JSON.stringify({
+          ok: false,
+          error: `GitHub rechazó la publicación (${ghRes.status}): ${errText.slice(0, 200)}`
+        }),
+        { status: 502, headers: jsonHeaders }
+      );
+    }
+
+    const ghJson = await ghRes.json();
+    const directUrl = isAlt
+      ? `https://alternative.thegreatpuzzleproject.com/ensayos/${slug}`
+      : `https://thegreatpuzzleproject.com/hemeroteca/${slug}/`;
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        destination,
+        slug,
+        directUrl,
+        commitUrl: ghJson?.commit?.html_url || null,
+        message: `Publicado con éxito en ${isAlt ? 'TGP Alternative' : 'Hemeroteca TGP'}. Cloudflare lo reflejará en ~90 segundos.`
+      }),
+      { status: 200, headers: jsonHeaders }
+    );
+  }
+
+  // ── BÚSQUEDA EN BIBLIOTECA TURSO SI LA LENTE LO PIDE ─────────────────────
+  const focusKeywords = [
+    prompt,
+    ...focusNodes.slice(0, 4).map((n) => n.label),
+    hubTitle
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  let tursoRes = { hits: [], source: 'skipped' };
+  if (lens === 'turso' || lens === 'hybrid') {
+    tursoRes = await queryTursoContext(env, focusKeywords, 4);
+  }
+
+  const tursoBlock = tursoRes.hits.length
+    ? tursoRes.hits
+        .map((h, idx) => `[TURSO ${idx + 1}] ${h.author} — "${h.book}" (${h.estatuto}):\n${h.excerpt}`)
+        .join('\n\n')
+    : '(Sin fragmentos adicionales de Turso disponibles para esta consulta; apoyate estrictamente en las fichas y notas del Grafo D1).';
+
+  const focusBlock = buildFocusBlock(focusNodes, focusEdges, hubTitle);
+
+  // ── MODO 2: FORJAR BORRADOR DE POST DESDE RACIMO ─────────────────────────
+  if (mode === 'draft-post') {
+    const draftPrompt = `Sos Xavier Benítez (The Great Puzzle Project). Redactá un borrador editorial riguroso en español rioplatense culto (sin clichés esotéricos ni introducciones de manual; apertura por anomalía material o documental, anclaje histórico, tensión historiográfica y cierre en destilación filosófica).
+
+CONTEXTO DEL RACIMO SELECCIONADO EN EL GRAFO:
+${focusBlock}
+
+CITAS DE TU BIBLIOTECA TURSO (${lens}):
+${tursoBlock}
+
+CONSIGNA DEL AUTOR:
+${prompt || 'Armá un artículo breve y potente que articule las tensiones y filiaciones de este racimo.'}
+
+Devolvé ÚNICAMENTE un JSON válido con esta forma exacta:
+{
+  "title": "Título editorial con nervio",
+  "summary": "Bajada de 2 líneas sobria para Open Graph y portada",
+  "markdownBody": "Cuerpo completo en Markdown (3 a 5 secciones con subtítulos ##, citando los autores y fuentes del racimo)"
+}`;
+
+    const { data, modelUsed } = await fetchGeminiWithFallback(
+      env,
+      'SMART',
+      { contents: [{ parts: [{ text: draftPrompt }] }] },
+      { responseMimeType: 'application/json', thinkingLevel: 'low' }
+    );
+
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = {
+        title: `Constelación ${hubTitle || 'TGP'}`,
+        summary: 'Borrador generado desde el racimo activo del Grafo TGP.',
+        markdownBody: rawText
+      };
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        mode: 'draft-post',
+        lens,
+        modelUsed,
+        tursoHitsCount: tursoRes.hits.length,
+        draft: parsed
+      }),
+      { status: 200, headers: jsonHeaders }
+    );
+  }
+
+  // ── MODO 1: CHAT CONTEXTUAL CON LENTE (TURSO / ABIERTO / HÍBRIDO) ────────
+  const lensInstruction =
+    lens === 'turso'
+      ? 'RESTRICCIÓN ESTRICTA DE LENTE (MI BIBLIOTECA): Respondé basándote únicamente en los nodos/aristas del Grafo y en los fragmentos de Turso provistos. Si algo no está en esas fuentes, declaralo con honestidad.'
+      : lens === 'open'
+        ? 'LENTE ABIERTO: Combiná el contexto del Grafo con tu conocimiento historiográfico y filológico general para sugerir conexiones faltantes, fuentes primarias y ángulos editoriales.'
+        : 'LENTE HÍBRIDO CONTRASTADO: Separá explícitamente tu respuesta en dos bloques breves: **1. En tu Biblioteca y Grafo** y **2. Contexto Abierto / Puentes Sugeridos**, sin mezclar fuentes.';
+
+  const chatPrompt = `Sos el Asistente Smart del Grafo TGP (estilo colega editorial de Xavier Benítez: directo, claro, sin verborragia burocrática).
+${lensInstruction}
+
+${focusBlock}
+
+FRAGMENTOS DE BIBLIOTECA TURSO:
+${tursoBlock}
+
+CONSULTA DEL INVESTIGADOR:
+${prompt || 'Analizá este racimo y decime qué hipótesis editorial potente sale de acá.'}
+
+Respondé de forma escaneable (máximo 220 palabras) en Markdown limpio.`;
+
+  const { data, modelUsed } = await fetchGeminiWithFallback(
+    env,
+    lens === 'open' ? 'SMART' : 'SMART',
+    { contents: [{ parts: [{ text: chatPrompt }] }] },
+    { thinkingLevel: 'low' }
+  );
+
+  const answer =
+    data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+    'No pude sintetizar una respuesta clara para este corte.';
+
+  return new Response(
+    JSON.stringify({
+      ok: true,
+      mode: 'chat',
+      lens,
+      modelUsed,
+      tursoHitsCount: tursoRes.hits.length,
+      answer
+    }),
+    { status: 200, headers: jsonHeaders }
+  );
+}
