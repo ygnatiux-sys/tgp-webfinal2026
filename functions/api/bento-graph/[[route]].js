@@ -10,6 +10,7 @@ import { handleNodes } from './handlers/nodes.js';
 import { handleEdges } from './handlers/edges.js';
 import { handleInboxIngest } from './handlers/inboxIngest.js';
 import { handleRunSoma } from './handlers/runSoma.js';
+import { handleSmartAssistant } from './handlers/smartAssistant.js';
 import { handleBodegaRoom } from './rooms/bodegaRoom.js';
 import { handleFileDistillerRoom } from './rooms/fileDistillerRoom.js';
 import { handleRepoHunterRoom } from './rooms/repoHunterRoom.js';
@@ -44,7 +45,8 @@ const ROUTE_HANDLERS = {
   'nodes': handleNodes,
   'edges': handleEdges,
   'inbox-ingest': handleInboxIngest,
-  'run-soma': handleRunSoma
+  'run-soma': handleRunSoma,
+  'smart-assistant': handleSmartAssistant
 };
 
 export async function onRequest(context) {

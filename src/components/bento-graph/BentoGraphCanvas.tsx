@@ -1,9 +1,13 @@
 /**
  * src/components/bento-graph/BentoGraphCanvas.tsx
- * TGP Graph Engine v3 — Lienzo Infinito Interactivo (Controlador Modular)
+ * TGP Graph Engine v4 — Dark Material You Minimalista ("Cero Cabina de Avión")
+ * - Rail fino izquierdo estilo Antigravity (54px, 7 vistas sin solapas + margen editable + Google Apps launcher)
+ * - Barra superior única de 48px (Universo único + filtros limpios + botón Asistente)
+ * - Protagonista con margen generoso editable (0px / 16px / 28px) ocupando ~94% de la pantalla
+ * - Sidebar derecho retráctil estilo Gemini App (cerrado por defecto, Lentes Turso/Abierto/Híbrido + Crear Post HITL)
  */
 
-import React from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import type { BentoHub, BentoNode, BentoEdge, BentoReport } from '../../lib/bentoGraphDb';
 import { BentoLeafletMap } from './BentoLeafletMap';
 import { useBentoGraphData } from './canvas/useBentoGraphData';
@@ -16,6 +20,9 @@ import { BentoEdgePopover } from './canvas/BentoEdgePopover';
 import { BentoGraphEdgesLayer } from './canvas/BentoGraphEdgesLayer';
 import { BentoGraphNodesLayer } from './canvas/BentoGraphNodesLayer';
 import { BentoCytoscapeView } from './canvas/BentoCytoscapeView';
+import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
+import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
+import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape';
 
@@ -28,6 +35,8 @@ interface Props {
   onOpenInjector?: (type: 'node' | 'edge' | 'hub') => void;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
 }
+
+const MARGIN_CYCLE: ProtagonistMargin[] = [16, 28, 0];
 
 export const BentoGraphCanvas: React.FC<Props> = ({
   initialHubs = [],
@@ -45,52 +54,118 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     activeHubId
   });
 
-  return (
-    <div className="relative w-full h-[calc(100vh-56px)] flex overflow-hidden bg-[#181A1E] select-none">
-      {/* PANEL LATERAL IZQUIERDO (SPLIT-VIEW 28%, MIN 360px, MAX 480px) */}
-      {g.selectedEntity && (
-        <BentoNodeDetailPanel
-          selectedEntity={g.selectedEntity}
-          nodes={g.nodes}
-          edges={g.edges}
-          selectedTopics={g.selectedTopics}
-          toggleTopicPill={g.toggleTopicPill}
-          selectedMetrics={g.selectedMetrics}
-          selectedCityInfo={g.selectedCityInfo}
-          selectedNodeTopics={g.selectedNodeTopics}
-          selectedPhotos={g.selectedPhotos}
-          activeCarouselIdx={g.activeCarouselIdx}
-          setActiveCarouselIdx={g.setActiveCarouselIdx}
-          currentHubId={g.currentHubId}
-          onClose={() => g.setSelectedEntity(null)}
-          onSelectNodeById={(nodeId) => {
-            const found = g.nodes.find((n) => n.id === nodeId);
-            if (!found) return;
-            g.setSelectedEntity({
-              id: found.id,
-              label: found.label,
-              type: found.type,
-              x: 0,
-              y: 0,
-              width: 240,
-              height: 120,
-              epoch: found.epoch || '',
-              summary: found.summary || '',
-              imageUrl: found.primary_image_url || '',
-              rawNode: found
-            });
-            g.setActiveCarouselIdx(0);
-          }}
-          onRunSomaPrompt={onRunSomaPrompt}
-        />
-      )}
+  const [isGalleryView, setIsGalleryView] = useState(false);
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
 
-      {/* ÁREA DE LIENZO INFINITO */}
-      <div className="flex-1 relative w-full h-full overflow-hidden">
-        {/* BARRA SUPERIOR FLOTANTE */}
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem('tgp_grafo_margin'));
+      if (saved === 0 || saved === 16 || saved === 28) {
+        setProtagonistMargin(saved);
+      }
+    } catch {}
+  }, []);
+
+  const handleCycleMargin = () => {
+    setProtagonistMargin((prev) => {
+      const next = MARGIN_CYCLE[(MARGIN_CYCLE.indexOf(prev) + 1) % MARGIN_CYCLE.length];
+      try {
+        localStorage.setItem('tgp_grafo_margin', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const activeRailMode: CanvasViewMode | 'gallery' = isGalleryView ? 'gallery' : g.viewMode;
+
+  const handleSelectRailMode = (mode: CanvasViewMode | 'gallery') => {
+    if (mode === 'gallery') {
+      setIsGalleryView(true);
+    } else {
+      setIsGalleryView(false);
+      g.setViewMode(mode);
+    }
+  };
+
+  // Racimo en foco para el Asistente Smart (entidad seleccionada + vecinos 1-salto, o subgrafo activo)
+  const { focusNodes, focusEdges, activeHubTitle } = useMemo(() => {
+    const hubObj = g.hubs.find((h) => h.id === g.currentHubId);
+    const title = hubObj ? hubObj.title : 'Red Global TGP';
+
+    if (g.selectedEntity) {
+      const centerId = g.selectedEntity.id;
+      const relatedEdges = g.filteredEdges.filter(
+        (e) => e.source_id === centerId || e.target_id === centerId
+      );
+      const neighborIds = new Set<string>([centerId]);
+      relatedEdges.forEach((e) => {
+        neighborIds.add(e.source_id);
+        neighborIds.add(e.target_id);
+      });
+      const relatedNodes = g.filteredNodes.filter((n) => neighborIds.has(n.id));
+      // Colocar primero la entidad seleccionada
+      relatedNodes.sort((a, b) => (a.id === centerId ? -1 : b.id === centerId ? 1 : 0));
+      return {
+        focusNodes: relatedNodes,
+        focusEdges: relatedEdges,
+        activeHubTitle: title
+      };
+    }
+
+    return {
+      focusNodes: g.filteredNodes.slice(0, 12),
+      focusEdges: g.filteredEdges.slice(0, 14),
+      activeHubTitle: title
+    };
+  }, [g.selectedEntity, g.filteredNodes, g.filteredEdges, g.hubs, g.currentHubId]);
+
+  const handleRunSoma = (prompt: string, hubId?: string) => {
+    if (onRunSomaPrompt) {
+      onRunSomaPrompt(prompt, hubId);
+      return;
+    }
+    const winFn = (window as any).__tgpRunSomaSynthesis;
+    if (typeof winFn === 'function') {
+      winFn(prompt, hubId);
+    } else {
+      (document.getElementById('soma-report-modal') as HTMLDialogElement | null)?.showModal?.();
+    }
+  };
+
+  const selectNodeToDetail = (node: BentoNode) => {
+    g.setSelectedEntity({
+      id: node.id,
+      label: node.label,
+      type: node.type,
+      x: 0,
+      y: 0,
+      width: 240,
+      height: 120,
+      epoch: node.epoch || '',
+      summary: node.summary || '',
+      imageUrl: node.primary_image_url || '',
+      rawNode: node
+    });
+    g.setActiveCarouselIdx(0);
+  };
+
+  return (
+    <div className="relative w-full h-screen flex overflow-hidden bg-[#131314] text-[#E3E3E3] select-none">
+      {/* 1. RAIL FINO IZQUIERDO ESTILO ANTIGRAVITY (54px) */}
+      <BentoViewRail
+        activeMode={activeRailMode}
+        onSelectMode={handleSelectRailMode}
+        protagonistMargin={protagonistMargin}
+        onCycleMargin={handleCycleMargin}
+        isAssistantOpen={isAssistantOpen}
+        onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
+      />
+
+      {/* 2. COLUMNA CENTRAL: BARRA ÚNICA 48PX + MARGEN GENEROSO EDITABLE + PROTAGONISTA */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <BentoTopDock
-          viewMode={g.viewMode}
-          setViewMode={g.setViewMode}
+          viewMode={activeRailMode}
           currentHubId={g.currentHubId}
           onSelectHub={g.handleSelectHub}
           hubs={g.hubs}
@@ -107,154 +182,204 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           clustersCount={g.networkAnalysis.clusters.length}
           showGeoBackdrop={g.showGeoBackdrop}
           setShowGeoBackdrop={g.setShowGeoBackdrop}
+          showAnaliticaLayer={g.showAnaliticaLayer}
+          setShowAnaliticaLayer={g.setShowAnaliticaLayer}
+          showAnalogicaLayer={g.showAnalogicaLayer}
+          setShowAnalogicaLayer={g.setShowAnalogicaLayer}
+          isAssistantOpen={isAssistantOpen}
+          onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
+          focusCount={g.selectedEntity ? focusNodes.length : 0}
         />
 
-        {/* LEYENDA Y CONTROLES INFERIORES */}
-        {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && (
-          <BentoBottomDock
-            clustersCount={g.networkAnalysis.clusters.length}
-            showClusterHulls={g.showClusterHulls}
-            setShowClusterHulls={g.setShowClusterHulls}
-            showAnaliticaLayer={g.showAnaliticaLayer}
-            setShowAnaliticaLayer={g.setShowAnaliticaLayer}
-            showAnalogicaLayer={g.showAnalogicaLayer}
-            setShowAnalogicaLayer={g.setShowAnalogicaLayer}
-            categoryFilter={g.categoryFilter}
-            setCategoryFilter={g.setCategoryFilter}
-            isRelationsMenuOpen={g.isRelationsMenuOpen}
-            setIsRelationsMenuOpen={g.setIsRelationsMenuOpen}
-            relationsMenuRef={g.relationsMenuRef}
-            showTimeFilter={g.showTimeFilter}
-            setShowTimeFilter={g.setShowTimeFilter}
-            timeMinYear={g.timeMinYear}
-            timeMaxYear={g.timeMaxYear}
-          />
-        )}
+        {/* ÁREA DE TRABAJO CON MARGEN GENEROSO EDITABLE PARA EL PROTAGONISTA */}
+        <div
+          className="flex-1 flex min-h-0 overflow-hidden bg-[#131314] transition-all duration-200"
+          style={{ padding: protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
+        >
+          {/* PANEL LATERAL DE FICHA DE ENTIDAD (solo al hacer clic en un nodo) */}
+          {g.selectedEntity && (
+            <div className="h-full shrink-0 mr-2 rounded-2xl overflow-hidden border border-white/[0.08]">
+              <BentoNodeDetailPanel
+                selectedEntity={g.selectedEntity}
+                nodes={g.nodes}
+                edges={g.edges}
+                selectedTopics={g.selectedTopics}
+                toggleTopicPill={g.toggleTopicPill}
+                selectedMetrics={g.selectedMetrics}
+                selectedCityInfo={g.selectedCityInfo}
+                selectedNodeTopics={g.selectedNodeTopics}
+                selectedPhotos={g.selectedPhotos}
+                activeCarouselIdx={g.activeCarouselIdx}
+                setActiveCarouselIdx={g.setActiveCarouselIdx}
+                currentHubId={g.currentHubId}
+                onClose={() => g.setSelectedEntity(null)}
+                onSelectNodeById={(nodeId) => {
+                  const found = g.nodes.find((n) => n.id === nodeId);
+                  if (found) selectNodeToDetail(found);
+                }}
+                onRunSomaPrompt={handleRunSoma}
+              />
+            </div>
+          )}
 
-        {/* BARRA FLOTANTE DE CONTROL TEMPORAL */}
-        {g.viewMode !== 'map' && g.showTimeFilter && (
-          <BentoTimeFilterBar
-            timeMinYear={g.timeMinYear}
-            setTimeMinYear={g.setTimeMinYear}
-            timeMaxYear={g.timeMaxYear}
-            setTimeMaxYear={g.setTimeMaxYear}
-          />
-        )}
+          {/* MARCO PROTAGONISTA (GRAFO / JERARQUÍA / CYTOSCAPE / MAPA / GALERÍA) */}
+          <main
+            className={`flex-1 relative h-full min-w-0 overflow-hidden bg-[#18191B] ${
+              protagonistMargin > 0
+                ? 'rounded-2xl border border-white/[0.08] shadow-2xl'
+                : ''
+            }`}
+          >
+            {isGalleryView ? (
+              <BentoGalleryEmbedded
+                hubs={g.filteredHubs}
+                nodes={g.filteredNodes}
+                edges={g.filteredEdges}
+                onSelectNode={selectNodeToDetail}
+              />
+            ) : (
+              <>
+                {/* LEYENDA Y CONTROLES INFERIORES DISCRETOS */}
+                {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && (
+                  <BentoBottomDock
+                    clustersCount={g.networkAnalysis.clusters.length}
+                    showClusterHulls={g.showClusterHulls}
+                    setShowClusterHulls={g.setShowClusterHulls}
+                    showAnaliticaLayer={g.showAnaliticaLayer}
+                    setShowAnaliticaLayer={g.setShowAnaliticaLayer}
+                    showAnalogicaLayer={g.showAnalogicaLayer}
+                    setShowAnalogicaLayer={g.setShowAnalogicaLayer}
+                    categoryFilter={g.categoryFilter}
+                    setCategoryFilter={g.setCategoryFilter}
+                    isRelationsMenuOpen={g.isRelationsMenuOpen}
+                    setIsRelationsMenuOpen={g.setIsRelationsMenuOpen}
+                    relationsMenuRef={g.relationsMenuRef}
+                    showTimeFilter={g.showTimeFilter}
+                    setShowTimeFilter={g.setShowTimeFilter}
+                    timeMinYear={g.timeMinYear}
+                    timeMaxYear={g.timeMaxYear}
+                  />
+                )}
 
-        {/* MODO MAPA GEOGRÁFICO HISTÓRICO 1:1 o MOTOR CYTOSCAPE.JS */}
-        {g.viewMode === 'cytoscape' ? (
-          <BentoCytoscapeView
-            nodes={g.filteredNodes}
-            edges={g.filteredEdges}
-            showAnaliticaLayer={g.showAnaliticaLayer}
-            setShowAnaliticaLayer={g.setShowAnaliticaLayer}
-            showAnalogicaLayer={g.showAnalogicaLayer}
-            setShowAnalogicaLayer={g.setShowAnalogicaLayer}
-            currentHubId={g.currentHubId}
-            onRefreshGraph={g.reloadGraph}
-            onSelectNode={(node) => {
-              g.setSelectedEntity({
-                id: node.id,
-                label: node.label,
-                type: node.type,
-                x: 0,
-                y: 0,
-                width: 240,
-                height: 120,
-                epoch: node.epoch || '',
-                summary: node.summary || '',
-                imageUrl: node.primary_image_url || '',
-                rawNode: node
-              });
-              g.setActiveCarouselIdx(0);
-            }}
-          />
-        ) : g.viewMode === 'map' ? (
-          <BentoLeafletMap
-            hubs={g.filteredHubs}
-            nodes={g.filteredNodes}
-            edges={g.filteredEdges}
-            currentHubId={g.currentHubId}
-            selectedEntity={g.selectedEntity}
-            nodeMetrics={g.networkAnalysis.nodeMetrics}
-            onSelectEntity={(entity) => {
-              g.setSelectedEntity(entity);
-              g.setActiveCarouselIdx(0);
-            }}
-          />
-        ) : (
-          <>
-            {/* CAPA BACKDROP HÍBRIDA (GEO-GRAFO 1:1 DETRÁS DEL LIENZO D3) */}
-            {g.showGeoBackdrop && (
-              <div className="absolute inset-0 z-0 opacity-42 pointer-events-none transition-opacity duration-500">
-                <BentoLeafletMap
-                  hubs={g.filteredHubs}
-                  nodes={g.backdropMapNodes}
-                  edges={g.filteredEdges}
-                  currentHubId={g.geoFocusHubId || g.currentHubId}
-                  selectedEntity={g.selectedEntity}
-                  nodeMetrics={g.networkAnalysis.nodeMetrics}
-                  isBackdrop={true}
-                  onSelectEntity={() => {}}
-                />
-              </div>
+                {/* BARRA FLOTANTE DE CONTROL TEMPORAL */}
+                {g.viewMode !== 'map' && g.showTimeFilter && (
+                  <BentoTimeFilterBar
+                    timeMinYear={g.timeMinYear}
+                    setTimeMinYear={g.setTimeMinYear}
+                    timeMaxYear={g.timeMaxYear}
+                    setTimeMaxYear={g.setTimeMaxYear}
+                  />
+                )}
+
+                {g.viewMode === 'cytoscape' ? (
+                  <BentoCytoscapeView
+                    nodes={g.filteredNodes}
+                    edges={g.filteredEdges}
+                    showAnaliticaLayer={g.showAnaliticaLayer}
+                    setShowAnaliticaLayer={g.setShowAnaliticaLayer}
+                    showAnalogicaLayer={g.showAnalogicaLayer}
+                    setShowAnalogicaLayer={g.setShowAnalogicaLayer}
+                    currentHubId={g.currentHubId}
+                    onRefreshGraph={g.reloadGraph}
+                    onSelectNode={selectNodeToDetail}
+                  />
+                ) : g.viewMode === 'map' ? (
+                  <BentoLeafletMap
+                    hubs={g.filteredHubs}
+                    nodes={g.filteredNodes}
+                    edges={g.filteredEdges}
+                    currentHubId={g.currentHubId}
+                    selectedEntity={g.selectedEntity}
+                    nodeMetrics={g.networkAnalysis.nodeMetrics}
+                    onSelectEntity={(entity) => {
+                      g.setSelectedEntity(entity);
+                      g.setActiveCarouselIdx(0);
+                    }}
+                  />
+                ) : (
+                  <>
+                    {g.showGeoBackdrop && (
+                      <div className="absolute inset-0 z-0 opacity-42 pointer-events-none transition-opacity duration-500">
+                        <BentoLeafletMap
+                          hubs={g.filteredHubs}
+                          nodes={g.backdropMapNodes}
+                          edges={g.filteredEdges}
+                          currentHubId={g.geoFocusHubId || g.currentHubId}
+                          selectedEntity={g.selectedEntity}
+                          nodeMetrics={g.networkAnalysis.nodeMetrics}
+                          isBackdrop={true}
+                          onSelectEntity={() => {}}
+                        />
+                      </div>
+                    )}
+
+                    <BentoZoomControls
+                      onZoomIn={g.handleZoomIn}
+                      onZoomOut={g.handleZoomOut}
+                      onCenter={g.handleCenter}
+                    />
+
+                    <BentoEdgePopover hoveredEdge={g.hoveredEdge} />
+
+                    <svg
+                      ref={g.svgRef}
+                      className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing transition-colors duration-500"
+                      style={{
+                        backgroundColor: g.showGeoBackdrop ? 'rgba(19, 19, 20, 0.38)' : 'transparent',
+                        backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px)',
+                        backgroundSize: '26px 26px'
+                      }}
+                    >
+                      <g ref={g.gRef}>
+                        <BentoGraphEdgesLayer
+                          clusterHulls={g.clusterHulls}
+                          viewMode={g.viewMode}
+                          timelineDecades={g.timelineDecades}
+                          visualEdges={g.visualEdges}
+                          categoryFilter={g.categoryFilter}
+                          edgeWeightScale={g.edgeWeightScale}
+                          hoveredEdge={g.hoveredEdge}
+                          setHoveredEdge={g.setHoveredEdge}
+                          showTimeFilter={g.showTimeFilter}
+                          nodeYearMap={g.nodeYearMap}
+                          isLODMode={g.isLODMode}
+                          svgRef={g.svgRef}
+                        />
+
+                        <BentoGraphNodesLayer
+                          visualNodes={g.visualNodes}
+                          viewMode={g.viewMode}
+                          selectedEntity={g.selectedEntity}
+                          networkAnalysis={g.networkAnalysis}
+                          nodeYearMap={g.nodeYearMap}
+                          isLODMode={g.isLODMode}
+                          onSelectNode={(vn) => {
+                            g.setSelectedEntity(vn);
+                            g.setActiveCarouselIdx(0);
+                            if (vn.type === 'hub') g.setGeoFocusHubId(vn.id);
+                          }}
+                          onToggleCollapse={g.toggleCollapse}
+                        />
+                      </g>
+                    </svg>
+                  </>
+                )}
+              </>
             )}
-
-            {/* CONTROLES FLOTANTES DE ZOOM */}
-            <BentoZoomControls
-              onZoomIn={g.handleZoomIn}
-              onZoomOut={g.handleZoomOut}
-              onCenter={g.handleCenter}
-            />
-
-            {/* POPOVER FLOTANTE EN HOVER */}
-            <BentoEdgePopover hoveredEdge={g.hoveredEdge} />
-
-            {/* SVG INFINITO CON REJILLA PUNTEADA DARK ACADEMIA */}
-            <svg
-              ref={g.svgRef}
-              className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing transition-colors duration-500"
-              style={{
-                backgroundColor: g.showGeoBackdrop ? 'rgba(20, 22, 25, 0.35)' : 'transparent',
-                backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px)',
-                backgroundSize: '24px 24px'
-              }}
-            >
-              <g ref={g.gRef}>
-                <BentoGraphEdgesLayer
-                  clusterHulls={g.clusterHulls}
-                  viewMode={g.viewMode}
-                  timelineDecades={g.timelineDecades}
-                  visualEdges={g.visualEdges}
-                  categoryFilter={g.categoryFilter}
-                  edgeWeightScale={g.edgeWeightScale}
-                  hoveredEdge={g.hoveredEdge}
-                  setHoveredEdge={g.setHoveredEdge}
-                  showTimeFilter={g.showTimeFilter}
-                  nodeYearMap={g.nodeYearMap}
-                  isLODMode={g.isLODMode}
-                  svgRef={g.svgRef}
-                />
-
-                <BentoGraphNodesLayer
-                  visualNodes={g.visualNodes}
-                  viewMode={g.viewMode}
-                  selectedEntity={g.selectedEntity}
-                  networkAnalysis={g.networkAnalysis}
-                  nodeYearMap={g.nodeYearMap}
-                  isLODMode={g.isLODMode}
-                  onSelectNode={(vn) => {
-                    g.setSelectedEntity(vn);
-                    g.setActiveCarouselIdx(0);
-                    if (vn.type === 'hub') g.setGeoFocusHubId(vn.id);
-                  }}
-                  onToggleCollapse={g.toggleCollapse}
-                />
-              </g>
-            </svg>
-          </>
-        )}
+          </main>
+        </div>
       </div>
+
+      {/* 3. SIDEBAR DERECHO ESTILO GEMINI APP (RETRÁCTIL, CERRADO POR DEFECTO) */}
+      <BentoSmartAssistantDrawer
+        isOpen={isAssistantOpen}
+        onClose={() => setIsAssistantOpen(false)}
+        focusNodes={focusNodes}
+        focusEdges={focusEdges}
+        hubTitle={activeHubTitle}
+        currentHubId={g.currentHubId}
+        onRunSomaPrompt={handleRunSoma}
+      />
     </div>
   );
 };
