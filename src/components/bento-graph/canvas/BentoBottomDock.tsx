@@ -1,5 +1,8 @@
 // src/components/bento-graph/canvas/BentoBottomDock.tsx
-import React from 'react';
+// HUD monocromático minimalista 2027: cápsula única translúcida con borde 1px,
+// micro-puntos de 6px por capa/estado y botón (?) con popover para el Glosario.
+
+import React, { useEffect, useRef, useState } from 'react';
 import {
   EDGE_CATEGORY_META,
   type EdgeCategory
@@ -42,172 +45,234 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
   timeMinYear,
   timeMaxYear
 }) => {
+  const [glossaryPinned, setGlossaryPinned] = useState(false);
+  const [glossaryHover, setGlossaryHover] = useState(false);
+  const glossaryRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!glossaryPinned) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (glossaryRef.current && !glossaryRef.current.contains(e.target as Node)) {
+        setGlossaryPinned(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [glossaryPinned]);
+
+  const glossaryOpen = glossaryPinned || glossaryHover;
+
   return (
-    <div className="absolute bottom-5 left-4 z-20 flex flex-wrap items-center gap-2">
-      {/* Interruptores en vivo de las 2 Capas Ontológicas */}
-      <button
-        type="button"
-        onClick={() => setShowAnaliticaLayer((v) => !v)}
-        className={`px-3 py-1.5 rounded-[10px] border text-xs tracking-wide cursor-pointer transition shadow-lg ${
-          showAnaliticaLayer
-            ? 'bg-[#E5C158]/18 border-[#E5C158]/55 text-[#E5C158] font-medium'
-            : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#8E939B] line-through'
-        }`}
-        title="Prender o apagar Capa Analítica (SITUADO_EN · DERIVA_DE · DESMONTA_A)"
-      >
-        ━━ Analítica
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setShowAnalogicaLayer((v) => !v)}
-        className={`px-3 py-1.5 rounded-[10px] border text-xs tracking-wide cursor-pointer transition shadow-lg ${
-          showAnalogicaLayer
-            ? 'bg-[#2DD4BF]/18 border-[#2DD4BF]/55 text-[#2DD4BF] font-medium'
-            : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#8E939B] line-through'
-        }`}
-        title="Prender o apagar Capa Analógica (RESUENA_CON · MUTA_EN · ENCARNA_HIPOTESIS)"
-      >
-        ╌╌ Analógica
-      </button>
-      {/* Toggle Clústeres Louvain */}
-      <button
-        onClick={() => setShowClusterHulls((v) => !v)}
-        className={`px-3 py-1.5 rounded-[10px] border text-xs tracking-wide cursor-pointer transition shadow-lg ${
-          showClusterHulls
-            ? 'bg-[#E5C158]/18 border-[#E5C158]/50 text-[#E5C158] font-medium'
-            : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#9AA0A6] hover:text-white'
-        }`}
-        title="Mostrar u ocultar envolventes de movimientos consolidados (Algoritmo de Louvain)"
-      >
-        🫧 Clústeres ({clustersCount})
-      </button>
-
-      {/* DESPLEGABLE DE CONEXIONES / CATEGORÍAS HISTORIOGRÁFICAS */}
-      <div ref={relationsMenuRef} className="relative">
+    <div className="absolute bottom-5 left-4 z-20 max-w-[calc(100vw-2rem)]">
+      <div className="flex flex-wrap items-center gap-0.5 px-2 py-1 rounded-full bg-[#141517]/88 backdrop-blur-md border border-white/[0.10] shadow-2xl">
+        {/* Capa Analítica */}
         <button
           type="button"
-          onClick={() => setIsRelationsMenuOpen((v) => !v)}
-          className={`px-3 py-1.5 rounded-[10px] border text-xs tracking-wide cursor-pointer transition shadow-lg flex items-center gap-1.5 ${
-            categoryFilter !== 'ALL'
-              ? 'bg-white/15 border-white/30 text-white font-medium'
-              : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#C4C7CE] hover:text-white'
+          onClick={() => setShowAnaliticaLayer((v) => !v)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+            showAnaliticaLayer
+              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
+              : 'text-[#747775] hover:text-[#9AA0A6]'
           }`}
-          title="Filtrar por categoría de relación historiográfica"
+          title="Capa Analítica (hechos, cronología y archivo · trazo continuo)"
         >
-          <span>Conexiones:</span>
           <span
-            className="font-medium"
-            style={{
-              color: categoryFilter !== 'ALL' ? EDGE_CATEGORY_META[categoryFilter]?.color : '#FFFFFF'
-            }}
-          >
-            {categoryFilter === 'ALL' ? 'Todas' : EDGE_CATEGORY_META[categoryFilter]?.shortLabel}
-          </span>
-          <span className="text-[9px] opacity-70 ml-0.5">{isRelationsMenuOpen ? '▲' : '▼'}</span>
+            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
+              showAnaliticaLayer ? 'bg-[#E5C158]' : 'bg-white/20'
+            }`}
+          />
+          <span>Analítica</span>
         </button>
 
-        {isRelationsMenuOpen && (
-          <div className="absolute bottom-full mb-2 left-0 w-56 bg-[#1E2024]/98 backdrop-blur-xl border border-white/15 rounded-[12px] p-2 shadow-2xl z-50 space-y-1 animate-fade-in">
-            <button
-              onClick={() => {
-                setCategoryFilter('ALL');
-                setIsRelationsMenuOpen(false);
-              }}
-              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
-                categoryFilter === 'ALL'
-                  ? 'bg-white/15 text-white font-medium'
-                  : 'text-[#9AA0A6] hover:bg-white/6 hover:text-white'
-              }`}
-            >
-              Mostrar Todas las relaciones
-            </button>
-            {(['FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION', 'CRUCE_IA'] as EdgeCategory[]).map((cat) => {
-              const meta = EDGE_CATEGORY_META[cat];
-              const isAct = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => {
-                    setCategoryFilter(cat);
-                    setIsRelationsMenuOpen(false);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 cursor-pointer transition"
-                  style={{
-                    backgroundColor: isAct ? meta.badgeBg : 'transparent',
-                    color: isAct ? '#FFFFFF' : '#C4C7CE'
-                  }}
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: meta.color }}
-                    />
-                    <span>{meta.shortLabel}</span>
-                  </div>
-                  {isAct && <span className="text-[10px] text-white">✓</span>}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* GLOSARIO SEMÁNTICO DE COLORES Y CRUCES IA (HOVER FLOTANTE) */}
-      <div className="relative group/glossary">
+        {/* Capa Analógica */}
         <button
           type="button"
-          className="px-3 py-1.5 rounded-[10px] border border-[#2DD4BF]/40 bg-[#1E2024]/92 backdrop-blur-md text-[#2DD4BF] hover:bg-[#2DD4BF]/15 text-xs tracking-wide cursor-pointer transition shadow-lg flex items-center gap-1.5"
+          onClick={() => setShowAnalogicaLayer((v) => !v)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+            showAnalogicaLayer
+              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
+              : 'text-[#747775] hover:text-[#9AA0A6]'
+          }`}
+          title="Capa Analógica (resonancias y puentes de sentido TGP · trazo punteado)"
         >
-          <span>🎨 Glosario de Colores &amp; Cruces IA</span>
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
+              showAnalogicaLayer ? 'bg-[#2DD4BF]' : 'bg-white/20'
+            }`}
+          />
+          <span>Analógica</span>
         </button>
 
-        <div className="hidden group-hover/glossary:block absolute bottom-full mb-2 left-0 w-84 bg-[#181A1E]/98 backdrop-blur-xl border border-white/15 rounded-[12px] p-3.5 shadow-2xl z-50 space-y-2.5 pointer-events-none">
-          <div className="text-xs font-medium text-white border-b border-white/10 pb-1.5 flex items-center justify-between">
-            <span>🎨 Semántica de Líneas y Conectores</span>
-            <span className="text-[10px] text-[#2DD4BF]">TGP GraphRAG</span>
-          </div>
-          {(['CRUCE_IA', 'FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION'] as EdgeCategory[]).map((cat) => {
-            const meta = EDGE_CATEGORY_META[cat];
-            return (
-              <div key={cat} className="space-y-0.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <div className="flex items-center gap-2 font-medium" style={{ color: meta.color }}>
-                    <span
-                      className="w-5 h-0.5 inline-block"
-                      style={{
-                        backgroundColor: meta.dashArray ? 'transparent' : meta.color,
-                        borderTop: meta.dashArray ? `2px dashed ${meta.color}` : 'none'
-                      }}
-                    />
-                    <span>{meta.shortLabel}</span>
-                  </div>
-                  <span className="text-[9px] text-[#9AA0A6]">
-                    {meta.dashArray ? 'Línea Punteada' : 'Trazo Continuo'}
-                  </span>
-                </div>
-                <p className="text-[10px] text-[#C4C7CE] leading-snug pl-7">
-                  {meta.description}
-                </p>
+        {/* Clústeres Louvain */}
+        <button
+          type="button"
+          onClick={() => setShowClusterHulls((v) => !v)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+            showClusterHulls
+              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
+              : 'text-[#747775] hover:text-[#9AA0A6]'
+          }`}
+          title="Mostrar u ocultar envolventes de movimientos consolidados (Louvain)"
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
+              showClusterHulls ? 'bg-[#A8C7FA]' : 'bg-white/20'
+            }`}
+          />
+          <span>Clústeres ({clustersCount})</span>
+        </button>
+
+        <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
+
+        {/* Desplegable de Conexiones / Categorías Historiográficas */}
+        <div ref={relationsMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setIsRelationsMenuOpen((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+              categoryFilter !== 'ALL'
+                ? 'bg-white/[0.08] text-white font-medium'
+                : 'text-[#C4C7CE] hover:bg-white/[0.06] hover:text-white'
+            }`}
+            title="Filtrar por categoría de relación historiográfica"
+          >
+            {categoryFilter !== 'ALL' && (
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: EDGE_CATEGORY_META[categoryFilter]?.color }}
+              />
+            )}
+            <span>
+              {categoryFilter === 'ALL'
+                ? 'Conexiones'
+                : EDGE_CATEGORY_META[categoryFilter]?.shortLabel}
+            </span>
+            <span className="text-[9px] opacity-60">{isRelationsMenuOpen ? '▲' : '▼'}</span>
+          </button>
+
+          {isRelationsMenuOpen && (
+            <div className="absolute bottom-full mb-2.5 left-0 w-56 bg-[#18191C]/98 backdrop-blur-xl border border-white/[0.12] rounded-xl p-1.5 shadow-2xl z-50 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryFilter('ALL');
+                  setIsRelationsMenuOpen(false);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
+                  categoryFilter === 'ALL'
+                    ? 'bg-white/[0.10] text-white font-medium'
+                    : 'text-[#9AA0A6] hover:bg-white/[0.05] hover:text-white'
+                }`}
+              >
+                Todas las relaciones
+              </button>
+              {(['FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION', 'CRUCE_IA'] as EdgeCategory[]).map((cat) => {
+                const meta = EDGE_CATEGORY_META[cat];
+                const isAct = categoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setCategoryFilter(cat);
+                      setIsRelationsMenuOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
+                      isAct ? 'bg-white/[0.10] text-white font-medium' : 'text-[#C4C7CE] hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        style={{ backgroundColor: meta.color }}
+                      />
+                      <span>{meta.shortLabel}</span>
+                    </div>
+                    {isAct && <span className="text-[10px] text-[#A8C7FA]">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Filtro Temporal Diacrónico */}
+        <button
+          type="button"
+          onClick={() => setShowTimeFilter((v) => !v)}
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+            showTimeFilter
+              ? 'bg-white/[0.08] text-white font-medium'
+              : 'text-[#9AA0A6] hover:bg-white/[0.06] hover:text-white'
+          }`}
+          title="Filtrar pensadores y conexiones por horizonte temporal"
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
+              showTimeFilter ? 'bg-[#A8C7FA]' : 'bg-white/20'
+            }`}
+          />
+          <span>Época{showTimeFilter ? `: ${timeMinYear}–${timeMaxYear}` : ''}</span>
+        </button>
+
+        <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
+
+        {/* Botón minimalista (?) para Glosario de Colores & Cruces IA */}
+        <div
+          ref={glossaryRef}
+          className="relative"
+          onMouseEnter={() => setGlossaryHover(true)}
+          onMouseLeave={() => setGlossaryHover(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setGlossaryPinned((v) => !v)}
+            aria-label="Glosario de Colores y Cruces IA"
+            title="Glosario de Colores y Cruces IA"
+            className={`w-6 h-6 rounded-full border text-[11px] font-mono flex items-center justify-center cursor-pointer transition ${
+              glossaryOpen
+                ? 'border-[#A8C7FA]/55 bg-white/[0.10] text-white'
+                : 'border-white/[0.12] text-[#9AA0A6] hover:text-white hover:border-white/[0.25]'
+            }`}
+          >
+            ?
+          </button>
+
+          {glossaryOpen && (
+            <div className="absolute bottom-full mb-2.5 right-0 w-80 bg-[#18191C]/98 backdrop-blur-xl border border-white/[0.12] rounded-xl p-3.5 shadow-2xl z-50 space-y-2.5">
+              <div className="text-[11px] font-medium text-white border-b border-white/[0.08] pb-1.5 flex items-center justify-between">
+                <span>Glosario de Colores &amp; Cruces IA</span>
+                <span className="text-[10px] font-mono text-[#8E918F]">TGP GraphRAG</span>
               </div>
-            );
-          })}
+              {(['CRUCE_IA', 'FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION'] as EdgeCategory[]).map((cat) => {
+                const meta = EDGE_CATEGORY_META[cat];
+                return (
+                  <div key={cat} className="space-y-0.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-2 font-medium text-[#E3E3E3]">
+                        <span
+                          className="w-4 h-0.5 inline-block"
+                          style={{
+                            backgroundColor: meta.dashArray ? 'transparent' : meta.color,
+                            borderTop: meta.dashArray ? `2px dashed ${meta.color}` : 'none'
+                          }}
+                        />
+                        <span>{meta.shortLabel}</span>
+                      </div>
+                      <span className="text-[9px] font-mono text-[#8E918F]">
+                        {meta.dashArray ? 'Punteada' : 'Continua'}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#9AA0A6] leading-snug pl-6">
+                      {meta.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Toggle Filtro Temporal Diacrónico */}
-      <button
-        onClick={() => setShowTimeFilter((v) => !v)}
-        className={`px-3 py-1.5 rounded-[10px] border text-xs tracking-wide cursor-pointer transition shadow-lg ${
-          showTimeFilter
-            ? 'bg-[#A8C7FA]/20 border-[#A8C7FA]/60 text-[#A8C7FA] font-medium shadow-xs'
-            : 'bg-[#1E2024]/92 backdrop-blur-md border-white/10 text-[#9AA0A6] hover:text-white'
-        }`}
-        title="Filtrar pensadores y conexiones por horizonte temporal"
-      >
-        ⏱️ Época: {showTimeFilter ? `${timeMinYear}–${timeMaxYear}` : 'OFF'}
-      </button>
     </div>
   );
 };
-

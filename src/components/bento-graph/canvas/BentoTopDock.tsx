@@ -106,38 +106,8 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
         </div>
       </div>
 
-      {/* DERECHA: FILTROS LIMPIOS + CAPAS + BOTÓN SPARKLE ASISTENTE */}
+      {/* DERECHA: FILTROS LIMPIOS + BOTÓN SPARKLE ASISTENTE */}
       <div className="flex items-center gap-2 shrink-0">
-        {/* Capas Analítica / Analógica (solo en vistas de red) */}
-        {viewMode !== 'map' && viewMode !== 'gallery' && setShowAnaliticaLayer && setShowAnalogicaLayer && (
-          <div className="hidden lg:flex items-center bg-[#1E1F20] border border-white/[0.07] rounded-full p-0.5">
-            <button
-              type="button"
-              onClick={() => setShowAnaliticaLayer((v) => !v)}
-              title="Capa Analítica: hechos, cronología y archivo (trazo continuo)"
-              className={`px-2.5 py-1 rounded-full text-[11px] transition cursor-pointer ${
-                showAnaliticaLayer
-                  ? 'bg-[#282A2C] text-[#A8C7FA] font-medium'
-                  : 'text-[#9AA0A6] hover:text-[#E3E3E3]'
-              }`}
-            >
-              Analítica
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAnalogicaLayer((v) => !v)}
-              title="Capa Analógica: resonancias y puentes de sentido TGP (trazo punteado)"
-              className={`px-2.5 py-1 rounded-full text-[11px] transition cursor-pointer ${
-                showAnalogicaLayer
-                  ? 'bg-[#282A2C] text-[#F2C97D] font-medium'
-                  : 'text-[#9AA0A6] hover:text-[#E3E3E3]'
-              }`}
-            >
-              Analógica
-            </button>
-          </div>
-        )}
-
         {/* Desplegable de Temas */}
         {availableTopics.length > 0 && viewMode !== 'gallery' && (
           <div ref={topicsMenuRef} className="relative">
