@@ -790,93 +790,89 @@ export const BentoCytoscapeView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* BARRA MINIMALISTA FLOTANTE ABAJO-IZQUIERDA: 2 CAPAS + 3 LAYOUTS + SEMILLAS CARRIL 2 */}
-      <div className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-1.5 bg-[#1A1D24]/94 backdrop-blur-md px-3 py-2 rounded-full border border-white/12 shadow-xl text-xs">
-        <button
-          type="button"
-          onClick={() => setShowAnaliticaLayer((v) => !v)}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition border ${
-            showAnaliticaLayer
-              ? 'bg-[#E5C158]/20 border-[#E5C158]/60 text-[#E5C158] font-semibold'
-              : 'border-white/10 text-zinc-500 line-through'
-          }`}
-          title="Prender o apagar Capa Analítica (trazo continuo)"
-        >
-          ━━ Analítica
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowAnalogicaLayer((v) => !v)}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition border ${
-            showAnalogicaLayer
-              ? 'bg-[#2DD4BF]/20 border-[#2DD4BF]/60 text-[#2DD4BF] font-semibold'
-              : 'border-white/10 text-zinc-500 line-through'
-          }`}
-          title="Prender o apagar Capa Analógica (trazo punteado)"
-        >
-          ╌╌ Analógica
-        </button>
+      {/* HUD MONOCROMÁTICO MINIMALISTA 2027: 2 CAPAS + 3 LAYOUTS + SEMILLAS */}
+      <div className="absolute bottom-5 left-4 z-20 max-w-[calc(100vw-2rem)]">
+        <div className="flex flex-wrap items-center gap-0.5 bg-[#141517]/88 backdrop-blur-md px-2 py-1 rounded-full border border-white/[0.10] shadow-2xl text-xs">
+          <button
+            type="button"
+            onClick={() => setShowAnaliticaLayer((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full cursor-pointer transition ${
+              showAnaliticaLayer
+                ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
+                : 'text-[#747775] hover:text-[#9AA0A6]'
+            }`}
+            title="Capa Analítica (hechos, cronología y archivo · trazo continuo)"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${showAnaliticaLayer ? 'bg-[#E5C158]' : 'bg-white/20'}`} />
+            <span>Analítica</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAnalogicaLayer((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full cursor-pointer transition ${
+              showAnalogicaLayer
+                ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
+                : 'text-[#747775] hover:text-[#9AA0A6]'
+            }`}
+            title="Capa Analógica (resonancias y puentes de sentido TGP · trazo punteado)"
+          >
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${showAnalogicaLayer ? 'bg-[#2DD4BF]' : 'bg-white/20'}`} />
+            <span>Analógica</span>
+          </button>
 
-        <span className="text-white/15 px-0.5">|</span>
+          <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
 
-        <button
-          type="button"
-          onClick={() => setLayoutMode('cose')}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
-            layoutMode === 'cose' ? 'bg-white text-black font-semibold' : 'text-zinc-300 hover:text-white'
-          }`}
-        >
-          Constelación
-        </button>
-        <button
-          type="button"
-          onClick={() => setLayoutMode('concentric')}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
-            layoutMode === 'concentric' ? 'bg-white text-black font-semibold' : 'text-zinc-300 hover:text-white'
-          }`}
-        >
-          Mandala
-        </button>
-        <button
-          type="button"
-          onClick={() => setLayoutMode('breadthfirst')}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
-            layoutMode === 'breadthfirst' ? 'bg-white text-black font-semibold' : 'text-zinc-300 hover:text-white'
-          }`}
-        >
-          Jerárquico
-        </button>
+          {([
+            { id: 'cose' as const, label: 'Constelación' },
+            { id: 'concentric' as const, label: 'Mandala' },
+            { id: 'breadthfirst' as const, label: 'Jerárquico' }
+          ]).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setLayoutMode(m.id)}
+              className={`px-2.5 py-1 rounded-full cursor-pointer transition ${
+                layoutMode === m.id
+                  ? 'bg-white/[0.12] text-white font-medium'
+                  : 'text-[#9AA0A6] hover:bg-white/[0.05] hover:text-[#E3E3E3]'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
 
-        <span className="text-white/15 px-0.5">|</span>
+          <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
 
-        <button
-          type="button"
-          onClick={() => setShowSeeds((v) => !v)}
-          className={`px-2.5 py-1 rounded-full cursor-pointer transition border ${
-            showSeeds
-              ? 'bg-[#DFBE82]/20 border-[#DFBE82]/60 text-[#DFBE82] font-semibold'
-              : 'border-white/10 text-zinc-300 hover:text-white'
-          }`}
-        >
-          ✦ Semillas + Aduana IA {showSeeds && seedsTotal ? `(${seedsList.length}/${seedsTotal})` : ''}
-        </button>
-        {showSeeds && (
-          <input
-            type="search"
-            value={seedsQuery}
-            onChange={(e) => setSeedsQuery(e.target.value)}
-            placeholder="Filtrar 1.216 semillas..."
-            className="bg-black/50 border border-white/15 rounded-full px-2.5 py-1 text-xs text-white outline-none w-38"
-          />
-        )}
-        {loadingSeeds && <span className="text-[10px] font-mono text-amber-300">↻</span>}
-        <button
-          type="button"
-          onClick={() => cyRef.current?.fit(undefined, 40)}
-          className="px-2.5 py-1 rounded-full bg-white/8 hover:bg-white/15 text-zinc-200 cursor-pointer"
-        >
-          Centrar
-        </button>
+          <button
+            type="button"
+            onClick={() => setShowSeeds((v) => !v)}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full cursor-pointer transition ${
+              showSeeds
+                ? 'bg-white/[0.08] text-white font-medium'
+                : 'text-[#9AA0A6] hover:bg-white/[0.06] hover:text-[#E3E3E3]'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${showSeeds ? 'bg-[#DFBE82]' : 'bg-white/20'}`} />
+            <span>Semillas{showSeeds && seedsTotal ? ` (${seedsList.length}/${seedsTotal})` : ''}</span>
+          </button>
+          {showSeeds && (
+            <input
+              type="search"
+              value={seedsQuery}
+              onChange={(e) => setSeedsQuery(e.target.value)}
+              placeholder="Filtrar 1.216 semillas..."
+              className="bg-black/40 border border-white/[0.10] rounded-full px-2.5 py-0.5 text-xs text-white outline-none w-36 ml-1"
+            />
+          )}
+          {loadingSeeds && <span className="text-[10px] font-mono text-[#A8C7FA] px-1">↻</span>}
+          <button
+            type="button"
+            onClick={() => cyRef.current?.fit(undefined, 40)}
+            className="px-2.5 py-1 rounded-full text-[#9AA0A6] hover:bg-white/[0.06] hover:text-white cursor-pointer transition"
+          >
+            Centrar
+          </button>
+        </div>
       </div>
 
       <div

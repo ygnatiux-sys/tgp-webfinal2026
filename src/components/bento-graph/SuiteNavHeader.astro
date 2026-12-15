@@ -20,86 +20,61 @@ const { activeTab } = Astro.props;
 <header class="w-full bg-[var(--surface-low,#121417)]/95 backdrop-blur-xl border-b border-[var(--surface-border,rgba(255,255,255,0.08))] px-4 sm:px-6 py-2.5 z-50 sticky top-0 font-sans select-none transition-colors duration-200">
   <div class="max-w-430 mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
     
-    <!-- Lado Izquierdo: Volver a Scriptorium + Identidad -->
+    <!-- Lado Izquierdo: Volver a Estudio + Identidad -->
     <div class="flex items-center gap-3">
       <a
-        href="https://thegreatpuzzleproject.com/tgp-app/"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-card,#1B1F24)] hover:bg-[var(--surface-card-high,#22272E)] border border-[var(--surface-border,rgba(255,255,255,0.1))] text-xs font-light text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] transition"
-        title="Volver al panel maestro de TGP Scriptorium"
+        href="https://thegreatpuzzleproject.com/estudio"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-card,#1B1F24)] hover:bg-[var(--surface-card-high,#22272E)] border border-[var(--surface-border,rgba(255,255,255,0.1))] text-xs font-normal text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] transition"
+        title="Abrir Estudio Conversacional TGP (/estudio)"
       >
-        <span class="text-amber-500">←</span> Scriptorium
+        <span>←</span> Estudio TGP
       </a>
 
-      <div class="h-4 w-px bg-[var(--surface-border,rgba(255,255,255,0.15))] hidden sm:block"></div>
+      <div class="h-4 w-px bg-[var(--surface-border,rgba(255,255,255,0.12))] hidden sm:block"></div>
 
       <div class="flex items-center gap-2">
-        <span class="w-7 h-7 rounded-md bg-[var(--pastel-sand-alpha,rgba(223,190,130,0.15))] border border-[var(--pastel-sand,#DFBE82)]/30 flex items-center justify-center text-[var(--pastel-sand,#DFBE82)] text-xs font-bold font-mono">
+        <span class="w-6 h-6 rounded-md bg-white/[0.06] border border-white/[0.10] flex items-center justify-center text-[#E3E3E3] text-[10px] font-semibold font-mono">
           TGP
         </span>
-        <div class="leading-tight">
-          <div class="text-xs font-medium text-[var(--text-primary,#ffffff)] tracking-wide flex items-center gap-2">
-            Suite Visual de Investigación
-            <span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 uppercase font-mono tracking-wider font-semibold">
-              Zero Trust
-            </span>
-          </div>
-        </div>
+        <span class="text-xs font-medium text-[var(--text-primary,#E3E3E3)] tracking-wide">
+          Suite de Investigación
+        </span>
       </div>
     </div>
 
-    <!-- Centro: Conmutador Minimalista de los 4 Talleres Reales (Cero duplicados, Cero 404) -->
-    <nav class="flex items-center gap-1.5 bg-[var(--surface-card,#1A1C20)] border border-[var(--surface-border,rgba(255,255,255,0.1))] rounded-[10px] p-1 transition-colors duration-200">
-      
-      <!-- 1. BENTO HUBS (D3 / CYTOSCAPE) -->
+    <!-- Centro: Conmutador Monocromático 2027 (Cero emojis, Cero pills ruidosas) -->
+    <nav class="flex items-center gap-0.5 bg-[var(--surface-card,#141517)] border border-[var(--surface-border,rgba(255,255,255,0.08))] rounded-full p-1 transition-colors duration-200">
       <a
         href="/tgp-app/bento-hubs"
-        class={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs transition ${
+        class={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition ${
           activeTab === 'bento'
-            ? 'bg-[#D3E3FD] text-[#041E49] font-medium shadow-xs'
-            : 'text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] hover:bg-[var(--surface-card-high,#22272E)] font-normal'
+            ? 'bg-white/[0.12] text-white font-medium'
+            : 'text-[var(--text-secondary,#9AA0A6)] hover:text-[var(--text-primary,#ffffff)] hover:bg-white/[0.05]'
         }`}
-        title="Lienzo Infinito Interactivo (Red Bento Hubs + Cytoscape + Puente 1.216 Semillas)"
+        title="Lienzo Infinito Interactivo (Red Bento Hubs + Cytoscape)"
       >
-        <span>🪐</span>
-        <span class="hidden sm:inline">Red Bento Hubs</span>
-        <span class="sm:hidden">Bento</span>
+        <span>Red Bento Hubs</span>
       </a>
 
-      <!-- 2. TGP GRAPHER (+1.514 LIBROS) -->
       <a
         href="https://thegreatpuzzleproject.com/tgp-app/laboratorio-ontologico"
-        class={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs transition ${
+        class={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition ${
           activeTab === 'ontologia'
-            ? 'bg-[#D3E3FD] text-[#041E49] font-medium shadow-xs'
-            : 'text-[var(--text-secondary,#C4C7CE)] hover:text-[var(--text-primary,#ffffff)] hover:bg-[var(--surface-card-high,#22272E)] font-normal'
+            ? 'bg-white/[0.12] text-white font-medium'
+            : 'text-[var(--text-secondary,#9AA0A6)] hover:text-[var(--text-primary,#ffffff)] hover:bg-white/[0.05]'
         }`}
-        title="Laboratorio Ontológico (221 Nodos Base + 1.514 Libros Turso + Cypher Neo4j)"
+        title="TGP Grapher (+1.514 libros Turso + Cypher)"
       >
-        <span>🕸️</span>
-        <span class="hidden sm:inline">TGP Grapher (+1.514)</span>
-        <span class="sm:hidden">Grapher</span>
+        <span>Grapher</span>
       </a>
 
-      <!-- 3. TGP SCRIPTORIUM (RAG + ATELIER #ING + CRONOLOGÍA) -->
       <a
-        href="https://scriptorium.thegreatpuzzleproject.com/"
-        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs text-amber-300 hover:text-white hover:bg-amber-500/15 border border-amber-500/30 font-medium transition"
-        title="Taller de Escritura Privado: Buscador RAG (1.514 libros + 1.216 semillas) + Atelier (#ING) + Cronología"
+        href="https://thegreatpuzzleproject.com/estudio"
+        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs text-[#A8C7FA] hover:text-white hover:bg-white/[0.06] transition"
+        title="Estudio TGP: Copiloto Editorial, Mesa de Luz 2027, Revistero 2026 y Producción Cloud Run"
       >
-        <span>✦</span>
-        <span class="hidden sm:inline">Scriptorium</span>
+        <span>Estudio</span>
       </a>
-
-      <!-- 4. REVISTERO & IMPRENTA (SUBDOMINIO AISLADO) -->
-      <a
-        href="https://revistero.thegreatpuzzleproject.com/"
-        class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs text-emerald-300 hover:text-white hover:bg-emerald-500/15 border border-emerald-500/30 font-medium transition"
-        title="Imprenta Visual Aislada: Hero 90vh + Flipbook 3D A5 + Compresor .WebP R2 + Soma-Wiki .DOCX"
-      >
-        <span>📸</span>
-        <span class="hidden sm:inline">Revistero</span>
-      </a>
-
     </nav>
 
     <!-- Lado Derecho: Switcher Modo Claro/Oscuro M3 (Día · Gemini / Noche Carbón) + Telemetría -->

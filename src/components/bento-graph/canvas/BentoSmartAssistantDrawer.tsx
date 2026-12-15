@@ -486,6 +486,14 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
                         >
                           {dispatchingId === `${m.id}-alternative` ? 'Publicando...' : 'Enviar a Alternative'}
                         </button>
+                        <a
+                          href={`https://thegreatpuzzleproject.com/estudio?fromGrafo=1&hub=${encodeURIComponent(currentHubId || '')}&nodes=${encodeURIComponent(focusNodes.map((n) => n.id).join(','))}&title=${encodeURIComponent(m.draft.title || hubTitle)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-full bg-[#E3E3E3] hover:bg-white text-[#0E0F10] text-[11px] font-medium cursor-pointer transition inline-flex items-center gap-1"
+                        >
+                          Abrir en Estudio TGP →
+                        </a>
                         <button
                           type="button"
                           disabled={Boolean(dispatchingId)}
