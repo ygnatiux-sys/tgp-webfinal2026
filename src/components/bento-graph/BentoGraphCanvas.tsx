@@ -318,21 +318,6 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   />
                 ) : (
                   <>
-                    {g.showGeoBackdrop && (
-                      <div className="absolute inset-0 z-0 opacity-42 pointer-events-none transition-opacity duration-500">
-                        <BentoLeafletMap
-                          hubs={g.filteredHubs}
-                          nodes={g.backdropMapNodes}
-                          edges={g.filteredEdges}
-                          currentHubId={g.geoFocusHubId || g.currentHubId}
-                          selectedEntity={g.selectedEntity}
-                          nodeMetrics={g.networkAnalysis.nodeMetrics}
-                          isBackdrop={true}
-                          onSelectEntity={() => {}}
-                        />
-                      </div>
-                    )}
-
                     <BentoZoomControls
                       onZoomIn={g.handleZoomIn}
                       onZoomOut={g.handleZoomOut}
@@ -345,7 +330,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                       ref={g.svgRef}
                       className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing transition-colors duration-500"
                       style={{
-                        backgroundColor: g.showGeoBackdrop ? 'rgba(19, 19, 20, 0.38)' : 'transparent',
+                        backgroundColor: 'transparent',
                         backgroundImage: 'radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px)',
                         backgroundSize: '26px 26px'
                       }}

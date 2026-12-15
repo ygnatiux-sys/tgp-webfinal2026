@@ -190,22 +190,6 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
           </div>
         )}
 
-        {/* Toggle discreto de Fondo Geo */}
-        {viewMode !== 'map' && viewMode !== 'gallery' && viewMode !== 'cytoscape' && viewMode !== 'orbital' && viewMode !== 'sigma' && (
-          <button
-            type="button"
-            onClick={() => setShowGeoBackdrop((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-full text-xs cursor-pointer transition border ${
-              showGeoBackdrop
-                ? 'bg-[#282A2C] border-[#8AB4F8]/40 text-[#A8C7FA]'
-                : 'bg-[#1E1F20] border-white/[0.08] text-[#9AA0A6] hover:text-[#E3E3E3]'
-            }`}
-            title="Activar/ocultar mapa geográfico de fondo"
-          >
-            Geo
-          </button>
-        )}
-
         {/* Botón Pill Estilo Gemini App: ✨ Asistente */}
         <button
           type="button"

@@ -51,6 +51,9 @@ export const BentoLeafletMap: React.FC<Props> = ({
   const curvesLayerRef = useRef<any>(null);
   const [mapReady, setMapReady] = useState<boolean>(false);
   const [cityCount, setCityCount] = useState<number>(0);
+  const [currentZoom, setCurrentZoom] = useState<number>(5);
+  const [isClusteredMode, setIsClusteredMode] = useState<boolean>(false);
+  const hasFittedKeyRef = useRef<string>('');
 
   // `nodes` ya viene filtrado por Hub y por Píldoras de Tema desde BentoGraphCanvas
   const activeNodes = nodes;
@@ -91,6 +94,10 @@ export const BentoLeafletMap: React.FC<Props> = ({
       mapInstanceRef.current = map;
       curvesLayerRef.current = curvesGroup;
       markersLayerRef.current = markersGroup;
+      setCurrentZoom(map.getZoom());
+      map.on('zoomend', () => {
+        setCurrentZoom(map.getZoom());
+      });
       setMapReady(true);
 
       setTimeout(() => {
@@ -128,129 +135,278 @@ export const BentoLeafletMap: React.FC<Props> = ({
       const { cityAnchors, nodePositions } = computeCitySatelliteLayout(activeNodes);
       setCityCount(cityAnchors.length);
 
-      // A. Renderizar Pines de Ciudad 1:1 (📍 Toledo, 📍 Palermo, 📍 Roma, etc.)
-      cityAnchors.forEach((city) => {
-        latLngBounds.push(city.coords);
+      const nodeById = new Map<string, BentoNode>(activeNodes.map((n) => [n.id, n]));
+      const shouldCluster = currentZoom < 6.2 && cityAnchors.length > 2;
+      setIsClusteredMode(shouldCluster);
 
-        const cityBadgeHtml = `
-          <div class="leaflet-city-anchor select-none cursor-pointer group" style="transform: translate(-50%, -50%);">
-            <div class="relative flex items-center justify-center">
-              <span class="absolute w-7 h-7 rounded-full bg-[#E5C158]/25 animate-ping"></span>
-              <span class="relative w-3.5 h-3.5 rounded-full bg-[#E5C158] border-2 border-[#141619] shadow-lg"></span>
-            </div>
-            <div class="mt-1 px-2 py-0.5 rounded-md bg-[#141619]/92 border border-[#E5C158]/45 text-[10px] font-medium tracking-wide text-[#E5C158] whitespace-nowrap shadow-xl flex items-center gap-1">
-              <span>📍 ${city.cityName}</span>
-              ${
-                city.memberIds.length > 1
-                  ? `<span class="px-1 rounded bg-[#E5C158]/20 text-white text-[9px]">${city.memberIds.length}</span>`
-                  : ''
-              }
-            </div>
-          </div>
-        `;
+      if (shouldCluster) {
+        // Agrupación geográfica por proximidad (evita amontonamiento de retratos en Europa/ciudades densas)
+        const radiusDeg = currentZoom < 4 ? 7.5 : currentZoom < 5.2 ? 4.2 : 2.3;
+        type GeoCluster = {
+          latSum: number;
+          lngSum: number;
+          weight: number;
+          cities: string[];
+          memberIds: string[];
+          memberLabels: string[];
+          coords: LatLngTuple;
+        };
 
-        const cityIcon = L.divIcon({
-          className: 'custom-leaflet-city-icon',
-          html: cityBadgeHtml,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+        const clusters: GeoCluster[] = [];
+        cityAnchors.forEach((city) => {
+          latLngBounds.push(city.coords);
+          const count = Math.max(1, city.memberIds.length);
+          let targetCluster: GeoCluster | null = null;
+          for (const c of clusters) {
+            const dLat = c.coords[0] - city.coords[0];
+            const dLng = c.coords[1] - city.coords[1];
+            if (Math.hypot(dLat, dLng) <= radiusDeg) {
+              targetCluster = c;
+              break;
+            }
+          }
+          if (targetCluster) {
+            targetCluster.latSum += city.coords[0] * count;
+            targetCluster.lngSum += city.coords[1] * count;
+            targetCluster.weight += count;
+            targetCluster.coords = [
+              targetCluster.latSum / targetCluster.weight,
+              targetCluster.lngSum / targetCluster.weight
+            ];
+            targetCluster.cities.push(city.cityName);
+            targetCluster.memberIds.push(...city.memberIds);
+            targetCluster.memberLabels.push(...city.memberLabels);
+          } else {
+            clusters.push({
+              latSum: city.coords[0] * count,
+              lngSum: city.coords[1] * count,
+              weight: count,
+              cities: [city.cityName],
+              memberIds: [...city.memberIds],
+              memberLabels: [...city.memberLabels],
+              coords: [...city.coords] as LatLngTuple
+            });
+          }
         });
 
-        const cityMarker = L.marker(city.coords, { icon: cityIcon, zIndexOffset: 200 });
-        cityMarker.bindTooltip(
-          `<div class="text-xs"><strong style="color:#E5C158">📍 ${city.cityName}</strong><div style="font-size:10px;color:#C4C7CE;margin-top:2px;">${city.memberLabels.join(' · ')}</div></div>`,
-          { className: 'leaflet-dark-custom-tooltip', direction: 'top' }
-        );
-        cityMarker.on('click', () => {
-          map.flyTo(city.coords, Math.max(map.getZoom(), 11), {
-            animate: true,
-            duration: 1.1
+        clusters.forEach((cluster) => {
+          cluster.memberIds.forEach((id) => coordsMap.set(id, cluster.coords));
+
+          if (cluster.memberIds.length === 1) {
+            const node = nodeById.get(cluster.memberIds[0]);
+            if (!node) return;
+            const isSelected = selectedEntity?.id === node.id;
+            const metrics = nodeMetrics[node.id];
+            const commColor = metrics?.communityColor || '#A8C7FA';
+            const singleHtml = `
+              <div class="leaflet-medallion-container cursor-pointer select-none group" style="transform: translate(-50%, -50%);">
+                <div class="relative w-10 h-10 rounded-full overflow-hidden border transition-all duration-200 group-hover:scale-110 shadow-xl bg-[#16181D]"
+                     style="border-color: ${isSelected ? '#FFFFFF' : commColor};">
+                  ${
+                    node.primary_image_url
+                      ? `<img src="${node.primary_image_url}" alt="" class="w-full h-full object-cover" loading="lazy" decoding="async"/>`
+                      : `<div class="w-full h-full flex items-center justify-center text-[10px] text-[#E3E5E8] font-medium">${node.label.slice(0, 2).toUpperCase()}</div>`
+                  }
+                </div>
+                <div class="absolute left-1/2 -translate-x-1/2 top-11 px-2 py-0.5 rounded-md bg-[#16181D]/92 border border-white/10 text-[10px] font-light text-[#E3E5E8] whitespace-nowrap shadow-lg pointer-events-none">
+                  ${node.label.length > 18 ? node.label.slice(0, 16) + '…' : node.label}
+                </div>
+              </div>
+            `;
+            const icon = L.divIcon({
+              className: 'custom-leaflet-div-icon',
+              html: singleHtml,
+              iconSize: [40, 40],
+              iconAnchor: [20, 20]
+            });
+            const m = L.marker(cluster.coords, { icon, zIndexOffset: isSelected ? 600 : 350 });
+            m.bindTooltip(
+              `<div class="text-xs"><strong style="color:#FFFFFF">${node.label}</strong><div style="font-size:10px;color:#9AA0A6;margin-top:1px;">${cluster.cities[0]}</div></div>`,
+              { className: 'leaflet-dark-custom-tooltip', direction: 'top', offset: [0, -16] }
+            );
+            m.on('click', () => {
+              onSelectEntity({
+                id: node.id,
+                label: node.label,
+                type: node.type,
+                epoch: node.epoch || (node.decade ? `Década ${node.decade}` : ''),
+                summary: node.summary,
+                imageUrl: node.primary_image_url,
+                x: 0,
+                y: 0,
+                width: 220,
+                height: 64,
+                hasChildren: false,
+                isCollapsed: false,
+                hubId: node.hub_ids?.[0],
+                rawNode: node
+              });
+            });
+            markersGroup.addLayer(m);
+            return;
+          }
+
+          // Burbuja monocromática 2027 con contador de pensadores agrupados
+          const count = cluster.memberIds.length;
+          const size = count >= 12 ? 52 : count >= 6 ? 44 : 38;
+          const primaryCity = cluster.cities[0];
+          const extraCities = cluster.cities.length > 1 ? ` +${cluster.cities.length - 1}` : '';
+          const bubbleHtml = `
+            <div class="cursor-pointer select-none group" style="transform: translate(-50%, -50%);">
+              <div class="flex items-center justify-center rounded-full bg-[#16181D]/92 backdrop-blur-md border border-white/25 text-white font-medium shadow-2xl transition-all duration-200 group-hover:scale-110 group-hover:border-[#A8C7FA]/70"
+                   style="width:${size}px;height:${size}px;font-size:${count >= 10 ? 13 : 12}px;">
+                ${count}
+              </div>
+              <div class="mt-1 px-2 py-0.5 rounded-full bg-[#16181D]/88 border border-white/10 text-[9.5px] font-light text-[#C4C7CE] whitespace-nowrap text-center shadow-lg pointer-events-none">
+                ${primaryCity}${extraCities}
+              </div>
+            </div>
+          `;
+          const clusterIcon = L.divIcon({
+            className: 'custom-leaflet-city-icon',
+            html: bubbleHtml,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
           });
+          const clusterMarker = L.marker(cluster.coords, { icon: clusterIcon, zIndexOffset: 500 });
+          const previewNames = cluster.memberLabels.slice(0, 6).join(' · ') + (cluster.memberLabels.length > 6 ? ` (+${cluster.memberLabels.length - 6})` : '');
+          clusterMarker.bindTooltip(
+            `<div class="text-xs">
+              <strong style="color:#FFFFFF">${count} pensadores · ${cluster.cities.slice(0, 3).join(', ')}${cluster.cities.length > 3 ? '…' : ''}</strong>
+              <div style="font-size:10px;color:#C4C7CE;margin-top:2px;">${previewNames}</div>
+              <div style="font-size:9px;color:#A8C7FA;margin-top:3px;">Clic para acercar y desplegar retratos</div>
+            </div>`,
+            { className: 'leaflet-dark-custom-tooltip', direction: 'top', offset: [0, -14] }
+          );
+          clusterMarker.on('click', () => {
+            const targetZoom = Math.max(6.8, currentZoom + 2.2);
+            map.flyTo(cluster.coords, targetZoom, { animate: true, duration: 0.75 });
+          });
+          markersGroup.addLayer(clusterMarker);
         });
+      } else {
+        // A. Renderizar Pines de Ciudad 1:1 (📍 Toledo, 📍 Palermo, 📍 Roma, etc.)
+        cityAnchors.forEach((city) => {
+          latLngBounds.push(city.coords);
 
-        markersGroup.addLayer(cityMarker);
-      });
-
-      // B. Renderizar Medallones Satélite de Pensadores (Force-Geo) + Línea Guía a su Ciudad
-      activeNodes.forEach((node) => {
-        const pos = nodePositions.get(node.id);
-        if (!pos) return;
-
-        const satCoords = pos.satelliteCoords;
-        coordsMap.set(node.id, satCoords);
-        latLngBounds.push(satCoords);
-
-        const isSelected = selectedEntity?.id === node.id;
-        const metrics = nodeMetrics[node.id];
-        const commColor = metrics?.communityColor || '#A8C7FA';
-        const isBridge = metrics?.isBridgeThinker;
-        const topics = parseNodeTopics(node);
-
-        // Línea guía punteada desde el centro exacto de la ciudad hasta el medallón satélite del pensador
-        const leaderLine = L.polyline([pos.cityAnchorCoords, satCoords], {
-          color: isSelected ? '#A8C7FA' : '#E5C158',
-          weight: isSelected ? 2 : 1.3,
-          opacity: isSelected ? 0.9 : 0.55,
-          dashArray: '3, 4'
-        });
-        curvesGroup.addLayer(leaderLine);
-
-        const markerHtml = `
-          <div class="leaflet-medallion-container cursor-pointer select-none group" style="transform: translate(-50%, -50%);">
-            <div class="relative w-11 h-11 rounded-full overflow-hidden border-2 transition-all duration-300 group-hover:scale-115 shadow-2xl bg-[#181A1E]"
-                 style="border-color: ${isSelected ? '#FFFFFF' : commColor}; box-shadow: 0 0 0 ${isSelected ? '4px rgba(168,199,250,0.45)' : isBridge ? '3px rgba(229,193,88,0.35)' : '2px rgba(0,0,0,0.6)'};">
-              ${
-                node.primary_image_url
-                  ? `<img src="${node.primary_image_url}" alt="" class="w-full h-full object-cover"  loading="lazy" decoding="async"/>`
-                  : `<div class="w-full h-full flex items-center justify-center text-[10px] text-[#A8C7FA] font-medium">${node.label.slice(0, 2).toUpperCase()}</div>`
-              }
+          const cityBadgeHtml = `
+            <div class="leaflet-city-anchor select-none cursor-pointer group" style="transform: translate(-50%, -50%);">
+              <div class="relative flex items-center justify-center">
+                <span class="relative w-3 h-3 rounded-full bg-[#E5C158] border-2 border-[#141619] shadow-lg"></span>
+              </div>
+              <div class="mt-1 px-2 py-0.5 rounded-md bg-[#141619]/92 border border-white/15 text-[10px] font-medium tracking-wide text-[#E3E5E8] whitespace-nowrap shadow-xl flex items-center gap-1">
+                <span>${city.cityName}</span>
+                ${
+                  city.memberIds.length > 1
+                    ? `<span class="px-1 rounded bg-white/10 text-[#E5C158] text-[9px]">${city.memberIds.length}</span>`
+                    : ''
+                }
+              </div>
             </div>
-            <div class="absolute left-1/2 -translate-x-1/2 top-12 px-2 py-0.5 rounded-md bg-[#1E2024]/95 border border-white/15 text-[10px] font-normal text-white whitespace-nowrap shadow-lg pointer-events-none flex items-center gap-1">
-              <span>${node.label.length > 19 ? node.label.slice(0, 17) + '…' : node.label}</span>
-              ${isBridge ? `<span style="color:#E5C158;font-size:9px;">🌉</span>` : ''}
+          `;
+
+          const cityIcon = L.divIcon({
+            className: 'custom-leaflet-city-icon',
+            html: cityBadgeHtml,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+          });
+
+          const cityMarker = L.marker(city.coords, { icon: cityIcon, zIndexOffset: 200 });
+          cityMarker.bindTooltip(
+            `<div class="text-xs"><strong style="color:#E5C158">${city.cityName}</strong><div style="font-size:10px;color:#C4C7CE;margin-top:2px;">${city.memberLabels.join(' · ')}</div></div>`,
+            { className: 'leaflet-dark-custom-tooltip', direction: 'top' }
+          );
+          cityMarker.on('click', () => {
+            map.flyTo(city.coords, Math.max(map.getZoom(), 11), {
+              animate: true,
+              duration: 1.0
+            });
+          });
+
+          markersGroup.addLayer(cityMarker);
+        });
+
+        // B. Renderizar Medallones Satélite de Pensadores (Force-Geo) + Línea Guía a su Ciudad
+        activeNodes.forEach((node) => {
+          const pos = nodePositions.get(node.id);
+          if (!pos) return;
+
+          const satCoords = pos.satelliteCoords;
+          coordsMap.set(node.id, satCoords);
+          latLngBounds.push(satCoords);
+
+          const isSelected = selectedEntity?.id === node.id;
+          const metrics = nodeMetrics[node.id];
+          const commColor = metrics?.communityColor || '#A8C7FA';
+          const isBridge = metrics?.isBridgeThinker;
+          const topics = parseNodeTopics(node);
+
+          const leaderLine = L.polyline([pos.cityAnchorCoords, satCoords], {
+            color: isSelected ? '#A8C7FA' : '#E5C158',
+            weight: isSelected ? 2 : 1.2,
+            opacity: isSelected ? 0.85 : 0.45,
+            dashArray: '3, 4'
+          });
+          curvesGroup.addLayer(leaderLine);
+
+          const markerHtml = `
+            <div class="leaflet-medallion-container cursor-pointer select-none group" style="transform: translate(-50%, -50%);">
+              <div class="relative w-11 h-11 rounded-full overflow-hidden border-2 transition-all duration-300 group-hover:scale-115 shadow-2xl bg-[#181A1E]"
+                   style="border-color: ${isSelected ? '#FFFFFF' : commColor}; box-shadow: 0 0 0 ${isSelected ? '4px rgba(168,199,250,0.45)' : isBridge ? '3px rgba(229,193,88,0.35)' : '2px rgba(0,0,0,0.6)'};">
+                ${
+                  node.primary_image_url
+                    ? `<img src="${node.primary_image_url}" alt="" class="w-full h-full object-cover" loading="lazy" decoding="async"/>`
+                    : `<div class="w-full h-full flex items-center justify-center text-[10px] text-[#A8C7FA] font-medium">${node.label.slice(0, 2).toUpperCase()}</div>`
+                }
+              </div>
+              <div class="absolute left-1/2 -translate-x-1/2 top-12 px-2 py-0.5 rounded-md bg-[#1E2024]/95 border border-white/15 text-[10px] font-normal text-white whitespace-nowrap shadow-lg pointer-events-none flex items-center gap-1">
+                <span>${node.label.length > 19 ? node.label.slice(0, 17) + '…' : node.label}</span>
+                ${isBridge ? `<span style="color:#E5C158;font-size:9px;">•</span>` : ''}
+              </div>
             </div>
-          </div>
-        `;
+          `;
 
-        const entityIcon = L.divIcon({
-          className: 'custom-leaflet-div-icon',
-          html: markerHtml,
-          iconSize: [44, 44],
-          iconAnchor: [22, 22]
+          const entityIcon = L.divIcon({
+            className: 'custom-leaflet-div-icon',
+            html: markerHtml,
+            iconSize: [44, 44],
+            iconAnchor: [22, 22]
+          });
+
+          const marker = L.marker(satCoords, { icon: entityIcon, zIndexOffset: isSelected ? 600 : 400 });
+          marker.bindTooltip(
+            `<div class="text-xs">
+              <strong style="color:#FFFFFF">${node.label}</strong>
+              <div style="font-size:10px;color:#E5C158;margin-top:1px;">${pos.cityName} · ${node.epoch || ''}</div>
+              ${topics.length ? `<div style="font-size:9px;color:#A8C7FA;margin-top:2px;">${topics.join(' · ')}</div>` : ''}
+            </div>`,
+            { className: 'leaflet-dark-custom-tooltip', direction: 'top', offset: [0, -18] }
+          );
+
+          marker.on('click', () => {
+            const vn: VisualNode = {
+              id: node.id,
+              label: node.label,
+              type: node.type,
+              epoch: node.epoch || (node.decade ? `Década ${node.decade}` : ''),
+              summary: node.summary,
+              imageUrl: node.primary_image_url,
+              x: 0,
+              y: 0,
+              width: 220,
+              height: 64,
+              hasChildren: false,
+              isCollapsed: false,
+              hubId: node.hub_ids?.[0],
+              rawNode: node
+            };
+            onSelectEntity(vn);
+          });
+
+          markersGroup.addLayer(marker);
         });
-
-        const marker = L.marker(satCoords, { icon: entityIcon, zIndexOffset: isSelected ? 600 : 400 });
-        marker.bindTooltip(
-          `<div class="text-xs">
-            <strong style="color:#FFFFFF">${node.label}</strong>
-            <div style="font-size:10px;color:#E5C158;margin-top:1px;">📍 ${pos.cityName} · ${node.epoch || ''}</div>
-            ${topics.length ? `<div style="font-size:9px;color:#A8C7FA;margin-top:2px;">🏷️ ${topics.join(' · ')}</div>` : ''}
-          </div>`,
-          { className: 'leaflet-dark-custom-tooltip', direction: 'top', offset: [0, -18] }
-        );
-
-        marker.on('click', () => {
-          const vn: VisualNode = {
-            id: node.id,
-            label: node.label,
-            type: node.type,
-            epoch: node.epoch || (node.decade ? `Década ${node.decade}` : ''),
-            summary: node.summary,
-            imageUrl: node.primary_image_url,
-            x: 0,
-            y: 0,
-            width: 220,
-            height: 64,
-            hasChildren: false,
-            isCollapsed: false,
-            hubId: node.hub_ids?.[0],
-            rawNode: node
-          };
-          onSelectEntity(vn);
-        });
-
-        markersGroup.addLayer(marker);
-      });
+      }
 
       nodeCoordsMapRef.current = coordsMap;
 
@@ -261,7 +417,7 @@ export const BentoLeafletMap: React.FC<Props> = ({
         const sourceCoords = coordsMap.get(edge.source_id);
         const targetCoords = coordsMap.get(edge.target_id);
 
-        if (sourceCoords && targetCoords) {
+        if (sourceCoords && targetCoords && (sourceCoords[0] !== targetCoords[0] || sourceCoords[1] !== targetCoords[1])) {
           const curvePath = generateCurvedPath(sourceCoords, targetCoords, 0.2, 28);
           const norm = normalizeConnectorAndCategory(
             edge.relation_type,
@@ -270,12 +426,12 @@ export const BentoLeafletMap: React.FC<Props> = ({
           );
           const catMeta = EDGE_CATEGORY_META[norm.category];
           const weight = Math.max(1, Math.min(10, Number(edge.weight) || 6));
-          const strokeWidth = Math.max(2, getEdgeStrokeWidth(weight) * 0.65);
+          const strokeWidth = Math.max(1.5, getEdgeStrokeWidth(weight) * (shouldCluster ? 0.45 : 0.65));
 
           const polyline = L.polyline(curvePath, {
             color: catMeta.color,
             weight: strokeWidth,
-            opacity: 0.82,
+            opacity: shouldCluster ? 0.35 : 0.82,
             dashArray: norm.category === 'TENSION' ? '5, 5' : norm.category === 'RED_SOCIAL' ? '6, 4' : undefined,
             lineCap: 'round',
             lineJoin: 'round'
@@ -317,23 +473,25 @@ export const BentoLeafletMap: React.FC<Props> = ({
         }
       });
 
-      // D. Vuelo Automático (flyToBounds) adaptando el zoom a nivel ciudad (ej. Toledo/Palermo) o continental
-      if (latLngBounds.length > 0) {
+      // D. Vuelo Automático (flyToBounds) solo al cambiar de Hub o conjunto de nodos (no al hacer zoom manual)
+      const fitKey = `${currentHubId || 'all'}:${activeNodes.length}`;
+      if (latLngBounds.length > 0 && hasFittedKeyRef.current !== fitKey) {
+        hasFittedKeyRef.current = fitKey;
         try {
           const uniqueCitiesCount = cityAnchors.length;
           // Si todas las entidades están en 1 o 2 ciudades cercanas, permitimos zoom granular urbano (nivel 11)
-          const targetMaxZoom = uniqueCitiesCount <= 1 ? 11.5 : uniqueCitiesCount <= 2 ? 7.5 : 6;
+          const targetMaxZoom = uniqueCitiesCount <= 1 ? 11.5 : uniqueCitiesCount <= 2 ? 7.5 : 5.2;
           map.flyToBounds(L.latLngBounds(latLngBounds), {
             padding: isBackdrop ? [110, 110] : [85, 85],
             maxZoom: targetMaxZoom,
-            duration: 1.15
+            duration: 1.0
           });
         } catch (e) {
           console.warn('Error al ajustar límites de Leaflet:', e);
         }
       }
     });
-  }, [mapReady, hubs, activeNodes, edges, currentHubId, selectedEntity?.id, nodeMetrics, isBackdrop]);
+  }, [mapReady, hubs, activeNodes, edges, currentHubId, selectedEntity?.id, nodeMetrics, isBackdrop, currentZoom]);
 
   // 3. Si el usuario selecciona un autor concreto, enfocar suavemente su ciudad
   useEffect(() => {
@@ -386,18 +544,18 @@ export const BentoLeafletMap: React.FC<Props> = ({
       {/* Controles exclusivos cuando el Mapa es la Vista Principal (no Backdrop) */}
       {!isBackdrop && (
         <>
-          <div className="absolute bottom-5 left-5 z-20 flex flex-wrap items-center gap-2.5 px-3.5 py-2 rounded-lg bg-[#1E2024]/92 backdrop-blur-md border border-white/10 text-xs font-light text-[#E3E5E8] shadow-xl pointer-events-none">
-            <span className="w-2 h-2 rounded-full bg-[#E5C158] animate-pulse" />
+          <div className="absolute bottom-5 left-5 z-20 flex flex-wrap items-center gap-2.5 px-3.5 py-2 rounded-full bg-[#16181D]/90 backdrop-blur-md border border-white/10 text-[11px] font-light text-[#C4C7CE] shadow-xl pointer-events-none">
+            <span className={`w-1.5 h-1.5 rounded-full ${isClusteredMode ? 'bg-[#A8C7FA]' : 'bg-[#E5C158]'}`} />
             <span>
-              Ciudades Ancla 1:1: <strong className="text-[#E5C158] font-medium">{cityCount}</strong>
+              {isClusteredMode ? 'Agrupado por ciudad · clic en burbuja para expandir' : `Granular 1:1 · ${cityCount} ciudades`}
             </span>
-            <span className="text-white/20">|</span>
+            <span className="text-white/20">·</span>
             <span>
-              Pensadores: <strong className="text-white font-medium">{activeNodes.length}</strong>
+              <strong className="text-white font-medium">{activeNodes.length}</strong> nodos
             </span>
-            <span className="text-white/20">|</span>
+            <span className="text-white/20">·</span>
             <span>
-              Rutas Geodésicas: <strong className="text-[#A8C7FA] font-medium">{edges.length}</strong>
+              <strong className="text-[#A8C7FA] font-medium">{edges.length}</strong> rutas
             </span>
           </div>
 
