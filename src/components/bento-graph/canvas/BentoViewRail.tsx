@@ -106,6 +106,16 @@ const RAIL_ITEMS: RailItem[] = [
     )
   },
   {
+    id: 'sigma',
+    label: 'Métricas Sigma',
+    subtitle: 'Densidad · Puentes · Siglos',
+    icon: (
+      <svg className="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 5H7l6 7-6 7h11" />
+      </svg>
+    )
+  },
+  {
     id: 'gallery',
     label: 'Galería Epocal',
     subtitle: 'Catálogo Bento 4:3',

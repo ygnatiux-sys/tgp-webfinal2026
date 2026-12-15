@@ -40,6 +40,7 @@ const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
   timeline: 'Línea Temporal',
   map: 'Mapa Geográfico',
   cytoscape: 'Red Cytoscape',
+  sigma: 'Métricas Sigma',
   gallery: 'Galería Epocal'
 };
 
@@ -190,7 +191,7 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
         )}
 
         {/* Toggle discreto de Fondo Geo */}
-        {viewMode !== 'map' && viewMode !== 'gallery' && viewMode !== 'cytoscape' && (
+        {viewMode !== 'map' && viewMode !== 'gallery' && viewMode !== 'cytoscape' && viewMode !== 'orbital' && viewMode !== 'sigma' && (
           <button
             type="button"
             onClick={() => setShowGeoBackdrop((v) => !v)}

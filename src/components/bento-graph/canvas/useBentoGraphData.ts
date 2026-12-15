@@ -11,7 +11,13 @@ import {
   type BentoEdge,
   type BentoReport
 } from '../../../lib/bentoGraphDb';
-import { computeMindmapLayout, type VisualNode, type VisualEdge } from '../layouts/mindmapLayout';
+import {
+  computeMindmapLayout,
+  type ClusterContainer,
+  type MindmapSubLayout,
+  type VisualNode,
+  type VisualEdge
+} from '../layouts/mindmapLayout';
 import { computeOrbitalLayout } from '../layouts/orbitalLayout';
 import { computeLineageLayout } from '../layouts/lineageLayout';
 import { computeTimelineLayout } from '../layouts/timelineLayout';
@@ -83,6 +89,8 @@ export function useBentoGraphData({
 
   // LOD y Filtro Temporal
   const [zoomScale, setZoomScale] = useState<number>(0.86);
+  const [mindmapSubLayout, setMindmapSubLayout] = useState<MindmapSubLayout>('compact');
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [showTimeFilter, setShowTimeFilter] = useState<boolean>(false);
   const [timeMinYear, setTimeMinYear] = useState<number>(1100);
   const [timeMaxYear, setTimeMaxYear] = useState<number>(1750);
@@ -253,13 +261,49 @@ export function useBentoGraphData({
     }
   };
 
-  const handleCenter = () => {
-    if (svgRef.current && zoomBehaviorRef.current) {
+  const handleCenter = (duration = 400) => {
+    if (!svgRef.current || !zoomBehaviorRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    if (visualNodes.length === 0) {
       d3.select(svgRef.current)
         .transition()
-        .duration(350)
+        .duration(duration)
         .call(zoomBehaviorRef.current.transform, d3.zoomIdentity.translate(80, 125).scale(0.84));
+      return;
     }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const vn of visualNodes) {
+      minX = Math.min(minX, vn.x);
+      minY = Math.min(minY, vn.y);
+      maxX = Math.max(maxX, vn.x + vn.width);
+      maxY = Math.max(maxY, vn.y + vn.height);
+    }
+    for (const box of clusterContainers) {
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+    }
+
+    const contentW = Math.max(120, maxX - minX);
+    const contentH = Math.max(120, maxY - minY);
+    const pad = 0.15;
+    const availW = rect.width * (1 - pad * 2);
+    const availH = rect.height * (1 - pad * 2);
+    const scale = Math.min(1.15, Math.max(0.22, Math.min(availW / contentW, availH / contentH)));
+    const tx = rect.width / 2 - (minX + contentW / 2) * scale;
+    const ty = rect.height / 2 - (minY + contentH / 2) * scale;
+
+    d3.select(svgRef.current)
+      .transition()
+      .duration(duration)
+      .call(zoomBehaviorRef.current.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
   };
 
   const toggleCollapse = (id: string, e: React.MouseEvent) => {
@@ -288,12 +332,21 @@ export function useBentoGraphData({
   // Layouts
   let visualNodes: VisualNode[] = [];
   let visualEdges: VisualEdge[] = [];
+  let clusterContainers: ClusterContainer[] = [];
   let timelineDecades: { decade: string; x: number }[] = [];
 
   if (viewMode === 'mindmap') {
-    const res = computeMindmapLayout(filteredHubs, filteredNodes, filteredEdges, collapsedIds, currentHubId);
+    const res = computeMindmapLayout(
+      filteredHubs,
+      filteredNodes,
+      filteredEdges,
+      collapsedIds,
+      currentHubId,
+      mindmapSubLayout
+    );
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
+    clusterContainers = res.clusterContainers;
   } else if (viewMode === 'orbital') {
     const res = computeOrbitalLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
     visualNodes = res.visualNodes;
@@ -325,6 +378,44 @@ export function useBentoGraphData({
       viewMode === 'orbital' ? 62 : 76
     );
   }, [showClusterHulls, viewMode, visualNodes, networkAnalysis.clusters]);
+
+  // Auto-Fit suave (400ms, 15% padding) al inicializar, cambiar disposición o expandir/colapsar
+  useEffect(() => {
+    if (viewMode === 'map' || viewMode === 'cytoscape' || viewMode === 'orbital' || viewMode === 'sigma') return;
+    const t = window.setTimeout(() => handleCenter(400), 60);
+    return () => window.clearTimeout(t);
+  }, [viewMode, currentHubId, mindmapSubLayout, collapsedIds, filteredNodes.length]);
+
+  // Atajo de teclado 'F' para centrar vista en vistas SVG
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        (e.key === 'f' || e.key === 'F') &&
+        viewMode !== 'orbital' &&
+        viewMode !== 'map' &&
+        viewMode !== 'cytoscape' &&
+        viewMode !== 'sigma'
+      ) {
+        e.preventDefault();
+        handleCenter(400);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [viewMode, visualNodes.length]);
+
+  // Focus + Context: conjunto de IDs conectados al nodo en hover o seleccionado
+  const focusConnectedIds = useMemo(() => {
+    const activeId = hoveredNodeId || selectedEntity?.id || null;
+    if (!activeId) return null;
+    const set = new Set<string>([activeId]);
+    for (const ve of visualEdges) {
+      if (ve.sourceId === activeId) set.add(ve.targetId);
+      if (ve.targetId === activeId) set.add(ve.sourceId);
+    }
+    return set;
+  }, [hoveredNodeId, selectedEntity?.id, visualEdges]);
 
   const isLODMode = zoomScale < 0.45;
 
@@ -425,8 +516,15 @@ export function useBentoGraphData({
     edgeWeightScale,
     visualNodes,
     visualEdges,
+    clusterContainers,
     timelineDecades,
     clusterHulls,
+    zoomScale,
+    mindmapSubLayout,
+    setMindmapSubLayout,
+    hoveredNodeId,
+    setHoveredNodeId,
+    focusConnectedIds,
     isLODMode,
     nodeYearMap,
     selectedPhotos,

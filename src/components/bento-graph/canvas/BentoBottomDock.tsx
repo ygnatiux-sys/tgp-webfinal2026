@@ -7,8 +7,13 @@ import {
   EDGE_CATEGORY_META,
   type EdgeCategory
 } from '../../../lib/graphOntology';
+import type { MindmapSubLayout } from '../layouts/mindmapLayout';
 
 interface BentoBottomDockProps {
+  viewMode?: string;
+  mindmapSubLayout?: MindmapSubLayout;
+  setMindmapSubLayout?: React.Dispatch<React.SetStateAction<MindmapSubLayout>>;
+  onCenterView?: () => void;
   clustersCount: number;
   showClusterHulls: boolean;
   setShowClusterHulls: React.Dispatch<React.SetStateAction<boolean>>;
@@ -28,6 +33,10 @@ interface BentoBottomDockProps {
 }
 
 export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
+  viewMode,
+  mindmapSubLayout = 'compact',
+  setMindmapSubLayout,
+  onCenterView,
   clustersCount,
   showClusterHulls,
   setShowClusterHulls,
@@ -216,6 +225,41 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
         </button>
 
         <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
+
+        {/* Selector rápido de disposición en Mapa Mental + Centrar (F) */}
+        {viewMode === 'mindmap' && setMindmapSubLayout && (
+          <>
+            {([
+              { id: 'compact' as const, label: 'Árbol' },
+              { id: 'radial' as const, label: 'Radial' },
+              { id: 'bento' as const, label: 'Bento' }
+            ]).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setMindmapSubLayout(opt.id)}
+                className={`px-2 py-1 rounded-full text-[11px] cursor-pointer transition ${
+                  mindmapSubLayout === opt.id
+                    ? 'bg-white/[0.12] text-white font-medium'
+                    : 'text-[#8E918F] hover:text-white hover:bg-white/[0.05]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            {onCenterView && (
+              <button
+                type="button"
+                onClick={onCenterView}
+                title="Centrar vista (Tecla F)"
+                className="px-2 py-1 rounded-full text-[11px] text-[#9AA0A6] hover:text-white hover:bg-white/[0.06] cursor-pointer transition"
+              >
+                ⊙ (F)
+              </button>
+            )}
+            <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
+          </>
+        )}
 
         {/* Botón minimalista (?) para Glosario de Colores & Cruces IA */}
         <div

@@ -1,11 +1,15 @@
 /**
  * src/components/bento-graph/layouts/mindmapLayout.ts
- * Layout de Mapa Mental Plegable (estilo Gemini Notebook):
- * Jerarquía horizontal (izq -> der): Raíz TGP -> Hipernodos (Hubs) -> Nodos -> Derivados.
- * Calcula posiciones (x, y) y curvas cúbicas horizontales.
+ * Layout Híbrido 2027 para Mapa Mental / Red Conceptual:
+ * - 'compact' (Árbol Compacto): si un eje tiene >6 hijos, los distribuye en grilla de 2 o 3 columnas sin solapamiento.
+ * - 'radial' (Radial por Clúster): ejes en anillo alrededor del centro con hijos en abanico compacto.
+ * - 'bento' (Grilla Bento): contenedores modulares balanceados en 2–3 columnas con mínima altura total.
+ * Devuelve además `clusterContainers` (bounding boxes sutiles con etiqueta de época).
  */
 
 import type { BentoHub, BentoNode, BentoEdge } from '../../../lib/bentoGraphDb';
+
+export type MindmapSubLayout = 'compact' | 'radial' | 'bento';
 
 export interface VisualNode {
   id: string;
@@ -43,182 +47,462 @@ export interface VisualEdge {
   rawEdge?: BentoEdge;
 }
 
+export interface ClusterContainer {
+  id: string;
+  title: string;
+  era?: string;
+  color: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  count: number;
+}
+
+const CLUSTER_PALETTE = [
+  '#A8C7FA',
+  '#E5C158',
+  '#2DD4BF',
+  '#C084FC',
+  '#F472B6',
+  '#FB923C',
+  '#60A5FA',
+  '#34D399'
+];
+
+function makeCurve(sx: number, sy: number, tx: number, ty: number): { path: string; midX: number; midY: number } {
+  const midX = (sx + tx) / 2;
+  const midY = (sy + ty) / 2;
+  return {
+    path: `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`,
+    midX,
+    midY
+  };
+}
+
 export function computeMindmapLayout(
   hubs: BentoHub[],
   nodes: BentoNode[],
   edges: BentoEdge[],
   collapsedIds: Set<string>,
-  activeHubId?: string
-): { visualNodes: VisualNode[]; visualEdges: VisualEdge[] } {
+  activeHubId?: string,
+  subLayout: MindmapSubLayout = 'compact'
+): { visualNodes: VisualNode[]; visualEdges: VisualEdge[]; clusterContainers: ClusterContainer[] } {
   const visualNodes: VisualNode[] = [];
   const visualEdges: VisualEdge[] = [];
+  const clusterContainers: ClusterContainer[] = [];
 
   const targetHubs = activeHubId ? hubs.filter((h) => h.id === activeHubId) : hubs;
-
-  // Nodo Raíz Central
   const rootId = 'root-tgp';
+  const isRootCollapsed = collapsedIds.has(rootId);
+
+  const NODE_W = 248;
+  const NODE_H = 66;
+  const HUB_W = 244;
+  const HUB_H = 66;
+  const COL_GAP = 24;
+  const ROW_GAP = 16;
+
+  // Mapear hijos por hub
+  const hubNodesMap = new Map<string, BentoNode[]>();
+  for (const h of targetHubs) {
+    hubNodesMap.set(
+      h.id,
+      nodes.filter((n) => n.hub_id === h.id)
+    );
+  }
+
+  // Nodos huérfanos o sin hub coincidente
+  const assignedIds = new Set<string>();
+  for (const list of hubNodesMap.values()) list.forEach((n) => assignedIds.add(n.id));
+  const orphanNodes = nodes.filter((n) => !assignedIds.has(n.id));
+
   const rootNode: VisualNode = {
     id: rootId,
     label: activeHubId ? targetHubs[0]?.title || 'Cosmos TGP' : 'Cosmos TGP',
     type: 'root',
-    epoch: 'Red Conceptual',
+    epoch: `${nodes.length} nodos · ${targetHubs.length} ejes`,
     summary: 'Archivo y Ontología de The Great Puzzle Project',
-    x: 80,
-    y: 0, // Se centrará dinámicamente
-    width: 220,
-    height: 60,
+    x: 60,
+    y: 0,
+    width: 224,
+    height: 62,
     hasChildren: targetHubs.length > 0,
-    isCollapsed: collapsedIds.has(rootId)
+    isCollapsed: isRootCollapsed
   };
 
-  const isRootCollapsed = collapsedIds.has(rootId);
-  const HUB_X_OFFSET = 380;
-  const NODE_X_OFFSET = 740;
-  const Y_SPACING = 90;
+  if (subLayout === 'bento') {
+    // ── LAYOUT GRILLA BENTO: Contenedores modulares en 2 columnas balanceadas ──
+    const CONTAINER_PAD = 22;
+    const HEADER_H = 54;
+    const BENTO_COLS = targetHubs.length <= 2 ? 1 : 2;
+    const colY = new Array(BENTO_COLS).fill(40);
+    const colWidth = NODE_W * 2 + COL_GAP + CONTAINER_PAD * 2 + 24;
 
-  let currentY = 50;
+    targetHubs.forEach((hub, hIdx) => {
+      const color = CLUSTER_PALETTE[hIdx % CLUSTER_PALETTE.length];
+      const children = hubNodesMap.get(hub.id) || [];
+      const isCollapsed = collapsedIds.has(hub.id);
+      const col = colY.indexOf(Math.min(...colY));
+      const boxX = 40 + col * (colWidth + 36);
+      const boxY = colY[col];
 
-  targetHubs.forEach((hub) => {
-    const hubY = currentY;
-    const isHubCollapsed = collapsedIds.has(hub.id) || isRootCollapsed;
+      const hubVn: VisualNode = {
+        id: hub.id,
+        label: hub.title,
+        type: 'hub',
+        epoch: hub.era,
+        summary: hub.description,
+        imageUrl: hub.cover_image_url,
+        x: boxX + CONTAINER_PAD,
+        y: boxY + CONTAINER_PAD,
+        width: colWidth - CONTAINER_PAD * 2,
+        height: 54,
+        hasChildren: children.length > 0,
+        isCollapsed,
+        rawHub: hub
+      };
+      visualNodes.push(hubVn);
 
-    const hubVisualNode: VisualNode = {
-      id: hub.id,
-      label: hub.title,
-      type: 'hub',
-      epoch: hub.era,
-      summary: hub.description,
-      imageUrl: hub.cover_image_url,
-      x: HUB_X_OFFSET,
-      y: hubY,
-      width: 240,
-      height: 68,
-      hasChildren: true,
-      isCollapsed: isHubCollapsed,
-      rawHub: hub
-    };
+      let boxH = CONTAINER_PAD * 2 + 54;
+      if (!isCollapsed && children.length > 0) {
+        const innerCols = children.length > 10 ? 3 : 2;
+        const cardW = Math.floor((colWidth - CONTAINER_PAD * 2 - COL_GAP * (innerCols - 1)) / innerCols);
+        const rows = Math.ceil(children.length / innerCols);
+        children.forEach((n, i) => {
+          const r = Math.floor(i / innerCols);
+          const c = i % innerCols;
+          const nx = boxX + CONTAINER_PAD + c * (cardW + COL_GAP);
+          const ny = boxY + CONTAINER_PAD + HEADER_H + 14 + r * (NODE_H + ROW_GAP);
+          visualNodes.push({
+            id: n.id,
+            label: n.label,
+            type: (n.type as any) || 'autor',
+            epoch: n.epoch,
+            summary: n.summary,
+            imageUrl: n.primary_image_url,
+            x: nx,
+            y: ny,
+            width: cardW,
+            height: NODE_H,
+            hasChildren: false,
+            isCollapsed: false,
+            hubId: hub.id,
+            rawNode: n
+          });
+        });
+        boxH = CONTAINER_PAD * 2 + HEADER_H + 14 + rows * (NODE_H + ROW_GAP) - ROW_GAP;
+      }
+
+      clusterContainers.push({
+        id: `cluster-${hub.id}`,
+        title: hub.title,
+        era: hub.era,
+        color,
+        x: boxX,
+        y: boxY,
+        width: colWidth,
+        height: boxH,
+        count: children.length
+      });
+
+      colY[col] += boxH + 34;
+    });
+  } else if (subLayout === 'radial') {
+    // ── LAYOUT RADIAL POR CLÚSTER: Ejes en corona + abanico compacto ──
+    const cx = 900;
+    const cy = 650;
+    rootNode.x = cx - rootNode.width / 2;
+    rootNode.y = cy - rootNode.height / 2;
+    visualNodes.push(rootNode);
 
     if (!isRootCollapsed) {
-      visualNodes.push(hubVisualNode);
+      const hubRadius = targetHubs.length <= 3 ? 320 : 440;
+      targetHubs.forEach((hub, hIdx) => {
+        const color = CLUSTER_PALETTE[hIdx % CLUSTER_PALETTE.length];
+        const angle = (2 * Math.PI * hIdx) / Math.max(1, targetHubs.length) - Math.PI / 2;
+        const hx = cx + Math.cos(angle) * hubRadius - HUB_W / 2;
+        const hy = cy + Math.sin(angle) * hubRadius - HUB_H / 2;
+        const children = hubNodesMap.get(hub.id) || [];
+        const isCollapsed = collapsedIds.has(hub.id);
 
-      // Conexión Raíz -> Hub
-      const sx = rootNode.x + rootNode.width;
-      const sy = rootNode.y + rootNode.height / 2;
-      const tx = hubVisualNode.x;
-      const ty = hubVisualNode.y + hubVisualNode.height / 2;
-      const midX = (sx + tx) / 2;
-      const midY = (sy + ty) / 2;
+        const hubVn: VisualNode = {
+          id: hub.id,
+          label: hub.title,
+          type: 'hub',
+          epoch: hub.era,
+          summary: hub.description,
+          imageUrl: hub.cover_image_url,
+          x: hx,
+          y: hy,
+          width: HUB_W,
+          height: HUB_H,
+          hasChildren: children.length > 0,
+          isCollapsed,
+          rawHub: hub
+        };
+        visualNodes.push(hubVn);
 
-      visualEdges.push({
-        id: `edge-${rootId}-${hub.id}`,
-        sourceId: rootId,
-        targetId: hub.id,
-        sourceX: sx,
-        sourceY: sy,
-        targetX: tx,
-        targetY: ty,
-        path: `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`,
-        midX,
-        midY,
-        label: 'Hipernodo'
+        const rCurve = makeCurve(cx, cy, hx + HUB_W / 2, hy + HUB_H / 2);
+        visualEdges.push({
+          id: `edge-${rootId}-${hub.id}`,
+          sourceId: rootId,
+          targetId: hub.id,
+          sourceX: cx,
+          sourceY: cy,
+          targetX: hx + HUB_W / 2,
+          targetY: hy + HUB_H / 2,
+          ...rCurve,
+          label: hub.era || 'Eje'
+        });
+
+        if (!isCollapsed && children.length > 0) {
+          const cols = children.length > 6 ? 2 : 1;
+          const rows = Math.ceil(children.length / cols);
+          const dirX = Math.cos(angle) >= 0 ? 1 : -1;
+          const baseX = dirX > 0 ? hx + HUB_W + 64 : hx - 64 - (cols * NODE_W + (cols - 1) * COL_GAP);
+          const totalH = rows * NODE_H + (rows - 1) * ROW_GAP;
+          const baseY = hy + HUB_H / 2 - totalH / 2;
+
+          let minX = Math.min(hx, baseX);
+          let minY = Math.min(hy, baseY);
+          let maxX = Math.max(hx + HUB_W, baseX + cols * NODE_W + (cols - 1) * COL_GAP);
+          let maxY = Math.max(hy + HUB_H, baseY + totalH);
+
+          children.forEach((n, i) => {
+            const r = Math.floor(i / cols);
+            const c = i % cols;
+            const nx = baseX + c * (NODE_W + COL_GAP);
+            const ny = baseY + r * (NODE_H + ROW_GAP);
+            visualNodes.push({
+              id: n.id,
+              label: n.label,
+              type: (n.type as any) || 'autor',
+              epoch: n.epoch,
+              summary: n.summary,
+              imageUrl: n.primary_image_url,
+              x: nx,
+              y: ny,
+              width: NODE_W,
+              height: NODE_H,
+              hasChildren: false,
+              isCollapsed: false,
+              hubId: hub.id,
+              rawNode: n
+            });
+            const sx = dirX > 0 ? hx + HUB_W : hx;
+            const sy = hy + HUB_H / 2;
+            const tx = dirX > 0 ? nx : nx + NODE_W;
+            const ty = ny + NODE_H / 2;
+            visualEdges.push({
+              id: `edge-${hub.id}-${n.id}`,
+              sourceId: hub.id,
+              targetId: n.id,
+              sourceX: sx,
+              sourceY: sy,
+              targetX: tx,
+              targetY: ty,
+              ...makeCurve(sx, sy, tx, ty),
+              label: ''
+            });
+          });
+
+          clusterContainers.push({
+            id: `cluster-${hub.id}`,
+            title: hub.title,
+            era: hub.era,
+            color,
+            x: minX - 18,
+            y: minY - 34,
+            width: maxX - minX + 36,
+            height: maxY - minY + 52,
+            count: children.length
+          });
+        }
+      });
+    }
+  } else {
+    // ── LAYOUT ÁRBOL COMPACTO (Híbrido: multi-columna 2–3 cols si >6 hijos + contenedor de clúster) ──
+    const HUB_X = 350;
+    const CHILD_X = 660;
+    let cursorY = 48;
+    const hubCenters: number[] = [];
+
+    if (!isRootCollapsed) {
+      targetHubs.forEach((hub, hIdx) => {
+        const color = CLUSTER_PALETTE[hIdx % CLUSTER_PALETTE.length];
+        const children = hubNodesMap.get(hub.id) || [];
+        const isCollapsed = collapsedIds.has(hub.id);
+
+        // Si tiene >6 hijos -> grilla de 2 columnas (o 3 si >14) para eliminar columnas interminables
+        const cols = isCollapsed || children.length === 0 ? 0 : children.length > 14 ? 3 : children.length > 6 ? 2 : 1;
+        const rows = cols > 0 ? Math.ceil(children.length / cols) : 1;
+        const blockH = Math.max(HUB_H, rows * NODE_H + Math.max(0, rows - 1) * ROW_GAP);
+
+        const blockTop = cursorY;
+        const hubY = blockTop + (blockH - HUB_H) / 2;
+        hubCenters.push(hubY + HUB_H / 2);
+
+        const hubVn: VisualNode = {
+          id: hub.id,
+          label: hub.title,
+          type: 'hub',
+          epoch: hub.era,
+          summary: hub.description,
+          imageUrl: hub.cover_image_url,
+          x: HUB_X,
+          y: hubY,
+          width: HUB_W,
+          height: HUB_H,
+          hasChildren: children.length > 0,
+          isCollapsed,
+          rawHub: hub
+        };
+        visualNodes.push(hubVn);
+
+        if (!isCollapsed && children.length > 0) {
+          children.forEach((n, i) => {
+            const r = Math.floor(i / cols);
+            const c = i % cols;
+            const nx = CHILD_X + c * (NODE_W + COL_GAP);
+            const ny = blockTop + r * (NODE_H + ROW_GAP);
+            visualNodes.push({
+              id: n.id,
+              label: n.label,
+              type: (n.type as any) || 'autor',
+              epoch: n.epoch,
+              summary: n.summary,
+              imageUrl: n.primary_image_url,
+              x: nx,
+              y: ny,
+              width: NODE_W,
+              height: NODE_H,
+              hasChildren: false,
+              isCollapsed: false,
+              hubId: hub.id,
+              rawNode: n
+            });
+
+            // Solo trazamos arista directa al padre en la 1ra columna (o todas si 1 col) para reducir ruido visual
+            if (c === 0) {
+              const sx = hubVn.x + hubVn.width;
+              const sy = hubVn.y + hubVn.height / 2;
+              const tx = nx;
+              const ty = ny + NODE_H / 2;
+              visualEdges.push({
+                id: `edge-${hub.id}-${n.id}`,
+                sourceId: hub.id,
+                targetId: n.id,
+                sourceX: sx,
+                sourceY: sy,
+                targetX: tx,
+                targetY: ty,
+                ...makeCurve(sx, sy, tx, ty),
+                label: ''
+              });
+            }
+          });
+
+          const containerW = CHILD_X + cols * NODE_W + (cols - 1) * COL_GAP - HUB_X + 36;
+          clusterContainers.push({
+            id: `cluster-${hub.id}`,
+            title: hub.title,
+            era: hub.era,
+            color,
+            x: HUB_X - 18,
+            y: blockTop - 32,
+            width: containerW,
+            height: blockH + 48,
+            count: children.length
+          });
+        }
+
+        cursorY += blockH + (isCollapsed ? 28 : 74);
       });
     }
 
-    // Nodos hijos de este Hub
-    const hubChildNodes = nodes.filter((n) => n.hub_ids?.includes(hub.id));
-    hubVisualNode.hasChildren = hubChildNodes.length > 0;
+    // Centrar verticalmente la Raíz respecto a los Hubs visibles
+    rootNode.y =
+      hubCenters.length > 0
+        ? (Math.min(...hubCenters) + Math.max(...hubCenters)) / 2 - rootNode.height / 2
+        : 120;
+    visualNodes.unshift(rootNode);
 
-    if (!isHubCollapsed && !isRootCollapsed) {
-      let nodeStartY = hubY;
-      hubChildNodes.forEach((n, idx) => {
-        const ny = nodeStartY + idx * Y_SPACING;
-        const vNode: VisualNode = {
-          id: n.id,
-          label: n.label,
-          type: n.type,
-          epoch: n.epoch,
-          summary: n.summary,
-          imageUrl: n.primary_image_url,
-          x: NODE_X_OFFSET,
-          y: ny,
-          width: 260,
-          height: 64,
-          hasChildren: false,
-          isCollapsed: false,
-          hubId: hub.id,
-          rawNode: n
-        };
-        visualNodes.push(vNode);
-
-        // Curva Hub -> Nodo
-        const sx = hubVisualNode.x + hubVisualNode.width;
-        const sy = hubVisualNode.y + hubVisualNode.height / 2;
-        const tx = vNode.x;
-        const ty = vNode.y + vNode.height / 2;
-        const midX = (sx + tx) / 2;
-        const midY = (sy + ty) / 2;
-
+    // Conectar Raíz -> cada Hub visible
+    if (!isRootCollapsed) {
+      for (const vn of visualNodes) {
+        if (vn.type !== 'hub') continue;
+        const sx = rootNode.x + rootNode.width;
+        const sy = rootNode.y + rootNode.height / 2;
+        const tx = vn.x;
+        const ty = vn.y + vn.height / 2;
         visualEdges.push({
-          id: `edge-${hub.id}-${n.id}`,
-          sourceId: hub.id,
-          targetId: n.id,
+          id: `edge-${rootId}-${vn.id}`,
+          sourceId: rootId,
+          targetId: vn.id,
           sourceX: sx,
           sourceY: sy,
           targetX: tx,
           targetY: ty,
-          path: `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`,
-          midX,
-          midY,
-          label: 'Contiene'
+          ...makeCurve(sx, sy, tx, ty),
+          label: vn.epoch || ''
         });
-      });
-
-      const span = Math.max(hubChildNodes.length * Y_SPACING, Y_SPACING);
-      currentY += span + 40;
-    } else {
-      currentY += Y_SPACING + 40;
+      }
     }
-  });
+  }
 
-  // Centrar la raíz verticalmente en base al total de altura
-  rootNode.y = currentY / 2 - rootNode.height / 2;
-  visualNodes.unshift(rootNode);
+  // Enlaces historiográficos reales entre nodos visibles
+  const nodePosMap = new Map<string, VisualNode>();
+  for (const vn of visualNodes) nodePosMap.set(vn.id, vn);
 
-  // Aristas documentadas entre Nodos
-  const visualMap = new Map<string, VisualNode>();
-  visualNodes.forEach((vn) => visualMap.set(vn.id, vn));
-
-  edges.forEach((edge) => {
-    const src = visualMap.get(edge.source_id);
-    const tgt = visualMap.get(edge.target_id);
-    if (!src || !tgt) return;
-
-    const sx = src.x + src.width;
+  for (const e of edges) {
+    const src = nodePosMap.get(e.source_id);
+    const dst = nodePosMap.get(e.target_id);
+    if (!src || !dst) continue;
+    const sx = src.x + src.width / 2;
     const sy = src.y + src.height / 2;
-    const tx = tgt.x;
-    const ty = tgt.y + tgt.height / 2;
-    const midX = (sx + tx) / 2;
-    const midY = (sy + ty) / 2;
-
+    const tx = dst.x + dst.width / 2;
+    const ty = dst.y + dst.height / 2;
     visualEdges.push({
-      id: edge.id,
-      sourceId: edge.source_id,
-      targetId: edge.target_id,
+      id: e.id,
+      sourceId: e.source_id,
+      targetId: e.target_id,
       sourceX: sx,
       sourceY: sy,
       targetX: tx,
       targetY: ty,
-      path: `M ${sx} ${sy} C ${midX} ${sy}, ${midX} ${ty}, ${tx} ${ty}`,
-      midX,
-      midY,
-      label: edge.relation_label,
-      bookTitle: edge.book_or_source_title,
-      bookImageUrl: edge.edge_image_url,
-      evidenceNote: edge.evidence_note,
-      rawEdge: edge
+      ...makeCurve(sx, sy, tx, ty),
+      label: e.relation_label,
+      bookTitle: e.book_or_source_title,
+      bookImageUrl: e.edge_image_url,
+      evidenceNote: e.evidence_note,
+      rawEdge: e
     });
-  });
+  }
 
-  return { visualNodes, visualEdges };
+  // Si hubiera nodos huérfanos en vista global sin hub asignado, los colocamos ordenados abajo
+  if (orphanNodes.length > 0 && !isRootCollapsed && subLayout === 'compact') {
+    const maxY = visualNodes.reduce((m, n) => Math.max(m, n.y + n.height), 120) + 60;
+    orphanNodes.forEach((n, i) => {
+      const c = i % 3;
+      const r = Math.floor(i / 3);
+      visualNodes.push({
+        id: n.id,
+        label: n.label,
+        type: (n.type as any) || 'autor',
+        epoch: n.epoch,
+        summary: n.summary,
+        imageUrl: n.primary_image_url,
+        x: 660 + c * (NODE_W + COL_GAP),
+        y: maxY + r * (NODE_H + ROW_GAP),
+        width: NODE_W,
+        height: NODE_H,
+        hasChildren: false,
+        isCollapsed: false,
+        rawNode: n
+      });
+    });
+  }
+
+  return { visualNodes, visualEdges, clusterContainers };
 }
-

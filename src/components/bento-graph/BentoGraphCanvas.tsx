@@ -20,11 +20,13 @@ import { BentoEdgePopover } from './canvas/BentoEdgePopover';
 import { BentoGraphEdgesLayer } from './canvas/BentoGraphEdgesLayer';
 import { BentoGraphNodesLayer } from './canvas/BentoGraphNodesLayer';
 import { BentoCytoscapeView } from './canvas/BentoCytoscapeView';
+import { BentoOrbital3DView } from './canvas/BentoOrbital3DView';
+import { BentoSigmaMetricsView } from './canvas/BentoSigmaMetricsView';
 import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
 import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 
-export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape';
+export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma';
 
 interface Props {
   initialHubs?: BentoHub[];
@@ -240,8 +242,12 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             ) : (
               <>
                 {/* LEYENDA Y CONTROLES INFERIORES DISCRETOS */}
-                {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && (
+                {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && g.viewMode !== 'orbital' && g.viewMode !== 'sigma' && (
                   <BentoBottomDock
+                    viewMode={g.viewMode}
+                    mindmapSubLayout={g.mindmapSubLayout}
+                    setMindmapSubLayout={g.setMindmapSubLayout}
+                    onCenterView={() => g.handleCenter(400)}
                     clustersCount={g.networkAnalysis.clusters.length}
                     showClusterHulls={g.showClusterHulls}
                     setShowClusterHulls={g.setShowClusterHulls}
@@ -271,7 +277,21 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   />
                 )}
 
-                {g.viewMode === 'cytoscape' ? (
+                {g.viewMode === 'orbital' ? (
+                  <BentoOrbital3DView
+                    hubs={g.filteredHubs}
+                    nodes={g.filteredNodes}
+                    edges={g.filteredEdges}
+                    onSelectNodeExternal={selectNodeToDetail}
+                  />
+                ) : g.viewMode === 'sigma' ? (
+                  <BentoSigmaMetricsView
+                    hubs={g.filteredHubs}
+                    nodes={g.filteredNodes}
+                    edges={g.filteredEdges}
+                    onSelectNodeExternal={selectNodeToDetail}
+                  />
+                ) : g.viewMode === 'cytoscape' ? (
                   <BentoCytoscapeView
                     nodes={g.filteredNodes}
                     edges={g.filteredEdges}
@@ -348,8 +368,12 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
                         <BentoGraphNodesLayer
                           visualNodes={g.visualNodes}
+                          clusterContainers={g.clusterContainers}
                           viewMode={g.viewMode}
+                          zoomScale={g.zoomScale}
                           selectedEntity={g.selectedEntity}
+                          hoveredNodeId={g.hoveredNodeId}
+                          focusConnectedIds={g.focusConnectedIds}
                           networkAnalysis={g.networkAnalysis}
                           nodeYearMap={g.nodeYearMap}
                           isLODMode={g.isLODMode}
@@ -358,6 +382,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                             g.setActiveCarouselIdx(0);
                             if (vn.type === 'hub') g.setGeoFocusHubId(vn.id);
                           }}
+                          onHoverNode={g.setHoveredNodeId}
                           onToggleCollapse={g.toggleCollapse}
                         />
                       </g>

@@ -171,7 +171,7 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
     const primaryCover = galleryUrls[0] || '/images/favicon.TGP.webp';
 
     const fileContent = isAlt
-      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\nimage: "${primaryCover}"\n---\n\n${markdownBody}\n`
+      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: "${today}"\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\nimage: "${primaryCover}"\n---\n\n${markdownBody}\n`
       : `${markdownBody}\n`;
 
     if (!ghToken) {
