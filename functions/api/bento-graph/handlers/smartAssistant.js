@@ -156,14 +156,23 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
       ? (env?.GITHUB_TOKEN_ALTERNATIVE || env?.GITHUB_TOKEN || '').trim()
       : (env?.GITHUB_TOKEN || '').trim();
     const repo = isAlt ? 'ygnatiux-sys/tgp-webfinal2026' : 'ygnatiux-sys/tgp-hemeroteca';
-    const filePath = isAlt
-      ? `src/content/ensayos/${slug}.mdx`
-      : `src/content/hemeroteca/${slug}/index.mdoc`;
     const today = new Date().toISOString().slice(0, 10);
 
+    const incomingNodes = Array.isArray(body?.focusNodes) ? body.focusNodes : [];
+    const authorCards = incomingNodes
+      .filter((n) => n && typeof n.primary_image_url === 'string' && n.primary_image_url.startsWith('http'))
+      .slice(0, 4)
+      .map((n) => ({
+        label: String(n.label || ''),
+        epoch: String(n.epoch || ''),
+        image: String(n.primary_image_url)
+      }));
+    const galleryUrls = authorCards.map((c) => c.image);
+    const primaryCover = galleryUrls[0] || '/images/favicon.TGP.webp';
+
     const fileContent = isAlt
-      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\n---\n\n${markdownBody}\n`
-      : `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\nsummary: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncollection: "historia-de-las-ideas"\n---\n\n${markdownBody}\n`;
+      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: ${today}\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\nimage: "${primaryCover}"\n---\n\n${markdownBody}\n`
+      : `${markdownBody}\n`;
 
     if (!ghToken) {
       return new Response(
@@ -181,21 +190,74 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
       );
     }
 
-    const apiUrl = `https://api.github.com/repos/${repo}/contents/${filePath}`;
-    const encoded = btoa(unescape(encodeURIComponent(fileContent)));
-    const ghRes = await fetch(apiUrl, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${ghToken}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'TGP-Grafo-Smart-Assistant'
-      },
-      body: JSON.stringify({
-        message: `feat(grafo-hitl): publicar ${slug}`,
-        content: encoded,
-        branch: 'main'
-      })
-    });
+    const putGhFile = async (pathInRepo, contentStr, commitMsg) => {
+      const url = `https://api.github.com/repos/${repo}/contents/${pathInRepo}`;
+      let sha;
+      const check = await fetch(`${url}?ref=main`, {
+        headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json', 'User-Agent': 'TGP-Grafo-Smart-Assistant' }
+      });
+      if (check.ok) {
+        const existing = await check.json().catch(() => ({}));
+        sha = existing?.sha;
+      }
+      const encoded = btoa(unescape(encodeURIComponent(contentStr)));
+      return fetch(url, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'TGP-Grafo-Smart-Assistant'
+        },
+        body: JSON.stringify({
+          message: commitMsg,
+          content: encoded,
+          branch: 'main',
+          ...(sha ? { sha } : {})
+        })
+      });
+    };
+
+    let ghRes;
+    if (isAlt) {
+      ghRes = await putGhFile(`src/content/ensayos/${slug}.mdx`, fileContent, `feat(grafo-hitl): publicar ${slug}`);
+    } else {
+      const indexJson = {
+        title: title.replace(/"/g, "'"),
+        volanta: String(body?.hubTitle || 'Grafo TGP · Historia de las Ideas'),
+        date: today,
+        category: 'Historia de las Ideas',
+        themeColor: 'british-green',
+        draft: false,
+        coverImage: primaryCover,
+        heroUrl: primaryCover,
+        gallery: galleryUrls,
+        videoBg: null,
+        excerpt: summary.replace(/"/g, "'"),
+        generador: 'Grafo TGP · Abanico de Autores',
+        generadorTexto: '',
+        generadorImagen: '',
+        notasInvestigador: authorCards.length > 0 ? JSON.stringify({ abanicoAutores: authorCards }) : '',
+        spotifyLink: null,
+        youtubeLink: null
+      };
+      const metaRes = await putGhFile(
+        `src/content/ensayos/${slug}/index.json`,
+        JSON.stringify(indexJson, null, 2),
+        `feat(grafo-hitl): metadata ${slug}`
+      );
+      if (!metaRes.ok) {
+        const errText = await metaRes.text().catch(() => '');
+        return new Response(
+          JSON.stringify({ ok: false, error: `GitHub rechazó index.json (${metaRes.status}): ${errText.slice(0, 200)}` }),
+          { status: 502, headers: jsonHeaders }
+        );
+      }
+      ghRes = await putGhFile(
+        `src/content/ensayos/${slug}/content.mdoc`,
+        fileContent,
+        `feat(grafo-hitl): publicar ${slug}`
+      );
+    }
 
     if (!ghRes.ok) {
       const errText = await ghRes.text().catch(() => '');

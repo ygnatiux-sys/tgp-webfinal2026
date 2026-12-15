@@ -249,7 +249,14 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
         body: JSON.stringify({
           mode: 'dispatch-post',
           destination,
-          draft
+          draft,
+          focusNodes: focusNodes.slice(0, 5).map((n) => ({
+            id: n.id,
+            label: n.label,
+            epoch: n.epoch || '',
+            primary_image_url: n.primary_image_url || ''
+          })),
+          hubTitle
         })
       });
       const data = await res.json();
