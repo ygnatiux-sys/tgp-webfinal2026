@@ -13,6 +13,7 @@ interface Props {
   nodes: BentoNode[];
   edges: BentoEdge[];
   onSelectNodeExternal?: (node: BentoNode) => void;
+  externalFocusNodeId?: string | null;
 }
 
 function parseCentury(node: BentoNode): { key: string; label: string; order: number } {
@@ -119,7 +120,8 @@ function computeBetweenness(nodeIds: string[], edgeList: Array<{ s: string; t: s
 export const BentoSigmaMetricsView: React.FC<Props> = ({
   nodes,
   edges,
-  onSelectNodeExternal
+  onSelectNodeExternal,
+  externalFocusNodeId
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sigmaRef = useRef<any>(null);
@@ -337,6 +339,21 @@ export const BentoSigmaMetricsView: React.FC<Props> = ({
       sigmaRef.current = null;
     };
   }, [nodes, metrics, onlyRuptures, centuryMode, activeCenturyKey]);
+
+  // Vuelo suave de cámara nativa cuando el Modo Presentación cambia de diapositiva
+  useEffect(() => {
+    if (!externalFocusNodeId || !sigmaRef.current) return;
+    try {
+      const renderer = sigmaRef.current;
+      const graph = renderer.getGraph?.();
+      if (graph?.hasNode?.(externalFocusNodeId)) {
+        const attrs = renderer.getNodeDisplayData?.(externalFocusNodeId);
+        if (attrs && typeof attrs.x === 'number' && typeof attrs.y === 'number') {
+          renderer.getCamera().animate({ x: attrs.x, y: attrs.y, ratio: 0.36 }, { duration: 650 });
+        }
+      }
+    } catch {}
+  }, [externalFocusNodeId]);
 
   return (
     <div className="relative w-full h-full bg-[#0E0F11] overflow-hidden select-none">

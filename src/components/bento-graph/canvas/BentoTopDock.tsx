@@ -31,6 +31,8 @@ interface BentoTopDockProps {
   isAssistantOpen: boolean;
   onToggleAssistant: () => void;
   focusCount: number;
+  isPresenting?: boolean;
+  onTogglePresent?: () => void;
 }
 
 const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
@@ -68,7 +70,9 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   setShowAnalogicaLayer,
   isAssistantOpen,
   onToggleAssistant,
-  focusCount
+  focusCount,
+  isPresenting = false,
+  onTogglePresent
 }) => {
   return (
     <header className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none">
@@ -188,6 +192,23 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {/* Botón Presentación Audiovisual + Cara a Cara */}
+        {viewMode !== 'gallery' && onTogglePresent && (
+          <button
+            type="button"
+            onClick={onTogglePresent}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition border ${
+              isPresenting
+                ? 'bg-[#282A2C] border-white/25 text-white'
+                : 'bg-[#1E1F20] border-white/[0.08] text-[#C4C7C5] hover:bg-[#282A2C] hover:text-white'
+            }`}
+            title="Modo Presentación (Fondo Vivo + GSAP + Cara a Cara DESMONTA_A + Segunda Pantalla)"
+          >
+            <span className="text-[10px]">▶</span>
+            <span className="hidden sm:inline">Presentar</span>
+          </button>
         )}
 
         {/* Botón Pill Estilo Gemini App: ✨ Asistente */}

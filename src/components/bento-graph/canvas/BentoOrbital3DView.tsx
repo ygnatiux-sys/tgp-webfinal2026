@@ -13,6 +13,7 @@ interface Props {
   nodes: BentoNode[];
   edges: BentoEdge[];
   onSelectNodeExternal?: (node: BentoNode) => void;
+  externalFocusNodeId?: string | null;
 }
 
 const GALAXY_COLORS = [
@@ -30,7 +31,8 @@ export const BentoOrbital3DView: React.FC<Props> = ({
   hubs,
   nodes,
   edges,
-  onSelectNodeExternal
+  onSelectNodeExternal,
+  externalFocusNodeId
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<any>(null);
@@ -74,13 +76,13 @@ export const BentoOrbital3DView: React.FC<Props> = ({
     return s;
   }, [selectedNode, selectedConnections]);
 
-  const flyToNodeId = (nodeId: string) => {
+  const flyToNodeId = (nodeId: string, silent = false) => {
     const fg = graphRef.current;
     const raw = nodeMap.get(nodeId);
     if (!raw) return;
     selectedIdRef.current = nodeId;
     setSelectedNode(raw);
-    onSelectNodeExternal?.(raw);
+    if (!silent) onSelectNodeExternal?.(raw);
 
     if (fg) {
       const gNodes = fg.graphData().nodes || [];
@@ -118,6 +120,12 @@ export const BentoOrbital3DView: React.FC<Props> = ({
   const zoomToFitAll = () => {
     graphRef.current?.zoomToFit?.(600, 50);
   };
+
+  // Vuelo suave de cámara 3D cuando el Modo Presentación cambia de diapositiva
+  useEffect(() => {
+    if (!externalFocusNodeId) return;
+    flyToNodeId(externalFocusNodeId, true);
+  }, [externalFocusNodeId]);
 
   // Atajos de teclado: Escape (cerrar/restaurar) y F (zoomToFit)
   useEffect(() => {

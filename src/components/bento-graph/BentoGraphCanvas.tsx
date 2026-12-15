@@ -25,6 +25,7 @@ import { BentoSigmaMetricsView } from './canvas/BentoSigmaMetricsView';
 import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
 import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
+import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma';
 
@@ -58,10 +59,17 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
   const [isGalleryView, setIsGalleryView] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [isPresenting, setIsPresenting] = useState(false);
+  const [presentationFocusId, setPresentationFocusId] = useState<string | null>(null);
+  const [isMirrorStage, setIsMirrorStage] = useState(false);
   const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('present') === 'mirror') {
+        setIsMirrorStage(true);
+      }
       const saved = Number(localStorage.getItem('tgp_grafo_margin'));
       if (saved === 0 || saved === 16 || saved === 28) {
         setProtagonistMargin(saved);
@@ -152,6 +160,11 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     g.setActiveCarouselIdx(0);
   };
 
+  // Si se abre con ?present=mirror, renderizar únicamente la Segunda Pantalla limpia sin controles
+  if (isMirrorStage) {
+    return <BentoMirrorStage />;
+  }
+
   return (
     <div className="relative w-full h-screen flex overflow-hidden bg-[#131314] text-[#E3E3E3] select-none">
       {/* 1. RAIL FINO IZQUIERDO ESTILO ANTIGRAVITY (54px) */}
@@ -191,6 +204,13 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           isAssistantOpen={isAssistantOpen}
           onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
           focusCount={g.selectedEntity ? focusNodes.length : 0}
+          isPresenting={isPresenting}
+          onTogglePresent={() => {
+            setIsPresenting((v) => {
+              if (v) setPresentationFocusId(null);
+              return !v;
+            });
+          }}
         />
 
         {/* ÁREA DE TRABAJO CON MARGEN GENEROSO EDITABLE PARA EL PROTAGONISTA */}
@@ -283,6 +303,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     nodes={g.filteredNodes}
                     edges={g.filteredEdges}
                     onSelectNodeExternal={selectNodeToDetail}
+                    externalFocusNodeId={presentationFocusId}
                   />
                 ) : g.viewMode === 'sigma' ? (
                   <BentoSigmaMetricsView
@@ -290,6 +311,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     nodes={g.filteredNodes}
                     edges={g.filteredEdges}
                     onSelectNodeExternal={selectNodeToDetail}
+                    externalFocusNodeId={presentationFocusId}
                   />
                 ) : g.viewMode === 'cytoscape' ? (
                   <BentoCytoscapeView
@@ -374,6 +396,24 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     </svg>
                   </>
                 )}
+                {/* MODO PRESENTACIÓN AUDIOVISUAL (2 CAPAS: FONDO VIVO + GSAP + CARA A CARA + SEGUNDA PANTALLA) */}
+                <BentoPresentationOverlay
+                  isOpen={isPresenting}
+                  onClose={() => {
+                    setIsPresenting(false);
+                    setPresentationFocusId(null);
+                  }}
+                  hubTitle={activeHubTitle}
+                  nodes={g.filteredNodes}
+                  edges={g.filteredEdges}
+                  selectedNodeId={g.selectedEntity?.id || null}
+                  onFocusNode={(node) => {
+                    setPresentationFocusId(node.id);
+                    if (g.viewMode === 'map') {
+                      selectNodeToDetail(node);
+                    }
+                  }}
+                />
               </>
             )}
           </main>
