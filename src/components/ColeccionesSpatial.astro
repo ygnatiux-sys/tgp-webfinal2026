@@ -51,137 +51,97 @@ const cardsToDisplay = (colecciones.length > 0 ? colecciones : fallbackCards).ma
 }));
 ---
 
-<section id="spatial-gallery-section" class="relative w-full min-h-screen bg-[#050508] text-white pt-24 pb-28 px-4 sm:px-8 md:px-12 lg:px-20 overflow-hidden select-none">
+<section id="spatial-gallery-section" class="relative w-full min-h-screen bg-[#08090C] text-[#E3E5E8] pt-20 pb-24 px-4 sm:px-8 md:px-12 lg:px-16 overflow-hidden select-none">
   
-  <!-- Header & Control de Vista -->
-  <div class="relative z-20 flex flex-col md:flex-row justify-between items-start md:items-end border-b border-white/10 pb-8 mb-16">
+  <!-- Header & Control de Vista (Minimalismo Editorial 2027) -->
+  <div class="relative z-20 flex flex-col md:flex-row justify-between items-start md:items-end border-b border-white/10 pb-7 mb-12">
     <div class="max-w-2xl">
-      <span class="text-purple-400/80 text-xs tracking-[0.4em] uppercase font-mono mb-4 flex items-center gap-2">
-        <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></span>
+      <span class="text-[#9AA0A6] text-[11px] tracking-[0.28em] uppercase font-mono mb-3 flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-white/50"></span>
         {subtitle}
       </span>
-      <h2 class="text-4xl sm:text-5xl md:text-7xl font-serif font-bold tracking-tight text-transparent bg-clip-text bg-linear-to-b from-white via-white to-white/60">
+      <h2 class="text-3xl sm:text-5xl md:text-6xl font-serif font-bold tracking-tight text-white">
         {title}
       </h2>
     </div>
     
-    <!-- El botón que dispara el Spatial Zoom -->
-    <button id="toggle-view-btn" class="group mt-8 md:mt-0 relative flex items-center gap-3 text-[10px] tracking-[0.3em] uppercase font-mono bg-transparent border border-white/20 px-6 py-3 rounded-full hover:border-purple-400/60 hover:bg-white/5 transition-all duration-300 cursor-pointer">
-      <span class="view-label grid-label">Ver Cuadrícula</span>
-      <span class="view-label imax-label hidden">Ver Formato IMAX</span>
-      <div class="w-4 h-4 grid grid-cols-2 gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
+    <!-- El botón que dispara el Spatial Zoom (GSAP Flip) -->
+    <button id="toggle-view-btn" class="group mt-6 md:mt-0 relative flex items-center gap-3 text-[11px] tracking-[0.2em] uppercase font-mono bg-[#14161A] border border-white/12 px-5 py-2.5 rounded-full text-[#C4C7CE] hover:text-white hover:border-white/30 transition-all duration-300 cursor-pointer">
+      <span class="view-label grid-label">Cuadrícula</span>
+      <span class="view-label imax-label hidden">Formato IMAX</span>
+      <div class="w-3.5 h-3.5 grid grid-cols-2 gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
         <div class="bg-current rounded-[1px]"></div><div class="bg-current rounded-[1px]"></div>
         <div class="bg-current rounded-[1px]"></div><div class="bg-current rounded-[1px]"></div>
       </div>
     </button>
   </div>
 
-  <!-- Contenedor Fluido: Arranca en modo IMAX -->
+  <!-- Contenedor Fluido: Arranca en modo IMAX (Full-Bleed Editorial 2027) -->
   <div id="spatial-container" class="layout-imax w-full mx-auto relative z-10 transition-colors duration-700">
-    {cardsToDisplay.map((post, i) => {
-      const isVersionB = (i === 1);
-      return (
+    {cardsToDisplay.map((post, i) => (
       <article 
-        class={`spatial-card group relative w-full overflow-hidden bg-[#0a0a0e] border border-white/10 cursor-pointer will-change-transform shadow-[0_20px_60px_rgba(0,0,0,0.85)] ${isVersionB ? 'is-version-b' : 'is-version-a'}`}
+        class="spatial-card group relative w-full overflow-hidden bg-[#0E1014] border border-white/10 cursor-pointer will-change-transform shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
         data-id={`card-${post.id}`}
+        data-href={post.url}
       >
-        <div class="absolute inset-0 z-10 bg-linear-to-t from-[#050508] via-[#050508]/40 to-transparent opacity-90 group-hover:opacity-75 transition-opacity duration-700 pointer-events-none"></div>
-        
-        <!-- Imagen con zoom lento en hover -->
+        <!-- Enlace de cobertura total para garantizar clic infalible en toda la tarjeta -->
+        <a href={post.url} aria-label={`Abrir dossier: ${post.title}`} class="spatial-card-stretched-link absolute inset-0 z-20"></a>
+
+        <!-- Imagen Full-Bleed con zoom sutil -->
         <img 
           src={post.imageUrl} 
           alt={post.title} 
-          class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.5s] group-hover:scale-105 pointer-events-none"
+          class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1.4s] ease-out group-hover:scale-[1.04] pointer-events-none"
           loading={i < 2 ? "eager" : "lazy"}
-         decoding="async"/>
+          decoding="async"
+        />
 
-        <!-- Contenido Tipográfico Base -->
-        <div class={`card-content absolute bottom-0 left-0 right-0 z-20 p-8 md:p-14 flex flex-col justify-end h-full pointer-events-none ${isVersionB ? 'spatial-dim-content' : 'spatial-elevator-content'}`}>
-          
-          <!-- Badge de Versión de Prueba A/B -->
-          <div class="mb-3 inline-flex items-center">
-            {isVersionB ? (
-              <span class="px-2.5 py-0.5 rounded-full text-[9px] font-mono tracking-widest uppercase bg-emerald-500/25 text-emerald-300 border border-emerald-500/50 shadow-md">
-                VERSIÓN B · BENTO OVERLAY (25% FIJO)
-              </span>
-            ) : (
-              <span class="px-2.5 py-0.5 rounded-full text-[9px] font-mono tracking-widest uppercase bg-[#dda15e]/25 text-[#fefae0] border border-[#dda15e]/50 shadow-md">
-                VERSIÓN A · MUBI PRO (ELEVATOR EFFECT)
-              </span>
+        <!-- Scrim oscuro estratégico de alto contraste -->
+        <div class="absolute inset-0 z-10 pointer-events-none transition-opacity duration-500" style="background: linear-gradient(to top, rgba(8,9,12,0.94) 0%, rgba(8,9,12,0.52) 44%, rgba(8,9,12,0.10) 100%);"></div>
+
+        <!-- Contenido Editorial Full-Bleed (Show Data sobrio + CTA siempre activo) -->
+        <div class="card-content absolute bottom-0 left-0 right-0 z-30 p-7 sm:p-10 md:p-12 flex flex-col justify-end h-full pointer-events-none">
+          <div class="meta-wrapper flex flex-wrap items-center gap-2.5 text-[10px] sm:text-[11px] font-mono tracking-[0.2em] uppercase text-white/65 mb-3">
+            <span class="text-white/90">{post.category || 'Historia Alternativa'}</span>
+            {post.date && (
+              <>
+                <span class="text-white/25">·</span>
+                <span>{post.date}</span>
+              </>
+            )}
+            {post.era && post.era !== 'Investigación Primaria' && (
+              <>
+                <span class="hidden sm:inline text-white/25">·</span>
+                <span class="hidden sm:inline text-white/55">{post.era}</span>
+              </>
             )}
           </div>
-
-          <div class="meta-wrapper overflow-hidden mb-3">
-            <span class="text-purple-300 text-[10px] tracking-[0.3em] uppercase font-mono block transform transition-transform duration-500 origin-left">
-              {post.category}
-            </span>
-          </div>
           
-          <h3 class="card-title font-serif font-bold text-white leading-[1.08] mb-4 drop-shadow-lg transition-all duration-500">
+          <h3 class="card-title font-serif font-bold text-white leading-[1.05] tracking-tight mb-3 drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)] max-w-4xl">
             {post.title}
           </h3>
           
-          <div class="abstract-wrapper overflow-hidden max-w-2xl">
-            <p class="card-abstract text-white/75 text-sm md:text-base font-sans leading-relaxed tracking-wide transition-all duration-500">
+          <div class="abstract-wrapper max-w-2xl mb-5">
+            <p class="card-abstract text-white/75 text-sm md:text-[15px] font-light leading-relaxed line-clamp-2">
               {post.abstract}
             </p>
           </div>
 
-          <div class="explore-btn mt-6 opacity-0 transform translate-y-4 transition-all duration-500 group-hover:opacity-100 group-hover:translate-y-0 pointer-events-auto">
-            <a href={post.url} class="inline-flex items-center gap-4 text-xs tracking-[0.2em] uppercase text-white hover:text-purple-300 transition-colors">
-              Explorar Dossier <span class="w-8 h-px bg-current block"></span>
+          <div class="flex items-center justify-between pt-4 border-t border-white/10 pointer-events-auto">
+            <span class="text-[10px] font-mono tracking-[0.18em] uppercase text-white/45">
+              Dossier TGP · Archivo Verificado
+            </span>
+            <a
+              href={post.url}
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white text-white hover:text-black border border-white/15 backdrop-blur-md text-[11px] font-mono tracking-[0.16em] uppercase transition-all duration-200 cursor-pointer"
+            >
+              <span>Abrir dossier</span>
+              <span class="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
             </a>
           </div>
         </div>
-
-        <!-- ── SEMI-TARJETA HOVER A 1/4 DE ALTURA ── -->
-        {isVersionB ? (
-          <div class="spatial-bento-tray absolute bottom-0 left-0 right-0 z-30 h-[26%] p-6 sm:p-8 bg-[#100d14]/94 backdrop-blur-md border-t border-emerald-500/40 flex flex-col justify-center shadow-[0_-15px_40px_rgba(0,0,0,0.95)]">
-            <div class="flex items-center justify-between text-[10px] font-mono tracking-widest uppercase mb-1.5 text-emerald-300">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded bg-emerald-500/25 font-bold">BENTO OVERLAY</span>
-                <span class="text-white/40">·</span>
-                <span class="text-white/80">{post.category}</span>
-              </div>
-              <span class="text-white/60">ANÁLISIS ESTRUCTURAL</span>
-            </div>
-            <p class="font-sans text-xs sm:text-sm text-neutral-200 leading-relaxed line-clamp-2 max-w-3xl">
-              {post.abstract}
-            </p>
-            <div class="flex items-center gap-4 mt-2 pt-2 border-t border-white/10 text-[10px] font-mono text-white/60">
-              <span>FORMATO: <strong class="text-emerald-400">CUADRÍCULA PANORÁMICA</strong></span>
-              <a href={post.url} class="ml-auto text-emerald-300 hover:text-white transition-colors cursor-pointer tracking-wider">
-                EXPLORAR DOSSIER ↗
-              </a>
-            </div>
-          </div>
-        ) : (
-          <div class="spatial-mubi-tray absolute bottom-0 left-0 right-0 z-30 min-h-[26%] max-h-[34%] p-6 sm:p-8 md:p-10 bg-[#080504]/94 backdrop-blur-xl border-t border-[#dda15e]/50 flex flex-col justify-center shadow-[0_-20px_50px_rgba(0,0,0,0.98)]">
-            <div class="absolute top-0 left-8 right-8 h-px bg-linear-to-r from-transparent via-[#dda15e]/80 to-transparent"></div>
-            <div class="flex items-center justify-between text-[10px] font-mono tracking-widest text-[#dda15e] uppercase mb-2">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded bg-[#dda15e]/25 text-[#fefae0] font-bold">MUBI CINEMATIC PRO</span>
-                <span class="text-neutral-500">·</span>
-                <span class="text-neutral-300">{post.category}</span>
-              </div>
-              <span class="text-amber-200/90 font-bold tracking-widest">DEEP TIME</span>
-            </div>
-            <p class="font-sans text-xs sm:text-sm text-neutral-200 leading-relaxed line-clamp-2 max-w-4xl">
-              {post.abstract}
-            </p>
-            <div class="flex items-center gap-4 sm:gap-6 mt-3 pt-2.5 border-t border-white/10 text-[10px] font-mono text-[#d4a373]/80">
-              <span>EFECTO: <strong class="text-white/90">ELEVATOR (SUBIDA COMPLETA)</strong></span>
-              <span>•</span>
-              <span>TELEMETRÍA: <strong class="text-[#dda15e]">4K FLUID</strong></span>
-              <a href={post.url} class="ml-auto text-[#dda15e] hover:text-white transition-colors cursor-pointer tracking-wider uppercase">
-                ABRIR DOSSIER ↗
-              </a>
-            </div>
-          </div>
-        )}
       </article>
-      );
-    })}
+    ))}
   </div>
 </section>
 
@@ -398,19 +358,20 @@ const cardsToDisplay = (colecciones.length > 0 ? colecciones : fallbackCards).ma
       });
     });
 
-    // Pequeño extra: Clic inverso en tarjeta cuando está en modo grid
+    // En modo cuadrícula, hacer clic en la tarjeta (fuera del botón Abrir dossier) la enfoca en IMAX
     const cardElements = container.querySelectorAll('.spatial-card');
     cardElements.forEach(card => {
       card.addEventListener('click', (e) => {
         if (isGrid) {
           const target = e.target as HTMLElement;
-          if (!target.closest('a')) {
+          const isStretched = target.classList.contains('spatial-card-stretched-link');
+          if (!target.closest('a') || isStretched) {
             e.preventDefault();
             newBtn.click();
             
             setTimeout(() => {
               card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 1250); 
+            }, 950); 
           }
         }
       });

@@ -11,6 +11,8 @@ import CinematicLoop16x9 from '../../components/CinematicLoop16x9.astro';
 import CinematicTimelineHero from '../../components/CinematicTimelineHero.astro';
 import { detectFocalPoint } from '../../lib/focalPointDetector';
 import MarkdownLazyImage from '../../components/MarkdownLazyImage.astro';
+import AbanicoCartasAutores from '../../components/AbanicoCartasAutores.astro';
+import OpenSeadragonZoomModal from '../../components/OpenSeadragonZoomModal.astro';
 
 export async function getStaticPaths() {
   const isDev = import.meta.env.DEV;
@@ -77,6 +79,21 @@ const explicitCovers: string[] = [
   ...(data.heroUrl && data.heroUrl !== data.coverImage ? [data.heroUrl] : []),
   ...(data.gallery || [])
 ];
+
+// Armar tarjetas de Abanico cuando la galería incluye retratos de nodos del Grafo TGP
+const abanicoCards = Array.isArray(data.gallery)
+  ? data.gallery
+      .filter((u: string) => typeof u === 'string' && u.includes('/bento-graph/nodes/'))
+      .slice(0, 4)
+      .map((u: string) => {
+        const rawSlug = (u.split('/').pop() || '').replace(/^node-/, '').replace(/\.webp$/i, '');
+        const label = rawSlug
+          .split('-')
+          .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+          .join(' ');
+        return { label: label || 'Autor TGP', image: u };
+      })
+  : [];
 
 // 2. Extraer imágenes embebidas en el contenido (HTML <img loading="lazy" decoding="async"> y Markdown ![alt](url))
 const bodyImages: string[] = [];
@@ -228,6 +245,10 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
           </div>
         </header>
 
+        {abanicoCards.length >= 2 && (
+          <AbanicoCartasAutores cards={abanicoCards} />
+        )}
+
         {isNanMadol ? (
           <div class="max-w-6xl mx-auto mb-16">
             <CinematicLoop16x9
@@ -246,7 +267,8 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
             <div class="flex items-center justify-between mb-4 px-2">
           <div class="text-[10px] font-mono tracking-widest text-vault-accent uppercase flex items-center gap-2">
             <span class="w-1.5 h-1.5 rounded-full bg-vault-accent animate-pulse"></span>
-            <span>Registro Visual Arqueológico · Escala IMAX 16:10</span>
+            <span>Registro Visual de Archivo</span>
+            <OpenSeadragonZoomModal imageUrl={mainImage} title={data.title} />
           </div>
 
           {allImages.length > 0 && (
@@ -255,7 +277,7 @@ const NAN_MADOL_HERO_VIDEO_MP4 = 'https://storage.thegreatpuzzleproject.com/vaul
               images={allImages}
               title={data.title}
               subtitle={data.category || 'Archivo Vivo'}
-              buttonLabel="Abrir Visor Ken Burns (100dvh)"
+              buttonLabel="Modo Inmersivo"
             />
           )}
         </div>

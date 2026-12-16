@@ -1,0 +1,125 @@
+---
+// src/components/OpenSeadragonZoomModal.astro
+// Visor de Zoom Profundo OpenSeadragon bajo demanda (0 KB en carga inicial; se inyecta al hacer clic).
+// Estética minimalista monocromática 2027.
+
+interface Props {
+  imageUrl: string;
+  title?: string;
+}
+
+const { imageUrl, title = 'Lámina de Archivo' } = Astro.props;
+---
+
+{imageUrl && (
+  <>
+    <button
+      type="button"
+      data-osd-trigger
+      data-osd-src={imageUrl}
+      data-osd-title={title}
+      class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#14161A]/90 hover:bg-white hover:text-black text-[#C4C7CE] border border-white/15 text-[11px] font-mono tracking-wider uppercase transition-all cursor-pointer"
+      title="Abrir visor de zoom profundo OpenSeadragon"
+    >
+      <span>⊕</span>
+      <span>Zoom profundo</span>
+    </button>
+
+    <div
+      id="tgp-osd-modal"
+      class="fixed inset-0 z-[9999] hidden bg-[#060709]/96 backdrop-blur-xl flex-col"
+      aria-hidden="true"
+    >
+      <div class="h-12 px-5 border-b border-white/10 flex items-center justify-between text-xs font-mono text-[#C4C7CE] shrink-0">
+        <span id="tgp-osd-caption" class="truncate">{title}</span>
+        <div class="flex items-center gap-2">
+          <span class="hidden sm:inline text-[10px] text-white/40">Rueda: zoom · Arrastrar: paneo · Esc: cerrar</span>
+          <button
+            type="button"
+            id="tgp-osd-close"
+            class="px-3 py-1 rounded-full bg-white/10 hover:bg-white hover:text-black text-white transition cursor-pointer"
+          >
+            ✕ Cerrar
+          </button>
+        </div>
+      </div>
+      <div id="tgp-osd-stage" class="flex-1 w-full h-full"></div>
+    </div>
+
+    <script is:inline>
+      (function () {
+        if (window.__tgpOsdInit) return;
+        window.__tgpOsdInit = true;
+        let viewer = null;
+
+        function loadOpenSeadragon() {
+          if (window.OpenSeadragon) return Promise.resolve(window.OpenSeadragon);
+          return new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = 'https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/openseadragon.min.js';
+            s.async = true;
+            s.onload = () => resolve(window.OpenSeadragon);
+            s.onerror = reject;
+            document.head.appendChild(s);
+          });
+        }
+
+        function closeModal() {
+          const modal = document.getElementById('tgp-osd-modal');
+          if (!modal) return;
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          modal.setAttribute('aria-hidden', 'true');
+          if (viewer) {
+            try { viewer.destroy(); } catch {}
+            viewer = null;
+          }
+        }
+
+        document.addEventListener('click', async (ev) => {
+          const closeBtn = ev.target && ev.target.closest ? ev.target.closest('#tgp-osd-close') : null;
+          if (closeBtn) {
+            closeModal();
+            return;
+          }
+          const btn = ev.target && ev.target.closest ? ev.target.closest('[data-osd-trigger]') : null;
+          if (!btn) return;
+          const src = btn.getAttribute('data-osd-src');
+          const cap = btn.getAttribute('data-osd-title') || 'Lámina de Archivo';
+          const modal = document.getElementById('tgp-osd-modal');
+          const stage = document.getElementById('tgp-osd-stage');
+          const captionEl = document.getElementById('tgp-osd-caption');
+          if (!src || !modal || !stage) return;
+
+          if (captionEl) captionEl.textContent = cap;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          modal.setAttribute('aria-hidden', 'false');
+
+          try {
+            const OSD = await loadOpenSeadragon();
+            if (viewer) {
+              try { viewer.destroy(); } catch {}
+            }
+            stage.innerHTML = '';
+            viewer = OSD({
+              element: stage,
+              prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/images/',
+              tileSources: { type: 'image', url: src },
+              showNavigationControl: true,
+              maxZoomPixelRatio: 4,
+              visibilityRatio: 0.7,
+              constrainDuringPan: true
+            });
+          } catch (e) {
+            stage.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#9aa0a6;font-family:monospace;font-size:12px;">No se pudo cargar OpenSeadragon</div>';
+          }
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeModal();
+        });
+      })();
+    </script>
+  </>
+)}
