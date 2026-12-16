@@ -60,6 +60,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [isGalleryView, setIsGalleryView] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [isPresenting, setIsPresenting] = useState(false);
+  const [initialVersus, setInitialVersus] = useState(false);
   const [presentationFocusId, setPresentationFocusId] = useState<string | null>(null);
   const [isMirrorStage, setIsMirrorStage] = useState(false);
   const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
@@ -67,8 +68,14 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('present') === 'mirror') {
+      const presentParam = params.get('present');
+      if (presentParam === 'mirror') {
         setIsMirrorStage(true);
+      } else if (presentParam === 'versus') {
+        setInitialVersus(true);
+        setIsPresenting(true);
+      } else if (presentParam === '1' || presentParam === 'true') {
+        setIsPresenting(true);
       }
       const saved = Number(localStorage.getItem('tgp_grafo_margin'));
       if (saved === 0 || saved === 16 || saved === 28) {
@@ -401,12 +408,14 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   isOpen={isPresenting}
                   onClose={() => {
                     setIsPresenting(false);
+                    setInitialVersus(false);
                     setPresentationFocusId(null);
                   }}
                   hubTitle={activeHubTitle}
                   nodes={g.filteredNodes}
                   edges={g.filteredEdges}
                   selectedNodeId={g.selectedEntity?.id || null}
+                  initialOnlyVersus={initialVersus}
                   onFocusNode={(node) => {
                     setPresentationFocusId(node.id);
                     if (g.viewMode === 'map') {

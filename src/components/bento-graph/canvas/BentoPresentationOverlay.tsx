@@ -9,6 +9,7 @@ import gsap from 'gsap';
 import type { BentoEdge, BentoNode } from '../../../lib/bentoGraphDb';
 
 export const TGP_STAGE_CHANNEL = 'tgp-bento-stage';
+const TGP_STAGE_STORAGE_KEY = 'tgp_bento_stage_latest';
 
 export type ScrimIntensity = 'cine' | 'sutil' | 'off';
 
@@ -25,7 +26,7 @@ export interface PresentationSlide {
 }
 
 export interface StageBroadcastPayload {
-  type: 'SLIDE_UPDATE' | 'STAGE_CLOSE' | 'PING';
+  type: 'SLIDE_UPDATE' | 'STAGE_CLOSE' | 'REQUEST_SYNC';
   hubTitle?: string;
   slideIndex?: number;
   totalSlides?: number;
@@ -85,6 +86,33 @@ export function buildPresentationSlides(
       paragraphs: splitToTwoParagraphs(src.summary, `${src.label} (${src.epoch || 'Sin fecha'})`),
       secondaryParagraphs: splitToTwoParagraphs(tgt.summary, `${tgt.label} (${tgt.epoch || 'Sin fecha'})`)
     });
+  }
+
+  // Fallback inteligente: si en el recorte actual no hay aristas etiquetadas DESMONTA_A,
+  // armar duelos Cara a Cara con las conexiones más fuertes entre pensadores distintos
+  if (slides.length === 0) {
+    const sortedEdges = [...edges].sort((a, b) => Number(b.weight || 5) - Number(a.weight || 5));
+    for (const e of sortedEdges) {
+      if (slides.length >= 6) break;
+      const src = nodeMap.get(e.source_id);
+      const tgt = nodeMap.get(e.target_id);
+      if (!src || !tgt || src.id === tgt.id) continue;
+      const pairKey = [src.id, tgt.id].sort().join('::');
+      if (usedPairs.has(pairKey)) continue;
+      usedPairs.add(pairKey);
+
+      slides.push({
+        id: `vs-${e.id}`,
+        kind: 'versus',
+        primaryNode: src,
+        secondaryNode: tgt,
+        edgeLabel: e.relation_label || 'Contraste / Transmisión directa',
+        edgeRelation: e.relation_type || 'CONTRASTE',
+        evidenceNote: e.evidence_note || e.book_or_source_title || e.evidence_book || undefined,
+        paragraphs: splitToTwoParagraphs(src.summary, `${src.label} (${src.epoch || 'Sin fecha'})`),
+        secondaryParagraphs: splitToTwoParagraphs(tgt.summary, `${tgt.label} (${tgt.epoch || 'Sin fecha'})`)
+      });
+    }
   }
 
   if (onlyVersus) return slides;
@@ -306,6 +334,7 @@ interface OverlayProps {
   nodes: BentoNode[];
   edges: BentoEdge[];
   selectedNodeId?: string | null;
+  initialOnlyVersus?: boolean;
   onFocusNode: (node: BentoNode) => void;
 }
 
@@ -316,14 +345,23 @@ export const BentoPresentationOverlay: React.FC<OverlayProps> = ({
   nodes,
   edges,
   selectedNodeId,
+  initialOnlyVersus = false,
   onFocusNode
 }) => {
-  const [onlyVersus, setOnlyVersus] = useState(false);
+  const [onlyVersus, setOnlyVersus] = useState(initialOnlyVersus);
   const [scrim, setScrim] = useState<ScrimIntensity>('cine');
   const [slideIdx, setSlideIdx] = useState(0);
   const [mirrorOpened, setMirrorOpened] = useState(false);
   const [showMirrorTip, setShowMirrorTip] = useState(true);
   const channelRef = useRef<BroadcastChannel | null>(null);
+  const latestPayloadRef = useRef<StageBroadcastPayload | null>(null);
+
+  useEffect(() => {
+    if (isOpen && initialOnlyVersus) {
+      setOnlyVersus(true);
+      setSlideIdx(0);
+    }
+  }, [isOpen, initialOnlyVersus]);
 
   const slides = useMemo(
     () => buildPresentationSlides(nodes, edges, selectedNodeId, onlyVersus),
@@ -343,33 +381,46 @@ export const BentoPresentationOverlay: React.FC<OverlayProps> = ({
     }
   }, [slides.length, slideIdx]);
 
-  // Canal BroadcastChannel para Segunda Pantalla
+  // Canal BroadcastChannel + handshake REQUEST_SYNC para Segunda Pantalla
   useEffect(() => {
     if (!isOpen || typeof BroadcastChannel === 'undefined') return;
     const ch = new BroadcastChannel(TGP_STAGE_CHANNEL);
+    ch.onmessage = (ev: MessageEvent<StageBroadcastPayload>) => {
+      if (ev.data?.type === 'REQUEST_SYNC' && latestPayloadRef.current) {
+        try {
+          ch.postMessage(latestPayloadRef.current);
+        } catch {}
+      }
+    };
     channelRef.current = ch;
     return () => {
       try {
         ch.postMessage({ type: 'STAGE_CLOSE' } satisfies StageBroadcastPayload);
+        localStorage.removeItem(TGP_STAGE_STORAGE_KEY);
         ch.close();
       } catch {}
       channelRef.current = null;
     };
   }, [isOpen]);
 
-  // Sincronizar Capa 1 (cámara nativa del grafo) + Segunda Pantalla al cambiar de slide
+  // Sincronizar Capa 1 (cámara nativa del grafo) + Segunda Pantalla + localStorage al cambiar de slide
   useEffect(() => {
     if (!isOpen || !currentSlide) return;
     onFocusNode(currentSlide.primaryNode);
+    const msg: StageBroadcastPayload = {
+      type: 'SLIDE_UPDATE',
+      hubTitle,
+      slideIndex: slideIdx,
+      totalSlides: slides.length,
+      scrim,
+      slide: currentSlide
+    };
+    latestPayloadRef.current = msg;
     try {
-      channelRef.current?.postMessage({
-        type: 'SLIDE_UPDATE',
-        hubTitle,
-        slideIndex: slideIdx,
-        totalSlides: slides.length,
-        scrim,
-        slide: currentSlide
-      } satisfies StageBroadcastPayload);
+      localStorage.setItem(TGP_STAGE_STORAGE_KEY, JSON.stringify(msg));
+    } catch {}
+    try {
+      channelRef.current?.postMessage(msg);
     } catch {}
   }, [isOpen, currentSlide?.id, slideIdx, slides.length, scrim, hubTitle]);
 
@@ -540,16 +591,53 @@ export const BentoMirrorStage: React.FC = () => {
   const [payload, setPayload] = useState<StageBroadcastPayload | null>(null);
 
   useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel(TGP_STAGE_CHANNEL);
-    ch.onmessage = (ev: MessageEvent<StageBroadcastPayload>) => {
-      if (ev.data?.type === 'SLIDE_UPDATE') {
-        setPayload(ev.data);
-      } else if (ev.data?.type === 'STAGE_CLOSE') {
-        setPayload(null);
+    // 1. Leer estado persistido de inmediato (por si la presentación ya estaba abierta antes)
+    try {
+      const saved = localStorage.getItem(TGP_STAGE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as StageBroadcastPayload;
+        if (parsed?.type === 'SLIDE_UPDATE' && parsed.slide) {
+          setPayload(parsed);
+        }
       }
+    } catch {}
+
+    // 2. Escuchar eventos storage entre pestañas del mismo origen como respaldo
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key !== TGP_STAGE_STORAGE_KEY) return;
+      if (!ev.newValue) {
+        setPayload(null);
+        return;
+      }
+      try {
+        const parsed = JSON.parse(ev.newValue) as StageBroadcastPayload;
+        if (parsed?.type === 'SLIDE_UPDATE' && parsed.slide) {
+          setPayload(parsed);
+        }
+      } catch {}
     };
-    return () => ch.close();
+    window.addEventListener('storage', onStorage);
+
+    // 3. BroadcastChannel + pedir sincronización inmediata al montarse
+    let ch: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      ch = new BroadcastChannel(TGP_STAGE_CHANNEL);
+      ch.onmessage = (ev: MessageEvent<StageBroadcastPayload>) => {
+        if (ev.data?.type === 'SLIDE_UPDATE') {
+          setPayload(ev.data);
+        } else if (ev.data?.type === 'STAGE_CLOSE') {
+          setPayload(null);
+        }
+      };
+      try {
+        ch.postMessage({ type: 'REQUEST_SYNC' } satisfies StageBroadcastPayload);
+      } catch {}
+    }
+
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      ch?.close();
+    };
   }, []);
 
   return (

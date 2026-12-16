@@ -170,8 +170,9 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
     const galleryUrls = authorCards.map((c) => c.image);
     const primaryCover = galleryUrls[0] || '/images/favicon.TGP.webp';
 
+    const galleryYaml = galleryUrls.length > 0 ? `\ngallery:\n${galleryUrls.map((u) => `  - "${u}"`).join('\n')}` : '';
     const fileContent = isAlt
-      ? `---\ntitle: "${title.replace(/"/g, "'")}"\ndate: "${today}"\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\nimage: "${primaryCover}"\n---\n\n${markdownBody}\n`
+      ? `---\ntitle: "${title.replace(/"/g, "'")}"\nvolanta: "${String(body?.hubTitle || 'Grafo TGP · Historia de las Ideas').replace(/"/g, "'")}"\ndate: "${today}"\nabstract: "${summary.replace(/"/g, "'")}"\ndescription: "${summary.replace(/"/g, "'")}"\nauthor: "Xavier Benítez"\ncategory: "Historia de las Ideas"\ncoverImage: "${primaryCover}"\nheroUrl: "${primaryCover}"${galleryYaml}\ndraft: false\n---\n\n${markdownBody}\n`
       : `${markdownBody}\n`;
 
     if (!ghToken) {
