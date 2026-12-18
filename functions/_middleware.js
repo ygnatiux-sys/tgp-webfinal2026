@@ -11,6 +11,31 @@
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
+  // 0. Enrutamiento exclusivo para el subdominio hermano atlas.*
+  if (url.hostname.startsWith('atlas.')) {
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_astro/') || url.pathname.includes('.')) {
+      return context.next();
+    }
+    if (url.pathname.startsWith('/atlas')) {
+      return context.next();
+    }
+    try {
+      const atlasUrl = new URL('/atlas/index.html', url.origin);
+      const res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString(), context.request));
+      if (res && res.status === 200) {
+        return new Response(res.body, {
+          status: 200,
+          headers: {
+            ...Object.fromEntries(res.headers),
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'public, max-age=0, must-revalidate'
+          }
+        });
+      }
+    } catch {}
+    return Response.redirect(new URL('/atlas/', url.origin), 302);
+  }
+
   // 1. Enrutamiento exclusivo para el subdominio grafo.*
   if (url.hostname.startsWith('grafo.')) {
     // A. Permitir peticiones API intactas

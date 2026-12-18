@@ -1,0 +1,103 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "ruta-portuguesa", "name": "Ruta Portuguesa a la India (1488–1498)", "perspective": "portugal", "color": "#58B99D" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-9.1393, 38.7223],
+          [-16.9, 32.6],
+          [-23.5, 14.9],
+          [18.474, -34.3568],
+          [40.7, -15.0],
+          [75.7804, 11.2588]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "ruta-colon-1492", "name": "Viaje Colombino (1492)", "perspective": "castilla", "color": "#DFBE82" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-6.89, 37.23],
+          [-15.43, 28.12],
+          [-45.0, 22.0],
+          [-69.9312, 18.4861]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "carrera-indias", "name": "Carrera de Indias y Flotas (s. XVI)", "perspective": "castilla", "color": "#E5A85C" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-5.9845, 37.3891],
+          [-15.43, 28.12],
+          [-69.9312, 18.4861],
+          [-75.5144, 10.391],
+          [-96.1342, 19.1738],
+          [-82.3666, 23.1136],
+          [-35.0, 35.0],
+          [-5.9845, 37.3891]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "ruta-plata-andina", "name": "Circuito de Plata Potosí → Panamá → Sevilla (s. XVI)", "perspective": "america", "color": "#C68B59" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-65.7531, -19.5836],
+          [-70.3, -18.48],
+          [-77.12, -12.05],
+          [-79.52, 8.98],
+          [-75.5144, 10.391]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "ruta-corsarios", "name": "Incursiones Corsarias y Potencias Rivales (s. XVI)", "perspective": "rivales", "color": "#D96B6B" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-4.14, 50.37],
+          [-25.0, 36.0],
+          [-61.5, 16.0],
+          [-75.5144, 10.391],
+          [-76.8, 17.97]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "ruta-otomana", "name": "Bloqueo / Control Otomano del Levante (1453)", "perspective": "otomano", "color": "#A78BFA" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [75.7804, 11.2588],
+          [45.0, 12.8],
+          [31.23, 30.04],
+          [28.9784, 41.0082],
+          [12.31, 45.44]
+        ]
+      }
+    },
+    { "type": "Feature", "properties": { "nodeId": "constantinopla-1453", "name": "Constantinopla (1453)", "perspective": "otomano" }, "geometry": { "type": "Point", "coordinates": [28.9784, 41.0082] } },
+    { "type": "Feature", "properties": { "nodeId": "escuela-sagres", "name": "Lisboa / Sagres", "perspective": "portugal" }, "geometry": { "type": "Point", "coordinates": [-9.1393, 38.7223] } },
+    { "type": "Feature", "properties": { "nodeId": "capitulaciones-santa-fe", "name": "Sevilla", "perspective": "castilla" }, "geometry": { "type": "Point", "coordinates": [-5.9845, 37.3891] } },
+    { "type": "Feature", "properties": { "nodeId": "viaje-colon-1492", "name": "La Española (1492)", "perspective": "castilla" }, "geometry": { "type": "Point", "coordinates": [-69.9312, 18.4861] } },
+    { "type": "Feature", "properties": { "nodeId": "cabo-buena-esperanza", "name": "Cabo de Buena Esperanza (1488)", "perspective": "portugal" }, "geometry": { "type": "Point", "coordinates": [18.474, -34.3568] } },
+    { "type": "Feature", "properties": { "nodeId": "vasco-da-gama-1498", "name": "Calicut (1498)", "perspective": "portugal" }, "geometry": { "type": "Point", "coordinates": [75.7804, 11.2588] } },
+    { "type": "Feature", "properties": { "nodeId": "imperio-mexica", "name": "Tenochtitlán", "perspective": "america" }, "geometry": { "type": "Point", "coordinates": [-99.1332, 19.4326] } },
+    { "type": "Feature", "properties": { "nodeId": "imperio-incaico", "name": "Cusco", "perspective": "america" }, "geometry": { "type": "Point", "coordinates": [-71.9675, -13.5319] } },
+    { "type": "Feature", "properties": { "nodeId": "potosi-1545", "name": "Potosí (1545)", "perspective": "america" }, "geometry": { "type": "Point", "coordinates": [-65.7531, -19.5836] } },
+    { "type": "Feature", "properties": { "nodeId": "flota-indias-1561", "name": "Cartagena de Indias", "perspective": "castilla" }, "geometry": { "type": "Point", "coordinates": [-75.5144, 10.391] } },
+    { "type": "Feature", "properties": { "nodeId": "corsarios-caribe", "name": "Mar Caribe (Corsarios s. XVI)", "perspective": "rivales" }, "geometry": { "type": "Point", "coordinates": [-76.8, 17.97] } }
+  ]
+}

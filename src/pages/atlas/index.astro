@@ -1,0 +1,14 @@
+---
+// src/pages/atlas/index.astro
+// Subdominio hermano atlas.thegreatpuzzleproject.com (Piloto Mapa #8: La expansión ultramarina 1453–1520)
+import Layout from '../../layouts/Layout.astro';
+import { AtlasPilotApp } from '../../components/atlas/AtlasPilotApp';
+---
+
+<Layout
+  title="TGP Atlas Causal · Mapa #8: La expansión ultramarina (1453–1520)"
+  description="Mapa causal interactivo con carriles paralelos Europa/América, territorio físico mudo sin fronteras modernas, flujos materiales D3 y auditoría institucional."
+  canonicalUrl="https://atlas.thegreatpuzzleproject.com/"
+>
+  <AtlasPilotApp client:only="react" />
+</Layout>
