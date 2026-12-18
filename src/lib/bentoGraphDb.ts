@@ -6,6 +6,24 @@
  * TGP Graph Engine v3: Incluye geolocalización granular 1:1 (city_name, lat, lng) y multi-temas (topics_json).
  */
 
+export interface EcosystemLink {
+  tipo: 'web' | 'alternative' | 'ediciones' | 'hemeroteca' | 'atlas' | string;
+  titulo: string;
+  url: string;
+}
+
+export interface BentoSala {
+  id: string;
+  slug: string;
+  titulo: string;
+  subtitulo?: string;
+  descripcion_breve?: string;
+  destino_editorial_principal?: string;
+  acceso?: 'publica' | 'miembros' | string;
+  orden?: number;
+  ecosystem_links?: EcosystemLink[];
+}
+
 export interface BentoHub {
   id: string;
   title: string;
@@ -13,6 +31,9 @@ export interface BentoHub {
   description?: string;
   cover_image_url?: string;
   parent_hub_id?: string | null;
+  sala_slug?: string;
+  acceso?: 'publica' | 'miembros' | string;
+  ecosystem_links?: EcosystemLink[];
   created_at?: string;
 }
 
@@ -41,6 +62,7 @@ export interface BentoNode {
   hub_ids?: string[];
   hub_id?: string;
   generation?: number;
+  ecosystem_links?: EcosystemLink[];
 }
 
 export interface BentoEdge {

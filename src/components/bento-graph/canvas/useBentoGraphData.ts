@@ -9,7 +9,8 @@ import {
   type BentoHub,
   type BentoNode,
   type BentoEdge,
-  type BentoReport
+  type BentoReport,
+  type BentoSala
 } from '../../../lib/bentoGraphDb';
 import {
   computeMindmapLayout,
@@ -48,6 +49,35 @@ export function useBentoGraphData({
   initialReports = [],
   activeHubId
 }: UseBentoGraphDataProps) {
+  const [salas, setSalas] = useState<BentoSala[]>([
+    {
+      id: 'sala-transmision-hermetismo',
+      slug: 'transmision-y-hermetismo',
+      titulo: 'Transmisión del Saber y Hermetismo',
+      subtitulo: 'De Toledo y Palermo al barroco hermético y la revolución científica',
+      acceso: 'publica',
+      orden: 1,
+      ecosystem_links: []
+    },
+    {
+      id: 'sala-civilizaciones-territorios',
+      slug: 'civilizaciones-y-territorios',
+      titulo: 'Civilizaciones y Territorios Antiguos',
+      subtitulo: 'Geohistoria, centros rituales y confederaciones precolombinas',
+      acceso: 'publica',
+      orden: 2,
+      ecosystem_links: []
+    },
+    {
+      id: 'sala-genealogias-heterodoxas',
+      slug: 'genealogias-heterodoxas',
+      titulo: 'Genealogías Alternativas e Historia del Mito',
+      subtitulo: 'De Babel y la Atlántida a la arqueología prohibida del siglo XX',
+      acceso: 'publica',
+      orden: 3,
+      ecosystem_links: []
+    }
+  ]);
   const [hubs, setHubs] = useState<BentoHub[]>(initialHubs.length > 0 ? initialHubs : SEED_HUBS);
   const [nodes, setNodes] = useState<BentoNode[]>(initialNodes.length > 0 ? initialNodes : SEED_NODES);
   const [edges, setEdges] = useState<BentoEdge[]>(initialEdges.length > 0 ? initialEdges : SEED_EDGES);
@@ -123,6 +153,9 @@ export function useBentoGraphData({
       .then((r) => r.json())
       .then((data) => {
         if (data.ok && ((data.nodes && data.nodes.length > 0) || (data.hubs && data.hubs.length > 0))) {
+          if (Array.isArray(data.salas) && data.salas.length > 0) {
+            setSalas(data.salas);
+          }
           setHubs(data.hubs?.length ? data.hubs : SEED_HUBS);
           setNodes(data.nodes?.length ? data.nodes : SEED_NODES);
           setEdges(data.edges?.length ? data.edges : SEED_EDGES);
@@ -458,6 +491,7 @@ export function useBentoGraphData({
   const selectedNodeTopics = selectedEntity?.rawNode ? parseNodeTopics(selectedEntity.rawNode) : [];
 
   return {
+    salas,
     hubs,
     nodes,
     edges,

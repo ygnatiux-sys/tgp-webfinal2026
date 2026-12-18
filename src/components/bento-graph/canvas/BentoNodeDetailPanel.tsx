@@ -1,6 +1,6 @@
 // src/components/bento-graph/canvas/BentoNodeDetailPanel.tsx
 import React, { useState, useEffect } from 'react';
-import type { BentoNode, BentoEdge } from '../../../lib/bentoGraphDb';
+import type { BentoNode, BentoEdge, EcosystemLink } from '../../../lib/bentoGraphDb';
 import type { VisualNode } from '../layouts/mindmapLayout';
 import {
   EDGE_CATEGORY_META,
@@ -29,6 +29,7 @@ interface BentoNodeDetailPanelProps {
   activeCarouselIdx: number;
   setActiveCarouselIdx: (idx: number) => void;
   currentHubId?: string;
+  ecosystemLinks?: EcosystemLink[];
   onClose: () => void;
   onSelectNodeById?: (nodeId: string) => void;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
@@ -47,6 +48,7 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   activeCarouselIdx,
   setActiveCarouselIdx,
   currentHubId,
+  ecosystemLinks = [],
   onClose,
   onSelectNodeById,
   onRunSomaPrompt
@@ -292,6 +294,29 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
               })}
           </div>
         </div>
+
+        {/* Profundizar en TGP (enlaces salientes del ecosistema) */}
+        {ecosystemLinks.length > 0 && (
+          <div className="pt-4 border-t border-white/8 space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
+              Profundizar en TGP
+            </div>
+            <div className="space-y-1.5">
+              {ecosystemLinks.map((lnk, idx) => (
+                <a
+                  key={`${lnk.url}-${idx}`}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-[#DFBE82]/10 border border-white/8 hover:border-[#DFBE82]/35 text-[11.5px] text-[#E6E1D6] hover:text-[#DFBE82] transition"
+                >
+                  <span className="truncate">{lnk.titulo}</span>
+                  <span className="text-[10px] font-mono opacity-70 shrink-0">↗</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Botonera Inferior: Correr Soma-Wiki-Light sobre este nodo */}
@@ -471,6 +496,29 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Profundizar en TGP (enlaces salientes del ecosistema) */}
+        {ecosystemLinks.length > 0 && (
+          <div className="pt-4 border-t border-white/8 space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
+              Profundizar en TGP
+            </div>
+            <div className="space-y-1.5">
+              {ecosystemLinks.map((lnk, idx) => (
+                <a
+                  key={`${lnk.url}-${idx}`}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-[#DFBE82]/10 border border-white/8 hover:border-[#DFBE82]/35 text-[11.5px] text-[#E6E1D6] hover:text-[#DFBE82] transition"
+                >
+                  <span className="truncate">{lnk.titulo}</span>
+                  <span className="text-[10px] font-mono opacity-70 shrink-0">↗</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     )}
     </>

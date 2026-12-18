@@ -69,7 +69,7 @@ export const INITIAL_SALAS = [
       {
         tipo: 'alternative',
         titulo: 'Dossier: La fractura estratigráfica (Blavatsky, Donnelly, Cremo)',
-        url: 'https://alternative.thegreatpuzzleproject.com/ensayos/la-fractura-estratigrafica-de-la-teosofia-al-filtro-de-conocimiento'
+        url: 'https://alternative.thegreatpuzzleproject.com/ensayos/la-fractura-estratigrafica-de-la-teosofia-al-filtro-de-conocimie'
       }
     ]
   }
@@ -133,7 +133,7 @@ export const HUB_SALA_ASSIGNMENTS = [
       {
         tipo: 'alternative',
         titulo: 'La fractura estratigráfica: de la teosofía al filtro de conocimiento',
-        url: 'https://alternative.thegreatpuzzleproject.com/ensayos/la-fractura-estratigrafica-de-la-teosofia-al-filtro-de-conocimiento'
+        url: 'https://alternative.thegreatpuzzleproject.com/ensayos/la-fractura-estratigrafica-de-la-teosofia-al-filtro-de-conocimie'
       }
     ]
   },

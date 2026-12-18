@@ -3,13 +3,17 @@
 // Un único selector de Universo, filtros limpios y botón pill del Asistente Smart.
 
 import React from 'react';
-import type { BentoHub } from '../../../lib/bentoGraphDb';
+import type { BentoHub, BentoSala } from '../../../lib/bentoGraphDb';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 
 interface BentoTopDockProps {
   viewMode: CanvasViewMode | 'gallery';
   currentHubId?: string;
   onSelectHub: (hubId?: string) => void;
+  salas?: BentoSala[];
+  activeSala?: BentoSala | null;
+  onGoToLobby?: () => void;
+  onGoToSala?: (slug: string) => void;
   hubs: BentoHub[];
   nodesCount: number;
   availableTopics: { topic: string; count: number }[];
@@ -50,6 +54,10 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   viewMode,
   currentHubId,
   onSelectHub,
+  salas = [],
+  activeSala = null,
+  onGoToLobby,
+  onGoToSala,
   hubs,
   nodesCount,
   availableTopics,
@@ -76,13 +84,40 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
 }) => {
   return (
     <header className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none">
-      {/* IZQUIERDA: CÁPSULA ÚNICA DE UNIVERSO ESTILO GOOGLE SEARCH */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <span className="hidden md:inline-flex items-center px-2.5 py-1 rounded-full bg-[#1E1F20] text-[11px] font-medium text-[#C4C7C5] border border-white/[0.06] shrink-0">
+      {/* IZQUIERDA: BREADCRUMB DE SALAS + SELECTOR AGRUPADO POR SALA */}
+      <div className="flex items-center gap-2 min-w-0">
+        {onGoToLobby && (
+          <nav className="flex items-center gap-1.5 text-[11px] font-mono text-[#ABA69B] shrink-0">
+            <button
+              type="button"
+              onClick={onGoToLobby}
+              className="px-2 py-1 rounded-full bg-[#1E1F20] hover:bg-[#282A2C] text-[#DFBE82] border border-[#DFBE82]/25 cursor-pointer transition"
+              title="Volver al Vestíbulo de Salas"
+            >
+              Salas
+            </button>
+            {activeSala && onGoToSala && (
+              <>
+                <span className="opacity-40">›</span>
+                <button
+                  type="button"
+                  onClick={() => onGoToSala(activeSala.slug)}
+                  className="hidden lg:inline-block max-w-[160px] truncate hover:text-[#DFBE82] cursor-pointer transition"
+                  title={`Volver a la Sala ${activeSala.titulo}`}
+                >
+                  {activeSala.titulo}
+                </button>
+              </>
+            )}
+            <span className="opacity-40 hidden sm:inline">›</span>
+          </nav>
+        )}
+
+        <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full bg-[#1E1F20] text-[11px] font-medium text-[#C4C7C5] border border-white/[0.06] shrink-0">
           {MODE_TITLES[viewMode]}
         </span>
 
-        <div className="flex items-center bg-[#1E1F20] hover:bg-[#242628] border border-white/[0.08] focus-within:border-[#8AB4F8]/50 rounded-full px-3 py-1 transition max-w-full">
+        <div className="flex items-center bg-[#1E1F20] hover:bg-[#242628] border border-white/[0.08] focus-within:border-[#DFBE82]/50 rounded-full px-3 py-1 transition max-w-full">
           <svg
             className="w-3.5 h-3.5 text-[#9AA0A6] mr-2 shrink-0"
             viewBox="0 0 24 24"
@@ -94,19 +129,35 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
           <select
-            aria-label="Seleccionar Universo o Hub"
+            aria-label="Seleccionar Constelación agrupada por Sala"
             value={currentHubId || ''}
             onChange={(e) => onSelectHub(e.target.value || undefined)}
-            className="bg-transparent text-xs font-normal text-[#E3E3E3] outline-none cursor-pointer max-w-[200px] sm:max-w-[300px] truncate"
+            className="bg-transparent text-xs font-normal text-[#E3E3E3] outline-none cursor-pointer max-w-[190px] sm:max-w-[290px] truncate"
           >
             <option value="" className="bg-[#1E1F20] text-[#E3E3E3]">
               Red Global TGP ({nodesCount} nodos)
             </option>
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id} className="bg-[#1E1F20] text-[#E3E3E3]">
-                {h.title} {h.era ? `(${h.era})` : ''}
-              </option>
-            ))}
+            {salas.length > 0
+              ? salas.map((s) => {
+                  const salaHubs = hubs.filter(
+                    (h) => (h.sala_slug || 'transmision-y-hermetismo') === s.slug
+                  );
+                  if (!salaHubs.length) return null;
+                  return (
+                    <optgroup key={s.id} label={s.titulo} className="bg-[#141518] text-[#DFBE82]">
+                      {salaHubs.map((h) => (
+                        <option key={h.id} value={h.id} className="bg-[#1E1F20] text-[#E3E3E3]">
+                          {h.title} {h.era ? `(${h.era})` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })
+              : hubs.map((h) => (
+                  <option key={h.id} value={h.id} className="bg-[#1E1F20] text-[#E3E3E3]">
+                    {h.title} {h.era ? `(${h.era})` : ''}
+                  </option>
+                ))}
           </select>
         </div>
       </div>

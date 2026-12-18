@@ -26,8 +26,32 @@ import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
 import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
+import { BentoSalasLobby, BentoSalaDetailView } from './canvas/BentoSalasViews';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma';
+type GraphRouteMode = 'vestibulo' | 'sala' | 'taller';
+
+function parseGraphRoute(): { mode: GraphRouteMode; salaSlug?: string; hubId?: string } {
+  if (typeof window === 'undefined') return { mode: 'vestibulo' };
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const params = new URLSearchParams(window.location.search);
+
+  if (params.get('present')) {
+    return { mode: 'taller', hubId: params.get('tema') || undefined };
+  }
+  const salaMatch = path.match(/\/sala\/([^/]+)$/);
+  if (salaMatch) return { mode: 'sala', salaSlug: decodeURIComponent(salaMatch[1]) };
+  if (params.get('sala')) return { mode: 'sala', salaSlug: params.get('sala') || undefined };
+
+  const temaMatch = path.match(/\/tema\/([^/]+)$/);
+  if (temaMatch) return { mode: 'taller', hubId: decodeURIComponent(temaMatch[1]) };
+  if (params.get('tema')) return { mode: 'taller', hubId: params.get('tema') || undefined };
+
+  if (path.endsWith('/global') || params.get('global') === '1') {
+    return { mode: 'taller', hubId: undefined };
+  }
+  return { mode: 'vestibulo' };
+}
 
 interface Props {
   initialHubs?: BentoHub[];
@@ -64,6 +88,48 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [presentationFocusId, setPresentationFocusId] = useState<string | null>(null);
   const [isMirrorStage, setIsMirrorStage] = useState(false);
   const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
+  const [routeMode, setRouteMode] = useState<GraphRouteMode>('vestibulo');
+  const [activeSalaSlug, setActiveSalaSlug] = useState<string | undefined>(undefined);
+
+  const navigateRoute = (nextMode: GraphRouteMode, opts?: { salaSlug?: string; hubId?: string }) => {
+    setRouteMode(nextMode);
+    setActiveSalaSlug(opts?.salaSlug);
+    if (nextMode === 'taller') {
+      g.handleSelectHub(opts?.hubId);
+    }
+    try {
+      const isGrafoHost = window.location.hostname.startsWith('grafo.');
+      let nextUrl = isGrafoHost ? '/' : '/tgp-app/bento-hubs/';
+      if (nextMode === 'sala' && opts?.salaSlug) {
+        nextUrl = isGrafoHost
+          ? `/sala/${encodeURIComponent(opts.salaSlug)}`
+          : `/tgp-app/bento-hubs/?sala=${encodeURIComponent(opts.salaSlug)}`;
+      } else if (nextMode === 'taller' && opts?.hubId) {
+        nextUrl = isGrafoHost
+          ? `/tema/${encodeURIComponent(opts.hubId)}`
+          : `/tgp-app/bento-hubs/?tema=${encodeURIComponent(opts.hubId)}`;
+      } else if (nextMode === 'taller') {
+        nextUrl = isGrafoHost ? '/global' : '/tgp-app/bento-hubs/?global=1';
+      }
+      if (window.location.pathname + window.location.search !== nextUrl) {
+        window.history.pushState({ nextMode, opts }, '', nextUrl);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    const applyCurrentRoute = () => {
+      const r = parseGraphRoute();
+      setRouteMode(r.mode);
+      setActiveSalaSlug(r.salaSlug);
+      if (r.mode === 'taller') {
+        g.handleSelectHub(r.hubId);
+      }
+    };
+    applyCurrentRoute();
+    window.addEventListener('popstate', applyCurrentRoute);
+    return () => window.removeEventListener('popstate', applyCurrentRoute);
+  }, []);
 
   useEffect(() => {
     try {
@@ -172,6 +238,55 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     return <BentoMirrorStage />;
   }
 
+  const activeHubObj = g.hubs.find((h) => h.id === g.currentHubId) || null;
+  const resolvedSalaSlug = activeSalaSlug || activeHubObj?.sala_slug;
+  const activeSalaObj = g.salas.find((s) => s.slug === resolvedSalaSlug) || null;
+
+  // Nivel 1: Vestíbulo de las 3 Salas
+  if (routeMode === 'vestibulo') {
+    return (
+      <BentoSalasLobby
+        salas={g.salas}
+        hubs={g.hubs}
+        nodes={g.nodes}
+        onOpenSala={(slug) => navigateRoute('sala', { salaSlug: slug })}
+        onOpenGlobal={() => navigateRoute('taller', { hubId: undefined })}
+      />
+    );
+  }
+
+  // Nivel 2: Portada de Sala (/sala/:slugSala)
+  if (routeMode === 'sala') {
+    const salaToShow = activeSalaObj || g.salas[0];
+    if (salaToShow) {
+      return (
+        <BentoSalaDetailView
+          sala={salaToShow}
+          hubs={g.hubs}
+          nodes={g.nodes}
+          onBackToLobby={() => navigateRoute('vestibulo')}
+          onOpenHub={(hubId) => navigateRoute('taller', { hubId, salaSlug: salaToShow.slug })}
+          onOpenGlobal={() => navigateRoute('taller', { hubId: undefined })}
+        />
+      );
+    }
+  }
+
+  // Enlaces salientes del ecosistema para el nodo / constelación / sala activos
+  const detailEcoLinks = (() => {
+    const merged = [
+      ...(g.selectedEntity?.rawNode?.ecosystem_links || []),
+      ...(activeHubObj?.ecosystem_links || []),
+      ...(activeSalaObj?.ecosystem_links || [])
+    ];
+    const seen = new Set<string>();
+    return merged.filter((l) => {
+      if (!l?.url || seen.has(l.url)) return false;
+      seen.add(l.url);
+      return true;
+    });
+  })();
+
   return (
     <div className="relative w-full h-screen flex overflow-hidden bg-[#131314] text-[#E3E3E3] select-none">
       {/* 1. RAIL FINO IZQUIERDO ESTILO ANTIGRAVITY (54px) */}
@@ -189,7 +304,11 @@ export const BentoGraphCanvas: React.FC<Props> = ({
         <BentoTopDock
           viewMode={activeRailMode}
           currentHubId={g.currentHubId}
-          onSelectHub={g.handleSelectHub}
+          onSelectHub={(hubId) => navigateRoute('taller', { hubId })}
+          salas={g.salas}
+          activeSala={activeSalaObj}
+          onGoToLobby={() => navigateRoute('vestibulo')}
+          onGoToSala={(slug) => navigateRoute('sala', { salaSlug: slug })}
           hubs={g.hubs}
           nodesCount={g.nodes.length}
           availableTopics={g.availableTopics}
@@ -241,6 +360,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 activeCarouselIdx={g.activeCarouselIdx}
                 setActiveCarouselIdx={g.setActiveCarouselIdx}
                 currentHubId={g.currentHubId}
+                ecosystemLinks={detailEcoLinks}
                 onClose={() => g.setSelectedEntity(null)}
                 onSelectNodeById={(nodeId) => {
                   const found = g.nodes.find((n) => n.id === nodeId);
