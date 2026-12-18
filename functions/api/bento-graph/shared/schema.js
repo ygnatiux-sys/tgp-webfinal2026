@@ -48,6 +48,18 @@ export async function ensureSchema(db) {
       id TEXT PRIMARY KEY, hub_id TEXT, prompt TEXT NOT NULL, title TEXT,
       report_markdown TEXT NOT NULL, new_nodes_added_json TEXT DEFAULT '[]',
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS bento_salas (
+      id TEXT PRIMARY KEY,
+      slug TEXT UNIQUE NOT NULL,
+      titulo TEXT NOT NULL,
+      subtitulo TEXT DEFAULT '',
+      descripcion_breve TEXT DEFAULT '',
+      destino_editorial_principal TEXT DEFAULT 'web',
+      acceso TEXT DEFAULT 'publica',
+      orden INTEGER DEFAULT 10,
+      ecosystem_links_json TEXT DEFAULT '[]',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`)
   ]);
 
@@ -59,7 +71,11 @@ export async function ensureSchema(db) {
       `ALTER TABLE bento_edges ADD COLUMN evidence_refs_json TEXT DEFAULT '[]'`,
       `ALTER TABLE bento_edges ADD COLUMN last_reinforced_at TEXT`,
       `ALTER TABLE bento_edges ADD COLUMN external_sync_id TEXT`,
-      `ALTER TABLE bento_nodes ADD COLUMN external_sync_id TEXT`
+      `ALTER TABLE bento_nodes ADD COLUMN external_sync_id TEXT`,
+      `ALTER TABLE bento_hubs ADD COLUMN sala_slug TEXT DEFAULT ''`,
+      `ALTER TABLE bento_hubs ADD COLUMN acceso TEXT DEFAULT ''`,
+      `ALTER TABLE bento_hubs ADD COLUMN ecosystem_links_json TEXT DEFAULT '[]'`,
+      `ALTER TABLE bento_nodes ADD COLUMN ecosystem_links_json TEXT DEFAULT '[]'`
     ];
     for (const sql of alterStmts) {
       try {

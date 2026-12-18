@@ -3,6 +3,7 @@
  * Endpoints GET (grafo completo + hubs + 2 capas sinápticas) y POST (upsert nodo con Regla Cero Nodos Huérfanos)
  */
 import { ensureSchema } from '../shared/schema.js';
+import { ensureSalasSeed, safeParseLinks } from '../shared/salas.js';
 import { ensureTesinasSchemaAndSeed } from '../rooms/tesinasRoom.js';
 import { migrateLegacyConnector, upsertOrReinforceEdge } from '../shared/connectors.js';
 import { transmuteUrlToR2 } from '../shared/media.js';
@@ -11,6 +12,7 @@ export async function handleNodes(request, env, jsonHeaders) {
   const db = env.DB_BENTO_GRAPH;
   if (db) {
     await ensureSchema(db);
+    await ensureSalasSeed(db);
     await ensureTesinasSchemaAndSeed(db);
   }
 
@@ -22,7 +24,8 @@ export async function handleNodes(request, env, jsonHeaders) {
       });
     }
 
-    const [hubsR, nodesR, linksR, edgesR, reportsR] = await Promise.all([
+    const [salasR, hubsR, nodesR, linksR, edgesR, reportsR] = await Promise.all([
+      db.prepare('SELECT * FROM bento_salas ORDER BY orden ASC, created_at ASC').all(),
       db.prepare('SELECT * FROM bento_hubs ORDER BY created_at ASC').all(),
       db.prepare('SELECT * FROM bento_nodes ORDER BY created_at DESC').all(),
       db.prepare('SELECT * FROM bento_hub_nodes').all(),
@@ -30,7 +33,16 @@ export async function handleNodes(request, env, jsonHeaders) {
       db.prepare('SELECT * FROM bento_reports ORDER BY created_at DESC LIMIT 50').all()
     ]);
 
-    const rawHubs = hubsR.results || [];
+    const salas = (salasR.results || []).map((s) => ({
+      ...s,
+      ecosystem_links: safeParseLinks(s.ecosystem_links_json)
+    }));
+    const rawHubs = (hubsR.results || []).map((h) => ({
+      ...h,
+      sala_slug: h.sala_slug || 'transmision-y-hermetismo',
+      acceso: h.acceso || 'miembros',
+      ecosystem_links: safeParseLinks(h.ecosystem_links_json)
+    }));
     const rawNodes = nodesR.results || [];
 
     const hubMap = new Map();
@@ -42,7 +54,8 @@ export async function handleNodes(request, env, jsonHeaders) {
 
     const nodes = rawNodes.map((n) => ({
       ...n,
-      hub_ids: hubMap.get(n.id) || []
+      hub_ids: hubMap.get(n.id) || [],
+      ecosystem_links: safeParseLinks(n.ecosystem_links_json)
     }));
 
     const edges = (edgesR.results || []).map((e) => {
@@ -70,6 +83,7 @@ export async function handleNodes(request, env, jsonHeaders) {
     return new Response(
       JSON.stringify({
         ok: true,
+        salas,
         hubs: rawHubs,
         nodes,
         edges,
@@ -91,13 +105,19 @@ export async function handleNodes(request, env, jsonHeaders) {
     if (body.action === 'upsert-hub') {
       const id = body.id || `hub-${Date.now().toString(36)}`;
       const cover = await transmuteUrlToR2(body.cover_image_url || '', id, 'bento-graph/hubs', env);
+      const salaSlug = body.sala_slug || 'transmision-y-hermetismo';
+      const acceso = body.acceso || 'miembros';
+      const ecoLinks = JSON.stringify(Array.isArray(body.ecosystem_links) ? body.ecosystem_links : []);
       await db
         .prepare(
-          `INSERT INTO bento_hubs (id, title, era, description, cover_image_url, parent_hub_id)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET title=excluded.title, era=excluded.era, description=excluded.description, cover_image_url=excluded.cover_image_url`
+          `INSERT INTO bento_hubs (id, title, era, description, cover_image_url, parent_hub_id, sala_slug, acceso, ecosystem_links_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             title=excluded.title, era=excluded.era, description=excluded.description,
+             cover_image_url=excluded.cover_image_url, sala_slug=excluded.sala_slug,
+             acceso=excluded.acceso, ecosystem_links_json=excluded.ecosystem_links_json`
         )
-        .bind(id, body.title, body.era || '', body.description || '', cover, body.parent_hub_id || null)
+        .bind(id, body.title, body.era || '', body.description || '', cover, body.parent_hub_id || null, salaSlug, acceso, ecoLinks)
         .run();
       return new Response(JSON.stringify({ ok: true, id }), { status: 200, headers: jsonHeaders });
     }

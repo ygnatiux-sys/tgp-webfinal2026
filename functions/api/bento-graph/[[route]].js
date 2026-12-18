@@ -5,6 +5,7 @@
  */
 
 import { ensureSchema } from './shared/schema.js';
+import { handleSalas } from './shared/salas.js';
 import { handleSearchDual } from './handlers/searchDual.js';
 import { handleNodes } from './handlers/nodes.js';
 import { handleEdges } from './handlers/edges.js';
@@ -26,7 +27,8 @@ const ROOMS_REQUIRING_SCHEMA = new Set([
   'rooms/tesinas',
   'tesinas',
   'aduana-ia',
-  'aduana-aprobar'
+  'aduana-aprobar',
+  'salas'
 ]);
 
 const ROUTE_HANDLERS = {
@@ -42,6 +44,7 @@ const ROUTE_HANDLERS = {
   'aduana-ia': handleAduanaIa,
   'aduana-aprobar': handleAduanaAprobar,
   'search-dual': handleSearchDual,
+  'salas': handleSalas,
   'nodes': handleNodes,
   'edges': handleEdges,
   'inbox-ingest': handleInboxIngest,
