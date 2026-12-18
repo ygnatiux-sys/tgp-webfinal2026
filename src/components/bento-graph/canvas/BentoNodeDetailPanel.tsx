@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import type { BentoNode, BentoEdge, EcosystemLink } from '../../../lib/bentoGraphDb';
 import type { VisualNode } from '../layouts/mindmapLayout';
+import { BentoFullBleedReader } from './BentoFullBleedReader';
 import {
   EDGE_CATEGORY_META,
   normalizeConnectorAndCategory,
@@ -30,6 +31,7 @@ interface BentoNodeDetailPanelProps {
   setActiveCarouselIdx: (idx: number) => void;
   currentHubId?: string;
   ecosystemLinks?: EcosystemLink[];
+  initialExpanded?: boolean;
   onClose: () => void;
   onSelectNodeById?: (nodeId: string) => void;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
@@ -49,20 +51,16 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   setActiveCarouselIdx,
   currentHubId,
   ecosystemLinks = [],
+  initialExpanded = false,
   onClose,
   onSelectNodeById,
   onRunSomaPrompt
 }) => {
-  const [isExpandedModalOpen, setIsExpandedModalOpen] = useState(false);
+  const [isExpandedModalOpen, setIsExpandedModalOpen] = useState(initialExpanded);
 
   useEffect(() => {
-    if (!isExpandedModalOpen) return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setIsExpandedModalOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isExpandedModalOpen]);
+    if (initialExpanded) setIsExpandedModalOpen(true);
+  }, [initialExpanded, selectedEntity.id]);
 
   const entityEdges = edges.filter(
     (e) => e.source_id === selectedEntity.id || e.target_id === selectedEntity.id
@@ -345,181 +343,21 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
       </div>
     </aside>
 
-    {/* MODAL DE FICHA EXPANDIDA (LECTURA PROFUNDA SIN SALIR DEL GRAFO) */}
+    {/* LECTOR EDITORIAL FULL-BLEED + MINIMAPA GPS SINCRONIZADO */}
     {isExpandedModalOpen && (
-      <div
-        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
-        onClick={(ev) => {
-          if (ev.target === ev.currentTarget) setIsExpandedModalOpen(false);
-        }}
-      >
-        <div className="w-full max-w-4xl max-h-[88vh] rounded-2xl bg-[#161920] border border-[#DFBE82]/35 shadow-2xl flex flex-col overflow-hidden">
-          <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 bg-[#1B1F28]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-[#A8C7FA]/15 border border-[#A8C7FA]/35 text-[10px] uppercase tracking-wider text-[#A8C7FA]">
-                {selectedEntity.type}
-              </span>
-              {selectedCityInfo && (
-                <span className="px-2 py-0.5 rounded bg-[#E5C158]/15 border border-[#E5C158]/40 text-[10px] text-[#E5C158]">
-                  📍 {selectedCityInfo.cityName}
-                </span>
-              )}
-              {selectedEntity.epoch && (
-                <span className="text-xs text-[#9AA0A6]">{selectedEntity.epoch}</span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsExpandedModalOpen(false)}
-              className="px-3 py-1 rounded-lg bg-white/8 hover:bg-white/15 text-xs text-white cursor-pointer transition"
-            >
-              ✕ Volver al Grafo
-            </button>
-          </div>
-
-          <div className="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-6">
-            <div className="md:col-span-5 space-y-4">
-              {selectedPhotos.length > 0 && (
-                <div className="aspect-4/3 w-full rounded-xl overflow-hidden bg-black border border-white/12">
-                  <img
-                    src={selectedPhotos[activeCarouselIdx] || selectedPhotos[0]}
-                    alt={selectedEntity.label}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-              <div>
-                <h2 className="text-2xl font-semibold text-white tracking-wide leading-snug">
-                  {selectedEntity.label}
-                </h2>
-                {selectedEntity.rawNode?.wikidata_qid && (
-                  <div className="text-xs text-[#A8C7FA] mt-1 font-mono">
-                    Wikidata: {selectedEntity.rawNode.wikidata_qid}
-                  </div>
-                )}
-              </div>
-              {selectedNodeTopics.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedNodeTopics.map((topic) => (
-                    <span
-                      key={topic}
-                      className="px-2.5 py-1 rounded-full text-[11px] bg-white/6 border border-white/12 text-[#D5D8DE]"
-                    >
-                      🏷️ {topic}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {selectedMetrics && (
-                <div className="grid grid-cols-3 gap-2 text-center pt-1">
-                  <div className="p-2 rounded-lg bg-[#20242D] border border-white/8">
-                    <div className="text-[10px] text-[#8E939B]">Vínculos</div>
-                    <div className="text-sm font-semibold text-white">{selectedMetrics.degree}</div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#20242D] border border-white/8">
-                    <div className="text-[10px] text-[#8E939B]">Peso Acum.</div>
-                    <div className="text-sm font-semibold text-[#E5C158]">{selectedMetrics.weightedDegree}</div>
-                  </div>
-                  <div className="p-2 rounded-lg bg-[#20242D] border border-white/8">
-                    <div className="text-[10px] text-[#8E939B]">Centralidad</div>
-                    <div className="text-sm font-semibold text-[#A8C7FA]">{selectedMetrics.betweenness}</div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="md:col-span-7 space-y-5">
-              <div className="p-4 rounded-xl bg-[#1E222B] border border-white/10">
-                <div className="text-[10px] uppercase tracking-widest text-[#DFBE82] mb-2">
-                  Síntesis Biográfica y Tesis Central
-                </div>
-                <p className="text-sm text-[#E6E8EC] leading-relaxed font-light whitespace-pre-line">
-                  {selectedEntity.summary || 'Sin síntesis disponible para esta entidad.'}
-                </p>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="text-[11px] uppercase tracking-widest text-[#9AA0A6]">
-                  Red Inmediata ({entityEdges.length} puentes — clic en un autor para saltar)
-                </div>
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {entityEdges.map((e) => {
-                    const isSource = e.source_id === selectedEntity.id;
-                    const otherId = isSource ? e.target_id : e.source_id;
-                    const otherNode = nodes.find((n) => n.id === otherId);
-                    const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
-                    const catMeta = EDGE_CATEGORY_META[norm.category] || EDGE_CATEGORY_META.ANALITICA;
-                    const legacyType = extractLegacyRelationType(e);
-                    const book = e.book_or_source_title || e.evidence_book;
-                    return (
-                      <div
-                        key={e.id}
-                        className="p-3 rounded-xl bg-[#1D2028] border border-white/10 flex items-start justify-between gap-3"
-                        style={{ borderLeft: `3px solid ${catMeta.color}` }}
-                      >
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className="px-1.5 py-0.5 rounded text-[9.5px] font-medium uppercase"
-                              style={{
-                                backgroundColor: catMeta.badgeBg,
-                                color: catMeta.color,
-                                border: `1px solid ${catMeta.badgeBorder}`
-                              }}
-                            >
-                              {norm.relationType}
-                            </span>
-                            {legacyType && legacyType !== norm.relationType && (
-                              <span className="text-[10px] font-mono text-[#A8C7FA]">«{legacyType}»</span>
-                            )}
-                          </div>
-                          <div className="text-xs text-[#C4C7CE]">
-                            {isSource ? '➔ Hacia ' : '⬅ Desde '}
-                            <strong className="text-white">{otherNode?.label || otherId}</strong>
-                          </div>
-                          {book && <div className="text-[11px] text-[#A8C7FA] italic">📖 {book}</div>}
-                        </div>
-                        {onSelectNodeById && otherNode && (
-                          <button
-                            type="button"
-                            onClick={() => onSelectNodeById(otherId)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#DFBE82]/15 hover:bg-[#DFBE82]/30 border border-[#DFBE82]/40 text-[#DFBE82] text-[11px] shrink-0 cursor-pointer transition"
-                          >
-                            Saltar →
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Profundizar en TGP (enlaces salientes del ecosistema) */}
-        {ecosystemLinks.length > 0 && (
-          <div className="pt-4 border-t border-white/8 space-y-2">
-            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
-              Profundizar en TGP
-            </div>
-            <div className="space-y-1.5">
-              {ecosystemLinks.map((lnk, idx) => (
-                <a
-                  key={`${lnk.url}-${idx}`}
-                  href={lnk.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/[0.03] hover:bg-[#DFBE82]/10 border border-white/8 hover:border-[#DFBE82]/35 text-[11.5px] text-[#E6E1D6] hover:text-[#DFBE82] transition"
-                >
-                  <span className="truncate">{lnk.titulo}</span>
-                  <span className="text-[10px] font-mono opacity-70 shrink-0">↗</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      <BentoFullBleedReader
+        selectedEntity={selectedEntity}
+        nodes={nodes}
+        edges={edges}
+        selectedPhotos={selectedPhotos}
+        activeCarouselIdx={activeCarouselIdx}
+        selectedCityInfo={selectedCityInfo}
+        selectedNodeTopics={selectedNodeTopics}
+        selectedMetrics={selectedMetrics}
+        ecosystemLinks={ecosystemLinks}
+        onClose={() => setIsExpandedModalOpen(false)}
+        onSelectNodeById={onSelectNodeById}
+      />
     )}
     </>
   );

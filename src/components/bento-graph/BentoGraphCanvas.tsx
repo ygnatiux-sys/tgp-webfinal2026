@@ -91,6 +91,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
   const [routeMode, setRouteMode] = useState<GraphRouteMode>('vestibulo');
   const [activeSalaSlug, setActiveSalaSlug] = useState<string | undefined>(undefined);
+  const [openFullBleedDirectly, setOpenFullBleedDirectly] = useState(false);
 
   const navigateRoute = (nextMode: GraphRouteMode, opts?: { salaSlug?: string; hubId?: string }) => {
     setRouteMode(nextMode);
@@ -217,7 +218,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     }
   };
 
-  const selectNodeToDetail = (node: BentoNode) => {
+  const selectNodeToDetail = (node: BentoNode, openFullBleed = false) => {
+    setOpenFullBleedDirectly(openFullBleed);
     g.setSelectedEntity({
       id: node.id,
       label: node.label,
@@ -233,6 +235,22 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     });
     g.setActiveCarouselIdx(0);
   };
+
+  // Soporte de enlace directo ?autor=<id> (abre la constelación + Lector Full-Bleed directo)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !g.nodes.length) return;
+    const autorParam = new URLSearchParams(window.location.search).get('autor');
+    if (!autorParam) return;
+    const found = g.nodes.find((n) => n.id === autorParam);
+    if (found && g.selectedEntity?.id !== found.id) {
+      if (routeMode !== 'taller') {
+        setRouteMode('taller');
+        const targetHub = (found.hub_ids && found.hub_ids[0]) || found.hub_id || undefined;
+        if (targetHub) g.handleSelectHub(targetHub);
+      }
+      selectNodeToDetail(found, true);
+    }
+  }, [g.nodes]);
 
   // Si se abre con ?present=mirror, renderizar únicamente la Segunda Pantalla limpia sin controles
   if (isMirrorStage) {
@@ -384,10 +402,14 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 setActiveCarouselIdx={g.setActiveCarouselIdx}
                 currentHubId={g.currentHubId}
                 ecosystemLinks={detailEcoLinks}
-                onClose={() => g.setSelectedEntity(null)}
+                initialExpanded={openFullBleedDirectly}
+                onClose={() => {
+                  setOpenFullBleedDirectly(false);
+                  g.setSelectedEntity(null);
+                }}
                 onSelectNodeById={(nodeId) => {
                   const found = g.nodes.find((n) => n.id === nodeId);
-                  if (found) selectNodeToDetail(found);
+                  if (found) selectNodeToDetail(found, openFullBleedDirectly);
                 }}
                 onRunSomaPrompt={handleRunSoma}
               />
