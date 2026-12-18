@@ -33,12 +33,15 @@ export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'm
 type GraphRouteMode = 'vestibulo' | 'sala' | 'taller';
 
 function parseGraphRoute(): { mode: GraphRouteMode; salaSlug?: string; hubId?: string } {
-  if (typeof window === 'undefined') return { mode: 'vestibulo' };
+  if (typeof window === 'undefined') return { mode: 'taller' };
   const path = window.location.pathname.replace(/\/+$/, '');
   const params = new URLSearchParams(window.location.search);
 
   if (params.get('present')) {
     return { mode: 'taller', hubId: params.get('tema') || undefined };
+  }
+  if (path.endsWith('/salas') || params.get('salas') === '1') {
+    return { mode: 'vestibulo' };
   }
   const salaMatch = path.match(/\/sala\/([^/]+)$/);
   if (salaMatch) return { mode: 'sala', salaSlug: decodeURIComponent(salaMatch[1]) };
@@ -48,10 +51,9 @@ function parseGraphRoute(): { mode: GraphRouteMode; salaSlug?: string; hubId?: s
   if (temaMatch) return { mode: 'taller', hubId: decodeURIComponent(temaMatch[1]) };
   if (params.get('tema')) return { mode: 'taller', hubId: params.get('tema') || undefined };
 
-  if (path.endsWith('/global') || params.get('global') === '1') {
-    return { mode: 'taller', hubId: undefined };
-  }
-  return { mode: 'vestibulo' };
+  // Por defecto abrimos directo el taller completo con las 7 vistas intactas;
+  // "Salas" queda como capa clickeable arriba a la izquierda (o en /salas).
+  return { mode: 'taller', hubId: undefined };
 }
 
 interface Props {
@@ -89,7 +91,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [presentationFocusId, setPresentationFocusId] = useState<string | null>(null);
   const [isMirrorStage, setIsMirrorStage] = useState(false);
   const [protagonistMargin, setProtagonistMargin] = useState<ProtagonistMargin>(16);
-  const [routeMode, setRouteMode] = useState<GraphRouteMode>('vestibulo');
+  const [routeMode, setRouteMode] = useState<GraphRouteMode>('taller');
   const [activeSalaSlug, setActiveSalaSlug] = useState<string | undefined>(undefined);
   const [openFullBleedDirectly, setOpenFullBleedDirectly] = useState(false);
 
@@ -102,7 +104,9 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     try {
       const isGrafoHost = window.location.hostname.startsWith('grafo.');
       let nextUrl = isGrafoHost ? '/' : '/tgp-app/bento-hubs/';
-      if (nextMode === 'sala' && opts?.salaSlug) {
+      if (nextMode === 'vestibulo') {
+        nextUrl = isGrafoHost ? '/salas' : '/tgp-app/bento-hubs/?salas=1';
+      } else if (nextMode === 'sala' && opts?.salaSlug) {
         nextUrl = isGrafoHost
           ? `/sala/${encodeURIComponent(opts.salaSlug)}`
           : `/tgp-app/bento-hubs/?sala=${encodeURIComponent(opts.salaSlug)}`;
@@ -111,7 +115,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           ? `/tema/${encodeURIComponent(opts.hubId)}`
           : `/tgp-app/bento-hubs/?tema=${encodeURIComponent(opts.hubId)}`;
       } else if (nextMode === 'taller') {
-        nextUrl = isGrafoHost ? '/global' : '/tgp-app/bento-hubs/?global=1';
+        nextUrl = isGrafoHost ? '/' : '/tgp-app/bento-hubs/';
       }
       if (window.location.pathname + window.location.search !== nextUrl) {
         window.history.pushState({ nextMode, opts }, '', nextUrl);
