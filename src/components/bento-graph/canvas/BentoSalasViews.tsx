@@ -343,3 +343,113 @@ export const BentoSalaDetailView: React.FC<SalaDetailProps> = ({
     </div>
   );
 };
+
+interface MembersGateProps {
+  hub: BentoHub | null;
+  sala: BentoSala | null;
+  openSampleHub?: BentoHub | null;
+  nodeCount: number;
+  onBackToLobby: () => void;
+  onBackToSala?: (slug: string) => void;
+  onOpenSampleHub?: (hubId: string) => void;
+}
+
+export const BentoMembersGate: React.FC<MembersGateProps> = ({
+  hub,
+  sala,
+  openSampleHub,
+  nodeCount,
+  onBackToLobby,
+  onBackToSala,
+  onOpenSampleHub
+}) => {
+  const title = hub ? hub.title : 'Red Global Completa TGP';
+  const subtitle = hub
+    ? hub.era || 'Constelación de investigación profunda'
+    : `Cruce transversal de todas las Salas (${nodeCount} nodos verificados)`;
+  const ecoLinks: EcosystemLink[] = [
+    ...(hub?.ecosystem_links || []),
+    ...(sala?.ecosystem_links || [])
+  ].filter((l, i, arr) => l?.url && arr.findIndex((x) => x.url === l.url) === i);
+
+  return (
+    <div className="w-full h-screen overflow-y-auto bg-[#141518] text-[#E6E1D6] flex items-center justify-center p-6">
+      <div className="max-w-xl w-full rounded-2xl bg-[#1B1C20] border border-[#DFBE82]/25 p-8 space-y-6 shadow-2xl">
+        <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-[0.18em]">
+          <span className="text-[#DFBE82]">Acceso para Miembros · TGP Grafo</span>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#141518] border border-[#E6E1D6]/15 text-[#ABA69B]">
+            Vista previa
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="text-2xl font-serif text-[#F2EDE4] leading-snug">{title}</h1>
+          <p className="text-xs font-mono text-[#DFBE82]/80">{subtitle}</p>
+          <p className="text-sm text-[#ABA69B] leading-relaxed pt-2">
+            {hub?.description ||
+              'Esta constelación incluye el mapa interactivo completo de fuentes primarias, capa analítica y analógica, líneas temporales y asistente editorial.'}
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-[#141518] border border-[#E6E1D6]/10 p-4 text-xs text-[#CFC9BD] space-y-1.5">
+          <div className="font-mono text-[10.5px] uppercase tracking-wider text-[#DFBE82]">
+            Qué incluye la membresía
+          </div>
+          <p className="text-[#ABA69B] leading-relaxed">
+            Acceso íntegro a todas las constelaciones reservadas, la Red Global de {nodeCount} nodos, métricas de centralidad y cruces bibliográficos verificados.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          {openSampleHub && onOpenSampleHub && (
+            <button
+              type="button"
+              onClick={() => onOpenSampleHub(openSampleHub.id)}
+              className="px-4 py-2 rounded-full bg-[#DFBE82] hover:bg-[#EBD09B] text-[#141518] text-xs font-semibold cursor-pointer transition"
+            >
+              Probar muestra abierta: {openSampleHub.title.slice(0, 32)} →
+            </button>
+          )}
+          {sala && onBackToSala && (
+            <button
+              type="button"
+              onClick={() => onBackToSala(sala.slug)}
+              className="px-4 py-2 rounded-full bg-[#22242A] hover:bg-[#2A2D35] border border-[#E6E1D6]/15 text-xs text-[#E6E1D6] cursor-pointer transition"
+            >
+              Volver a {sala.titulo}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBackToLobby}
+            className="px-4 py-2 rounded-full bg-transparent hover:bg-white/[0.05] border border-[#E6E1D6]/15 text-xs text-[#ABA69B] hover:text-[#F2EDE4] cursor-pointer transition"
+          >
+            ← Todas las Salas
+          </button>
+        </div>
+
+        {ecoLinks.length > 0 && (
+          <div className="pt-4 border-t border-[#E6E1D6]/10 space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#8A857B]">
+              Lecturas gratuitas relacionadas en TGP
+            </div>
+            <div className="space-y-1.5">
+              {ecoLinks.slice(0, 3).map((lnk, idx) => (
+                <a
+                  key={`${lnk.url}-${idx}`}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#141518] hover:bg-[#22242A] border border-[#E6E1D6]/10 text-xs text-[#E6E1D6] hover:text-[#DFBE82] transition"
+                >
+                  <span className="truncate">{lnk.titulo}</span>
+                  <span className="opacity-60">↗</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

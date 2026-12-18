@@ -26,7 +26,8 @@ import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
 import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
-import { BentoSalasLobby, BentoSalaDetailView } from './canvas/BentoSalasViews';
+import { BentoSalasLobby, BentoSalaDetailView, BentoMembersGate } from './canvas/BentoSalasViews';
+import { resolveEffectiveAccessMode, isHubLocked } from '../../lib/grafoAccessConfig';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma';
 type GraphRouteMode = 'vestibulo' | 'sala' | 'taller';
@@ -270,6 +271,28 @@ export const BentoGraphCanvas: React.FC<Props> = ({
         />
       );
     }
+  }
+
+  // Nivel 3 con compuerta freemium lista (hoy inactiva en private_workshop; previsualizable con ?preview_access=freemium)
+  const effectiveAccessMode = resolveEffectiveAccessMode();
+  if (routeMode === 'taller' && isHubLocked(activeHubObj, effectiveAccessMode)) {
+    const openSampleHub =
+      g.hubs.find(
+        (h) =>
+          h.acceso === 'publica' &&
+          (!activeSalaObj || (h.sala_slug || 'transmision-y-hermetismo') === activeSalaObj.slug)
+      ) || g.hubs.find((h) => h.acceso === 'publica') || null;
+    return (
+      <BentoMembersGate
+        hub={activeHubObj}
+        sala={activeSalaObj}
+        openSampleHub={openSampleHub}
+        nodeCount={g.nodes.length}
+        onBackToLobby={() => navigateRoute('vestibulo')}
+        onBackToSala={(slug) => navigateRoute('sala', { salaSlug: slug })}
+        onOpenSampleHub={(hubId) => navigateRoute('taller', { hubId })}
+      />
+    );
   }
 
   // Enlaces salientes del ecosistema para el nodo / constelación / sala activos
