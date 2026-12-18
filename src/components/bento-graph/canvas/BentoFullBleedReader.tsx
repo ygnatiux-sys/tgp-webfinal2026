@@ -235,52 +235,57 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </div>
       </header>
 
-      {/* Columna de lectura centrada (estilo The Marginalian · 680–720px para prosa, ancho generoso para el visor de 3 cards) */}
-      <article className="max-w-[920px] mx-auto px-6 py-10 md:py-14 space-y-10 pb-28">
-        {/* Cabecera limpia sin encajonar */}
-        <div className="max-w-[700px] mx-auto space-y-6">
-          {heroPhoto && (
-            <div className="flex justify-center">
-              <img
-                src={heroPhoto}
-                alt={selectedEntity.label}
-                className="max-h-[380px] w-auto max-w-full object-contain rounded-xl border border-[#E6E1D6]/12 bg-[#0E0F12] shadow-2xl"
-              />
-            </div>
-          )}
-
-          <div className="space-y-3 text-center sm:text-left">
-            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-mono uppercase tracking-wider">
+      {/* Columna de lectura centrada (Card Vertical IMAX Dark Material + prosa 700px + visor de 3 cards) */}
+      <article className="max-w-[920px] mx-auto px-5 sm:px-6 py-8 md:py-12 space-y-12 pb-28">
+        {/* CARD VERTICAL IMAX DARK MATERIAL (Títulos monumentales arriba + retrato en gran formato abajo) */}
+        <section
+          className="max-w-[780px] mx-auto rounded-[28px] border border-white/[0.09] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.68)]"
+          style={{
+            background:
+              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(223,190,130,0.09) 0%, rgba(28,30,36,0.96) 48%, #15161A 100%)'
+          }}
+        >
+          {/* Bloque tipográfico superior centrado estilo Dark Material IMAX */}
+          <div className="px-6 sm:px-12 pt-10 sm:pt-14 pb-8 text-center space-y-4">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.09] text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#ABA69B]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#DFBE82]" />
               <span className="text-[#DFBE82]">{selectedEntity.type}</span>
               {selectedCityInfo && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-[#CFC9BD]">{selectedCityInfo.cityName}</span>
+                  <span className="text-[#E6E1D6]">{selectedCityInfo.cityName}</span>
                 </>
               )}
               {selectedEntity.epoch && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-[#ABA69B]">{selectedEntity.epoch}</span>
+                  <span>{selectedEntity.epoch}</span>
                 </>
               )}
               {selectedMetrics?.isBridgeThinker && (
-                <span className="px-2 py-0.5 rounded-full bg-[#DFBE82]/14 border border-[#DFBE82]/40 text-[#DFBE82] text-[10px]">
-                  Pensador Puente
-                </span>
+                <>
+                  <span className="opacity-35">·</span>
+                  <span className="text-[#DFBE82]">Pensador Puente</span>
+                </>
               )}
             </div>
 
-            <h1 className="text-3xl md:text-4xl font-serif text-[#F2EDE4] leading-[1.15] tracking-tight">
+            <h1 className="text-3xl sm:text-5xl font-serif font-semibold text-[#F5F3EE] tracking-tight leading-[1.08]">
               {selectedEntity.label}
             </h1>
 
+            {selectedEntity.summary && (
+              <p className="max-w-[560px] mx-auto text-sm sm:text-base text-[#A8ABB4] font-light leading-relaxed line-clamp-2">
+                {selectedEntity.summary}
+              </p>
+            )}
+
             {selectedNodeTopics.length > 0 && (
-              <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 pt-1">
+              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
                 {selectedNodeTopics.map((topic) => (
                   <span
                     key={topic}
-                    className="px-2.5 py-0.5 rounded-full text-[11px] bg-[#1B1C20] border border-[#E6E1D6]/10 text-[#ABA69B]"
+                    className="px-2.5 py-0.5 rounded-full text-[10.5px] font-mono bg-white/[0.03] border border-white/[0.08] text-[#9AA0A6]"
                   >
                     {topic}
                   </span>
@@ -288,7 +293,20 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
               </div>
             )}
           </div>
-        </div>
+
+          {/* Retrato / Grabado en gran formato vertical IMAX sin recorte superior */}
+          {heroPhoto && (
+            <div className="relative px-6 sm:px-12 pb-10 pt-2 flex justify-center">
+              <div className="relative max-w-[460px] w-full flex justify-center">
+                <img
+                  src={heroPhoto}
+                  alt={selectedEntity.label}
+                  className="max-h-[540px] w-auto max-w-full object-contain rounded-2xl border border-white/[0.1] shadow-[0_28px_70px_rgba(0,0,0,0.85)] bg-[#0E0F12]"
+                />
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* Síntesis central en tipografía editorial amplia */}
         <section className="max-w-[700px] mx-auto space-y-3 border-t border-[#E6E1D6]/10 pt-8">
