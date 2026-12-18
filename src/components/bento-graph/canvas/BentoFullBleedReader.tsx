@@ -47,11 +47,88 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 }) => {
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
+  const carouselRef = React.useRef<HTMLDivElement | null>(null);
 
   const entityEdges = useMemo(
     () => edges.filter((e) => e.source_id === selectedEntity.id || e.target_id === selectedEntity.id),
     [edges, selectedEntity.id]
   );
+
+  // Armar el visor visual de cards: primero todos los puentes directos (con retrato real),
+  // y si tiene menos de 3, completar con los siguientes autores de su misma constelación para que el visor nunca quede plano.
+  const visorCards = useMemo(() => {
+    const directIds = new Set<string>([selectedEntity.id]);
+    const list: {
+      key: string;
+      nodeId: string;
+      label: string;
+      photo: string;
+      epoch: string;
+      badge: string;
+      badgeColor: string;
+      badgeBg: string;
+      badgeBorder: string;
+      direction: string;
+      excerpt: string;
+      book?: string;
+      isDirect: boolean;
+    }[] = [];
+
+    for (const e of entityEdges) {
+      const isSource = e.source_id === selectedEntity.id;
+      const otherId = isSource ? e.target_id : e.source_id;
+      const otherNode = nodes.find((n) => n.id === otherId);
+      if (!otherNode) continue;
+      directIds.add(otherId);
+      const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
+      const catMeta = EDGE_CATEGORY_META[norm.category] || EDGE_CATEGORY_META.ANALITICA;
+      list.push({
+        key: e.id,
+        nodeId: otherId,
+        label: otherNode.label,
+        photo: otherNode.primary_image_url || '',
+        epoch: otherNode.epoch || '',
+        badge: norm.relationType,
+        badgeColor: catMeta.color,
+        badgeBg: catMeta.badgeBg,
+        badgeBorder: catMeta.badgeBorder,
+        direction: isSource ? '→ Hacia' : '← Desde',
+        excerpt: e.relation_label || otherNode.summary || '',
+        book: e.book_or_source_title || e.evidence_book || undefined,
+        isDirect: true
+      });
+    }
+
+    if (list.length < 3) {
+      const activeHubs = new Set(selectedEntity.rawNode?.hub_ids || []);
+      const peers = nodes.filter(
+        (n) =>
+          !directIds.has(n.id) &&
+          (activeHubs.size === 0 || (n.hub_ids || []).some((h) => activeHubs.has(h)))
+      );
+      for (const p of peers.slice(0, Math.max(3, 4 - list.length))) {
+        list.push({
+          key: `peer-${p.id}`,
+          nodeId: p.id,
+          label: p.label,
+          photo: p.primary_image_url || '',
+          epoch: p.epoch || '',
+          badge: 'Siguiente en constelación',
+          badgeColor: '#DFBE82',
+          badgeBg: 'rgba(223,190,130,0.12)',
+          badgeBorder: 'rgba(223,190,130,0.32)',
+          direction: '· Explorar',
+          excerpt: p.summary || '',
+          isDirect: false
+        });
+      }
+    }
+    return list;
+  }, [entityEdges, nodes, selectedEntity.id, selectedEntity.rawNode]);
+
+  const scrollVisor = (dir: -1 | 1) => {
+    carouselRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
+  };
 
   // Sincronización con ?autor=<id> (permite Esc, botón Atrás en celular y compartir enlace directo)
   useEffect(() => {
@@ -158,10 +235,10 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </div>
       </header>
 
-      {/* Columna de lectura centrada (estilo The Marginalian · 680–720px) */}
-      <article className="max-w-[710px] mx-auto px-6 py-10 md:py-14 space-y-10 pb-28">
+      {/* Columna de lectura centrada (estilo The Marginalian · 680–720px para prosa, ancho generoso para el visor de 3 cards) */}
+      <article className="max-w-[920px] mx-auto px-6 py-10 md:py-14 space-y-10 pb-28">
         {/* Cabecera limpia sin encajonar */}
-        <div className="space-y-6">
+        <div className="max-w-[700px] mx-auto space-y-6">
           {heroPhoto && (
             <div className="flex justify-center">
               <img
@@ -214,7 +291,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </div>
 
         {/* Síntesis central en tipografía editorial amplia */}
-        <section className="space-y-3 border-t border-[#E6E1D6]/10 pt-8">
+        <section className="max-w-[700px] mx-auto space-y-3 border-t border-[#E6E1D6]/10 pt-8">
           <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
             Síntesis y Tesis Central
           </div>
@@ -223,80 +300,113 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           </p>
         </section>
 
-        {/* Los puentes como grilla ancha de 2 columnas (hover ilumina el Minimapa GPS; clic salta al autor) */}
+        {/* VISOR EDITORIAL DE 3 CARDS VISUALES CON RETRATO + FLECHAS ‹ › (estilo TGP Hemeroteca) */}
         <section className="space-y-4 border-t border-[#E6E1D6]/10 pt-8">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
-              Constelación Inmediata ({entityEdges.length} puentes)
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+                Continuar el Recorrido · Constelación Inmediata ({entityEdges.length} puentes)
+              </div>
+              <p className="text-xs text-[#8A857B] mt-0.5">
+                Pasá el cursor para ubicar en el Minimapa GPS · Tocá una tarjeta para saltar a su ficha.
+              </p>
             </div>
-            <span className="hidden lg:inline text-[10.5px] font-mono text-[#8A857B]">
-              Pasá el cursor para ubicar en el minimapa · Clic para viajar
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => scrollVisor(-1)}
+                aria-label="Tarjetas anteriores"
+                className="w-8 h-8 rounded-full bg-[#1B1C20] hover:bg-[#262932] border border-[#E6E1D6]/15 hover:border-[#DFBE82]/50 text-[#E6E1D6] flex items-center justify-center cursor-pointer transition"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollVisor(1)}
+                aria-label="Tarjetas siguientes"
+                className="w-8 h-8 rounded-full bg-[#1B1C20] hover:bg-[#262932] border border-[#E6E1D6]/15 hover:border-[#DFBE82]/50 text-[#E6E1D6] flex items-center justify-center cursor-pointer transition"
+              >
+                ›
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {entityEdges.map((e) => {
-              const isSource = e.source_id === selectedEntity.id;
-              const otherId = isSource ? e.target_id : e.source_id;
-              const otherNode = nodes.find((n) => n.id === otherId);
-              const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
-              const catMeta = EDGE_CATEGORY_META[norm.category] || EDGE_CATEGORY_META.ANALITICA;
-              const legacyType = extractLegacyRelationType(e);
-              const book = e.book_or_source_title || e.evidence_book;
-              const isHovered = hoveredTargetId === otherId;
-
+          <div
+            ref={carouselRef}
+            className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth"
+            style={{ scrollbarWidth: 'thin' }}
+          >
+            {visorCards.map((card) => {
+              const isHovered = hoveredTargetId === card.nodeId;
               return (
                 <button
-                  key={e.id}
+                  key={card.key}
                   type="button"
-                  onMouseEnter={() => setHoveredTargetId(otherId)}
+                  onMouseEnter={() => card.isDirect && setHoveredTargetId(card.nodeId)}
                   onMouseLeave={() => setHoveredTargetId(null)}
                   onClick={() => {
-                    if (onSelectNodeById && otherNode) {
+                    if (onSelectNodeById) {
                       setHoveredTargetId(null);
-                      onSelectNodeById(otherId);
+                      onSelectNodeById(card.nodeId);
                     }
                   }}
-                  className={`text-left p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-2 ${
+                  className={`snap-start shrink-0 w-[268px] sm:w-[282px] text-left rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col bg-[#1B1C20] group ${
                     isHovered
-                      ? 'bg-[#23252C] border-[#DFBE82]/60 shadow-lg'
-                      : 'bg-[#1B1C20] border-[#E6E1D6]/10 hover:border-[#DFBE82]/45'
+                      ? 'border-[#DFBE82]/75 shadow-[0_0_28px_rgba(223,190,130,0.18)] -translate-y-0.5'
+                      : 'border-[#E6E1D6]/12 hover:border-[#DFBE82]/55 hover:shadow-[0_0_24px_rgba(223,190,130,0.12)] hover:-translate-y-0.5'
                   }`}
-                  style={{ borderLeft: `3px solid ${catMeta.color}` }}
                 >
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className="px-1.5 py-0.5 rounded text-[9.5px] font-mono uppercase"
-                        style={{
-                          backgroundColor: catMeta.badgeBg,
-                          color: catMeta.color,
-                          border: `1px solid ${catMeta.badgeBorder}`
-                        }}
-                      >
-                        {norm.relationType}
-                      </span>
-                      {legacyType && legacyType !== norm.relationType && (
-                        <span className="text-[10px] font-mono text-[#A8C7FA]">«{legacyType}»</span>
+                  {/* Retrato / Imagen superior tipo tarjeta editorial TGP */}
+                  <div className="relative aspect-[16/10] w-full bg-[#0E0F12] overflow-hidden border-b border-white/8">
+                    {card.photo ? (
+                      <img
+                        src={card.photo}
+                        alt={card.label}
+                        loading="lazy"
+                        className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1F222A] to-[#121317] text-2xl font-serif text-[#DFBE82]/45">
+                        {card.label.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#1B1C20] to-transparent pointer-events-none" />
+                    <span
+                      className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[9.5px] font-mono uppercase tracking-wider backdrop-blur-md"
+                      style={{
+                        backgroundColor: card.badgeBg,
+                        color: card.badgeColor,
+                        border: `1px solid ${card.badgeBorder}`
+                      }}
+                    >
+                      {card.badge}
+                    </span>
+                  </div>
+
+                  {/* Cuerpo editorial */}
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#8A857B]">
+                        <span>{card.direction}</span>
+                        <span className="truncate">{card.epoch}</span>
+                      </div>
+                      <h3 className="text-[16px] font-serif text-[#F2EDE4] group-hover:text-[#DFBE82] transition leading-snug">
+                        {card.label}
+                      </h3>
+                      {card.excerpt && (
+                        <p className="text-[11.5px] text-[#ABA69B] leading-relaxed line-clamp-3">
+                          {card.excerpt}
+                        </p>
                       )}
                     </div>
-                    <div className="text-sm font-serif text-[#F2EDE4]">
-                      <span className="text-[#8A857B] font-sans text-xs mr-1">
-                        {isSource ? '→' : '←'}
+
+                    <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10.5px] font-mono">
+                      <span className="text-[#A8C7FA]/85 truncate pr-2">
+                        {card.book || 'Ver ficha completa'}
                       </span>
-                      {otherNode?.label || otherId}
+                      <span className="text-[#DFBE82] shrink-0">→</span>
                     </div>
-                    {e.relation_label && (
-                      <p className="text-[11.5px] text-[#ABA69B] leading-relaxed line-clamp-2">
-                        {e.relation_label}
-                      </p>
-                    )}
                   </div>
-                  {book && (
-                    <div className="text-[10px] font-mono text-[#A8C7FA]/85 truncate pt-1 border-t border-white/6">
-                      {book}
-                    </div>
-                  )}
                 </button>
               );
             })}
@@ -305,7 +415,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
         {/* Profundizar en TGP (integrado en el mismo recorrido) */}
         {ecosystemLinks.length > 0 && (
-          <section className="space-y-3 border-t border-[#E6E1D6]/10 pt-8">
+          <section className="max-w-[700px] mx-auto space-y-3 border-t border-[#E6E1D6]/10 pt-8">
             <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
               Profundizar en TGP
             </div>
@@ -327,7 +437,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         )}
 
         {/* Línea técnica discreta al pie */}
-        <footer className="pt-6 border-t border-[#E6E1D6]/8 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#7C7870]">
+        <footer className="max-w-[700px] mx-auto pt-6 border-t border-[#E6E1D6]/8 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#7C7870]">
           {selectedEntity.rawNode?.wikidata_qid && (
             <span>Wikidata: {selectedEntity.rawNode.wikidata_qid}</span>
           )}
