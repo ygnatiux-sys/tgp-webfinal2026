@@ -21,15 +21,15 @@ export async function onRequest(context) {
   ) {
     let shellAsset = null;
     if (url.pathname.startsWith('/puzzles/') && url.pathname !== '/puzzles/') {
-      shellAsset = '/puzzles/index.html';
+      shellAsset = '/puzzles/';
     } else if (url.pathname.startsWith('/entidad/') && url.pathname !== '/entidad/') {
-      shellAsset = '/entidad/index.html';
+      shellAsset = '/entidad/';
     }
 
     if (shellAsset && context.env?.ASSETS) {
       try {
         const shellUrl = new URL(shellAsset, url.origin);
-        const res = await context.env.ASSETS.fetch(new Request(shellUrl.toString(), context.request));
+        const res = await context.env.ASSETS.fetch(new Request(shellUrl.toString()));
         if (res && res.status === 200) {
           return new Response(res.body, {
             status: 200,
