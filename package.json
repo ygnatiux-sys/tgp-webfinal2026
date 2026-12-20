@@ -10,6 +10,7 @@
     "build": "astro build && node -e \"import('node:fs').then(fs=>fs.rmSync('dist/api',{recursive:true,force:true}))\"",
     "preview": "astro preview",
     "astro": "astro",
+    "enrich-puzzle": "node scripts/enrich-puzzle.mjs",
     "doctor": "node scripts/tgp-doctor-universal.mjs",
     "sanear": "node scripts/sanear.mjs",
     "sync": "node scripts/sync.mjs",

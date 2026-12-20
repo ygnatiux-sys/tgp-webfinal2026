@@ -81,7 +81,9 @@ export async function ensureSchema(db) {
       `ALTER TABLE bento_edges ADD COLUMN sub_arista TEXT`,
       `ALTER TABLE bento_edges ADD COLUMN matiz_tecnico TEXT`,
       `ALTER TABLE bento_edges ADD COLUMN nivel_certeza TEXT DEFAULT 'verificado'`,
-      `ALTER TABLE bento_edges ADD COLUMN estado_revision TEXT DEFAULT 'pendiente'`
+      `ALTER TABLE bento_edges ADD COLUMN estado_revision TEXT DEFAULT 'pendiente'`,
+      `ALTER TABLE bento_nodes ADD COLUMN enriched_data TEXT`,
+      `ALTER TABLE bento_nodes ADD COLUMN enriched_at TEXT`
     ];
     for (const sql of alterStmts) {
       try {

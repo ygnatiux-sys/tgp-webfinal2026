@@ -37,6 +37,13 @@ interface EntidadPayload {
     img_autor?: string | null;
     img_licencia?: string | null;
     summary?: string | null;
+    enriched_data?: {
+      entity_type?: string;
+      datos_duros?: Record<string, string | string[]>;
+      extracto_wiki_es?: string;
+      enlaces_externos?: Array<{ id: string; label: string; url: string }>;
+    } | null;
+    enriched_at?: string | null;
     epoch?: string | null;
     year_start?: number | null;
     year_end?: number | null;
@@ -187,6 +194,42 @@ export const EntidadViewApp: React.FC = () => {
 
           {entidad.summary && (
             <p className="pt-2 text-base leading-relaxed text-zinc-200">{entidad.summary}</p>
+          )}
+
+          {entidad.enriched_data?.datos_duros && Object.keys(entidad.enriched_data.datos_duros).length > 0 && (
+            <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/10 bg-[#171820] p-4 sm:grid-cols-2">
+              {Object.entries(entidad.enriched_data.datos_duros).map(([k, v]) => (
+                <div key={k} className="text-xs">
+                  <span className="capitalize text-zinc-500">{k.replace(/_/g, ' ')}: </span>
+                  <span className="text-zinc-200">{Array.isArray(v) ? v.join(', ') : v}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {entidad.enriched_data?.enlaces_externos && entidad.enriched_data.enlaces_externos.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-400">Archivos y referencias externas</div>
+              <div className="flex flex-wrap gap-2">
+                {entidad.enriched_data.enlaces_externos.map((link) => (
+                  <a
+                    key={link.id}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 transition hover:border-[#d4af37]/60 hover:text-white"
+                  >
+                    {link.label} ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(entidad.img_autor || entidad.img_licencia) && (
+            <div className="text-[11px] text-zinc-500">
+              Crédito de imagen: {[entidad.img_autor, entidad.img_licencia].filter(Boolean).join(' · ')}
+            </div>
           )}
 
           {puzzles.length > 0 && (

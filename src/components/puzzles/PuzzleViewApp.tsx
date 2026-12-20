@@ -36,6 +36,13 @@ interface PuzzleEdge {
   nota_breve?: string | null;
 }
 
+interface EnrichedData {
+  entity_type?: string;
+  datos_duros?: Record<string, string | string[]>;
+  extracto_wiki_es?: string;
+  enlaces_externos?: Array<{ id: string; label: string; url: string }>;
+}
+
 interface PuzzlePayload {
   ok: boolean;
   puzzle: string;
@@ -82,7 +89,10 @@ export const PuzzleViewApp: React.FC = () => {
   const [incluirHipotesis, setIncluirHipotesis] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const [enrichedProfile, setEnrichedProfile] = useState<EnrichedData | null>(null);
+  const [enrichedLoading, setEnrichedLoading] = useState(false);
 
+  const enrichedCacheRef = useRef<Map<string, EnrichedData | null>>(new Map());
   const cyContainerRef = useRef<HTMLDivElement | null>(null);
   const cyInstanceRef = useRef<any>(null);
 
@@ -290,6 +300,38 @@ export const PuzzleViewApp: React.FC = () => {
     [data, selectedNodeId]
   );
 
+  // Carga bajo demanda del perfil enriquecido (1 sola fila de D1 al hacer clic)
+  useEffect(() => {
+    if (!selectedNode?.slug) {
+      setEnrichedProfile(null);
+      return;
+    }
+    const slug = selectedNode.slug;
+    if (enrichedCacheRef.current.has(slug)) {
+      setEnrichedProfile(enrichedCacheRef.current.get(slug) || null);
+      return;
+    }
+    let active = true;
+    setEnrichedLoading(true);
+    fetch(`/api/v1/entidad/${encodeURIComponent(slug)}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (!active) return;
+        const prof: EnrichedData | null = res?.entidad?.enriched_data || null;
+        enrichedCacheRef.current.set(slug, prof);
+        setEnrichedProfile(prof);
+      })
+      .catch(() => {
+        if (active) setEnrichedProfile(null);
+      })
+      .finally(() => {
+        if (active) setEnrichedLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedNode?.slug]);
+
   const selectedEdge = useMemo(
     () => filteredEdges.find((e) => e.id === selectedEdgeId) || null,
     [filteredEdges, selectedEdgeId]
@@ -475,6 +517,38 @@ export const PuzzleViewApp: React.FC = () => {
 
                   {selectedNode.summary && (
                     <p className="text-sm leading-relaxed text-zinc-300">{selectedNode.summary}</p>
+                  )}
+
+                  {enrichedLoading && (
+                    <div className="text-[11px] text-zinc-500">Cargando ficha ampliada...</div>
+                  )}
+
+                  {!enrichedLoading && enrichedProfile?.datos_duros && Object.keys(enrichedProfile.datos_duros).length > 0 && (
+                    <div className="space-y-1.5 rounded-lg border border-white/10 bg-[#16171e] p-3 text-xs">
+                      <div className="text-[10px] uppercase tracking-wider text-zinc-400">Datos verificados</div>
+                      {Object.entries(enrichedProfile.datos_duros).map(([k, v]) => (
+                        <div key={k} className="flex justify-between gap-2 text-[11px]">
+                          <span className="capitalize text-zinc-500">{k.replace(/_/g, ' ')}:</span>
+                          <span className="text-right text-zinc-200">{Array.isArray(v) ? v.join(', ') : v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!enrichedLoading && enrichedProfile?.enlaces_externos && enrichedProfile.enlaces_externos.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {enrichedProfile.enlaces_externos.map((link) => (
+                        <a
+                          key={link.id}
+                          href={link.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 transition hover:border-[#d4af37]/60 hover:text-white"
+                        >
+                          {link.label} ↗
+                        </a>
+                      ))}
+                    </div>
                   )}
 
                   <a

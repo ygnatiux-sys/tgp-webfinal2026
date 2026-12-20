@@ -22,7 +22,8 @@ export async function onRequestGet({ params, env }) {
           id, slug, label, type, subtipo_entidad, wikidata_qid,
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
           summary, epoch, year_start, year_end, decade, region, city_name, lat, lng,
-          topics_json, alias_json, ecosystem_links_json
+          topics_json, alias_json, ecosystem_links_json,
+          enriched_data, enriched_at
         FROM bento_nodes
         WHERE slug = ?1 AND status = 'grounded'
         LIMIT 1`
@@ -117,7 +118,9 @@ export async function onRequestGet({ params, env }) {
         lng: node.lng,
         topics: safeJsonParse(node.topics_json, []),
         aliases: safeJsonParse(node.alias_json, []),
-        ecosystem_links: safeJsonParse(node.ecosystem_links_json, [])
+        ecosystem_links: safeJsonParse(node.ecosystem_links_json, []),
+        enriched_data: safeJsonParse(node.enriched_data, null),
+        enriched_at: node.enriched_at || null
       },
       puzzles: (puzzlesRes.results || []).map((p) => p.puzzle_slug),
       connections
