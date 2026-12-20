@@ -75,7 +75,13 @@ export async function ensureSchema(db) {
       `ALTER TABLE bento_hubs ADD COLUMN sala_slug TEXT DEFAULT ''`,
       `ALTER TABLE bento_hubs ADD COLUMN acceso TEXT DEFAULT ''`,
       `ALTER TABLE bento_hubs ADD COLUMN ecosystem_links_json TEXT DEFAULT '[]'`,
-      `ALTER TABLE bento_nodes ADD COLUMN ecosystem_links_json TEXT DEFAULT '[]'`
+      `ALTER TABLE bento_nodes ADD COLUMN ecosystem_links_json TEXT DEFAULT '[]'`,
+      `ALTER TABLE bento_nodes ADD COLUMN slug TEXT`,
+      `ALTER TABLE bento_nodes ADD COLUMN subtipo_entidad TEXT`,
+      `ALTER TABLE bento_edges ADD COLUMN sub_arista TEXT`,
+      `ALTER TABLE bento_edges ADD COLUMN matiz_tecnico TEXT`,
+      `ALTER TABLE bento_edges ADD COLUMN nivel_certeza TEXT DEFAULT 'verificado'`,
+      `ALTER TABLE bento_edges ADD COLUMN estado_revision TEXT DEFAULT 'pendiente'`
     ];
     for (const sql of alterStmts) {
       try {

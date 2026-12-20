@@ -92,11 +92,12 @@ export function computeLineageLayout(
     const tgt = visualMap.get(edge.target_id);
     if (!src || !tgt) return;
 
-    // Salida por la base del origen, entrada por el tope del destino
+    // Salida por la base (si baja) o por el tope (si sube, ej. DERIVA_DE Posterior -> Origen)
+    const goingUp = src.y > tgt.y;
     const sx = src.x + src.width / 2;
-    const sy = src.y + src.height;
+    const sy = goingUp ? src.y : src.y + src.height;
     const tx = tgt.x + tgt.width / 2;
-    const ty = tgt.y;
+    const ty = goingUp ? tgt.y + tgt.height : tgt.y;
     const midY = (sy + ty) / 2;
 
     visualEdges.push({
