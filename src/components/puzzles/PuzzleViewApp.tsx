@@ -211,8 +211,11 @@ export const PuzzleViewApp: React.FC = () => {
             selector: 'node.portrait-node',
             style: {
               'background-image': 'data(img)',
+              'background-image-crossorigin': 'null',
               'background-fit': 'cover',
-              'background-clip': 'node'
+              'background-clip': 'node',
+              'border-color': '#E5C158',
+              'border-width': 3
             }
           },
           {
