@@ -1,11 +1,12 @@
 /**
  * POST /api/v1/hydrate-media
  * Protegido con Bearer COLAB_INGEST_TOKEN.
- * Toma nodos `grounded` sin primary_image_url (o de un puzzle dado), consulta la imagen P18
- * oficial de Wikidata, la transmuta a Cloudflare R2 (`storage.thegreatpuzzleproject.com`)
- * usando `transmuteUrlToR2` y actualiza `primary_image_url` + `r2_thumb_key` en D1.
+ * Contrato Oficial R2 (`tgp-storage`):
+ *  - Clave canónica: `vault-media/entidades/{wikidata_qid_o_slug}.{ext}` (una copia por entidad).
+ *  - Comprueba existencia previa en R2 (`head`) para NO duplicar ni sobrescribir.
+ *  - Extrae autor y licencia de Wikimedia Commons (`extmetadata`) y conserva `primary_image_url` como respaldo.
  */
-import { jsonResponse } from './_utils.js';
+import { jsonResponse, R2_PUBLIC_BASE } from './_utils.js';
 import { transmuteUrlToR2, TGP_WIKI_USER_AGENT } from '../bento-graph/shared/media.js';
 
 function timingSafeEqual(a, b) {
@@ -15,14 +16,46 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-async function fetchWikidataP18Url(qid) {
+function stripHtml(html) {
+  return String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+async function fetchWikidataP18Meta(qid) {
   const apiUrl = `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${encodeURIComponent(qid)}&property=P18&format=json`;
   const res = await fetch(apiUrl, { headers: { 'User-Agent': TGP_WIKI_USER_AGENT } });
   if (!res.ok) return null;
   const data = await res.json();
   const filename = data?.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
   if (!filename) return null;
-  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename.replace(/ /g, '_'))}`;
+
+  const cleanFile = filename.replace(/ /g, '_');
+  const wikiUrl = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(cleanFile)}`;
+  let author = 'Wikimedia Commons';
+  let license = 'CC / Public Domain (Wikidata P18)';
+
+  try {
+    const metaUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent('File:' + cleanFile)}&prop=imageinfo&iiprop=extmetadata&format=json`;
+    const mRes = await fetch(metaUrl, { headers: { 'User-Agent': TGP_WIKI_USER_AGENT } });
+    if (mRes.ok) {
+      const mJson = await mRes.json();
+      const pages = Object.values(mJson?.query?.pages || {});
+      const ext = pages?.[0]?.imageinfo?.[0]?.extmetadata || {};
+      if (ext.Artist?.value) author = stripHtml(ext.Artist.value).slice(0, 140) || author;
+      if (ext.LicenseShortName?.value) license = stripHtml(ext.LicenseShortName.value).slice(0, 80) || license;
+    }
+  } catch {}
+
+  return { wikiUrl, author, license };
+}
+
+async function findExistingEntityKey(r2, baseName) {
+  if (!r2) return null;
+  for (const ext of ['webp', 'jpg', 'png']) {
+    const candidate = `vault-media/entidades/${baseName}.${ext}`;
+    const head = await r2.head(candidate);
+    if (head) return candidate;
+  }
+  return null;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -47,23 +80,23 @@ export async function onRequestPost({ request, env }) {
   const rowsRes = puzzleSlug
     ? await db
         .prepare(
-          `SELECT DISTINCT n.id, n.slug, n.label, n.wikidata_qid
+          `SELECT DISTINCT n.id, n.slug, n.label, n.wikidata_qid, n.primary_image_url, n.r2_thumb_key
            FROM bento_nodes n
            JOIN bento_edges e ON (e.source_id = n.id OR e.target_id = n.id)
            JOIN bento_edge_puzzles ep ON ep.edge_id = e.id
            WHERE ep.puzzle_slug = ?1
              AND n.wikidata_qid IS NOT NULL
-             AND (n.primary_image_url IS NULL OR TRIM(n.primary_image_url) = '')
+             AND (n.r2_thumb_key IS NULL OR TRIM(n.r2_thumb_key) = '')
            LIMIT ?2`
         )
         .bind(puzzleSlug, limit)
         .all()
     : await db
         .prepare(
-          `SELECT id, slug, label, wikidata_qid
+          `SELECT id, slug, label, wikidata_qid, primary_image_url, r2_thumb_key
            FROM bento_nodes
            WHERE wikidata_qid IS NOT NULL
-             AND (primary_image_url IS NULL OR TRIM(primary_image_url) = '')
+             AND (r2_thumb_key IS NULL OR TRIM(r2_thumb_key) = '')
            LIMIT ?1`
         )
         .bind(limit)
@@ -74,34 +107,46 @@ export async function onRequestPost({ request, env }) {
 
   for (const n of rowsRes.results || []) {
     try {
-      const wikiUrl = await fetchWikidataP18Url(n.wikidata_qid);
-      if (!wikiUrl) {
+      const entityKeyBase = n.wikidata_qid ? String(n.wikidata_qid).trim().toUpperCase() : String(n.slug || n.id);
+      const existingKey = await findExistingEntityKey(env.R2_BENTO_MEDIA, entityKeyBase);
+      const meta = await fetchWikidataP18Meta(n.wikidata_qid);
+
+      if (!existingKey && !meta) {
         skipped.push({ id: n.id, reason: 'Sin P18 en Wikidata' });
         continue;
       }
-      const folder = puzzleSlug ? `puzzles/${puzzleSlug}` : 'puzzles/entities';
-      const r2Url = await transmuteUrlToR2(wikiUrl, n.slug || n.label, folder, env);
-      if (!r2Url) {
-        skipped.push({ id: n.id, reason: 'No se pudo transmutar a R2' });
-        continue;
+
+      let finalKey = existingKey;
+      let fallbackUrl = n.primary_image_url || meta?.wikiUrl || null;
+
+      if (!finalKey && meta?.wikiUrl) {
+        const uploadedUrl = await transmuteUrlToR2(meta.wikiUrl, entityKeyBase, 'vault-media/entidades', env);
+        if (uploadedUrl && uploadedUrl.startsWith(`${R2_PUBLIC_BASE}/`)) {
+          finalKey = uploadedUrl.replace(`${R2_PUBLIC_BASE}/`, '');
+        }
       }
-      const r2Key = r2Url.startsWith('https://storage.thegreatpuzzleproject.com/')
-        ? r2Url.replace('https://storage.thegreatpuzzleproject.com/', '')
-        : null;
 
       await db
         .prepare(
           `UPDATE bento_nodes
-           SET primary_image_url = ?1,
-               r2_thumb_key = COALESCE(?2, r2_thumb_key),
-               img_licencia = COALESCE(img_licencia, 'Wikimedia Commons / Wikidata P18'),
+           SET r2_thumb_key = COALESCE(?1, r2_thumb_key),
+               primary_image_url = COALESCE(NULLIF(primary_image_url, ''), ?2),
+               img_autor = COALESCE(NULLIF(img_autor, ''), ?3),
+               img_licencia = COALESCE(NULLIF(img_licencia, ''), ?4),
                actualizado_en = datetime('now')
-           WHERE id = ?3`
+           WHERE id = ?5`
         )
-        .bind(r2Url, r2Key, n.id)
+        .bind(finalKey, fallbackUrl, meta?.author || 'Wikimedia Commons', meta?.license || 'Wikimedia / P18', n.id)
         .run();
 
-      updated.push({ id: n.id, slug: n.slug, r2Url, r2Key });
+      updated.push({
+        id: n.id,
+        slug: n.slug,
+        r2_thumb_key: finalKey,
+        reused_existing_r2: Boolean(existingKey),
+        img_autor: meta?.author,
+        img_licencia: meta?.license
+      });
     } catch (err) {
       skipped.push({ id: n.id, reason: err?.message || 'Error' });
     }

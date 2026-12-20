@@ -2,7 +2,7 @@
  * GET /api/v1/entidad/:slug
  * Ficha canónica de una entidad (status = 'grounded') + sus vínculos aprobados y Puzzles.
  */
-import { SUB_ARISTA_VERBOS, jsonResponse, safeJsonParse } from '../_utils.js';
+import { SUB_ARISTA_VERBOS, jsonResponse, resolveNodeImageUrl, safeJsonParse } from '../_utils.js';
 
 export async function onRequestGet({ params, env }) {
   const db = env.DB_BENTO_GRAPH;
@@ -103,6 +103,7 @@ export async function onRequestGet({ params, env }) {
         wikidata_qid: node.wikidata_qid,
         primary_image_url: node.primary_image_url,
         r2_thumb_key: node.r2_thumb_key,
+        resolved_image_url: resolveNodeImageUrl(node),
         img_autor: node.img_autor,
         img_licencia: node.img_licencia,
         summary: node.summary,

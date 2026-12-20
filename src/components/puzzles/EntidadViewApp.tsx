@@ -31,7 +31,11 @@ interface EntidadPayload {
     type: string;
     subtipo_entidad?: string | null;
     wikidata_qid?: string | null;
+    r2_thumb_key?: string | null;
     primary_image_url?: string | null;
+    resolved_image_url?: string | null;
+    img_autor?: string | null;
+    img_licencia?: string | null;
     summary?: string | null;
     epoch?: string | null;
     year_start?: number | null;
@@ -113,6 +117,11 @@ export const EntidadViewApp: React.FC = () => {
   }
 
   const { entidad, puzzles = [], connections = [] } = data;
+  const resolvedImg =
+    entidad.resolved_image_url ||
+    (entidad.r2_thumb_key
+      ? `https://storage.thegreatpuzzleproject.com/${entidad.r2_thumb_key.replace(/^\/+/, '')}`
+      : entidad.primary_image_url || '');
   const outgoing = connections.filter((c) => c.direction === 'outgoing');
   const incoming = connections.filter((c) => c.direction === 'incoming');
 
@@ -151,9 +160,9 @@ export const EntidadViewApp: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-4">
-            {entidad.primary_image_url && (
+            {resolvedImg && (
               <img
-                src={entidad.primary_image_url}
+                src={resolvedImg}
                 alt={entidad.label}
                 className="h-20 w-20 shrink-0 rounded-full border-2 border-[#DFBE82] object-cover bg-[#181920]"
               />

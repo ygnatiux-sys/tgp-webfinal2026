@@ -32,6 +32,17 @@ export function jsonResponse(payload, status = 200) {
   });
 }
 
+export const R2_PUBLIC_BASE = 'https://storage.thegreatpuzzleproject.com';
+
+export function resolveNodeImageUrl(node) {
+  if (!node) return null;
+  if (node.r2_thumb_key && String(node.r2_thumb_key).trim() !== '') {
+    const cleanKey = String(node.r2_thumb_key).trim().replace(/^\/+/, '');
+    return `${R2_PUBLIC_BASE}/${cleanKey}`;
+  }
+  return node.primary_image_url || null;
+}
+
 export function safeJsonParse(raw, fallback) {
   if (!raw || typeof raw !== 'string') return fallback;
   try {

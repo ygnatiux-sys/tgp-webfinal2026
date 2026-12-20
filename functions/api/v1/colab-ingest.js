@@ -112,32 +112,52 @@ export async function onRequestPost({ request, env }) {
     }
 
     const candidateId = `node-colab-${slug}`;
+    const entityKeyBase = qid || slug;
     const rawImg = n.primary_image_url ? String(n.primary_image_url).trim() : '';
-    const finalImg = rawImg ? await transmuteUrlToR2(rawImg, slug, `puzzles/${puzzleSlug}`, env) : null;
-    const r2Key =
-      finalImg && finalImg.startsWith('https://storage.thegreatpuzzleproject.com/')
-        ? finalImg.replace('https://storage.thegreatpuzzleproject.com/', '')
-        : null;
+    let r2Key = n.r2_thumb_key ? String(n.r2_thumb_key).trim().replace(/^\/+/, '') : null;
+
+    if (!r2Key && rawImg && env?.R2_BENTO_MEDIA) {
+      // Comprobar existencia previa en tgp-storage antes de subir
+      for (const ext of ['webp', 'jpg', 'png']) {
+        const candidateKey = `vault-media/entidades/${entityKeyBase}.${ext}`;
+        const exists = await env.R2_BENTO_MEDIA.head(candidateKey);
+        if (exists) {
+          r2Key = candidateKey;
+          break;
+        }
+      }
+      if (!r2Key) {
+        const uploaded = await transmuteUrlToR2(rawImg, entityKeyBase, 'vault-media/entidades', env);
+        if (uploaded.startsWith('https://storage.thegreatpuzzleproject.com/')) {
+          r2Key = uploaded.replace('https://storage.thegreatpuzzleproject.com/', '');
+        }
+      }
+    }
+    const finalImg = rawImg || (r2Key ? `https://storage.thegreatpuzzleproject.com/${r2Key}` : null);
     try {
       if (qid) {
         await db
           .prepare(
             `INSERT INTO bento_nodes (
               id, slug, label, type, subtipo_entidad, wikidata_qid,
-              primary_image_url, r2_thumb_key, summary, epoch, year_start, year_end,
+              primary_image_url, r2_thumb_key, img_autor, img_licencia,
+              summary, epoch, year_start, year_end,
               region, city_name, lat, lng, status, actualizado_en
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 'auto_soma_pending', datetime('now'))
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 'auto_soma_pending', datetime('now'))
             ON CONFLICT(wikidata_qid) DO UPDATE SET
               label = COALESCE(NULLIF(bento_nodes.label, ''), excluded.label),
               subtipo_entidad = COALESCE(bento_nodes.subtipo_entidad, excluded.subtipo_entidad),
               summary = COALESCE(NULLIF(bento_nodes.summary, ''), excluded.summary),
               primary_image_url = COALESCE(NULLIF(bento_nodes.primary_image_url, ''), excluded.primary_image_url),
               r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key),
+              img_autor = COALESCE(NULLIF(bento_nodes.img_autor, ''), excluded.img_autor),
+              img_licencia = COALESCE(NULLIF(bento_nodes.img_licencia, ''), excluded.img_licencia),
               actualizado_en = datetime('now')`
           )
           .bind(
             candidateId, slug, label, type, subtipo, qid,
-            finalImg, r2Key, n.summary || null, n.epoch || null,
+            finalImg, r2Key, n.img_autor || null, n.img_licencia || null,
+            n.summary || null, n.epoch || null,
             Number.isFinite(n.year_start) ? n.year_start : null,
             Number.isFinite(n.year_end) ? n.year_end : null,
             n.region || null, n.city_name || null,

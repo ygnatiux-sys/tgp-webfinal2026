@@ -4,7 +4,7 @@
  * Respeta doble aduana: e.estado_revision = 'aprobado' y nodos s/t status = 'grounded'.
  * Query params: ?hipotesis=1 para incluir nivel_certeza = 'hipotesis_alternativa'.
  */
-import { SUB_ARISTA_VERBOS, jsonResponse, safeJsonParse } from '../_utils.js';
+import { SUB_ARISTA_VERBOS, jsonResponse, resolveNodeImageUrl, safeJsonParse } from '../_utils.js';
 
 export async function onRequestGet({ params, request, env }) {
   const db = env.DB_BENTO_GRAPH;
@@ -74,6 +74,7 @@ export async function onRequestGet({ params, request, env }) {
 
     const nodes = (nodesRes.results || []).map((n) => ({
       ...n,
+      resolved_image_url: resolveNodeImageUrl(n),
       topics: safeJsonParse(n.topics_json, []),
       aliases: safeJsonParse(n.alias_json, [])
     }));

@@ -7,7 +7,11 @@ interface PuzzleNode {
   type: string;
   subtipo_entidad?: string;
   wikidata_qid?: string | null;
+  r2_thumb_key?: string | null;
   primary_image_url?: string | null;
+  resolved_image_url?: string | null;
+  img_autor?: string | null;
+  img_licencia?: string | null;
   summary?: string | null;
   epoch?: string | null;
   year_start?: number | null;
@@ -47,6 +51,15 @@ function getPuzzleSlugFromUrl(): string {
   if (qs) return qs.toLowerCase();
   const match = window.location.pathname.match(/^\/puzzles\/([a-z0-9-]+)/i);
   return match?.[1]?.toLowerCase() || 'tango';
+}
+
+function resolvePuzzleNodeImg(n: PuzzleNode | null): string {
+  if (!n) return '';
+  if (n.resolved_image_url) return n.resolved_image_url;
+  if (n.r2_thumb_key && n.r2_thumb_key.trim() !== '') {
+    return `https://storage.thegreatpuzzleproject.com/${n.r2_thumb_key.trim().replace(/^\/+/, '')}`;
+  }
+  return n.primary_image_url || '';
 }
 
 const SUBTIPO_LABELS: Record<string, string> = {
@@ -129,13 +142,14 @@ export const PuzzleViewApp: React.FC = () => {
 
       const elements = [
         ...data.nodes.map((n) => {
-          const hasImg = Boolean(n.primary_image_url && /^https?:\/\//i.test(n.primary_image_url));
+          const imgUrl = resolvePuzzleNodeImg(n);
+          const hasImg = Boolean(imgUrl && /^https?:\/\//i.test(imgUrl));
           return {
             data: {
               id: n.id,
               label: n.label,
               subtipo: n.subtipo_entidad || n.type,
-              img: hasImg ? n.primary_image_url : ''
+              img: hasImg ? imgUrl : ''
             },
             classes: hasImg ? 'portrait-node' : 'concept-node'
           };
@@ -427,9 +441,9 @@ export const PuzzleViewApp: React.FC = () => {
               {selectedNode ? (
                 <div className="space-y-4">
                   <div className="flex items-start gap-3">
-                    {selectedNode.primary_image_url && (
+                    {resolvePuzzleNodeImg(selectedNode) && (
                       <img
-                        src={selectedNode.primary_image_url}
+                        src={resolvePuzzleNodeImg(selectedNode)}
                         alt={selectedNode.label}
                         className="h-14 w-14 shrink-0 rounded-full border-2 border-[#DFBE82]/80 object-cover bg-[#181920]"
                       />
