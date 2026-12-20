@@ -11,6 +11,39 @@
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
+  // 0A. Rutas dinámicas públicas de Puzzles y Entidades (/puzzles/:tema, /entidad/:slug)
+  // Sirve el cascarón Dark Academia de Astro sin recompilar al sumar nuevos Puzzles en D1.
+  if (
+    !url.hostname.startsWith('grafo.') &&
+    !url.pathname.startsWith('/api/') &&
+    !url.pathname.startsWith('/_astro/') &&
+    !url.pathname.includes('.')
+  ) {
+    let shellAsset = null;
+    if (url.pathname.startsWith('/puzzles/') && url.pathname !== '/puzzles/') {
+      shellAsset = '/puzzles/index.html';
+    } else if (url.pathname.startsWith('/entidad/') && url.pathname !== '/entidad/') {
+      shellAsset = '/entidad/index.html';
+    }
+
+    if (shellAsset && context.env?.ASSETS) {
+      try {
+        const shellUrl = new URL(shellAsset, url.origin);
+        const res = await context.env.ASSETS.fetch(new Request(shellUrl.toString(), context.request));
+        if (res && res.status === 200) {
+          return new Response(res.body, {
+            status: 200,
+            headers: {
+              ...Object.fromEntries(res.headers),
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'public, max-age=0, must-revalidate'
+            }
+          });
+        }
+      } catch {}
+    }
+  }
+
   // 0. Enrutamiento exclusivo para el subdominio hermano atlas.*
   if (url.hostname.startsWith('atlas.')) {
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_astro/') || url.pathname.includes('.')) {

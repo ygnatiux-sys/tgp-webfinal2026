@@ -1,0 +1,14 @@
+---
+// src/pages/puzzles/index.astro
+// Cascarón Dark Academia para /puzzles/[tema] servido dinámicamente desde Cloudflare D1 (/api/v1/puzzles/[tema])
+import Layout from '../../layouts/Layout.astro';
+import { PuzzleViewApp } from '../../components/puzzles/PuzzleViewApp';
+---
+
+<Layout
+  title="Atlas TGP · Puzzles Temáticos"
+  description="Redes conceptuales verificadas con fuentes bibliográficas, doble capa analítica/analógica y fichas canónicas enlazadas."
+  canonicalUrl="https://atlas.thegreatpuzzleproject.com/puzzles/tango"
+>
+  <PuzzleViewApp client:only="react" />
+</Layout>

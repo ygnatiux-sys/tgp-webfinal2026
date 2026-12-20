@@ -1,0 +1,14 @@
+---
+// src/pages/entidad/index.astro
+// Cascarón Dark Academia para /entidad/[slug] servido dinámicamente desde Cloudflare D1 (/api/v1/entidad/[slug])
+import Layout from '../../layouts/Layout.astro';
+import { EntidadViewApp } from '../../components/puzzles/EntidadViewApp';
+---
+
+<Layout
+  title="Atlas TGP · Ficha Canónica de Entidad"
+  description="Ficha canónica de entidad histórica o cultural con enlaces verificados de Wikidata y conexiones bibliográficas."
+  canonicalUrl="https://atlas.thegreatpuzzleproject.com/entidad/astor-piazzolla"
+>
+  <EntidadViewApp client:only="react" />
+</Layout>
