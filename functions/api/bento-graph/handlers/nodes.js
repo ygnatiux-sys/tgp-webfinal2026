@@ -29,7 +29,7 @@ export async function handleNodes(request, env, jsonHeaders) {
       db.prepare('SELECT * FROM bento_hubs ORDER BY created_at ASC').all(),
       db.prepare("SELECT * FROM bento_nodes WHERE status = 'grounded' AND id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC").all(),
       db.prepare('SELECT * FROM bento_hub_nodes').all(),
-      db.prepare("SELECT * FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' ORDER BY created_at DESC").all(),
+      db.prepare("SELECT * FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC").all(),
       db.prepare('SELECT * FROM bento_reports ORDER BY created_at DESC LIMIT 50').all()
     ]);
 
