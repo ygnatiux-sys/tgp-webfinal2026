@@ -31,6 +31,7 @@ interface EntidadPayload {
     type: string;
     subtipo_entidad?: string | null;
     wikidata_qid?: string | null;
+    primary_image_url?: string | null;
     summary?: string | null;
     epoch?: string | null;
     year_start?: number | null;
@@ -149,9 +150,18 @@ export const EntidadViewApp: React.FC = () => {
             )}
           </div>
 
-          <h1 className="font-serif text-3xl font-semibold text-white md:text-5xl">
-            {entidad.label}
-          </h1>
+          <div className="flex items-center gap-4">
+            {entidad.primary_image_url && (
+              <img
+                src={entidad.primary_image_url}
+                alt={entidad.label}
+                className="h-20 w-20 shrink-0 rounded-full border-2 border-[#DFBE82] object-cover bg-[#181920]"
+              />
+            )}
+            <h1 className="font-serif text-3xl font-semibold text-white md:text-5xl">
+              {entidad.label}
+            </h1>
+          </div>
 
           <div className="flex flex-wrap gap-4 text-xs text-zinc-400">
             {entidad.epoch && <span>Época: {entidad.epoch}</span>}

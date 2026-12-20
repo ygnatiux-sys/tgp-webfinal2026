@@ -7,6 +7,7 @@ interface PuzzleNode {
   type: string;
   subtipo_entidad?: string;
   wikidata_qid?: string | null;
+  primary_image_url?: string | null;
   summary?: string | null;
   epoch?: string | null;
   year_start?: number | null;
@@ -127,13 +128,18 @@ export const PuzzleViewApp: React.FC = () => {
       }
 
       const elements = [
-        ...data.nodes.map((n) => ({
-          data: {
-            id: n.id,
-            label: n.label,
-            subtipo: n.subtipo_entidad || n.type
-          }
-        })),
+        ...data.nodes.map((n) => {
+          const hasImg = Boolean(n.primary_image_url && /^https?:\/\//i.test(n.primary_image_url));
+          return {
+            data: {
+              id: n.id,
+              label: n.label,
+              subtipo: n.subtipo_entidad || n.type,
+              img: hasImg ? n.primary_image_url : ''
+            },
+            classes: hasImg ? 'portrait-node' : 'concept-node'
+          };
+        }),
         ...filteredEdges.map((e) => ({
           data: {
             id: e.id,
@@ -149,30 +155,46 @@ export const PuzzleViewApp: React.FC = () => {
       const cy = cytoscape({
         container: cyContainerRef.current,
         elements,
+        wheelSensitivity: 0.25,
+        minZoom: 0.2,
+        maxZoom: 3,
         style: [
           {
             selector: 'node',
             style: {
-              'background-color': '#14151a',
-              'border-width': 1.5,
-              'border-color': '#d4af37',
+              width: 68,
+              height: 68,
+              'background-color': '#232833',
+              'border-width': 2.5,
+              'border-color': '#DFBE82',
               label: 'data(label)',
-              color: '#f3efe6',
-              'font-size': '11px',
-              'font-family': 'Inter, system-ui, sans-serif',
+              color: '#F3F5F8',
+              'font-size': 12,
+              'font-weight': 600,
+              'font-family': 'Plus Jakarta Sans, Inter, system-ui, sans-serif',
               'text-valign': 'bottom',
-              'text-margin-y': 6,
-              'text-background-color': '#0b0c10',
-              'text-background-opacity': 0.8,
-              'text-background-padding': '3px',
-              width: 34,
-              height: 34
+              'text-halign': 'center',
+              'text-margin-y': 8,
+              'text-background-color': '#121418',
+              'text-background-opacity': 0.9,
+              'text-background-padding': '4px',
+              'text-background-shape': 'roundrectangle',
+              'text-max-width': '160px',
+              'text-wrap': 'wrap'
+            }
+          },
+          {
+            selector: 'node.portrait-node',
+            style: {
+              'background-image': 'data(img)',
+              'background-fit': 'cover',
+              'background-clip': 'node'
             }
           },
           {
             selector: 'node:selected',
             style: {
-              'border-width': 3,
+              'border-width': 3.5,
               'border-color': '#f5d061',
               'background-color': '#231f14'
             }
@@ -404,28 +426,37 @@ export const PuzzleViewApp: React.FC = () => {
 
               {selectedNode ? (
                 <div className="space-y-4">
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-[#d4af37]">
-                      <span>{SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}</span>
-                      {selectedNode.wikidata_qid && (
-                        <a
-                          href={`https://www.wikidata.org/wiki/${selectedNode.wikidata_qid}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-mono text-zinc-400 hover:text-white"
-                        >
-                          {selectedNode.wikidata_qid} ↗
-                        </a>
+                  <div className="flex items-start gap-3">
+                    {selectedNode.primary_image_url && (
+                      <img
+                        src={selectedNode.primary_image_url}
+                        alt={selectedNode.label}
+                        className="h-14 w-14 shrink-0 rounded-full border-2 border-[#DFBE82]/80 object-cover bg-[#181920]"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-[#d4af37]">
+                        <span>{SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}</span>
+                        {selectedNode.wikidata_qid && (
+                          <a
+                            href={`https://www.wikidata.org/wiki/${selectedNode.wikidata_qid}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-mono text-zinc-400 hover:text-white"
+                          >
+                            {selectedNode.wikidata_qid} ↗
+                          </a>
+                        )}
+                      </div>
+                      <h2 className="mt-1 font-serif text-2xl font-semibold text-white">
+                        {selectedNode.label}
+                      </h2>
+                      {(selectedNode.epoch || selectedNode.year_start) && (
+                        <div className="mt-1 text-xs text-zinc-400">
+                          {selectedNode.epoch || ''} {selectedNode.year_start ? `(${selectedNode.year_start}${selectedNode.year_end ? `–${selectedNode.year_end}` : ''})` : ''}
+                        </div>
                       )}
                     </div>
-                    <h2 className="mt-1 font-serif text-2xl font-semibold text-white">
-                      {selectedNode.label}
-                    </h2>
-                    {(selectedNode.epoch || selectedNode.year_start) && (
-                      <div className="mt-1 text-xs text-zinc-400">
-                        {selectedNode.epoch || ''} {selectedNode.year_start ? `(${selectedNode.year_start}${selectedNode.year_end ? `–${selectedNode.year_end}` : ''})` : ''}
-                      </div>
-                    )}
                   </div>
 
                   {selectedNode.summary && (

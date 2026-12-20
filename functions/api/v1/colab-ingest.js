@@ -6,6 +6,7 @@
  *  - Autenticación obligatoria Bearer COLAB_INGEST_TOKEN (fail-closed si no está configurado).
  */
 import { jsonResponse } from './_utils.js';
+import { transmuteUrlToR2 } from '../bento-graph/shared/media.js';
 
 const VALID_TYPES = new Set(['autor', 'obra', 'concepto', 'acontecimiento']);
 const VALID_SUBTIPOS = new Set([
@@ -111,25 +112,32 @@ export async function onRequestPost({ request, env }) {
     }
 
     const candidateId = `node-colab-${slug}`;
+    const rawImg = n.primary_image_url ? String(n.primary_image_url).trim() : '';
+    const finalImg = rawImg ? await transmuteUrlToR2(rawImg, slug, `puzzles/${puzzleSlug}`, env) : null;
+    const r2Key =
+      finalImg && finalImg.startsWith('https://storage.thegreatpuzzleproject.com/')
+        ? finalImg.replace('https://storage.thegreatpuzzleproject.com/', '')
+        : null;
     try {
       if (qid) {
         await db
           .prepare(
             `INSERT INTO bento_nodes (
               id, slug, label, type, subtipo_entidad, wikidata_qid,
-              primary_image_url, summary, epoch, year_start, year_end,
+              primary_image_url, r2_thumb_key, summary, epoch, year_start, year_end,
               region, city_name, lat, lng, status, actualizado_en
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 'auto_soma_pending', datetime('now'))
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, 'auto_soma_pending', datetime('now'))
             ON CONFLICT(wikidata_qid) DO UPDATE SET
               label = COALESCE(NULLIF(bento_nodes.label, ''), excluded.label),
               subtipo_entidad = COALESCE(bento_nodes.subtipo_entidad, excluded.subtipo_entidad),
               summary = COALESCE(NULLIF(bento_nodes.summary, ''), excluded.summary),
               primary_image_url = COALESCE(NULLIF(bento_nodes.primary_image_url, ''), excluded.primary_image_url),
+              r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key),
               actualizado_en = datetime('now')`
           )
           .bind(
             candidateId, slug, label, type, subtipo, qid,
-            n.primary_image_url || null, n.summary || null, n.epoch || null,
+            finalImg, r2Key, n.summary || null, n.epoch || null,
             Number.isFinite(n.year_start) ? n.year_start : null,
             Number.isFinite(n.year_end) ? n.year_end : null,
             n.region || null, n.city_name || null,
