@@ -93,14 +93,61 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
   onNavigate,
 }) => {
   const stripRef = useRef<HTMLDivElement | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [isFading, setIsFading] = useState(false);
   const isGold = accent === 'gold';
 
   const scrollStrip = (dir: -1 | 1) => {
-    stripRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
+    const el = stripRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (maxScroll <= 4) return;
+
+    setIsFading(true);
+    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+
+    fadeTimerRef.current = window.setTimeout(() => {
+      if (dir === 1 && el.scrollLeft >= maxScroll - 12) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else if (dir === -1 && el.scrollLeft <= 12) {
+        el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: dir * 320, behavior: 'smooth' });
+      }
+      window.setTimeout(() => setIsFading(false), 240);
+    }, 180);
   };
 
+  useEffect(() => {
+    return () => {
+      if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (items.length <= 1 || isPaused) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    const intervalId = window.setInterval(() => {
+      scrollStrip(1);
+    }, 5200);
+
+    return () => window.clearInterval(intervalId);
+  }, [items.length, isPaused]);
+
   return (
-    <section className="space-y-4 border-t border-white/10 pt-8">
+    <section
+      className="space-y-4 border-t border-white/10 pt-8"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocusCapture={() => setIsPaused(true)}
+      onBlurCapture={() => setIsPaused(false)}
+      onTouchStart={() => setIsPaused(true)}
+    >
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-0.5">
           <h2
@@ -138,11 +185,14 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
       {items.length === 0 ? (
         <p className="font-inter text-xs text-zinc-500">{emptyText}</p>
       ) : (
-        <div
-          ref={stripRef}
-          className="flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+        <div className="relative">
+          <div
+            ref={stripRef}
+            className={`flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isFading ? 'opacity-65 scale-[0.992]' : 'opacity-100 scale-100'
+            }`}
+            style={{ scrollbarWidth: 'thin' }}
+          >
           {items.map((c) => {
             const thumbUrl = resolveConnectionThumb(c.other);
             const arrow = c.direction === 'outgoing' ? '→' : '←';
@@ -242,6 +292,8 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
               </button>
             );
           })}
+          </div>
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0b0c10] to-transparent" />
         </div>
       )}
     </section>

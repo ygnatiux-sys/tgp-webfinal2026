@@ -71,3 +71,6 @@
     1. **Enlaces granulares de código:** rutas `file://` con rango de líneas exacto (`[Nombre.astro#L10-L45](file:///...)`) hacia las funciones o bloques modificados.
     2. **Enlaces de visualización en efectivo:** URLs concretas (`http://localhost:4325/...` y/o `https://alternative.thegreatpuzzleproject.com/...`) de las páginas o vistas donde el componente/cambio impacta realmente.
   - **Verificación previa obligatoria:** Ningún enlace web o ruta debe entregarse sin haber sido **previamente testeado** por el agente (por ejemplo mediante `npm run build`, comprobación HTTP sobre `astro preview` o validación de existencia en `dist/`). Si un componente recién refactorizado aún no está montado en ninguna página pública, debe aclararse explícitamente junto con los enlaces granulares al código.
+
+- **Sync / Despliegue por Defecto tras Cada Refactor o Acción:**
+  - Al terminar y verificar cada refactorización, arreglo o acción sobre el repositorio, el agente debe ejecutar por defecto `npm run sync` (y/o el despliegue de Wrangler correspondiente si aplica a Workers) para que los cambios queden sincronizados y disponibles en efectivo en producción antes de cerrar la tarea.
