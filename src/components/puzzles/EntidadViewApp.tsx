@@ -140,7 +140,7 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
       ) : (
         <div
           ref={stripRef}
-          className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth"
+          className="flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth"
           style={{ scrollbarWidth: 'thin' }}
         >
           {items.map((c) => {
@@ -151,20 +151,20 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
                 key={c.id}
                 type="button"
                 onClick={() => onNavigate(c.other.slug)}
-                className={`group snap-start shrink-0 w-[285px] sm:w-[310px] text-left rounded-[22px] overflow-hidden border bg-[#18181c] flex flex-col transition-all duration-300 cursor-pointer hover:-translate-y-0.5 ${
+                className={`group relative isolate snap-start shrink-0 w-[285px] sm:w-[310px] text-left rounded-[22px] overflow-hidden border bg-[#18181c] flex flex-col transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
                   isGold
-                    ? 'border-white/10 hover:border-[#d4af37]/55 hover:shadow-[0_18px_40px_rgba(212,175,55,0.12)]'
-                    : 'border-white/10 hover:border-sky-400/55 hover:shadow-[0_18px_40px_rgba(56,189,248,0.12)]'
+                    ? 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_12px_32px_rgba(0,0,0,0.55)] focus-visible:ring-[#d4af37]/60'
+                    : 'border-white/10 hover:border-sky-400/50 hover:bg-[#1d1d23] hover:shadow-[0_12px_32px_rgba(0,0,0,0.55)] focus-visible:ring-sky-400/60'
                 }`}
               >
-                {/* Miniatura con vignette cinemática estilo Hemeroteca */}
+                {/* Miniatura 100% limpia y protagonista (cero badges encima) + vignette artsy */}
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#101014] border-b border-white/8">
                   {thumbUrl ? (
                     <img
                       src={thumbUrl}
                       alt={c.other.label}
                       loading="lazy"
-                      className="h-full w-full object-cover object-center grayscale-[15%] contrast-[1.07] brightness-[0.95] transition-transform duration-500 group-hover:scale-[1.05]"
+                      className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1f2028] to-[#121216] font-gloock text-3xl text-white/15">
@@ -172,59 +172,66 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
                     </div>
                   )}
 
-                  {/* Vignette artsy radial + fade inferior */}
+                  {/* Vignette artsy radial + fade inferior sin obstruir el rostro */}
                   <div
-                    className="pointer-events-none absolute inset-0"
+                    className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
                     style={{
                       background:
-                        'radial-gradient(ellipse at 50% 42%, transparent 35%, rgba(14,14,18,0.5) 75%, rgba(14,14,18,0.88) 100%)',
+                        'radial-gradient(ellipse at 50% 40%, transparent 44%, rgba(14,14,18,0.42) 78%, rgba(14,14,18,0.84) 100%)',
                     }}
                   />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#18181c] via-[#18181c]/55 to-transparent" />
-
-                  <span
-                    className={`absolute top-3 left-3 rounded-full px-2.5 py-0.5 font-inter text-[10px] font-medium uppercase tracking-wider backdrop-blur-md border ${
-                      isGold
-                        ? 'bg-[#d4af37]/15 text-[#f5d061] border-[#d4af37]/35'
-                        : 'bg-sky-400/15 text-sky-300 border-sky-400/35'
-                    }`}
-                  >
-                    {c.verbo_llano}
-                  </span>
-
-                  {c.anio_inicio && (
-                    <span className="absolute top-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 font-inter text-[10px] text-white/75 backdrop-blur-md border border-white/10">
-                      {c.anio_inicio}
-                    </span>
-                  )}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/45 to-transparent" />
                 </div>
 
-                {/* Cuerpo editorial: Gloock + Plus Jakarta Sans + Inter */}
+                {/* Cuerpo editorial con Progressive Reveal quirúrgico */}
                 <div className="flex flex-1 flex-col justify-between gap-3 p-5">
-                  <div className="space-y-1.5">
-                    {c.other.subtipo_entidad && (
-                      <div className="font-inter text-[10px] uppercase tracking-[0.16em] text-white/45">
-                        {arrow} {c.other.subtipo_entidad}
+                  <div className="space-y-2.5">
+                    {/* Fila de metadata fuera de la imagen: Badge + Año + Subtipo */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-inter text-[10px] font-medium uppercase tracking-wider border ${
+                          isGold
+                            ? 'bg-[#d4af37]/12 text-[#f5d061] border-[#d4af37]/30'
+                            : 'bg-sky-400/12 text-sky-300 border-sky-400/30'
+                        }`}
+                      >
+                        {c.verbo_llano}
+                      </span>
+
+                      <div className="flex items-center gap-2 font-inter text-[10px] text-white/45">
+                        {c.other.subtipo_entidad && (
+                          <span className="uppercase tracking-[0.14em]">
+                            {arrow} {c.other.subtipo_entidad}
+                          </span>
+                        )}
+                        {c.anio_inicio && (
+                          <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-white/70 border border-white/10">
+                            {c.anio_inicio}
+                          </span>
+                        )}
                       </div>
-                    )}
+                    </div>
+
                     <h3
-                      className={`font-gloock text-xl leading-snug text-white transition-colors ${
+                      className={`font-gloock text-xl leading-snug text-white transition-colors duration-300 ${
                         isGold ? 'group-hover:text-[#f5d061]' : 'group-hover:text-sky-300'
                       }`}
                     >
                       {c.other.label}
                     </h3>
-                    <p className="font-google-sans text-xs leading-relaxed text-white/70 line-clamp-3">
+
+                    <p className="font-google-sans text-xs leading-relaxed text-white/65 line-clamp-2 transition-colors duration-300 group-hover:text-white/85">
                       {c.relation_label}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3 font-inter text-[11px]">
-                    <span className="truncate text-white/45">
+                  {/* Progressive Reveal quirúrgico en pie de card: fuente + chevron */}
+                  <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3 font-inter text-[11px] opacity-75 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <span className="truncate text-white/50 transition-colors duration-300 group-hover:text-white/75">
                       {c.fuente || 'Explorar ficha'}
                     </span>
                     <span
-                      className={`shrink-0 text-sm transition-transform duration-200 group-hover:translate-x-0.5 ${
+                      className={`shrink-0 text-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1 ${
                         isGold ? 'text-[#d4af37]' : 'text-sky-400'
                       }`}
                     >
