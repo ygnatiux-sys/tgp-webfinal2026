@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { EditorialBioPlate } from './EditorialBioPlate';
 
 interface EntidadConnection {
   id: string;
@@ -124,18 +125,13 @@ export const EntidadViewApp: React.FC = () => {
   }
 
   const { entidad, puzzles = [], connections = [] } = data;
-  const resolvedImg =
-    entidad.resolved_image_url ||
-    (entidad.r2_thumb_key
-      ? `https://storage.thegreatpuzzleproject.com/${entidad.r2_thumb_key.replace(/^\/+/, '')}`
-      : entidad.primary_image_url || '');
   const outgoing = connections.filter((c) => c.direction === 'outgoing');
   const incoming = connections.filter((c) => c.direction === 'incoming');
 
   return (
     <div className="min-h-screen bg-[#0b0c10] text-[#ece8df] px-4 py-10 md:px-8">
-      <div className="mx-auto max-w-4xl space-y-8">
-        <nav className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-zinc-400">
+      <div className="mx-auto max-w-6xl space-y-10">
+        <nav className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase tracking-[0.18em] text-zinc-400">
           <a href="/atlas/" className="text-[#d4af37] hover:underline">Atlas TGP</a>
           <span>/</span>
           {puzzles[0] && (
@@ -149,104 +145,7 @@ export const EntidadViewApp: React.FC = () => {
           <span className="text-zinc-300">{entidad.label}</span>
         </nav>
 
-        <header className="space-y-4 rounded-2xl border border-white/10 bg-[#121318] p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="rounded border border-[#d4af37]/40 bg-[#d4af37]/10 px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-[#f5d061]">
-              {entidad.subtipo_entidad || entidad.type}
-            </span>
-            {entidad.wikidata_qid && (
-              <a
-                href={`https://www.wikidata.org/wiki/${entidad.wikidata_qid}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-xs text-zinc-400 hover:text-white"
-              >
-                Wikidata: {entidad.wikidata_qid} ↗
-              </a>
-            )}
-          </div>
-
-          <div className="flex items-center gap-4">
-            {resolvedImg && (
-              <img
-                src={resolvedImg}
-                alt={entidad.label}
-                className="h-20 w-20 shrink-0 rounded-full border-2 border-[#DFBE82] object-cover bg-[#181920]"
-              />
-            )}
-            <h1 className="font-serif text-3xl font-semibold text-white md:text-5xl">
-              {entidad.label}
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap gap-4 text-xs text-zinc-400">
-            {entidad.epoch && <span>Época: {entidad.epoch}</span>}
-            {entidad.year_start && (
-              <span>
-                Cronología: {entidad.year_start}
-                {entidad.year_end ? `–${entidad.year_end}` : ''}
-              </span>
-            )}
-            {(entidad.city_name || entidad.region) && (
-              <span>Territorio: {[entidad.city_name, entidad.region].filter(Boolean).join(', ')}</span>
-            )}
-          </div>
-
-          {entidad.summary && (
-            <p className="pt-2 text-base leading-relaxed text-zinc-200">{entidad.summary}</p>
-          )}
-
-          {entidad.enriched_data?.datos_duros && Object.keys(entidad.enriched_data.datos_duros).length > 0 && (
-            <div className="grid grid-cols-1 gap-2 rounded-xl border border-white/10 bg-[#171820] p-4 sm:grid-cols-2">
-              {Object.entries(entidad.enriched_data.datos_duros).map(([k, v]) => (
-                <div key={k} className="text-xs">
-                  <span className="capitalize text-zinc-500">{k.replace(/_/g, ' ')}: </span>
-                  <span className="text-zinc-200">{Array.isArray(v) ? v.join(', ') : v}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {entidad.enriched_data?.enlaces_externos && entidad.enriched_data.enlaces_externos.length > 0 && (
-            <div className="space-y-2 pt-2">
-              <div className="text-[11px] uppercase tracking-wider text-zinc-400">Archivos y referencias externas</div>
-              <div className="flex flex-wrap gap-2">
-                {entidad.enriched_data.enlaces_externos.map((link) => (
-                  <a
-                    key={link.id}
-                    href={link.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded-md border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200 transition hover:border-[#d4af37]/60 hover:text-white"
-                  >
-                    {link.label} ↗
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {(entidad.img_autor || entidad.img_licencia) && (
-            <div className="text-[11px] text-zinc-500">
-              Crédito de imagen: {[entidad.img_autor, entidad.img_licencia].filter(Boolean).join(' · ')}
-            </div>
-          )}
-
-          {puzzles.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/10">
-              <span className="text-xs text-zinc-400">Presente en Puzzles:</span>
-              {puzzles.map((p) => (
-                <a
-                  key={p}
-                  href={`/puzzles/${p}`}
-                  className="rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-xs text-zinc-200 hover:border-[#d4af37]/60 hover:text-white capitalize"
-                >
-                  {p.replace(/-/g, ' ')}
-                </a>
-              ))}
-            </div>
-          )}
-        </header>
+        <EditorialBioPlate entidad={entidad} puzzles={puzzles} />
 
         <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-3">

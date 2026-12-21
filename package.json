@@ -15,6 +15,7 @@
     "sanear": "node scripts/sanear.mjs",
     "sync": "node scripts/sync.mjs",
     "vault:r2": "node scripts/auto-r2-vault.mjs",
+    "cutout": "node scripts/cutout-media.mjs",
     "content": "node scripts/generate-alternative-post.mjs",
     "content:alt": "node scripts/generate-alternative-post.mjs",
     "eod": "node scripts/eod.mjs",
@@ -91,9 +92,12 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
+    "onnxruntime-node@1.17.3": true,
+    "sharp@0.32.6": true,
     "sharp@0.34.5": true
   },
   "devDependencies": {
+    "@imgly/background-removal-node": "^1.4.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/howler": "^2.2.13",
     "exceljs": "^4.4.0",
