@@ -252,12 +252,12 @@ const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
                 const isOutgoing = c.direction === 'outgoing';
                 const thumbUrl = resolveConnectionThumb(c.other);
 
-                // Posicionamiento Coverflow simétrico izquierda / centro / derecha
+                // Posicionamiento Coverflow separado (sin encimar cards, estilo Hemeroteca)
                 const translateX =
-                  offset === 0 ? '0%' : offset < 0 ? '-64%' : '64%';
+                  offset === 0 ? '0%' : offset < 0 ? 'calc(-100% - 18px)' : 'calc(100% + 18px)';
                 const scaleClass = isCenter
                   ? 'scale-100 z-20 opacity-100'
-                  : 'scale-[0.84] z-10 opacity-45 hover:opacity-75';
+                  : 'scale-[0.88] z-10 opacity-50 hover:opacity-80';
 
                 return (
                   <div
@@ -281,7 +281,7 @@ const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
                     style={{
                       transform: `translateX(${translateX})`,
                     }}
-                    className={`group absolute w-[290px] sm:w-[370px] md:w-[410px] h-[390px] sm:h-[450px] overflow-hidden rounded-[26px] border bg-[#14151a] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/60 ${scaleClass} ${
+                    className={`group absolute w-[260px] sm:w-[310px] md:w-[345px] h-[380px] sm:h-[430px] overflow-hidden rounded-[26px] border bg-[#14151a] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/60 ${scaleClass} ${
                       isCenter
                         ? 'border-white/22 shadow-[0_32px_85px_rgba(0,0,0,0.88)]'
                         : 'border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)]'
