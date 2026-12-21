@@ -57,3 +57,17 @@
   3. Verificación de compilación (`npm run build`) y salud (`node scripts/doctor.mjs`).
   4. Fusión a `main` y sincronización (`npm run sync`) únicamente tras código de salida `0`.
   5. Proporcionar comandos listos para PowerShell y mecanismo de aborto inmediato si el build falla.
+
+---
+
+## 5. Protocolo de Visibilidad, Mini-Plan en el Visor y Enlaces Azules (Mandatorio)
+
+- **Mini-Plan en el Visor para Arreglos Complejos:**
+  - Ante cualquier refactorización, arreglo complejo o tarea multipaso (3 o más pasos), el agente debe crear obligatoriamente un **mini-plan simple en el visor** (usando la lista de pasos en vivo y/o un resumen visual simple) para que el usuario pueda cotejar qué se va a hacer.
+  - A medida que se completa cada tarea, el agente debe ir marcándola con **tildes azules** (estado completado en el visor / `☑️`) en tiempo real hasta cerrar el 100% del plan.
+
+- **Enlaces Azules Granulares y Previamente Testeados:**
+  - Tras cada refactorización o arreglo, es obligatorio entregar **enlaces azules clicables granulares** para que el usuario pueda verificar los cambios en efectivo y no solo leer el nombre del componente:
+    1. **Enlaces granulares de código:** rutas `file://` con rango de líneas exacto (`[Nombre.astro#L10-L45](file:///...)`) hacia las funciones o bloques modificados.
+    2. **Enlaces de visualización en efectivo:** URLs concretas (`http://localhost:4325/...` y/o `https://alternative.thegreatpuzzleproject.com/...`) de las páginas o vistas donde el componente/cambio impacta realmente.
+  - **Verificación previa obligatoria:** Ningún enlace web o ruta debe entregarse sin haber sido **previamente testeado** por el agente (por ejemplo mediante `npm run build`, comprobación HTTP sobre `astro preview` o validación de existencia en `dist/`). Si un componente recién refactorizado aún no está montado en ninguna página pública, debe aclararse explícitamente junto con los enlaces granulares al código.
