@@ -215,15 +215,15 @@ const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
         </p>
       ) : (
         <>
-          {/* Escenario Coverflow 3-Cards con flechas laterales ‹ › */}
-          <div className="relative flex min-h-[430px] sm:min-h-[480px] items-center justify-center overflow-hidden px-4 sm:px-14">
+          {/* Escenario Coverflow 3-Cards con flechas laterales ‹ › (fade-out soft en reposo, hover las trae) */}
+          <div className="group/stage relative flex min-h-[430px] sm:min-h-[480px] items-center justify-center overflow-hidden px-4 sm:px-14">
             {items.length > 1 && (
               <>
                 <button
                   type="button"
                   onClick={() => stepCarousel(-1)}
                   aria-label="Vínculo anterior"
-                  className="absolute left-1 sm:left-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md transition hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white cursor-pointer"
+                  className="absolute left-1 sm:left-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md opacity-40 transition-[opacity,border-color,background-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/stage:opacity-85 hover:!opacity-100 hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white focus-visible:opacity-100 cursor-pointer"
                 >
                   ‹
                 </button>
@@ -231,7 +231,7 @@ const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
                   type="button"
                   onClick={() => stepCarousel(1)}
                   aria-label="Vínculo siguiente"
-                  className="absolute right-1 sm:right-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md transition hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white cursor-pointer"
+                  className="absolute right-1 sm:right-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md opacity-40 transition-[opacity,border-color,background-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/stage:opacity-85 hover:!opacity-100 hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white focus-visible:opacity-100 cursor-pointer"
                 >
                   ›
                 </button>
@@ -409,10 +409,29 @@ export const EntidadViewApp: React.FC = () => {
     };
   }, [slug]);
 
+  // Sincronización con botones Atrás / Adelante del navegador (popstate)
+  useEffect(() => {
+    const onPopState = () => {
+      setSlug(getSlugFromUrl());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigateEntity = (nextSlug: string) => {
+    if (nextSlug === slug) return;
     setSlug(nextSlug);
-    window.history.pushState({}, '', `/entidad/${nextSlug}`);
+    window.history.pushState({ slug: nextSlug }, '', `/entidad/${nextSlug}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleGoBack = (fallbackPuzzle?: string) => {
+    if (typeof window !== 'undefined' && window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
+      window.history.back();
+    } else {
+      window.location.href = fallbackPuzzle ? `/puzzles/${fallbackPuzzle}` : '/puzzles/tango';
+    }
   };
 
   if (loading) {
@@ -443,18 +462,29 @@ export const EntidadViewApp: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#0b0c10] text-[#ece8df] px-4 py-10 md:px-8">
       <div className="mx-auto max-w-6xl space-y-10">
-        <nav className="flex flex-wrap items-center gap-2 text-xs font-mono uppercase tracking-[0.18em] text-zinc-400">
-          <a href="/atlas/" className="text-[#d4af37] hover:underline">Atlas TGP</a>
-          <span>/</span>
-          {puzzles[0] && (
-            <>
-              <a href={`/puzzles/${puzzles[0]}`} className="text-[#d4af37] hover:underline capitalize">
-                Puzzle {puzzles[0]}
-              </a>
-              <span>/</span>
-            </>
-          )}
-          <span className="text-zinc-300">{entidad.label}</span>
+        <nav className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 font-inter text-[11px] uppercase tracking-[0.18em] text-zinc-400">
+            <a href="/atlas/" className="text-[#d4af37] transition-opacity duration-300 opacity-80 hover:opacity-100 hover:underline">Atlas TGP</a>
+            <span>/</span>
+            {puzzles[0] && (
+              <>
+                <a href={`/puzzles/${puzzles[0]}`} className="text-[#d4af37] transition-opacity duration-300 opacity-80 hover:opacity-100 hover:underline capitalize">
+                  Puzzle {puzzles[0]}
+                </a>
+                <span>/</span>
+              </>
+            )}
+            <span className="text-zinc-300">{entidad.label}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleGoBack(puzzles[0])}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 font-inter text-[11px] text-white/75 opacity-55 transition-[opacity,border-color,color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#d4af37]/50 hover:bg-white/[0.08] hover:text-white focus-visible:opacity-100 cursor-pointer"
+          >
+            <span>←</span>
+            <span>Volver</span>
+          </button>
         </nav>
 
         <EditorialBioPlate entidad={entidad} puzzles={puzzles} />

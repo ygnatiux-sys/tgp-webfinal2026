@@ -135,6 +135,10 @@ export const PuzzleViewApp: React.FC = () => {
   const [wikiFallbackImg, setWikiFallbackImg] = useState<string>('');
   const [isFullBleed, setIsFullBleed] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [popoverHovered, setPopoverHovered] = useState(false);
+  const [floatingCardOpen, setFloatingCardOpen] = useState(false);
+  const [floatingCardHovered, setFloatingCardHovered] = useState(false);
+  const [controlsAmbient, setControlsAmbient] = useState(false);
 
   const enrichedCacheRef = useRef<Map<string, EnrichedData | null>>(new Map());
   const wikiThumbCacheRef = useRef<Map<string, string>>(new Map());
@@ -143,6 +147,16 @@ export const PuzzleViewApp: React.FC = () => {
   const stageWrapperRef = useRef<HTMLDivElement | null>(null);
   const sideCardRef = useRef<HTMLElement | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const floatingCardRef = useRef<HTMLDivElement | null>(null);
+
+  // Sincronización con botones Atrás / Adelante del navegador (popstate)
+  useEffect(() => {
+    const onPopState = () => {
+      setTema(getPuzzleSlugFromUrl());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     fetch('/api/v1/puzzles')
@@ -365,6 +379,7 @@ export const PuzzleViewApp: React.FC = () => {
       cy.on('tap', 'node', (evt: any) => {
         setSelectedNodeId(evt.target.id());
         setSelectedEdgeId(null);
+        setFloatingCardOpen(true);
       });
 
       cy.on('tap', 'edge', (evt: any) => {
@@ -505,20 +520,78 @@ export const PuzzleViewApp: React.FC = () => {
     }
   }, [isFullBleed]);
 
-  // GSAP: Popover lateral (?) de aristas y filtros
+  // Fade out soft de controles flotantes luego de mostrarse (hover los trae de vuelta suavemente)
+  useEffect(() => {
+    setControlsAmbient(false);
+    const t = window.setTimeout(() => setControlsAmbient(true), 3200);
+    return () => window.clearTimeout(t);
+  }, [isFullBleed, tema, selectedNodeId]);
+
+  // GSAP: Popover lateral (?) de aristas y filtros + auto-cierre suave tras unos instantes sin hover
   useEffect(() => {
     if (!popoverOpen || !popoverRef.current) return;
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
-
-    gsap.fromTo(
-      popoverRef.current,
-      { opacity: 0, x: -14, scale: 0.97 },
-      { opacity: 1, x: 0, scale: 1, duration: 0.28, ease: 'power3.out' }
-    );
+    if (!prefersReducedMotion) {
+      gsap.fromTo(
+        popoverRef.current,
+        { opacity: 0, x: -14, scale: 0.97 },
+        { opacity: 1, x: 0, scale: 1, duration: 0.3, ease: 'power3.out' }
+      );
+    }
   }, [popoverOpen]);
+
+  useEffect(() => {
+    if (!popoverOpen || popoverHovered) return;
+    const timer = window.setTimeout(() => {
+      if (popoverRef.current) {
+        gsap.to(popoverRef.current, {
+          opacity: 0,
+          x: -10,
+          duration: 0.35,
+          ease: 'power2.inOut',
+          onComplete: () => setPopoverOpen(false)
+        });
+      } else {
+        setPopoverOpen(false);
+      }
+    }, 5800);
+    return () => window.clearTimeout(timer);
+  }, [popoverOpen, popoverHovered, selectedNodeId, selectedEdgeId, layerFilter]);
+
+  // GSAP: Card flotante en Full-Bleed con progressive reveal y auto-cierre suave (sin exigir clic en X)
+  useEffect(() => {
+    if (!isFullBleed || !floatingCardOpen || !floatingCardRef.current) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!prefersReducedMotion) {
+      gsap.fromTo(
+        floatingCardRef.current,
+        { opacity: 0, y: 14, scale: 0.98 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out' }
+      );
+    }
+  }, [isFullBleed, floatingCardOpen, selectedNodeId]);
+
+  useEffect(() => {
+    if (!isFullBleed || !floatingCardOpen || floatingCardHovered) return;
+    const timer = window.setTimeout(() => {
+      if (floatingCardRef.current) {
+        gsap.to(floatingCardRef.current, {
+          opacity: 0,
+          y: 10,
+          duration: 0.38,
+          ease: 'power2.inOut',
+          onComplete: () => setFloatingCardOpen(false)
+        });
+      } else {
+        setFloatingCardOpen(false);
+      }
+    }, 6200);
+    return () => window.clearTimeout(timer);
+  }, [isFullBleed, floatingCardOpen, floatingCardHovered, selectedNodeId]);
 
   const selectedEdge = useMemo(
     () => filteredEdges.find((e) => e.id === selectedEdgeId) || null,
@@ -562,7 +635,7 @@ export const PuzzleViewApp: React.FC = () => {
                 onChange={(e) => {
                   const next = e.target.value;
                   setTema(next);
-                  window.history.replaceState({}, '', `/puzzles/${next}`);
+                  window.history.pushState({ tema: next }, '', `/puzzles/${next}`);
                 }}
                 className="rounded-md border border-white/15 bg-[#14151a] px-3 py-1.5 text-xs text-zinc-200 focus:border-[#d4af37] focus:outline-none"
               >
@@ -625,8 +698,12 @@ export const PuzzleViewApp: React.FC = () => {
                 }`}
               />
 
-              {/* Sidebar finito lateral (?) Popover */}
-              <div className="absolute left-3 top-3 z-20 flex flex-col items-center gap-2 rounded-2xl border border-white/12 bg-[#14151a]/90 p-1.5 backdrop-blur-md shadow-xl">
+              {/* Sidebar finito lateral (?) Popover: fade out soft en reposo, hover lo trae suave */}
+              <div
+                className={`absolute left-3 top-3 z-20 flex flex-col items-center gap-2 rounded-2xl border border-white/12 bg-[#14151a]/90 p-1.5 backdrop-blur-md shadow-xl transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 focus-within:opacity-100 ${
+                  controlsAmbient && !popoverOpen ? 'opacity-35' : 'opacity-100'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setPopoverOpen((prev) => !prev)}
@@ -658,9 +735,13 @@ export const PuzzleViewApp: React.FC = () => {
                 </button>
               </div>
 
-              {/* Popover flotante para cerrar o volver a tamaño anterior en Full-Bleed */}
+              {/* Popover flotante para cerrar o volver a tamaño anterior en Full-Bleed (fade out soft + hover reveal) */}
               {isFullBleed && (
-                <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+                <div
+                  className={`absolute right-3 top-3 z-20 flex items-center gap-2 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 focus-within:opacity-100 ${
+                    controlsAmbient ? 'opacity-35' : 'opacity-100'
+                  }`}
+                >
                   {selectedNode && (
                     <a
                       href={`/entidad/${selectedNode.slug}`}
@@ -679,10 +760,78 @@ export const PuzzleViewApp: React.FC = () => {
                 </div>
               )}
 
-              {/* Popover (?) desplegable: Filtros de capa, aristas seleccionables, datos y badges */}
+              {/* Card flotante efímera en Full-Bleed: se abre al clicar nodo y se cierra sola tras unos instantes sin hover */}
+              {isFullBleed && floatingCardOpen && selectedNode && (() => {
+                const floatImg = resolvePuzzleNodeImg(selectedNode) || wikiFallbackImg;
+                return (
+                  <div
+                    ref={floatingCardRef}
+                    onMouseEnter={() => setFloatingCardHovered(true)}
+                    onMouseLeave={() => setFloatingCardHovered(false)}
+                    onFocusCapture={() => setFloatingCardHovered(true)}
+                    onBlurCapture={() => setFloatingCardHovered(false)}
+                    className="absolute bottom-4 right-4 z-30 w-[280px] sm:w-[300px] rounded-[22px] border border-white/15 bg-[#14151a]/95 p-3.5 shadow-[0_24px_65px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-3"
+                  >
+                    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/10 bg-[#101014]">
+                      {floatImg ? (
+                        <img
+                          src={floatImg}
+                          alt={selectedNode.label}
+                          className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07]"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-3xl text-white/15">
+                          {selectedNode.label.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(14,14,18,0.45) 78%, rgba(14,14,18,0.86) 100%)',
+                        }}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between font-inter text-[10px] uppercase tracking-[0.14em]">
+                        <span className="text-[#f5d061]">
+                          {SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFloatingCardOpen(false)}
+                          aria-label="Cerrar tarjeta"
+                          className="text-white/40 hover:text-white cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div className="font-gloock text-xl leading-tight text-white">{selectedNode.label}</div>
+                      {selectedNode.summary && (
+                        <p className="font-google-sans text-[11px] leading-relaxed text-white/70 line-clamp-2">
+                          {selectedNode.summary}
+                        </p>
+                      )}
+                    </div>
+                    <a
+                      href={`/entidad/${selectedNode.slug}`}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-3 py-2 font-inter text-[10px] font-medium uppercase tracking-[0.14em] text-[#f5d061] transition hover:bg-[#d4af37]/20"
+                    >
+                      <span>Abrir ficha</span>
+                      <span>→</span>
+                    </a>
+                  </div>
+                );
+              })()}
+
+              {/* Popover (?) desplegable: se cierra solo tras unos instantes si no hay hover/focus */}
               {popoverOpen && (
                 <div
                   ref={popoverRef}
+                  onMouseEnter={() => setPopoverHovered(true)}
+                  onMouseLeave={() => setPopoverHovered(false)}
+                  onFocusCapture={() => setPopoverHovered(true)}
+                  onBlurCapture={() => setPopoverHovered(false)}
                   className="absolute left-16 top-3 z-30 w-[300px] sm:w-[340px] max-h-[calc(100%-24px)] overflow-y-auto rounded-2xl border border-white/15 bg-[#14151a]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-4"
                 >
                   <div className="flex items-center justify-between border-b border-white/10 pb-2.5">

@@ -20,9 +20,9 @@ export async function onRequest(context) {
     !url.pathname.includes('.')
   ) {
     let shellAsset = null;
-    if (url.pathname.startsWith('/puzzles/') && url.pathname !== '/puzzles/') {
+    if (url.pathname === '/puzzles' || url.pathname.startsWith('/puzzles/')) {
       shellAsset = '/puzzles/';
-    } else if (url.pathname.startsWith('/entidad/') && url.pathname !== '/entidad/') {
+    } else if (url.pathname === '/entidad' || url.pathname.startsWith('/entidad/')) {
       shellAsset = '/entidad/';
     }
 
