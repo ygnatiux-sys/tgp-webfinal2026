@@ -47,7 +47,30 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 }) => {
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
   const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
+  const [gpsVisible, setGpsVisible] = useState<boolean>(true);
+  const [gpsHovered, setGpsHovered] = useState<boolean>(false);
   const carouselRef = React.useRef<HTMLDivElement | null>(null);
+
+  // GPS Efímero ("Pulse & Vanish"): muestra brevemente al cambiar de ficha y desaparece solo
+  useEffect(() => {
+    setGpsVisible(true);
+    const t = window.setTimeout(() => {
+      setGpsVisible(false);
+    }, 3600);
+    return () => window.clearTimeout(t);
+  }, [selectedEntity.id]);
+
+  // También asoma suavemente al señalar una card de conexión y se oculta al retirar el cursor
+  useEffect(() => {
+    if (hoveredTargetId || gpsHovered || mobileMapOpen) {
+      setGpsVisible(true);
+      return;
+    }
+    const t = window.setTimeout(() => {
+      setGpsVisible(false);
+    }, 1800);
+    return () => window.clearTimeout(t);
+  }, [hoveredTargetId, gpsHovered, mobileMapOpen]);
 
   const entityEdges = useMemo(
     () => edges.filter((e) => e.source_id === selectedEntity.id || e.target_id === selectedEntity.id),
@@ -318,15 +341,15 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           </p>
         </section>
 
-        {/* VISOR EDITORIAL DE 3 CARDS VISUALES CON RETRATO + FLECHAS ‹ › (estilo TGP Hemeroteca) */}
-        <section className="space-y-4 border-t border-[#E6E1D6]/10 pt-8">
+        {/* VISOR EDITORIAL DE CARDS PROTAGONISTAS (Estilo Unificado Atlas / Hemeroteca) */}
+        <section className="space-y-4 border-t border-white/10 pt-8">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+            <div className="space-y-0.5">
+              <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#d4af37]">
                 Continuar el Recorrido · Constelación Inmediata ({entityEdges.length} puentes)
               </div>
-              <p className="text-xs text-[#8A857B] mt-0.5">
-                Pasá el cursor para ubicar en el Minimapa GPS · Tocá una tarjeta para saltar a su ficha.
+              <p className="font-google-sans text-xs text-white/50">
+                Pasá el cursor para ubicar en la constelación · Tocá una tarjeta para saltar a su ficha.
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -334,7 +357,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 type="button"
                 onClick={() => scrollVisor(-1)}
                 aria-label="Tarjetas anteriores"
-                className="w-8 h-8 rounded-full bg-[#1B1C20] hover:bg-[#262932] border border-[#E6E1D6]/15 hover:border-[#DFBE82]/50 text-[#E6E1D6] flex items-center justify-center cursor-pointer transition"
+                className="w-9 h-9 rounded-full bg-[#18181c] hover:bg-[#22232b] border border-white/15 hover:border-[#d4af37]/55 text-white/80 hover:text-white flex items-center justify-center cursor-pointer opacity-60 hover:opacity-100 transition"
               >
                 ‹
               </button>
@@ -342,7 +365,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 type="button"
                 onClick={() => scrollVisor(1)}
                 aria-label="Tarjetas siguientes"
-                className="w-8 h-8 rounded-full bg-[#1B1C20] hover:bg-[#262932] border border-[#E6E1D6]/15 hover:border-[#DFBE82]/50 text-[#E6E1D6] flex items-center justify-center cursor-pointer transition"
+                className="w-9 h-9 rounded-full bg-[#18181c] hover:bg-[#22232b] border border-white/15 hover:border-[#d4af37]/55 text-white/80 hover:text-white flex items-center justify-center cursor-pointer opacity-60 hover:opacity-100 transition"
               >
                 ›
               </button>
@@ -351,11 +374,11 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
           <div
             ref={carouselRef}
-            className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth"
-            style={{ scrollbarWidth: 'thin' }}
+            className="flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {visorCards.map((card) => {
               const isHovered = hoveredTargetId === card.nodeId;
+              const shortEpoch = (card.epoch || '').split('(')[0].trim();
               return (
                 <button
                   key={card.key}
@@ -368,61 +391,73 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       onSelectNodeById(card.nodeId);
                     }
                   }}
-                  className={`snap-start shrink-0 w-[268px] sm:w-[282px] text-left rounded-2xl overflow-hidden border transition-all duration-200 cursor-pointer flex flex-col bg-[#1B1C20] group ${
+                  className={`group relative isolate snap-start shrink-0 w-[285px] sm:w-[315px] text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#18181c] ${
                     isHovered
-                      ? 'border-[#DFBE82]/75 shadow-[0_0_28px_rgba(223,190,130,0.18)] -translate-y-0.5'
-                      : 'border-[#E6E1D6]/12 hover:border-[#DFBE82]/55 hover:shadow-[0_0_24px_rgba(223,190,130,0.12)] hover:-translate-y-0.5'
+                      ? 'border-[#d4af37]/65 bg-[#1d1d23] shadow-[0_18px_42px_rgba(0,0,0,0.65)]'
+                      : 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_14px_36px_rgba(0,0,0,0.55)]'
                   }`}
                 >
-                  {/* Retrato / Imagen superior tipo tarjeta editorial TGP */}
-                  <div className="relative aspect-[16/10] w-full bg-[#0E0F12] overflow-hidden border-b border-white/8">
+                  {/* Imagen protagonista 4:3 (100% limpia, cero badges tapando el rostro) + vignette artsy */}
+                  <div className="relative aspect-[4/3] w-full bg-[#101014] overflow-hidden border-b border-white/8">
                     {card.photo ? (
                       <img
                         src={card.photo}
                         alt={card.label}
                         loading="lazy"
-                        className="w-full h-full object-cover object-top group-hover:scale-[1.04] transition-transform duration-300"
+                        className="w-full h-full object-cover object-[50%_20%] grayscale-[12%] contrast-[1.06] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1F222A] to-[#121317] text-2xl font-serif text-[#DFBE82]/45">
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] text-4xl font-gloock text-white/15">
                         {card.label.slice(0, 2).toUpperCase()}
                       </div>
                     )}
-                    <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#1B1C20] to-transparent pointer-events-none" />
-                    <span
-                      className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[9.5px] font-mono uppercase tracking-wider backdrop-blur-md"
+                    <div
+                      className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
                       style={{
-                        backgroundColor: card.badgeBg,
-                        color: card.badgeColor,
-                        border: `1px solid ${card.badgeBorder}`
+                        background:
+                          'radial-gradient(ellipse at 50% 40%, transparent 46%, rgba(14,14,18,0.4) 80%, rgba(14,14,18,0.82) 100%)',
                       }}
-                    >
-                      {card.badge}
-                    </span>
+                    />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#18181c] via-[#18181c]/35 to-transparent" />
                   </div>
 
-                  {/* Cuerpo editorial */}
-                  <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#8A857B]">
-                        <span>{card.direction}</span>
-                        <span className="truncate">{card.epoch}</span>
+                  {/* Ubicación estratégica de data debajo de la foto: Badge + Año + Gloock + Jakarta */}
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px]">
+                        <span
+                          className="rounded-full px-2.5 py-0.5 font-medium uppercase tracking-wider"
+                          style={{
+                            backgroundColor: card.badgeBg,
+                            color: card.badgeColor,
+                            border: `1px solid ${card.badgeBorder}`
+                          }}
+                        >
+                          {card.badge}
+                        </span>
+                        <span className="text-white/45 truncate">
+                          {card.direction}{shortEpoch ? ` · ${shortEpoch}` : ''}
+                        </span>
                       </div>
-                      <h3 className="text-[16px] font-serif text-[#F2EDE4] group-hover:text-[#DFBE82] transition leading-snug">
+
+                      <h3 className="font-gloock text-xl sm:text-[22px] text-white group-hover:text-[#f5d061] transition-colors duration-300 leading-snug">
                         {card.label}
                       </h3>
+
                       {card.excerpt && (
-                        <p className="text-[11.5px] text-[#ABA69B] leading-relaxed line-clamp-3">
+                        <p className="font-google-sans text-xs text-white/65 group-hover:text-white/85 leading-relaxed line-clamp-3 transition-colors duration-300">
                           {card.excerpt}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-2 border-t border-white/8 flex items-center justify-between text-[10.5px] font-mono">
-                      <span className="text-[#A8C7FA]/85 truncate pr-2">
+                    <div className="pt-3 border-t border-white/8 flex items-center justify-between gap-2 font-inter text-[11px] opacity-75 group-hover:opacity-100 transition-opacity duration-300">
+                      <span className="text-white/50 group-hover:text-white/75 truncate pr-2 transition-colors">
                         {card.book || 'Ver ficha completa'}
                       </span>
-                      <span className="text-[#DFBE82] shrink-0">→</span>
+                      <span className="text-[#d4af37] shrink-0 text-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
+                        ›
+                      </span>
                     </div>
                   </div>
                 </button>
@@ -469,94 +504,115 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </footer>
       </article>
 
-      {/* MINIMAPA GPS CONCEPTUAL SINCRONIZADO (fijo en esquina en escritorio, opcional en celular) */}
-      <aside
-        className={`${
-          mobileMapOpen ? 'block' : 'hidden lg:block'
-        } fixed bottom-5 right-5 z-40 w-[256px] rounded-2xl bg-[#18191D]/92 backdrop-blur-md border border-[#E6E1D6]/14 shadow-2xl p-3 select-none`}
-        aria-label="Minimapa GPS conceptual"
+      {/* MICRO-PÍLDORA DISCRETA + MINIMAPA GPS EFÍMERO ("Pulse & Vanish": aparece al orientar y desaparece solo) */}
+      <div
+        className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2 select-none"
+        onMouseEnter={() => setGpsHovered(true)}
+        onMouseLeave={() => setGpsHovered(false)}
       >
-        <div className="flex items-center justify-between text-[9.5px] font-mono uppercase tracking-wider text-[#ABA69B] mb-1.5">
-          <span className="text-[#DFBE82]">GPS Constelación</span>
-          <span>{minimapData.points.length} vecinos</span>
-        </div>
+        <aside
+          className={`w-[248px] rounded-2xl bg-[#14151a]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_65px_rgba(0,0,0,0.85)] p-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            gpsVisible
+              ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
+              : 'opacity-0 translate-y-3 scale-95 pointer-events-none'
+          }`}
+          aria-label="Minimapa GPS conceptual"
+          aria-hidden={!gpsVisible}
+        >
+          <div className="flex items-center justify-between font-inter text-[10px] uppercase tracking-[0.14em] text-white/55 mb-1.5">
+            <span className="text-[#d4af37] font-semibold">GPS Constelación</span>
+            <span>{minimapData.points.length} vecinos</span>
+          </div>
 
-        <svg viewBox="0 0 250 172" className="w-full h-[156px] rounded-xl bg-[#121316] border border-white/6">
-          {/* Órbita guía */}
-          <ellipse
-            cx={minimapData.cx}
-            cy={minimapData.cy}
-            rx={minimapData.points.length > 6 ? 86 : 74}
-            ry={minimapData.points.length > 6 ? 60 : 52}
-            fill="none"
-            stroke="rgba(230,225,214,0.08)"
-            strokeDasharray="2 3"
-          />
+          <svg viewBox="0 0 250 172" className="w-full h-[148px] rounded-xl bg-[#0e0f13] border border-white/8">
+            {/* Órbita guía */}
+            <ellipse
+              cx={minimapData.cx}
+              cy={minimapData.cy}
+              rx={minimapData.points.length > 6 ? 86 : 74}
+              ry={minimapData.points.length > 6 ? 60 : 52}
+              fill="none"
+              stroke="rgba(230,225,214,0.08)"
+              strokeDasharray="2 3"
+            />
 
-          {/* Líneas radiales */}
-          {minimapData.points.map((pt) => {
-            const active = hoveredTargetId === pt.id;
-            return (
-              <line
-                key={`line-${pt.id}`}
-                x1={minimapData.cx}
-                y1={minimapData.cy}
-                x2={pt.x}
-                y2={pt.y}
-                stroke={active ? '#DFBE82' : pt.color}
-                strokeOpacity={active ? 0.95 : hoveredTargetId ? 0.14 : 0.35}
-                strokeWidth={active ? 2.2 : 1}
-              />
-            );
-          })}
+            {/* Líneas radiales */}
+            {minimapData.points.map((pt) => {
+              const active = hoveredTargetId === pt.id;
+              return (
+                <line
+                  key={`line-${pt.id}`}
+                  x1={minimapData.cx}
+                  y1={minimapData.cy}
+                  x2={pt.x}
+                  y2={pt.y}
+                  stroke={active ? '#DFBE82' : pt.color}
+                  strokeOpacity={active ? 0.95 : hoveredTargetId ? 0.14 : 0.35}
+                  strokeWidth={active ? 2.2 : 1}
+                />
+              );
+            })}
 
-          {/* Nodos vecinos */}
-          {minimapData.points.map((pt) => {
-            const active = hoveredTargetId === pt.id;
-            return (
-              <g
-                key={`pt-${pt.id}`}
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredTargetId(pt.id)}
-                onMouseLeave={() => setHoveredTargetId(null)}
-                onClick={() => onSelectNodeById?.(pt.id)}
-              >
-                {active && (
+            {/* Nodos vecinos */}
+            {minimapData.points.map((pt) => {
+              const active = hoveredTargetId === pt.id;
+              return (
+                <g
+                  key={`pt-${pt.id}`}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredTargetId(pt.id)}
+                  onMouseLeave={() => setHoveredTargetId(null)}
+                  onClick={() => onSelectNodeById?.(pt.id)}
+                >
+                  {active && (
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={11}
+                      fill="none"
+                      stroke="#DFBE82"
+                      strokeWidth={1.5}
+                      opacity={0.75}
+                    />
+                  )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={11}
-                    fill="none"
-                    stroke="#DFBE82"
-                    strokeWidth={1.5}
-                    opacity={0.75}
+                    r={active ? 6 : 4}
+                    fill={active ? '#DFBE82' : pt.color}
+                    opacity={active ? 1 : hoveredTargetId ? 0.35 : 0.85}
                   />
-                )}
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={active ? 6 : 4}
-                  fill={active ? '#DFBE82' : pt.color}
-                  opacity={active ? 1 : hoveredTargetId ? 0.35 : 0.85}
-                />
-                <title>{pt.label}</title>
-              </g>
-            );
-          })}
+                  <title>{pt.label}</title>
+                </g>
+              );
+            })}
 
-          {/* Nodo activo central */}
-          <circle cx={minimapData.cx} cy={minimapData.cy} r={8.5} fill="#DFBE82" fillOpacity={0.22} />
-          <circle cx={minimapData.cx} cy={minimapData.cy} r={5} fill="#DFBE82" stroke="#141518" strokeWidth={1.5} />
-        </svg>
+            {/* Nodo activo central */}
+            <circle cx={minimapData.cx} cy={minimapData.cy} r={8.5} fill="#DFBE82" fillOpacity={0.22} />
+            <circle cx={minimapData.cx} cy={minimapData.cy} r={5} fill="#DFBE82" stroke="#141518" strokeWidth={1.5} />
+          </svg>
 
-        <div className="mt-2 text-[10.5px] font-mono text-center truncate text-[#CFC9BD]">
-          {hoveredPoint ? (
-            <span className="text-[#DFBE82]">→ {hoveredPoint.label}</span>
-          ) : (
-            <span>{selectedEntity.label}</span>
-          )}
-        </div>
-      </aside>
+          <div className="mt-2 font-inter text-[11px] text-center truncate text-white/75">
+            {hoveredPoint ? (
+              <span className="text-[#f5d061]">→ {hoveredPoint.label}</span>
+            ) : (
+              <span>{selectedEntity.label}</span>
+            )}
+          </div>
+        </aside>
+
+        {/* Micro-píldora ambiental que permite invocar el GPS solo si el usuario lo busca */}
+        <button
+          type="button"
+          onClick={() => setGpsVisible((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#14151a]/85 px-3 py-1.5 font-inter text-[10px] uppercase tracking-[0.14em] text-white/70 backdrop-blur-md shadow-lg transition-[opacity,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#d4af37]/55 hover:text-white cursor-pointer ${
+            gpsVisible ? 'opacity-90 border-[#d4af37]/40 text-[#f5d061]' : 'opacity-35'
+          }`}
+        >
+          <span>⌖</span>
+          <span>GPS · {minimapData.points.length}</span>
+        </button>
+      </div>
     </div>
   );
 };
