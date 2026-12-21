@@ -3,7 +3,13 @@
   "scss.lint.unknownAtRules": "ignore",
   "less.lint.unknownAtRules": "ignore",
   "terminal.integrated.suggest.enabled": true,
-  "terminal.integrated.commandsToSkipShell": ["antigravity.sendTerminalToChat"],
+  "terminal.integrated.commandsToSkipShell": [
+    "antigravity.sendTerminalToChat",
+    "kilo-code.new.agentManagerOpen",
+    "kilo-code.new.agentManager.showTerminal",
+    "kilo-code.new.agentManager.previousTerminal",
+    "kilo-code.new.agentManager.nextTerminal"
+  ],
   "python.defaultInterpreterPath": "${workspaceFolder}/cloudrun-ingest-worker/.venv/Scripts/python.exe",
   "python.analysis.extraPaths": [
     "${workspaceFolder}/cloudrun-ingest-worker/.venv/Lib/site-packages"
