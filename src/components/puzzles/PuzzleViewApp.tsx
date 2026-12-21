@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
 
 interface PuzzleNode {
   id: string;
@@ -69,6 +70,46 @@ function resolvePuzzleNodeImg(n: PuzzleNode | null): string {
   return n.primary_image_url || '';
 }
 
+async function fetchClosestWikiThumbnail(label: string): Promise<string> {
+  const clean = label.trim();
+  if (!clean) return '';
+  const slugTitle = encodeURIComponent(clean.replace(/\s+/g, '_'));
+
+  const trySummary = async (lang: 'es' | 'en') => {
+    try {
+      const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${slugTitle}`);
+      if (!res.ok) return '';
+      const json = await res.json();
+      return json?.thumbnail?.source || json?.originalimage?.source || '';
+    } catch {
+      return '';
+    }
+  };
+
+  const trySearch = async (lang: 'es' | 'en') => {
+    try {
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(clean)}&gsrlimit=4&prop=pageimages&piprop=thumbnail&pithumbsize=400&format=json&origin=*`;
+      const res = await fetch(url);
+      if (!res.ok) return '';
+      const json = await res.json();
+      const pages = Object.values(json?.query?.pages || {}) as Array<{ thumbnail?: { source?: string }; index?: number }>;
+      pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+      const withThumb = pages.find((p) => p?.thumbnail?.source);
+      return withThumb?.thumbnail?.source || '';
+    } catch {
+      return '';
+    }
+  };
+
+  return (
+    (await trySummary('es')) ||
+    (await trySummary('en')) ||
+    (await trySearch('es')) ||
+    (await trySearch('en')) ||
+    ''
+  );
+}
+
 const SUBTIPO_LABELS: Record<string, string> = {
   persona: 'Persona',
   obra: 'Obra',
@@ -92,11 +133,16 @@ export const PuzzleViewApp: React.FC = () => {
   const [enrichedProfile, setEnrichedProfile] = useState<EnrichedData | null>(null);
   const [enrichedLoading, setEnrichedLoading] = useState(false);
   const [wikiFallbackImg, setWikiFallbackImg] = useState<string>('');
+  const [isFullBleed, setIsFullBleed] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const enrichedCacheRef = useRef<Map<string, EnrichedData | null>>(new Map());
   const wikiThumbCacheRef = useRef<Map<string, string>>(new Map());
   const cyContainerRef = useRef<HTMLDivElement | null>(null);
   const cyInstanceRef = useRef<any>(null);
+  const stageWrapperRef = useRef<HTMLDivElement | null>(null);
+  const sideCardRef = useRef<HTMLElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     fetch('/api/v1/puzzles')
@@ -152,9 +198,20 @@ export const PuzzleViewApp: React.FC = () => {
         cyInstanceRef.current.destroy();
       }
 
+      const connectedIds = new Set<string>();
+      filteredEdges.forEach((e) => {
+        connectedIds.add(e.source_id);
+        connectedIds.add(e.target_id);
+      });
+      const activeNodesCount =
+        layerFilter === 'all' ? data.nodes.length : connectedIds.size || data.nodes.length;
+      const isCompactSegment =
+        filteredEdges.length > 0 && (layerFilter !== 'all' || activeNodesCount <= 8);
+
       const elements = [
         ...data.nodes.map((n) => {
-          const imgUrl = resolvePuzzleNodeImg(n);
+          const cachedWiki = wikiThumbCacheRef.current.get(n.slug || n.id) || '';
+          const imgUrl = resolvePuzzleNodeImg(n) || cachedWiki;
           const hasImg = Boolean(imgUrl && /^https?:\/\//i.test(imgUrl));
           return {
             data: {
@@ -187,27 +244,52 @@ export const PuzzleViewApp: React.FC = () => {
         style: [
           {
             selector: 'node',
-            style: {
-              width: 68,
-              height: 68,
-              'background-color': '#232833',
-              'border-width': 2.5,
-              'border-color': '#DFBE82',
-              label: 'data(label)',
-              color: '#F3F5F8',
-              'font-size': 12,
-              'font-weight': 600,
-              'font-family': 'Plus Jakarta Sans, Inter, system-ui, sans-serif',
-              'text-valign': 'bottom',
-              'text-halign': 'center',
-              'text-margin-y': 8,
-              'text-background-color': '#121418',
-              'text-background-opacity': 0.9,
-              'text-background-padding': '4px',
-              'text-background-shape': 'roundrectangle',
-              'text-max-width': '160px',
-              'text-wrap': 'wrap'
-            }
+            style: isCompactSegment
+              ? {
+                  shape: 'round-rectangle',
+                  width: 90,
+                  height: 120,
+                  'corner-radius': '14px',
+                  'background-color': '#1b1d24',
+                  'border-width': 2,
+                  'border-color': '#DFBE82',
+                  label: 'data(label)',
+                  color: '#F3F5F8',
+                  'font-size': 12,
+                  'font-weight': 600,
+                  'font-family': 'Plus Jakarta Sans, Inter, system-ui, sans-serif',
+                  'text-valign': 'bottom',
+                  'text-halign': 'center',
+                  'text-margin-y': 10,
+                  'text-background-color': '#101216',
+                  'text-background-opacity': 0.92,
+                  'text-background-padding': '5px',
+                  'text-background-shape': 'roundrectangle',
+                  'text-max-width': '160px',
+                  'text-wrap': 'wrap'
+                }
+              : {
+                  shape: 'ellipse',
+                  width: 68,
+                  height: 68,
+                  'background-color': '#232833',
+                  'border-width': 2.5,
+                  'border-color': '#DFBE82',
+                  label: 'data(label)',
+                  color: '#F3F5F8',
+                  'font-size': 12,
+                  'font-weight': 600,
+                  'font-family': 'Plus Jakarta Sans, Inter, system-ui, sans-serif',
+                  'text-valign': 'bottom',
+                  'text-halign': 'center',
+                  'text-margin-y': 8,
+                  'text-background-color': '#121418',
+                  'text-background-opacity': 0.9,
+                  'text-background-padding': '4px',
+                  'text-background-shape': 'roundrectangle',
+                  'text-max-width': '160px',
+                  'text-wrap': 'wrap'
+                }
           },
           {
             selector: 'node.portrait-node',
@@ -215,9 +297,10 @@ export const PuzzleViewApp: React.FC = () => {
               'background-image': 'data(img)',
               'background-image-crossorigin': 'null',
               'background-fit': 'cover',
+              'background-position-y': '22%',
               'background-clip': 'node',
               'border-color': '#E5C158',
-              'border-width': 3
+              'border-width': isCompactSegment ? 2.5 : 3
             }
           },
           {
@@ -273,9 +356,9 @@ export const PuzzleViewApp: React.FC = () => {
           name: 'cose',
           animate: true,
           animationDuration: 500,
-          nodeRepulsion: () => 9500,
-          idealEdgeLength: () => 135,
-          padding: 40
+          nodeRepulsion: () => (isCompactSegment ? 20000 : 9500),
+          idealEdgeLength: () => (isCompactSegment ? 210 : 135),
+          padding: isCompactSegment ? 60 : 40
         } as any
       });
 
@@ -286,9 +369,27 @@ export const PuzzleViewApp: React.FC = () => {
 
       cy.on('tap', 'edge', (evt: any) => {
         setSelectedEdgeId(evt.target.id());
+        setPopoverOpen(true);
       });
 
       cyInstanceRef.current = cy;
+
+      // Hidratar en segundo plano globos que aún no tengan foto en R2/D1 usando Wikipedia REST/Search
+      const missingNodes = data.nodes.filter((n) => !resolvePuzzleNodeImg(n));
+      missingNodes.forEach(async (n) => {
+        const cacheKey = n.slug || n.id;
+        let wikiUrl = wikiThumbCacheRef.current.get(cacheKey);
+        if (wikiUrl === undefined) {
+          wikiUrl = await fetchClosestWikiThumbnail(n.label);
+          wikiThumbCacheRef.current.set(cacheKey, wikiUrl);
+        }
+        if (destroyed || !wikiUrl || !cyInstanceRef.current) return;
+        const cyNode = cyInstanceRef.current.getElementById(n.id);
+        if (cyNode && cyNode.length > 0) {
+          cyNode.data('img', wikiUrl);
+          cyNode.removeClass('concept-node').addClass('portrait-node');
+        }
+      });
     });
 
     return () => {
@@ -337,7 +438,7 @@ export const PuzzleViewApp: React.FC = () => {
     };
   }, [selectedNode?.slug]);
 
-  // Fallback automático a Wikipedia REST Summary cuando el nodo aún no tiene imagen en R2/D1
+  // Fallback automático a Wikipedia REST/Search cuando el nodo aún no tiene imagen en R2/D1
   useEffect(() => {
     if (!selectedNode) {
       setWikiFallbackImg('');
@@ -354,15 +455,7 @@ export const PuzzleViewApp: React.FC = () => {
       return;
     }
     let active = true;
-    const queryTitle = encodeURIComponent(selectedNode.label.trim().replace(/\s+/g, '_'));
-    const fetchWikiSummary = async (lang: 'es' | 'en') => {
-      const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${queryTitle}`);
-      if (!res.ok) return '';
-      const json = await res.json();
-      return json?.thumbnail?.source || json?.originalimage?.source || '';
-    };
-    fetchWikiSummary('es')
-      .then((url) => url || fetchWikiSummary('en'))
+    fetchClosestWikiThumbnail(selectedNode.label)
       .then((url) => {
         if (!active) return;
         wikiThumbCacheRef.current.set(cacheKey, url || '');
@@ -375,6 +468,57 @@ export const PuzzleViewApp: React.FC = () => {
       active = false;
     };
   }, [selectedNode]);
+
+  // GSAP: Expansión / contracción fluida a Full-Bleed y Progressive Reveal de card lateral
+  useEffect(() => {
+    const stageEl = stageWrapperRef.current;
+    if (!stageEl) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!prefersReducedMotion) {
+      gsap.fromTo(
+        stageEl,
+        { opacity: 0.9, scale: 0.99 },
+        {
+          opacity: 1,
+          scale: 1,
+          duration: 0.42,
+          ease: 'power3.out',
+          onComplete: () => {
+            cyInstanceRef.current?.resize();
+            cyInstanceRef.current?.fit(undefined, 48);
+          }
+        }
+      );
+      if (!isFullBleed && sideCardRef.current) {
+        gsap.fromTo(
+          sideCardRef.current,
+          { opacity: 0, x: 18 },
+          { opacity: 1, x: 0, duration: 0.38, ease: 'power3.out' }
+        );
+      }
+    } else {
+      cyInstanceRef.current?.resize();
+      cyInstanceRef.current?.fit(undefined, 48);
+    }
+  }, [isFullBleed]);
+
+  // GSAP: Popover lateral (?) de aristas y filtros
+  useEffect(() => {
+    if (!popoverOpen || !popoverRef.current) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return;
+
+    gsap.fromTo(
+      popoverRef.current,
+      { opacity: 0, x: -14, scale: 0.97 },
+      { opacity: 1, x: 0, scale: 1, duration: 0.28, ease: 'power3.out' }
+    );
+  }, [popoverOpen]);
 
   const selectedEdge = useMemo(
     () => filteredEdges.find((e) => e.id === selectedEdgeId) || null,
@@ -435,208 +579,190 @@ export const PuzzleViewApp: React.FC = () => {
             >
               Ver Mapas Causales
             </a>
+            <button
+              type="button"
+              onClick={() => setIsFullBleed((prev) => !prev)}
+              className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                isFullBleed
+                  ? 'border-[#d4af37]/70 bg-[#d4af37]/15 text-[#f5d061]'
+                  : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
+              }`}
+            >
+              {isFullBleed ? '✕ Vista dividida' : '⤢ Grafo Full-Bleed'}
+            </button>
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#121318] px-4 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setLayerFilter('all')}
-              className={`rounded px-2.5 py-1 transition ${
-                layerFilter === 'all' ? 'bg-white/15 text-white' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              Todas ({data?.edges.length || 0})
-            </button>
-            <button
-              onClick={() => setLayerFilter('analitica')}
-              className={`flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
-                layerFilter === 'analitica' ? 'bg-[#d4af37]/20 text-[#f5d061]' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#d4af37]" />
-              Analítica
-            </button>
-            <button
-              onClick={() => setLayerFilter('analogica')}
-              className={`flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
-                layerFilter === 'analogica' ? 'bg-sky-500/20 text-sky-300' : 'text-zinc-400 hover:text-white'
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-              Analógica
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-zinc-400 hover:text-zinc-200">
-              <input
-                type="checkbox"
-                checked={incluirHipotesis}
-                onChange={(e) => setIncluirHipotesis(e.target.checked)}
-                className="accent-[#d4af37]"
-              />
-              Incluir hipótesis alternativas
-            </label>
-            <button
-              onClick={() => cyInstanceRef.current?.fit(undefined, 40)}
-              className="rounded border border-white/15 px-2.5 py-1 text-zinc-300 hover:border-white/40 hover:text-white"
-            >
-              Centrar red
-            </button>
-          </div>
-        </div>
-
         {loading && (
-          <div className="flex h-[540px] items-center justify-center rounded-xl border border-white/10 bg-[#101116] text-sm text-zinc-400">
+          <div className="flex h-[560px] items-center justify-center rounded-2xl border border-white/10 bg-[#101116] font-inter text-sm text-zinc-400">
             Cargando red del Puzzle desde Cloudflare D1...
           </div>
         )}
 
         {error && !loading && (
-          <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-6 text-sm text-red-200">
+          <div className="rounded-2xl border border-red-500/30 bg-red-950/20 p-6 font-inter text-sm text-red-200">
             {error}
           </div>
         )}
 
         {!loading && data && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-8">
+          <div
+            className={`grid grid-cols-1 gap-6 items-start ${
+              isFullBleed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'
+            }`}
+          >
+            {/* PROTAGONISTA: GRAFO FULL-BLEED / EXPANDIBLE CON SIDEBAR FINITO (?) POPOVER */}
+            <div
+              ref={stageWrapperRef}
+              className={`relative overflow-hidden rounded-[24px] border border-white/10 bg-[#0d0e13] shadow-[0_28px_75px_rgba(0,0,0,0.75)] ${
+                isFullBleed ? 'lg:col-span-1' : 'lg:col-span-9'
+              }`}
+            >
               <div
                 ref={cyContainerRef}
-                className="h-[560px] w-full rounded-xl border border-white/10 bg-[#0d0e13]"
+                className={`w-full transition-[height] duration-300 ${
+                  isFullBleed ? 'h-[78vh] min-h-[620px]' : 'h-[600px]'
+                }`}
               />
-            </div>
 
-            <aside className="space-y-5 rounded-[26px] border border-white/10 bg-[#18181c] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:col-span-4">
-              {selectedEdge && (
-                <div className="space-y-1.5 rounded-2xl border border-[#d4af37]/25 bg-[#121216]/90 p-3.5">
-                  <div className="font-inter text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d4af37]">
-                    Vínculo seleccionado · {selectedEdge.conector_maestro}
-                  </div>
-                  <div className="font-google-sans text-sm font-medium text-white">{selectedEdge.verbo_llano}</div>
-                  <p className="font-google-sans text-xs leading-relaxed text-white/75">{selectedEdge.relation_label}</p>
-                  {selectedEdge.fuente && (
-                    <div className="font-inter text-[11px] text-white/45">
-                      Fuente: {selectedEdge.fuente}
-                    </div>
+              {/* Sidebar finito lateral (?) Popover */}
+              <div className="absolute left-3 top-3 z-20 flex flex-col items-center gap-2 rounded-2xl border border-white/12 bg-[#14151a]/90 p-1.5 backdrop-blur-md shadow-xl">
+                <button
+                  type="button"
+                  onClick={() => setPopoverOpen((prev) => !prev)}
+                  aria-expanded={popoverOpen}
+                  title="Filtros, aristas y datos (?)"
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl font-inter text-xs font-semibold transition cursor-pointer ${
+                    popoverOpen
+                      ? 'bg-[#d4af37] text-[#0b0c10]'
+                      : 'bg-white/[0.06] text-[#f5d061] hover:bg-white/[0.12]'
+                  }`}
+                >
+                  ?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cyInstanceRef.current?.fit(undefined, 45)}
+                  title="Centrar red"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] font-inter text-xs text-white/75 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                >
+                  ⌖
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFullBleed((prev) => !prev)}
+                  title={isFullBleed ? 'Volver a tamaño anterior' : 'Expandir a pantalla completa'}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] font-inter text-xs text-white/75 transition hover:bg-white/[0.12] hover:text-white cursor-pointer"
+                >
+                  {isFullBleed ? '↙' : '⤢'}
+                </button>
+              </div>
+
+              {/* Popover flotante para cerrar o volver a tamaño anterior en Full-Bleed */}
+              {isFullBleed && (
+                <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+                  {selectedNode && (
+                    <a
+                      href={`/entidad/${selectedNode.slug}`}
+                      className="rounded-full border border-[#d4af37]/45 bg-[#14151a]/90 px-3.5 py-1.5 font-inter text-[11px] font-medium text-[#f5d061] backdrop-blur-md transition hover:bg-[#d4af37]/20"
+                    >
+                      {selectedNode.label} · Abrir ficha →
+                    </a>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setIsFullBleed(false)}
+                    className="rounded-full border border-white/15 bg-[#14151a]/90 px-3.5 py-1.5 font-inter text-[11px] text-white/85 backdrop-blur-md transition hover:border-[#d4af37]/60 hover:text-white cursor-pointer"
+                  >
+                    ✕ Volver a vista anterior
+                  </button>
                 </div>
               )}
 
-              {selectedNode ? (() => {
-                const inspectorImg = resolvePuzzleNodeImg(selectedNode) || wikiFallbackImg;
-                return (
-                  <div className="space-y-5">
-                    {/* Imagen protagonista aspect-[16/10] sin badges encima + vignette cinemática artsy */}
-                    <div className="group/img relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101014]">
-                      {inspectorImg ? (
-                        <img
-                          src={inspectorImg}
-                          alt={selectedNode.label}
-                          className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.96] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/img:scale-[1.035]"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-4xl text-white/15">
-                          {selectedNode.label.slice(0, 2).toUpperCase()}
-                        </div>
-                      )}
-                      <div
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(14,14,18,0.45) 78%, rgba(14,14,18,0.86) 100%)',
-                        }}
-                      />
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/40 to-transparent" />
-                    </div>
-
-                    {/* Metadata + Título Gloock + Subtítulo Plus Jakarta Sans */}
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px] font-medium uppercase tracking-[0.16em]">
-                        <span className="rounded-full border border-[#d4af37]/30 bg-[#d4af37]/12 px-2.5 py-0.5 text-[#f5d061]">
-                          {SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}
-                        </span>
-                        {selectedNode.wikidata_qid && (
-                          <a
-                            href={`https://www.wikidata.org/wiki/${selectedNode.wikidata_qid}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-white/60 transition hover:border-[#d4af37]/45 hover:text-white"
-                          >
-                            {selectedNode.wikidata_qid} ↗
-                          </a>
-                        )}
-                      </div>
-
-                      <h2 className="font-gloock text-2xl sm:text-[28px] leading-tight text-white">
-                        {selectedNode.label}
-                      </h2>
-
-                      {(selectedNode.epoch || selectedNode.year_start) && (
-                        <div className="font-inter text-xs text-white/55">
-                          {selectedNode.epoch || ''}{' '}
-                          {selectedNode.year_start
-                            ? `(${selectedNode.year_start}${selectedNode.year_end ? `–${selectedNode.year_end}` : ''})`
-                            : ''}
-                        </div>
-                      )}
-                    </div>
-
-                    {selectedNode.summary && (
-                      <p className="font-google-sans text-xs sm:text-sm leading-relaxed text-white/75">
-                        {selectedNode.summary}
-                      </p>
-                    )}
-
-                    {enrichedLoading && (
-                      <div className="font-inter text-[11px] text-white/45">Cargando ficha ampliada...</div>
-                    )}
-
-                    {!enrichedLoading && enrichedProfile?.datos_duros && Object.keys(enrichedProfile.datos_duros).length > 0 && (
-                      <div className="space-y-2 rounded-2xl border border-white/8 bg-[#121216]/85 p-3.5 font-inter text-xs">
-                        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
-                          Datos verificados
-                        </div>
-                        {Object.entries(enrichedProfile.datos_duros).map(([k, v]) => (
-                          <div key={k} className="flex justify-between gap-3 text-[11px]">
-                            <span className="capitalize text-white/45">{k.replace(/_/g, ' ')}:</span>
-                            <span className="text-right text-white/85">{Array.isArray(v) ? v.join(', ') : v}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Badges/enlaces externos con Progressive Reveal quirúrgico sin solapamiento */}
-                    {!enrichedLoading && enrichedProfile?.enlaces_externos && enrichedProfile.enlaces_externos.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {enrichedProfile.enlaces_externos.map((link) => (
-                          <a
-                            key={link.id}
-                            href={link.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-inter text-[10px] text-white/70 opacity-80 transition-[opacity,border-color,color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#d4af37]/50 hover:bg-white/[0.08] hover:text-white"
-                          >
-                            {link.label} ↗
-                          </a>
-                        ))}
-                      </div>
-                    )}
-
-                    <a
-                      href={`/entidad/${selectedNode.slug}`}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-4 py-2.5 font-inter text-xs font-medium uppercase tracking-[0.14em] text-[#f5d061] transition duration-300 hover:border-[#d4af37]/80 hover:bg-[#d4af37]/20"
+              {/* Popover (?) desplegable: Filtros de capa, aristas seleccionables, datos y badges */}
+              {popoverOpen && (
+                <div
+                  ref={popoverRef}
+                  className="absolute left-16 top-3 z-30 w-[300px] sm:w-[340px] max-h-[calc(100%-24px)] overflow-y-auto rounded-2xl border border-white/15 bg-[#14151a]/95 p-4 shadow-[0_24px_70px_rgba(0,0,0,0.85)] backdrop-blur-xl space-y-4"
+                >
+                  <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                    <span className="font-google-sans text-xs font-semibold uppercase tracking-[0.16em] text-[#d4af37]">
+                      Capas, Aristas &amp; Datos
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPopoverOpen(false)}
+                      className="rounded-lg px-2 py-0.5 font-inter text-xs text-white/55 hover:bg-white/10 hover:text-white cursor-pointer"
                     >
-                      <span>Abrir ficha canónica</span>
-                      <span>→</span>
-                    </a>
+                      ✕
+                    </button>
+                  </div>
 
-                    <div className="space-y-2.5 border-t border-white/10 pt-3">
-                      <div className="font-google-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
-                        Conexiones en este Puzzle ({nodeConnections.length})
+                  {/* Filtros de capa */}
+                  <div className="space-y-2 font-inter text-xs">
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setLayerFilter('all')}
+                        className={`rounded-full px-2.5 py-1 transition cursor-pointer ${
+                          layerFilter === 'all' ? 'bg-white/15 text-white' : 'bg-white/[0.04] text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        Todas ({data.edges.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLayerFilter('analitica')}
+                        className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition cursor-pointer ${
+                          layerFilter === 'analitica' ? 'bg-[#d4af37]/20 text-[#f5d061]' : 'bg-white/[0.04] text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#d4af37]" />
+                        Analítica
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLayerFilter('analogica')}
+                        className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 transition cursor-pointer ${
+                          layerFilter === 'analogica' ? 'bg-sky-500/20 text-sky-300' : 'bg-white/[0.04] text-zinc-400 hover:text-white'
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                        Analógica
+                      </button>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2 pt-1 text-[11px] text-zinc-400 hover:text-zinc-200">
+                      <input
+                        type="checkbox"
+                        checked={incluirHipotesis}
+                        onChange={(e) => setIncluirHipotesis(e.target.checked)}
+                        className="accent-[#d4af37]"
+                      />
+                      Incluir hipótesis alternativas
+                    </label>
+                  </div>
+
+                  {selectedEdge && (
+                    <div className="space-y-1.5 rounded-xl border border-[#d4af37]/30 bg-[#101116] p-3">
+                      <div className="font-inter text-[10px] font-semibold uppercase tracking-[0.14em] text-[#d4af37]">
+                        Arista seleccionada · {selectedEdge.conector_maestro}
                       </div>
-                      <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                      <div className="font-google-sans text-xs font-medium text-white">{selectedEdge.verbo_llano}</div>
+                      <p className="font-google-sans text-[11px] leading-relaxed text-white/75">{selectedEdge.relation_label}</p>
+                      {selectedEdge.fuente && (
+                        <div className="font-inter text-[10px] text-white/45">Fuente: {selectedEdge.fuente}</div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Aristas conectadas al nodo seleccionado */}
+                  {selectedNode && (
+                    <div className="space-y-2 border-t border-white/10 pt-3">
+                      <div className="font-google-sans text-[11px] font-semibold uppercase tracking-[0.14em] text-white/60">
+                        Aristas de {selectedNode.label} ({nodeConnections.length})
+                      </div>
+                      <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
                         {nodeConnections.map(({ edge, isOut, other }) => (
                           <button
                             key={edge.id}
@@ -645,39 +771,135 @@ export const PuzzleViewApp: React.FC = () => {
                               if (other) setSelectedNodeId(other.id);
                               setSelectedEdgeId(edge.id);
                             }}
-                            className="group/conn relative isolate w-full rounded-xl border border-white/10 bg-[#121216] p-3 text-left transition-[background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#d4af37]/45 hover:bg-[#1b1b22] cursor-pointer"
+                            className="group/conn relative isolate w-full rounded-xl border border-white/10 bg-[#101116] p-2.5 text-left transition-[background-color,border-color] duration-300 hover:border-[#d4af37]/45 hover:bg-[#191a22] cursor-pointer"
                           >
-                            <div className="flex items-center justify-between gap-2 font-inter text-[10px]">
-                              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white/70 transition-colors duration-300 group-hover/conn:border-[#d4af37]/35 group-hover/conn:text-[#f5d061]">
-                                {isOut ? '→' : '←'} {edge.verbo_llano}
-                              </span>
-                              <span className="text-white/45">{edge.anio_inicio || ''}</span>
+                            <div className="flex items-center justify-between gap-2 font-inter text-[10px] text-white/55">
+                              <span>{isOut ? '→' : '←'} {edge.verbo_llano}</span>
+                              <span>{edge.anio_inicio || ''}</span>
                             </div>
-                            <div className="mt-1.5 flex items-center justify-between gap-2">
-                              <span className="font-gloock text-base text-white transition-colors duration-300 group-hover/conn:text-[#f5d061]">
-                                {other?.label || 'Entidad'}
-                              </span>
-                              <span className="text-xs text-[#d4af37] opacity-60 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/conn:opacity-100 group-hover/conn:translate-x-0.5">
-                                ›
-                              </span>
+                            <div className="mt-1 font-gloock text-sm text-white group-hover/conn:text-[#f5d061]">
+                              {other?.label || 'Entidad'}
                             </div>
-                            {edge.fuente && (
-                              <div className="mt-1 truncate font-inter text-[10px] text-white/45 opacity-75 transition-opacity duration-300 group-hover/conn:opacity-100">
-                                Fuente: {edge.fuente}
-                              </div>
-                            )}
                           </button>
                         ))}
                       </div>
                     </div>
-                  </div>
-                );
-              })() : (
-                <div className="font-google-sans text-sm text-zinc-400">
-                  Hacé clic en cualquier nodo del grafo para ver su ficha y conexiones documentadas.
+                  )}
+
+                  {/* Datos verificados & Badges externos (fuera de la visual principal) */}
+                  {!enrichedLoading && enrichedProfile?.datos_duros && Object.keys(enrichedProfile.datos_duros).length > 0 && (
+                    <div className="space-y-1.5 rounded-xl border border-white/8 bg-[#101116] p-3 font-inter text-[11px]">
+                      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                        Datos verificados
+                      </div>
+                      {Object.entries(enrichedProfile.datos_duros).map(([k, v]) => (
+                        <div key={k} className="flex justify-between gap-2">
+                          <span className="capitalize text-white/45">{k.replace(/_/g, ' ')}:</span>
+                          <span className="text-right text-white/85">{Array.isArray(v) ? v.join(', ') : v}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {!enrichedLoading && enrichedProfile?.enlaces_externos && enrichedProfile.enlaces_externos.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
+                      {enrichedProfile.enlaces_externos.map((link) => (
+                        <a
+                          key={link.id}
+                          href={link.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-inter text-[10px] text-white/75 transition hover:border-[#d4af37]/50 hover:text-white"
+                        >
+                          {link.label} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
-            </aside>
+            </div>
+
+            {/* SIDEPANEL COMPACTO: Tamaño de una card pequeña (solo para clikar y abrir; desaparece en Full-Bleed) */}
+            {!isFullBleed && (
+              <aside
+                ref={sideCardRef}
+                className="rounded-[24px] border border-white/10 bg-[#18181c] p-4 shadow-[0_20px_55px_rgba(0,0,0,0.65)] lg:col-span-3"
+              >
+                {selectedNode ? (() => {
+                  const inspectorImg = resolvePuzzleNodeImg(selectedNode) || wikiFallbackImg;
+                  return (
+                    <div className="space-y-4">
+                      {/* Imagen protagonista aspect-[16/10] sin badges encima + vignette artsy */}
+                      <div className="group/img relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101014]">
+                        {inspectorImg ? (
+                          <img
+                            src={inspectorImg}
+                            alt={selectedNode.label}
+                            className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.96] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/img:scale-[1.035]"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-3xl text-white/15">
+                            {selectedNode.label.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+                        <div
+                          className="pointer-events-none absolute inset-0"
+                          style={{
+                            background:
+                              'radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(14,14,18,0.45) 78%, rgba(14,14,18,0.86) 100%)',
+                          }}
+                        />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#18181c] via-[#18181c]/40 to-transparent" />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 font-inter text-[10px] font-medium uppercase tracking-[0.14em]">
+                          <span className="text-[#f5d061]">
+                            {SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}
+                          </span>
+                          {selectedNode.wikidata_qid && (
+                            <span className="text-white/45">{selectedNode.wikidata_qid}</span>
+                          )}
+                        </div>
+
+                        <h2 className="font-gloock text-2xl leading-tight text-white">
+                          {selectedNode.label}
+                        </h2>
+
+                        {selectedNode.summary && (
+                          <p className="font-google-sans text-xs leading-relaxed text-white/70 line-clamp-3">
+                            {selectedNode.summary}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2 pt-1">
+                        <a
+                          href={`/entidad/${selectedNode.slug}`}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-3.5 py-2.5 font-inter text-[11px] font-medium uppercase tracking-[0.14em] text-[#f5d061] transition duration-300 hover:border-[#d4af37]/80 hover:bg-[#d4af37]/20"
+                        >
+                          <span>Abrir ficha</span>
+                          <span>→</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setPopoverOpen(true)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 font-inter text-[11px] text-white/65 transition hover:border-white/25 hover:text-white cursor-pointer"
+                        >
+                          <span>Aristas &amp; Datos (?)</span>
+                          <span className="text-white/40">({nodeConnections.length})</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })() : (
+                  <div className="font-google-sans text-xs text-zinc-400">
+                    Tocá un nodo del grafo para ver su card resumida.
+                  </div>
+                )}
+              </aside>
+            )}
           </div>
         )}
       </div>
