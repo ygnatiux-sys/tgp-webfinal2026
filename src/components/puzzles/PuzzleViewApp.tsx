@@ -91,8 +91,10 @@ export const PuzzleViewApp: React.FC = () => {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [enrichedProfile, setEnrichedProfile] = useState<EnrichedData | null>(null);
   const [enrichedLoading, setEnrichedLoading] = useState(false);
+  const [wikiFallbackImg, setWikiFallbackImg] = useState<string>('');
 
   const enrichedCacheRef = useRef<Map<string, EnrichedData | null>>(new Map());
+  const wikiThumbCacheRef = useRef<Map<string, string>>(new Map());
   const cyContainerRef = useRef<HTMLDivElement | null>(null);
   const cyInstanceRef = useRef<any>(null);
 
@@ -335,6 +337,45 @@ export const PuzzleViewApp: React.FC = () => {
     };
   }, [selectedNode?.slug]);
 
+  // Fallback automático a Wikipedia REST Summary cuando el nodo aún no tiene imagen en R2/D1
+  useEffect(() => {
+    if (!selectedNode) {
+      setWikiFallbackImg('');
+      return;
+    }
+    const directImg = resolvePuzzleNodeImg(selectedNode);
+    if (directImg) {
+      setWikiFallbackImg('');
+      return;
+    }
+    const cacheKey = selectedNode.slug || selectedNode.id;
+    if (wikiThumbCacheRef.current.has(cacheKey)) {
+      setWikiFallbackImg(wikiThumbCacheRef.current.get(cacheKey) || '');
+      return;
+    }
+    let active = true;
+    const queryTitle = encodeURIComponent(selectedNode.label.trim().replace(/\s+/g, '_'));
+    const fetchWikiSummary = async (lang: 'es' | 'en') => {
+      const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${queryTitle}`);
+      if (!res.ok) return '';
+      const json = await res.json();
+      return json?.thumbnail?.source || json?.originalimage?.source || '';
+    };
+    fetchWikiSummary('es')
+      .then((url) => url || fetchWikiSummary('en'))
+      .then((url) => {
+        if (!active) return;
+        wikiThumbCacheRef.current.set(cacheKey, url || '');
+        setWikiFallbackImg(url || '');
+      })
+      .catch(() => {
+        if (active) setWikiFallbackImg('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedNode]);
+
   const selectedEdge = useMemo(
     () => filteredEdges.find((e) => e.id === selectedEdgeId) || null,
     [filteredEdges, selectedEdgeId]
@@ -357,20 +398,20 @@ export const PuzzleViewApp: React.FC = () => {
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-[#d4af37]/90">
+            <div className="flex flex-wrap items-center gap-2 font-inter text-[11px] font-medium uppercase tracking-[0.18em] text-[#d4af37]/90">
               <a href="/atlas/" className="hover:underline">Atlas TGP</a>
               <span>/</span>
               <span>Puzzle Temático</span>
             </div>
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#f7f4ec] md:text-4xl capitalize">
+            <h1 className="font-gloock text-3xl tracking-tight text-[#f7f4ec] md:text-4xl capitalize">
               Puzzle: {tema.replace(/-/g, ' ')}
             </h1>
-            <p className="max-w-2xl text-sm text-zinc-400">
+            <p className="max-w-2xl font-google-sans text-sm text-zinc-400">
               Red verificada de actores, obras, instituciones y tensiones conceptuales. Cada vínculo exige fuente bibliográfica y revisión aprobada.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 font-inter">
             {puzzlesList.length > 0 && (
               <select
                 value={tema}
@@ -467,133 +508,172 @@ export const PuzzleViewApp: React.FC = () => {
               />
             </div>
 
-            <aside className="space-y-4 rounded-xl border border-white/10 bg-[#121318] p-5 lg:col-span-4">
+            <aside className="space-y-5 rounded-[26px] border border-white/10 bg-[#18181c] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:col-span-4">
               {selectedEdge && (
-                <div className="space-y-2 border-b border-white/10 pb-4">
-                  <div className="text-[11px] uppercase tracking-wider text-[#d4af37]">
+                <div className="space-y-1.5 rounded-2xl border border-[#d4af37]/25 bg-[#121216]/90 p-3.5">
+                  <div className="font-inter text-[10px] font-semibold uppercase tracking-[0.16em] text-[#d4af37]">
                     Vínculo seleccionado · {selectedEdge.conector_maestro}
                   </div>
-                  <div className="text-sm font-medium text-white">{selectedEdge.verbo_llano}</div>
-                  <p className="text-xs leading-relaxed text-zinc-300">{selectedEdge.relation_label}</p>
+                  <div className="font-google-sans text-sm font-medium text-white">{selectedEdge.verbo_llano}</div>
+                  <p className="font-google-sans text-xs leading-relaxed text-white/75">{selectedEdge.relation_label}</p>
                   {selectedEdge.fuente && (
-                    <div className="text-[11px] text-zinc-400">
-                      <span className="text-zinc-500">Fuente:</span> {selectedEdge.fuente}
+                    <div className="font-inter text-[11px] text-white/45">
+                      Fuente: {selectedEdge.fuente}
                     </div>
                   )}
                 </div>
               )}
 
-              {selectedNode ? (
-                <div className="space-y-4">
-                  <div className="flex items-start gap-3">
-                    {resolvePuzzleNodeImg(selectedNode) && (
-                      <img
-                        src={resolvePuzzleNodeImg(selectedNode)}
-                        alt={selectedNode.label}
-                        className="h-14 w-14 shrink-0 rounded-full border-2 border-[#DFBE82]/80 object-cover bg-[#181920]"
+              {selectedNode ? (() => {
+                const inspectorImg = resolvePuzzleNodeImg(selectedNode) || wikiFallbackImg;
+                return (
+                  <div className="space-y-5">
+                    {/* Imagen protagonista aspect-[16/10] sin badges encima + vignette cinemática artsy */}
+                    <div className="group/img relative aspect-[16/10] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#101014]">
+                      {inspectorImg ? (
+                        <img
+                          src={inspectorImg}
+                          alt={selectedNode.label}
+                          className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.96] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/img:scale-[1.035]"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-4xl text-white/15">
+                          {selectedNode.label.slice(0, 2).toUpperCase()}
+                        </div>
+                      )}
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'radial-gradient(ellipse at 50% 42%, transparent 38%, rgba(14,14,18,0.45) 78%, rgba(14,14,18,0.86) 100%)',
+                        }}
                       />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-wider text-[#d4af37]">
-                        <span>{SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}</span>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/40 to-transparent" />
+                    </div>
+
+                    {/* Metadata + Título Gloock + Subtítulo Plus Jakarta Sans */}
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px] font-medium uppercase tracking-[0.16em]">
+                        <span className="rounded-full border border-[#d4af37]/30 bg-[#d4af37]/12 px-2.5 py-0.5 text-[#f5d061]">
+                          {SUBTIPO_LABELS[selectedNode.subtipo_entidad || ''] || selectedNode.type}
+                        </span>
                         {selectedNode.wikidata_qid && (
                           <a
                             href={`https://www.wikidata.org/wiki/${selectedNode.wikidata_qid}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="font-mono text-zinc-400 hover:text-white"
+                            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-white/60 transition hover:border-[#d4af37]/45 hover:text-white"
                           >
                             {selectedNode.wikidata_qid} ↗
                           </a>
                         )}
                       </div>
-                      <h2 className="mt-1 font-serif text-2xl font-semibold text-white">
+
+                      <h2 className="font-gloock text-2xl sm:text-[28px] leading-tight text-white">
                         {selectedNode.label}
                       </h2>
+
                       {(selectedNode.epoch || selectedNode.year_start) && (
-                        <div className="mt-1 text-xs text-zinc-400">
-                          {selectedNode.epoch || ''} {selectedNode.year_start ? `(${selectedNode.year_start}${selectedNode.year_end ? `–${selectedNode.year_end}` : ''})` : ''}
+                        <div className="font-inter text-xs text-white/55">
+                          {selectedNode.epoch || ''}{' '}
+                          {selectedNode.year_start
+                            ? `(${selectedNode.year_start}${selectedNode.year_end ? `–${selectedNode.year_end}` : ''})`
+                            : ''}
                         </div>
                       )}
                     </div>
-                  </div>
 
-                  {selectedNode.summary && (
-                    <p className="text-sm leading-relaxed text-zinc-300">{selectedNode.summary}</p>
-                  )}
+                    {selectedNode.summary && (
+                      <p className="font-google-sans text-xs sm:text-sm leading-relaxed text-white/75">
+                        {selectedNode.summary}
+                      </p>
+                    )}
 
-                  {enrichedLoading && (
-                    <div className="text-[11px] text-zinc-500">Cargando ficha ampliada...</div>
-                  )}
+                    {enrichedLoading && (
+                      <div className="font-inter text-[11px] text-white/45">Cargando ficha ampliada...</div>
+                    )}
 
-                  {!enrichedLoading && enrichedProfile?.datos_duros && Object.keys(enrichedProfile.datos_duros).length > 0 && (
-                    <div className="space-y-1.5 rounded-lg border border-white/10 bg-[#16171e] p-3 text-xs">
-                      <div className="text-[10px] uppercase tracking-wider text-zinc-400">Datos verificados</div>
-                      {Object.entries(enrichedProfile.datos_duros).map(([k, v]) => (
-                        <div key={k} className="flex justify-between gap-2 text-[11px]">
-                          <span className="capitalize text-zinc-500">{k.replace(/_/g, ' ')}:</span>
-                          <span className="text-right text-zinc-200">{Array.isArray(v) ? v.join(', ') : v}</span>
+                    {!enrichedLoading && enrichedProfile?.datos_duros && Object.keys(enrichedProfile.datos_duros).length > 0 && (
+                      <div className="space-y-2 rounded-2xl border border-white/8 bg-[#121216]/85 p-3.5 font-inter text-xs">
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+                          Datos verificados
                         </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {!enrichedLoading && enrichedProfile?.enlaces_externos && enrichedProfile.enlaces_externos.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {enrichedProfile.enlaces_externos.map((link) => (
-                        <a
-                          key={link.id}
-                          href={link.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] text-zinc-300 transition hover:border-[#d4af37]/60 hover:text-white"
-                        >
-                          {link.label} ↗
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  <a
-                    href={`/entidad/${selectedNode.slug}`}
-                    className="inline-flex w-full items-center justify-center rounded-md border border-[#d4af37]/50 bg-[#d4af37]/10 px-4 py-2 text-xs font-medium text-[#f5d061] transition hover:bg-[#d4af37]/20"
-                  >
-                    Abrir ficha canónica →
-                  </a>
-
-                  <div className="space-y-2 pt-2">
-                    <div className="text-[11px] uppercase tracking-wider text-zinc-400">
-                      Conexiones en este Puzzle ({nodeConnections.length})
-                    </div>
-                    <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                      {nodeConnections.map(({ edge, isOut, other }) => (
-                        <button
-                          key={edge.id}
-                          onClick={() => {
-                            if (other) setSelectedNodeId(other.id);
-                            setSelectedEdgeId(edge.id);
-                          }}
-                          className="w-full rounded-lg border border-white/10 bg-[#181920] p-2.5 text-left transition hover:border-[#d4af37]/40"
-                        >
-                          <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                            <span>{isOut ? '→' : '←'} {edge.verbo_llano}</span>
-                            <span className="font-mono text-[10px]">{edge.anio_inicio || ''}</span>
+                        {Object.entries(enrichedProfile.datos_duros).map(([k, v]) => (
+                          <div key={k} className="flex justify-between gap-3 text-[11px]">
+                            <span className="capitalize text-white/45">{k.replace(/_/g, ' ')}:</span>
+                            <span className="text-right text-white/85">{Array.isArray(v) ? v.join(', ') : v}</span>
                           </div>
-                          <div className="mt-0.5 text-xs font-medium text-white">
-                            {other?.label || 'Entidad'}
-                          </div>
-                          {edge.fuente && (
-                            <div className="mt-1 truncate text-[10px] text-zinc-500">
-                              Fuente: {edge.fuente}
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Badges/enlaces externos con Progressive Reveal quirúrgico sin solapamiento */}
+                    {!enrichedLoading && enrichedProfile?.enlaces_externos && enrichedProfile.enlaces_externos.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {enrichedProfile.enlaces_externos.map((link) => (
+                          <a
+                            key={link.id}
+                            href={link.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-inter text-[10px] text-white/70 opacity-80 transition-[opacity,border-color,color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#d4af37]/50 hover:bg-white/[0.08] hover:text-white"
+                          >
+                            {link.label} ↗
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    <a
+                      href={`/entidad/${selectedNode.slug}`}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#d4af37]/45 bg-[#d4af37]/12 px-4 py-2.5 font-inter text-xs font-medium uppercase tracking-[0.14em] text-[#f5d061] transition duration-300 hover:border-[#d4af37]/80 hover:bg-[#d4af37]/20"
+                    >
+                      <span>Abrir ficha canónica</span>
+                      <span>→</span>
+                    </a>
+
+                    <div className="space-y-2.5 border-t border-white/10 pt-3">
+                      <div className="font-google-sans text-[11px] font-semibold uppercase tracking-[0.16em] text-white/55">
+                        Conexiones en este Puzzle ({nodeConnections.length})
+                      </div>
+                      <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                        {nodeConnections.map(({ edge, isOut, other }) => (
+                          <button
+                            key={edge.id}
+                            type="button"
+                            onClick={() => {
+                              if (other) setSelectedNodeId(other.id);
+                              setSelectedEdgeId(edge.id);
+                            }}
+                            className="group/conn relative isolate w-full rounded-xl border border-white/10 bg-[#121216] p-3 text-left transition-[background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#d4af37]/45 hover:bg-[#1b1b22] cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2 font-inter text-[10px]">
+                              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-white/70 transition-colors duration-300 group-hover/conn:border-[#d4af37]/35 group-hover/conn:text-[#f5d061]">
+                                {isOut ? '→' : '←'} {edge.verbo_llano}
+                              </span>
+                              <span className="text-white/45">{edge.anio_inicio || ''}</span>
                             </div>
-                          )}
-                        </button>
-                      ))}
+                            <div className="mt-1.5 flex items-center justify-between gap-2">
+                              <span className="font-gloock text-base text-white transition-colors duration-300 group-hover/conn:text-[#f5d061]">
+                                {other?.label || 'Entidad'}
+                              </span>
+                              <span className="text-xs text-[#d4af37] opacity-60 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/conn:opacity-100 group-hover/conn:translate-x-0.5">
+                                ›
+                              </span>
+                            </div>
+                            {edge.fuente && (
+                              <div className="mt-1 truncate font-inter text-[10px] text-white/45 opacity-75 transition-opacity duration-300 group-hover/conn:opacity-100">
+                                Fuente: {edge.fuente}
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <div className="text-sm text-zinc-400">
+                );
+              })() : (
+                <div className="font-google-sans text-sm text-zinc-400">
                   Hacé clic en cualquier nodo del grafo para ver su ficha y conexiones documentadas.
                 </div>
               )}
