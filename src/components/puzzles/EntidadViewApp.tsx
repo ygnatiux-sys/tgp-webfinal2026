@@ -75,55 +75,50 @@ function resolveConnectionThumb(other: EntidadConnection['other']): string {
   return other.primary_image_url || '';
 }
 
-interface RelationChevronStripProps {
-  title: string;
-  subtitle: string;
-  accent: 'gold' | 'sky';
-  items: EntidadConnection[];
-  emptyText: string;
+interface RelationCoverflowStageProps {
+  outgoing: EntidadConnection[];
+  incoming: EntidadConnection[];
   onNavigate: (slug: string) => void;
 }
 
-const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
-  title,
-  subtitle,
-  accent,
-  items,
-  emptyText,
+const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
+  outgoing,
+  incoming,
   onNavigate,
 }) => {
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  const fadeTimerRef = useRef<number | null>(null);
+  const [filter, setFilter] = useState<'all' | 'outgoing' | 'incoming'>('all');
+  const [activeIdx, setActiveIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isFading, setIsFading] = useState(false);
-  const isGold = accent === 'gold';
+  const fadeTimerRef = useRef<number | null>(null);
 
-  const scrollStrip = (dir: -1 | 1) => {
-    const el = stripRef.current;
-    if (!el) return;
-    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
-    if (maxScroll <= 4) return;
+  const allItems = [...outgoing, ...incoming];
+  const items =
+    filter === 'outgoing' ? outgoing : filter === 'incoming' ? incoming : allItems;
 
-    setIsFading(true);
-    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
-
-    fadeTimerRef.current = window.setTimeout(() => {
-      if (dir === 1 && el.scrollLeft >= maxScroll - 12) {
-        el.scrollTo({ left: 0, behavior: 'smooth' });
-      } else if (dir === -1 && el.scrollLeft <= 12) {
-        el.scrollTo({ left: maxScroll, behavior: 'smooth' });
-      } else {
-        el.scrollBy({ left: dir * 320, behavior: 'smooth' });
-      }
-      window.setTimeout(() => setIsFading(false), 240);
-    }, 180);
-  };
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [filter, outgoing.length, incoming.length]);
 
   useEffect(() => {
     return () => {
       if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
     };
   }, []);
+
+  const stepCarousel = (dir: -1 | 1, targetIdx?: number) => {
+    if (items.length <= 1) return;
+    setIsFading(true);
+    if (fadeTimerRef.current) window.clearTimeout(fadeTimerRef.current);
+
+    fadeTimerRef.current = window.setTimeout(() => {
+      setActiveIdx((prev) => {
+        if (typeof targetIdx === 'number') return targetIdx;
+        return (prev + dir + items.length) % items.length;
+      });
+      window.setTimeout(() => setIsFading(false), 220);
+    }, 160);
+  };
 
   useEffect(() => {
     if (items.length <= 1 || isPaused) return;
@@ -132,169 +127,250 @@ const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReducedMotion) return;
 
-    const intervalId = window.setInterval(() => {
-      scrollStrip(1);
+    const id = window.setInterval(() => {
+      stepCarousel(1);
     }, 5200);
 
-    return () => window.clearInterval(intervalId);
+    return () => window.clearInterval(id);
   }, [items.length, isPaused]);
+
+  const getCircularOffset = (index: number) => {
+    const n = items.length;
+    if (n === 0) return 0;
+    let diff = index - activeIdx;
+    if (diff > n / 2) diff -= n;
+    if (diff < -n / 2) diff += n;
+    return diff;
+  };
+
+  const formattedIndex = String(items.length > 0 ? activeIdx + 1 : 0).padStart(2, '0');
+  const formattedTotal = String(items.length).padStart(2, '0');
 
   return (
     <section
-      className="space-y-4 border-t border-white/10 pt-8"
+      className="relative border-t border-white/10 pt-10 pb-4"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocusCapture={() => setIsPaused(true)}
       onBlurCapture={() => setIsPaused(false)}
       onTouchStart={() => setIsPaused(true)}
     >
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <h2
-            className={`font-google-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] ${
-              isGold ? 'text-[#d4af37]' : 'text-sky-400'
-            }`}
-          >
-            {title} ({items.length})
+      {/* Cabecera estilo Hemeroteca: Explorador de Vínculos + Filtros + 01 / 04 */}
+      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="space-y-1.5">
+          <div className="font-inter text-[10px] font-semibold uppercase tracking-[0.26em] text-white/60">
+            Recorrido de Conexiones
+          </div>
+          <h2 className="font-gloock text-2xl sm:text-4xl uppercase tracking-[0.04em] bg-gradient-to-b from-white via-[#d4dbe6] to-[#7f8c9d] bg-clip-text text-transparent">
+            Explorador de Vínculos
           </h2>
-          <p className="font-inter text-xs text-white/45">{subtitle}</p>
         </div>
 
-        {items.length > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center rounded-full border border-white/10 bg-[#141519] p-1 font-inter text-[11px]">
             <button
               type="button"
-              onClick={() => scrollStrip(-1)}
-              aria-label={`Anterior en ${title}`}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181c] text-base text-white/80 transition hover:border-[#d4af37]/55 hover:bg-[#222228] hover:text-white cursor-pointer"
+              onClick={() => setFilter('all')}
+              className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                filter === 'all'
+                  ? 'bg-white/12 text-white font-medium'
+                  : 'text-white/50 hover:text-white/80'
+              }`}
             >
-              ‹
+              Todas ({allItems.length})
             </button>
             <button
               type="button"
-              onClick={() => scrollStrip(1)}
-              aria-label={`Siguiente en ${title}`}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181c] text-base text-white/80 transition hover:border-[#d4af37]/55 hover:bg-[#222228] hover:text-white cursor-pointer"
+              onClick={() => setFilter('outgoing')}
+              className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                filter === 'outgoing'
+                  ? 'bg-[#d4af37]/20 text-[#f5d061] font-medium'
+                  : 'text-white/50 hover:text-white/80'
+              }`}
             >
-              ›
+              Salientes ({outgoing.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('incoming')}
+              className={`rounded-full px-3 py-1 transition cursor-pointer ${
+                filter === 'incoming'
+                  ? 'bg-sky-400/20 text-sky-300 font-medium'
+                  : 'text-white/50 hover:text-white/80'
+              }`}
+            >
+              Entrantes ({incoming.length})
             </button>
           </div>
-        )}
+
+          <span className="font-inter text-xs tracking-widest text-white/55">
+            <strong className="text-white">{formattedIndex}</strong> / {formattedTotal}
+          </span>
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <p className="font-inter text-xs text-zinc-500">{emptyText}</p>
+        <p className="py-10 text-center font-inter text-xs text-zinc-500">
+          Sin vínculos registrados en esta vista.
+        </p>
       ) : (
-        <div className="relative">
-          <div
-            ref={stripRef}
-            className={`flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isFading ? 'opacity-65 scale-[0.992]' : 'opacity-100 scale-100'
-            }`}
-            style={{ scrollbarWidth: 'thin' }}
-          >
-          {items.map((c) => {
-            const thumbUrl = resolveConnectionThumb(c.other);
-            const arrow = c.direction === 'outgoing' ? '→' : '←';
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => onNavigate(c.other.slug)}
-                className={`group relative isolate snap-start shrink-0 w-[285px] sm:w-[310px] text-left rounded-[22px] overflow-hidden border bg-[#18181c] flex flex-col transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
-                  isGold
-                    ? 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_12px_32px_rgba(0,0,0,0.55)] focus-visible:ring-[#d4af37]/60'
-                    : 'border-white/10 hover:border-sky-400/50 hover:bg-[#1d1d23] hover:shadow-[0_12px_32px_rgba(0,0,0,0.55)] focus-visible:ring-sky-400/60'
-                }`}
-              >
-                {/* Miniatura 100% limpia y protagonista (cero badges encima) + vignette artsy */}
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#101014] border-b border-white/8">
-                  {thumbUrl ? (
-                    <img
-                      src={thumbUrl}
-                      alt={c.other.label}
-                      loading="lazy"
-                      className="h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1f2028] to-[#121216] font-gloock text-3xl text-white/15">
-                      {c.other.label.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
+        <>
+          {/* Escenario Coverflow 3-Cards con flechas laterales ‹ › */}
+          <div className="relative flex min-h-[430px] sm:min-h-[480px] items-center justify-center overflow-hidden px-4 sm:px-14">
+            {items.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => stepCarousel(-1)}
+                  aria-label="Vínculo anterior"
+                  className="absolute left-1 sm:left-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md transition hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white cursor-pointer"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => stepCarousel(1)}
+                  aria-label="Vínculo siguiente"
+                  className="absolute right-1 sm:right-3 top-1/2 z-30 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-white/15 bg-[#121318]/90 text-xl text-white/80 shadow-xl backdrop-blur-md transition hover:border-[#d4af37]/60 hover:bg-[#1c1e26] hover:text-white cursor-pointer"
+                >
+                  ›
+                </button>
+              </>
+            )}
 
-                  {/* Vignette artsy radial + fade inferior sin obstruir el rostro */}
+            <div
+              className={`relative flex h-[410px] sm:h-[460px] w-full items-center justify-center transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isFading ? 'opacity-60' : 'opacity-100'
+              }`}
+            >
+              {items.map((c, idx) => {
+                const offset = getCircularOffset(idx);
+                const absOffset = Math.abs(offset);
+                if (items.length > 3 && absOffset > 1) return null;
+
+                const isCenter = offset === 0;
+                const isOutgoing = c.direction === 'outgoing';
+                const thumbUrl = resolveConnectionThumb(c.other);
+
+                // Posicionamiento Coverflow simétrico izquierda / centro / derecha
+                const translateX =
+                  offset === 0 ? '0%' : offset < 0 ? '-64%' : '64%';
+                const scaleClass = isCenter
+                  ? 'scale-100 z-20 opacity-100'
+                  : 'scale-[0.84] z-10 opacity-45 hover:opacity-75';
+
+                return (
                   <div
-                    className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
-                    style={{
-                      background:
-                        'radial-gradient(ellipse at 50% 40%, transparent 44%, rgba(14,14,18,0.42) 78%, rgba(14,14,18,0.84) 100%)',
+                    key={c.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      if (isCenter) {
+                        onNavigate(c.other.slug);
+                      } else {
+                        stepCarousel(offset < 0 ? -1 : 1, idx);
+                      }
                     }}
-                  />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/45 to-transparent" />
-                </div>
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (isCenter) onNavigate(c.other.slug);
+                        else stepCarousel(offset < 0 ? -1 : 1, idx);
+                      }
+                    }}
+                    style={{
+                      transform: `translateX(${translateX})`,
+                    }}
+                    className={`group absolute w-[290px] sm:w-[370px] md:w-[410px] h-[390px] sm:h-[450px] overflow-hidden rounded-[26px] border bg-[#14151a] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37]/60 ${scaleClass} ${
+                      isCenter
+                        ? 'border-white/22 shadow-[0_32px_85px_rgba(0,0,0,0.88)]'
+                        : 'border-white/10 shadow-[0_18px_45px_rgba(0,0,0,0.65)]'
+                    }`}
+                  >
+                    {/* Imagen protagonista 100% limpia (cero badges encima) + vignette cinemática */}
+                    {thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={c.other.label}
+                        loading="lazy"
+                        className="absolute inset-0 h-full w-full object-cover object-[50%_22%] grayscale-[15%] contrast-[1.07] brightness-[0.94] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-6xl text-white/10">
+                        {c.other.label.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
 
-                {/* Cuerpo editorial con Progressive Reveal quirúrgico */}
-                <div className="flex flex-1 flex-col justify-between gap-3 p-5">
-                  <div className="space-y-2.5">
-                    {/* Fila de metadata fuera de la imagen: Badge + Año + Subtipo */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 font-inter text-[10px] font-medium uppercase tracking-wider border ${
-                          isGold
-                            ? 'bg-[#d4af37]/12 text-[#f5d061] border-[#d4af37]/30'
-                            : 'bg-sky-400/12 text-sky-300 border-sky-400/30'
-                        }`}
-                      >
-                        {c.verbo_llano}
-                      </span>
+                    {/* Vignette artsy + degradado inferior Hemeroteca */}
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'radial-gradient(ellipse at 50% 36%, transparent 32%, rgba(12,13,17,0.45) 75%, rgba(12,13,17,0.88) 100%)',
+                      }}
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(to top, rgba(12,13,17,0.97) 0%, rgba(12,13,17,0.82) 34%, rgba(12,13,17,0.18) 65%, transparent 100%)',
+                      }}
+                    />
 
-                      <div className="flex items-center gap-2 font-inter text-[10px] text-white/45">
-                        {c.other.subtipo_entidad && (
-                          <span className="uppercase tracking-[0.14em]">
-                            {arrow} {c.other.subtipo_entidad}
-                          </span>
-                        )}
+                    {/* Contenido centrado en la base sobre el degradado oscuro */}
+                    <div className="relative z-10 flex h-full flex-col items-center justify-end px-6 pb-7 pt-10 text-center">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-center gap-2 font-inter text-[10px] font-medium uppercase tracking-[0.18em] text-white/60">
+                        <span className={isOutgoing ? 'text-[#f5d061]' : 'text-sky-300'}>
+                          {isOutgoing ? '→' : '←'} {c.verbo_llano}
+                        </span>
                         {c.anio_inicio && (
-                          <span className="rounded-full bg-white/[0.05] px-2 py-0.5 text-white/70 border border-white/10">
-                            {c.anio_inicio}
-                          </span>
+                          <>
+                            <span className="text-white/25">·</span>
+                            <span>{c.anio_inicio}</span>
+                          </>
                         )}
                       </div>
+
+                      <h3 className="font-gloock text-2xl sm:text-[28px] leading-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)]">
+                        {c.other.label}
+                      </h3>
+
+                      <p className="mt-2 font-google-sans text-xs leading-relaxed text-white/70 line-clamp-2 max-w-[320px]">
+                        {c.relation_label}
+                      </p>
+
+                      <span className="mt-4 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.06] px-4 py-2 font-inter text-[10px] font-medium uppercase tracking-[0.18em] text-white/85 backdrop-blur-md transition group-hover:border-[#d4af37]/50 group-hover:bg-white/[0.12] group-hover:text-white">
+                        <span>≡ Explorar ficha</span>
+                      </span>
                     </div>
-
-                    <h3
-                      className={`font-gloock text-xl leading-snug text-white transition-colors duration-300 ${
-                        isGold ? 'group-hover:text-[#f5d061]' : 'group-hover:text-sky-300'
-                      }`}
-                    >
-                      {c.other.label}
-                    </h3>
-
-                    <p className="font-google-sans text-xs leading-relaxed text-white/65 line-clamp-2 transition-colors duration-300 group-hover:text-white/85">
-                      {c.relation_label}
-                    </p>
                   </div>
-
-                  {/* Progressive Reveal quirúrgico en pie de card: fuente + chevron */}
-                  <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3 font-inter text-[11px] opacity-75 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
-                    <span className="truncate text-white/50 transition-colors duration-300 group-hover:text-white/75">
-                      {c.fuente || 'Explorar ficha'}
-                    </span>
-                    <span
-                      className={`shrink-0 text-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1 ${
-                        isGold ? 'text-[#d4af37]' : 'text-sky-400'
-                      }`}
-                    >
-                      ›
-                    </span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
+                );
+              })}
+            </div>
           </div>
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[#0b0c10] to-transparent" />
-        </div>
+
+          {/* Indicador de dots inferior estilo Hemeroteca */}
+          {items.length > 1 && (
+            <div className="mt-4 flex items-center justify-center gap-2">
+              {items.map((c, idx) => {
+                const isActive = idx === activeIdx;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => stepCarousel(idx > activeIdx ? 1 : -1, idx)}
+                    aria-label={`Ir a ${c.other.label}`}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      isActive
+                        ? 'w-7 bg-[#d4af37]'
+                        : 'w-1.5 bg-white/25 hover:bg-white/50'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -383,24 +459,11 @@ export const EntidadViewApp: React.FC = () => {
 
         <EditorialBioPlate entidad={entidad} puzzles={puzzles} />
 
-        <div className="space-y-8">
-          <RelationChevronStrip
-            title="Relaciones salientes"
-            subtitle="Vínculos proyectados desde esta entidad hacia nodos del Atlas"
-            accent="gold"
-            items={outgoing}
-            emptyText="Sin relaciones salientes aprobadas."
-            onNavigate={navigateEntity}
-          />
-          <RelationChevronStrip
-            title="Relaciones entrantes"
-            subtitle="Influencias, derivaciones y antecedentes que convergen en esta ficha"
-            accent="sky"
-            items={incoming}
-            emptyText="Sin relaciones entrantes aprobadas."
-            onNavigate={navigateEntity}
-          />
-        </div>
+        <RelationCoverflowStage
+          outgoing={outgoing}
+          incoming={incoming}
+          onNavigate={navigateEntity}
+        />
       </div>
     </div>
   );
