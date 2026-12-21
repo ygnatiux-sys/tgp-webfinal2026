@@ -98,37 +98,41 @@ export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, onSelectNo
   };
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#141518] text-[#E6E1D6] select-text">
-      {/* Cuerpo desplazable agrupado por fases temáticas */}
-      <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="max-w-7xl mx-auto space-y-10 pb-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E6E1D6]/10 pb-3">
-            <div>
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
-                Índice Editorial Bento por Fases Temáticas
+    <div className="w-full h-full flex flex-col bg-[#0b0c10] text-[#ece8df] select-text">
+      {/* Cuerpo desplazable agrupado por fases temáticas (Estilo unificado Atlas TGP) */}
+      <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-7">
+        <div className="max-w-7xl mx-auto space-y-12 pb-10">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/10 pb-5">
+            <div className="space-y-1.5">
+              <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#d4af37]">
+                Índice Editorial Bento · Fases Temáticas
               </div>
-              <p className="text-xs text-[#ABA69B] mt-1">
-                Ordenado por bloques históricos naturales sin líneas cruzadas · Tocá un vínculo para saltar o «Leer ficha» para lectura full-bleed.
+              <p className="font-google-sans text-xs sm:text-sm text-white/60 max-w-2xl">
+                Ordenado por bloques históricos naturales sin líneas cruzadas · Tocá un vínculo para saltar o «Leer ficha» para lectura inmersiva.
               </p>
             </div>
-            <span className="text-xs font-mono text-[#8A857B]">
+            <span className="rounded-full border border-white/10 bg-[#141519] px-3 py-1 font-inter text-[11px] text-white/60">
               {phases.length} fases · {nodes.length} fichas
             </span>
           </div>
 
           {phases.map((phase) => (
-            <section key={phase.id} className="space-y-4">
-              <header className="space-y-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-lg font-serif text-[#F2EDE4]">{phase.title}</h2>
-                  <span className="text-xs font-mono text-[#DFBE82] px-2.5 py-0.5 rounded-full bg-[#1B1C20] border border-[#DFBE82]/25">
+            <section key={phase.id} className="space-y-5">
+              <header className="space-y-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h2 className="font-gloock text-2xl sm:text-[28px] tracking-tight text-white">
+                    {phase.title}
+                  </h2>
+                  <span className="rounded-full border border-[#d4af37]/30 bg-[#18181c] px-3 py-1 font-inter text-[11px] font-medium text-[#f5d061]">
                     {phase.rangeLabel} · {phase.nodes.length}
                   </span>
                 </div>
-                <p className="text-xs text-[#8A857B]">{phase.subtitle}</p>
+                <p className="font-google-sans text-xs sm:text-sm text-white/55">
+                  {phase.subtitle}
+                </p>
               </header>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
                 {phase.nodes.map((n) => {
                   const nodeEdges = edges
                     .filter((e) => e.source_id === n.id || e.target_id === n.id)
@@ -140,78 +144,116 @@ export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, onSelectNo
                     <article
                       key={n.id}
                       id={`bento-phase-card-${n.id}`}
-                      className={`rounded-2xl bg-[#1B1C20] border p-4 flex flex-col justify-between gap-3.5 transition ${
+                      className={`group relative isolate flex flex-col overflow-hidden rounded-[24px] border bg-[#18181c] transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         isHighlighted
-                          ? 'border-[#DFBE82] shadow-[0_0_0_2px_rgba(223,190,130,0.3)]'
-                          : 'border-[#E6E1D6]/10 hover:border-[#DFBE82]/40'
+                          ? 'border-[#d4af37]/80 shadow-[0_0_0_2px_rgba(212,175,55,0.28),0_20px_50px_rgba(0,0,0,0.65)]'
+                          : 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_16px_40px_rgba(0,0,0,0.55)]'
                       }`}
                     >
-                      {/* 1. Retrato + Nombre + Año */}
-                      <div className="flex items-start gap-3">
-                        {n.primary_image_url && (
+                      {/* 1. Imagen protagonista aspect-[16/10] limpia (cero badges encima) + vignette cinemática artsy */}
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectNode(n, true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onSelectNode(n, true);
+                          }
+                        }}
+                        className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/8 bg-[#101014] cursor-pointer"
+                      >
+                        {n.primary_image_url ? (
                           <img
                             src={n.primary_image_url}
                             alt={n.label}
                             loading="lazy"
-                            className="w-16 h-16 rounded-xl object-cover object-top border border-white/10 bg-[#0E0F12] shrink-0"
+                            className="h-full w-full object-cover object-[50%_22%] grayscale-[12%] contrast-[1.06] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                           />
-                        )}
-                        <div className="min-w-0">
-                          <div className="text-[10.5px] font-mono text-[#DFBE82]">
-                            {n.epoch || year}
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] font-gloock text-4xl text-white/15">
+                            {n.label.slice(0, 2).toUpperCase()}
                           </div>
-                          <h3 className="text-[15px] font-serif text-[#F2EDE4] leading-snug mt-0.5">
-                            {n.label}
-                          </h3>
-                        </div>
+                        )}
+                        <div
+                          className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
+                          style={{
+                            background:
+                              'radial-gradient(ellipse at 50% 42%, transparent 40%, rgba(14,14,18,0.44) 78%, rgba(14,14,18,0.86) 100%)',
+                          }}
+                        />
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/45 to-transparent" />
                       </div>
 
-                      {/* 2. Frase corta de qué pieza aporta */}
-                      {n.summary && (
-                        <p className="text-xs text-[#ABA69B] leading-relaxed line-clamp-2">
-                          {n.summary}
-                        </p>
-                      )}
+                      {/* 2. Cuerpo editorial: Inter metadata + Gloock título + Plus Jakarta Sans resumen */}
+                      <div className="flex flex-1 flex-col justify-between gap-4 p-5">
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px] font-medium uppercase tracking-[0.16em]">
+                            <span className="rounded-full border border-[#d4af37]/30 bg-[#d4af37]/10 px-2.5 py-0.5 text-[#f5d061]">
+                              {n.epoch || year}
+                            </span>
+                            {n.type && (
+                              <span className="text-white/45">{n.type}</span>
+                            )}
+                          </div>
 
-                      {/* 3. Etiquetas de vínculo calificado en vez de flechas cruzadas */}
-                      {nodeEdges.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {nodeEdges.map((e) => {
-                            const isSource = e.source_id === n.id;
-                            const otherId = isSource ? e.target_id : e.source_id;
-                            const other = nodes.find((x) => x.id === otherId);
-                            if (!other) return null;
-                            return (
-                              <button
-                                key={e.id}
-                                type="button"
-                                onClick={() => jumpToCard(otherId)}
-                                className="px-2 py-0.5 rounded-md bg-[#141518] hover:bg-[#262932] border border-[#E6E1D6]/12 hover:border-[#DFBE82]/45 text-[10.5px] font-mono text-[#CFC9BD] hover:text-[#DFBE82] cursor-pointer transition max-w-full truncate"
-                                title={`${e.relation_type}: ${other.label}`}
-                              >
-                                {isSource ? '→' : '←'} {other.label.split(' ').slice(-1)[0]}
-                              </button>
-                            );
-                          })}
+                          <h3
+                            onClick={() => onSelectNode(n, true)}
+                            className="font-gloock text-xl sm:text-[22px] leading-snug text-white transition-colors duration-300 group-hover:text-[#f5d061] cursor-pointer"
+                          >
+                            {n.label}
+                          </h3>
+
+                          {n.summary && (
+                            <p className="font-google-sans text-xs sm:text-[13px] leading-relaxed text-white/65 line-clamp-3 transition-colors duration-300 group-hover:text-white/85">
+                              {n.summary}
+                            </p>
+                          )}
+
+                          {/* 3. Chips de vínculo con Progressive Reveal sin solapamiento */}
+                          {nodeEdges.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {nodeEdges.map((e) => {
+                                const isSource = e.source_id === n.id;
+                                const otherId = isSource ? e.target_id : e.source_id;
+                                const other = nodes.find((x) => x.id === otherId);
+                                if (!other) return null;
+                                return (
+                                  <button
+                                    key={e.id}
+                                    type="button"
+                                    onClick={() => jumpToCard(otherId)}
+                                    className="max-w-full truncate rounded-full border border-white/10 bg-[#121216] px-2.5 py-0.5 font-inter text-[10px] text-white/65 opacity-80 transition-[opacity,border-color,color,background-color] duration-300 hover:opacity-100 hover:border-[#d4af37]/50 hover:bg-white/[0.06] hover:text-[#f5d061] cursor-pointer"
+                                    title={`${e.relation_type}: ${other.label}`}
+                                  >
+                                    {isSource ? '→' : '←'} {other.label.split(' ').slice(-1)[0]}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      )}
 
-                      {/* 4. Enlace discreto Leer ficha (abre Lector Full-Bleed) */}
-                      <div className="pt-2.5 border-t border-[#E6E1D6]/8 flex items-center justify-between text-xs">
-                        <button
-                          type="button"
-                          onClick={() => onSelectNode(n, false)}
-                          className="text-[11px] font-mono text-[#8A857B] hover:text-[#F2EDE4] cursor-pointer transition"
-                        >
-                          Panel lateral
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onSelectNode(n, true)}
-                          className="text-xs font-medium text-[#DFBE82] hover:underline cursor-pointer"
-                        >
-                          Leer ficha →
-                        </button>
+                        {/* 4. Pie con Progressive Reveal quirúrgico */}
+                        <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3.5 font-inter text-[11px] opacity-75 transition-opacity duration-300 group-hover:opacity-100">
+                          <button
+                            type="button"
+                            onClick={() => onSelectNode(n, false)}
+                            className="text-white/50 transition-colors hover:text-white cursor-pointer"
+                          >
+                            Panel lateral
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSelectNode(n, true)}
+                            className="inline-flex items-center gap-1 font-medium text-[#f5d061] transition-colors hover:text-white cursor-pointer"
+                          >
+                            <span>Leer ficha</span>
+                            <span className="transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
+                              ›
+                            </span>
+                          </button>
+                        </div>
                       </div>
                     </article>
                   );
@@ -222,13 +264,13 @@ export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, onSelectNo
         </div>
       </div>
 
-      {/* Riel horizontal inferior de salto rápido cronológico */}
+      {/* Riel horizontal inferior de salto rápido cronológico (fade soft en reposo, hover lo despierta) */}
       {sortedChrono.length > 0 && (
         <nav
           aria-label="Riel cronológico de salto rápido"
-          className="shrink-0 bg-[#18191D] border-t border-[#E6E1D6]/10 px-4 py-2.5 flex items-center gap-2 overflow-x-auto"
+          className="shrink-0 border-t border-white/10 bg-[#0d0e13]/95 px-5 py-2.5 backdrop-blur-md flex items-center gap-2 overflow-x-auto opacity-75 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 focus-within:opacity-100"
         >
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A857B] shrink-0 mr-1">
+          <span className="font-inter text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45 shrink-0 mr-1">
             Salto rápido:
           </span>
           {sortedChrono.map((n) => {
@@ -239,10 +281,10 @@ export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, onSelectNo
                 key={`rail-${n.id}`}
                 type="button"
                 onClick={() => jumpToCard(n.id)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-mono shrink-0 cursor-pointer transition border ${
+                className={`rounded-full border px-3 py-1 font-inter text-[11px] shrink-0 transition cursor-pointer ${
                   active
-                    ? 'bg-[#DFBE82] text-[#141518] border-[#DFBE82] font-semibold'
-                    : 'bg-[#141518] text-[#ABA69B] border-[#E6E1D6]/10 hover:text-[#F2EDE4] hover:border-[#DFBE82]/40'
+                    ? 'border-[#d4af37] bg-[#d4af37] font-semibold text-[#0b0c10]'
+                    : 'border-white/10 bg-[#14151a] text-white/65 hover:border-[#d4af37]/45 hover:text-white'
                 }`}
               >
                 [{year}] {n.label.split(' ').slice(-1)[0]}
