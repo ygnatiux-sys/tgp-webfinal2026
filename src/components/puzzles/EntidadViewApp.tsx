@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EditorialBioPlate } from './EditorialBioPlate';
 
 interface EntidadConnection {
@@ -20,6 +20,9 @@ interface EntidadConnection {
     slug: string;
     label: string;
     subtipo_entidad?: string | null;
+    r2_thumb_key?: string | null;
+    primary_image_url?: string | null;
+    resolved_image_url?: string | null;
   };
 }
 
@@ -63,6 +66,180 @@ function getSlugFromUrl(): string {
   const match = window.location.pathname.match(/^\/entidad\/([a-z0-9-]+)/i);
   return match?.[1]?.toLowerCase() || 'astor-piazzolla';
 }
+
+function resolveConnectionThumb(other: EntidadConnection['other']): string {
+  if (other.resolved_image_url) return other.resolved_image_url;
+  if (other.r2_thumb_key) {
+    return `https://storage.thegreatpuzzleproject.com/${other.r2_thumb_key.replace(/^\/+/, '')}`;
+  }
+  return other.primary_image_url || '';
+}
+
+interface RelationChevronStripProps {
+  title: string;
+  subtitle: string;
+  accent: 'gold' | 'sky';
+  items: EntidadConnection[];
+  emptyText: string;
+  onNavigate: (slug: string) => void;
+}
+
+const RelationChevronStrip: React.FC<RelationChevronStripProps> = ({
+  title,
+  subtitle,
+  accent,
+  items,
+  emptyText,
+  onNavigate,
+}) => {
+  const stripRef = useRef<HTMLDivElement | null>(null);
+  const isGold = accent === 'gold';
+
+  const scrollStrip = (dir: -1 | 1) => {
+    stripRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
+  };
+
+  return (
+    <section className="space-y-4 border-t border-white/10 pt-8">
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <h2
+            className={`font-google-sans text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] ${
+              isGold ? 'text-[#d4af37]' : 'text-sky-400'
+            }`}
+          >
+            {title} ({items.length})
+          </h2>
+          <p className="font-inter text-xs text-white/45">{subtitle}</p>
+        </div>
+
+        {items.length > 0 && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => scrollStrip(-1)}
+              aria-label={`Anterior en ${title}`}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181c] text-base text-white/80 transition hover:border-[#d4af37]/55 hover:bg-[#222228] hover:text-white cursor-pointer"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollStrip(1)}
+              aria-label={`Siguiente en ${title}`}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-[#18181c] text-base text-white/80 transition hover:border-[#d4af37]/55 hover:bg-[#222228] hover:text-white cursor-pointer"
+            >
+              ›
+            </button>
+          </div>
+        )}
+      </div>
+
+      {items.length === 0 ? (
+        <p className="font-inter text-xs text-zinc-500">{emptyText}</p>
+      ) : (
+        <div
+          ref={stripRef}
+          className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth"
+          style={{ scrollbarWidth: 'thin' }}
+        >
+          {items.map((c) => {
+            const thumbUrl = resolveConnectionThumb(c.other);
+            const arrow = c.direction === 'outgoing' ? '→' : '←';
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onNavigate(c.other.slug)}
+                className={`group snap-start shrink-0 w-[285px] sm:w-[310px] text-left rounded-[22px] overflow-hidden border bg-[#18181c] flex flex-col transition-all duration-300 cursor-pointer hover:-translate-y-0.5 ${
+                  isGold
+                    ? 'border-white/10 hover:border-[#d4af37]/55 hover:shadow-[0_18px_40px_rgba(212,175,55,0.12)]'
+                    : 'border-white/10 hover:border-sky-400/55 hover:shadow-[0_18px_40px_rgba(56,189,248,0.12)]'
+                }`}
+              >
+                {/* Miniatura con vignette cinemática estilo Hemeroteca */}
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#101014] border-b border-white/8">
+                  {thumbUrl ? (
+                    <img
+                      src={thumbUrl}
+                      alt={c.other.label}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-center grayscale-[15%] contrast-[1.07] brightness-[0.95] transition-transform duration-500 group-hover:scale-[1.05]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1f2028] to-[#121216] font-gloock text-3xl text-white/15">
+                      {c.other.label.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+
+                  {/* Vignette artsy radial + fade inferior */}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'radial-gradient(ellipse at 50% 42%, transparent 35%, rgba(14,14,18,0.5) 75%, rgba(14,14,18,0.88) 100%)',
+                    }}
+                  />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#18181c] via-[#18181c]/55 to-transparent" />
+
+                  <span
+                    className={`absolute top-3 left-3 rounded-full px-2.5 py-0.5 font-inter text-[10px] font-medium uppercase tracking-wider backdrop-blur-md border ${
+                      isGold
+                        ? 'bg-[#d4af37]/15 text-[#f5d061] border-[#d4af37]/35'
+                        : 'bg-sky-400/15 text-sky-300 border-sky-400/35'
+                    }`}
+                  >
+                    {c.verbo_llano}
+                  </span>
+
+                  {c.anio_inicio && (
+                    <span className="absolute top-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 font-inter text-[10px] text-white/75 backdrop-blur-md border border-white/10">
+                      {c.anio_inicio}
+                    </span>
+                  )}
+                </div>
+
+                {/* Cuerpo editorial: Gloock + Plus Jakarta Sans + Inter */}
+                <div className="flex flex-1 flex-col justify-between gap-3 p-5">
+                  <div className="space-y-1.5">
+                    {c.other.subtipo_entidad && (
+                      <div className="font-inter text-[10px] uppercase tracking-[0.16em] text-white/45">
+                        {arrow} {c.other.subtipo_entidad}
+                      </div>
+                    )}
+                    <h3
+                      className={`font-gloock text-xl leading-snug text-white transition-colors ${
+                        isGold ? 'group-hover:text-[#f5d061]' : 'group-hover:text-sky-300'
+                      }`}
+                    >
+                      {c.other.label}
+                    </h3>
+                    <p className="font-google-sans text-xs leading-relaxed text-white/70 line-clamp-3">
+                      {c.relation_label}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-white/8 pt-3 font-inter text-[11px]">
+                    <span className="truncate text-white/45">
+                      {c.fuente || 'Explorar ficha'}
+                    </span>
+                    <span
+                      className={`shrink-0 text-sm transition-transform duration-200 group-hover:translate-x-0.5 ${
+                        isGold ? 'text-[#d4af37]' : 'text-sky-400'
+                      }`}
+                    >
+                      ›
+                    </span>
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};
 
 export const EntidadViewApp: React.FC = () => {
   const [slug, setSlug] = useState<string>(() => getSlugFromUrl());
@@ -147,63 +324,24 @@ export const EntidadViewApp: React.FC = () => {
 
         <EditorialBioPlate entidad={entidad} puzzles={puzzles} />
 
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          <div className="space-y-3">
-            <h2 className="text-xs uppercase tracking-[0.18em] text-[#d4af37]">
-              Relaciones salientes ({outgoing.length})
-            </h2>
-            {outgoing.length === 0 ? (
-              <p className="text-xs text-zinc-500">Sin relaciones salientes aprobadas.</p>
-            ) : (
-              outgoing.map((c) => (
-                <div key={c.id} className="rounded-xl border border-white/10 bg-[#121318] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                    <span className="text-[#f5d061]">{c.verbo_llano}</span>
-                    <span>{c.anio_inicio || ''}</span>
-                  </div>
-                  <button
-                    onClick={() => navigateEntity(c.other.slug)}
-                    className="block text-left font-serif text-lg font-medium text-white hover:text-[#f5d061]"
-                  >
-                    → {c.other.label}
-                  </button>
-                  <p className="text-xs leading-relaxed text-zinc-300">{c.relation_label}</p>
-                  {c.fuente && (
-                    <div className="text-[11px] text-zinc-500">Fuente: {c.fuente}</div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="text-xs uppercase tracking-[0.18em] text-sky-400">
-              Relaciones entrantes ({incoming.length})
-            </h2>
-            {incoming.length === 0 ? (
-              <p className="text-xs text-zinc-500">Sin relaciones entrantes aprobadas.</p>
-            ) : (
-              incoming.map((c) => (
-                <div key={c.id} className="rounded-xl border border-white/10 bg-[#121318] p-4 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                    <span className="text-sky-300">{c.verbo_llano}</span>
-                    <span>{c.anio_inicio || ''}</span>
-                  </div>
-                  <button
-                    onClick={() => navigateEntity(c.other.slug)}
-                    className="block text-left font-serif text-lg font-medium text-white hover:text-sky-300"
-                  >
-                    ← {c.other.label}
-                  </button>
-                  <p className="text-xs leading-relaxed text-zinc-300">{c.relation_label}</p>
-                  {c.fuente && (
-                    <div className="text-[11px] text-zinc-500">Fuente: {c.fuente}</div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </section>
+        <div className="space-y-8">
+          <RelationChevronStrip
+            title="Relaciones salientes"
+            subtitle="Vínculos proyectados desde esta entidad hacia nodos del Atlas"
+            accent="gold"
+            items={outgoing}
+            emptyText="Sin relaciones salientes aprobadas."
+            onNavigate={navigateEntity}
+          />
+          <RelationChevronStrip
+            title="Relaciones entrantes"
+            subtitle="Influencias, derivaciones y antecedentes que convergen en esta ficha"
+            accent="sky"
+            items={incoming}
+            emptyText="Sin relaciones entrantes aprobadas."
+            onNavigate={navigateEntity}
+          />
+        </div>
       </div>
     </div>
   );

@@ -46,7 +46,9 @@ export async function onRequestGet({ params, env }) {
             COALESCE(NULLIF(TRIM(e.book_or_source_title), ''), e.evidence_book) AS fuente,
             e.evidence_note AS nota_breve,
             ns.slug AS source_slug, ns.label AS source_label, ns.subtipo_entidad AS source_subtipo,
-            nt.slug AS target_slug, nt.label AS target_label, nt.subtipo_entidad AS target_subtipo
+            ns.primary_image_url AS source_primary_image_url, ns.r2_thumb_key AS source_r2_thumb_key,
+            nt.slug AS target_slug, nt.label AS target_label, nt.subtipo_entidad AS target_subtipo,
+            nt.primary_image_url AS target_primary_image_url, nt.r2_thumb_key AS target_r2_thumb_key
           FROM bento_edges e
           JOIN bento_nodes ns ON ns.id = e.source_id
           JOIN bento_nodes nt ON nt.id = e.target_id
@@ -88,8 +90,30 @@ export async function onRequestGet({ params, env }) {
         fuente: e.fuente,
         nota_breve: e.nota_breve,
         other: isOutgoing
-          ? { id: e.target_id, slug: e.target_slug, label: e.target_label, subtipo_entidad: e.target_subtipo }
-          : { id: e.source_id, slug: e.source_slug, label: e.source_label, subtipo_entidad: e.source_subtipo }
+          ? {
+              id: e.target_id,
+              slug: e.target_slug,
+              label: e.target_label,
+              subtipo_entidad: e.target_subtipo,
+              r2_thumb_key: e.target_r2_thumb_key,
+              primary_image_url: e.target_primary_image_url,
+              resolved_image_url: resolveNodeImageUrl({
+                r2_thumb_key: e.target_r2_thumb_key,
+                primary_image_url: e.target_primary_image_url
+              })
+            }
+          : {
+              id: e.source_id,
+              slug: e.source_slug,
+              label: e.source_label,
+              subtipo_entidad: e.source_subtipo,
+              r2_thumb_key: e.source_r2_thumb_key,
+              primary_image_url: e.source_primary_image_url,
+              resolved_image_url: resolveNodeImageUrl({
+                r2_thumb_key: e.source_r2_thumb_key,
+                primary_image_url: e.source_primary_image_url
+              })
+            }
       };
     });
 
