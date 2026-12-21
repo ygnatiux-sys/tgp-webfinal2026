@@ -49,7 +49,22 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
   const [gpsVisible, setGpsVisible] = useState<boolean>(true);
   const [gpsHovered, setGpsHovered] = useState<boolean>(false);
+  const [heroOrientation, setHeroOrientation] = useState<'portrait' | 'landscape' | 'square'>('portrait');
   const carouselRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setHeroOrientation('portrait');
+  }, [selectedEntity.id]);
+
+  const handleHeroImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth, naturalHeight } = e.currentTarget;
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      const ratio = naturalWidth / naturalHeight;
+      if (ratio >= 1.15) setHeroOrientation('landscape');
+      else if (ratio <= 0.88) setHeroOrientation('portrait');
+      else setHeroOrientation('square');
+    }
+  };
 
   // GPS Efímero ("Pulse & Vanish"): muestra brevemente al cambiar de ficha y desaparece solo
   useEffect(() => {
@@ -258,25 +273,25 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </div>
       </header>
 
-      {/* Columna de lectura centrada (Card Vertical IMAX Dark Material + prosa 700px + visor de 3 cards) */}
-      <article className="max-w-[920px] mx-auto px-5 sm:px-6 py-8 md:py-12 space-y-12 pb-28">
-        {/* CARD VERTICAL IMAX DARK MATERIAL (Títulos monumentales arriba + retrato en gran formato abajo) */}
+      {/* Columna de lectura centrada (Hero Card adaptativa + prosa 700px + visor libre 3 cards) */}
+      <article className="max-w-[1140px] mx-auto px-5 sm:px-8 py-8 md:py-12 space-y-12 pb-28">
+        {/* CARD HERO ADAPTATIVA (Imagen wiki/R2 protagonista ajustada dinámicamente al perfil) */}
         <section
-          className="max-w-[780px] mx-auto rounded-[28px] border border-white/[0.09] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.68)]"
+          className="max-w-[820px] mx-auto rounded-[28px] border border-white/10 overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.72)] bg-[#18181c]"
           style={{
             background:
-              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(223,190,130,0.09) 0%, rgba(28,30,36,0.96) 48%, #15161A 100%)'
+              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(212,175,55,0.08) 0%, rgba(24,24,28,0.96) 52%, #141519 100%)'
           }}
         >
-          {/* Bloque tipográfico superior centrado estilo Dark Material IMAX */}
-          <div className="px-6 sm:px-12 pt-10 sm:pt-14 pb-8 text-center space-y-4">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.09] text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#ABA69B]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#DFBE82]" />
-              <span className="text-[#DFBE82]">{selectedEntity.type}</span>
+          {/* Bloque tipográfico superior centrado (Gloock H1 + Jakarta Plus sub + Inter metadata) */}
+          <div className="px-6 sm:px-12 pt-10 sm:pt-12 pb-8 text-center space-y-4">
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/10 font-inter text-[10.5px] font-medium uppercase tracking-[0.16em] text-white/60">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37]" />
+              <span className="text-[#f5d061]">{selectedEntity.type}</span>
               {selectedCityInfo && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-[#E6E1D6]">{selectedCityInfo.cityName}</span>
+                  <span className="text-white/85">{selectedCityInfo.cityName}</span>
                 </>
               )}
               {selectedEntity.epoch && (
@@ -288,17 +303,17 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
               {selectedMetrics?.isBridgeThinker && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-[#DFBE82]">Pensador Puente</span>
+                  <span className="text-[#f5d061]">Pensador Puente</span>
                 </>
               )}
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-serif font-semibold text-[#F5F3EE] tracking-tight leading-[1.08]">
+            <h1 className="font-gloock text-3xl sm:text-5xl text-white tracking-tight leading-[1.06]">
               {selectedEntity.label}
             </h1>
 
             {selectedEntity.summary && (
-              <p className="max-w-[560px] mx-auto text-sm sm:text-base text-[#A8ABB4] font-light leading-relaxed line-clamp-2">
+              <p className="max-w-[580px] mx-auto font-google-sans text-sm sm:text-base text-white/70 font-normal leading-relaxed line-clamp-2">
                 {selectedEntity.summary}
               </p>
             )}
@@ -308,7 +323,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 {selectedNodeTopics.map((topic) => (
                   <span
                     key={topic}
-                    className="px-2.5 py-0.5 rounded-full text-[10.5px] font-mono bg-white/[0.03] border border-white/[0.08] text-[#9AA0A6]"
+                    className="px-2.5 py-0.5 rounded-full font-inter text-[10.5px] bg-white/[0.04] border border-white/10 text-white/60"
                   >
                     {topic}
                   </span>
@@ -317,32 +332,49 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
             )}
           </div>
 
-          {/* Retrato / Grabado en gran formato vertical IMAX sin recorte superior */}
+          {/* Imagen protagonista adaptada dinámicamente al tamaño de la card (16:10 / 3:4 / 1:1) */}
           {heroPhoto && (
-            <div className="relative px-6 sm:px-12 pb-10 pt-2 flex justify-center">
-              <div className="relative max-w-[460px] w-full flex justify-center">
+            <div className="relative px-4 sm:px-8 pb-8 pt-1 flex justify-center">
+              <div
+                className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-[#101014] shadow-[0_28px_70px_rgba(0,0,0,0.85)] ${
+                  heroOrientation === 'landscape'
+                    ? 'aspect-[16/10] w-full'
+                    : heroOrientation === 'square'
+                    ? 'aspect-square w-full max-w-[540px]'
+                    : 'aspect-[3/4] w-full max-w-[520px]'
+                }`}
+              >
                 <img
                   src={heroPhoto}
                   alt={selectedEntity.label}
-                  className="max-h-[540px] w-auto max-w-full object-contain rounded-2xl border border-white/[0.1] shadow-[0_28px_70px_rgba(0,0,0,0.85)] bg-[#0E0F12]"
+                  onLoad={handleHeroImageLoad}
+                  className="h-full w-full object-cover object-[50%_22%] grayscale-[10%] contrast-[1.06] brightness-[0.97]"
                 />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse at 50% 42%, transparent 42%, rgba(14,14,18,0.42) 78%, rgba(14,14,18,0.84) 100%)'
+                  }}
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#141519]/85 to-transparent" />
               </div>
             </div>
           )}
         </section>
 
         {/* Síntesis central en tipografía editorial amplia */}
-        <section className="max-w-[700px] mx-auto space-y-3 border-t border-[#E6E1D6]/10 pt-8">
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+        <section className="max-w-[700px] mx-auto space-y-3 border-t border-white/10 pt-8">
+          <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#d4af37]">
             Síntesis y Tesis Central
           </div>
-          <p className="text-[15.5px] md:text-[16.5px] text-[#DDD7CB] leading-[1.82] font-light whitespace-pre-line">
+          <p className="font-google-sans text-[15.5px] md:text-[16.5px] text-[#DDD7CB] leading-[1.82] font-normal whitespace-pre-line">
             {selectedEntity.summary || 'Sin síntesis disponible para esta entidad.'}
           </p>
         </section>
 
-        {/* VISOR EDITORIAL DE CARDS PROTAGONISTAS (Estilo Unificado Atlas / Hemeroteca) */}
-        <section className="space-y-4 border-t border-white/10 pt-8">
+        {/* VISOR EDITORIAL DE CARDS PROTAGONISTAS (Ancho libre 1060px sin compresión) */}
+        <section className="max-w-[1060px] mx-auto space-y-5 border-t border-white/10 pt-8">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#d4af37]">
@@ -374,7 +406,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
           <div
             ref={carouselRef}
-            className="flex gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="grid grid-flow-col auto-cols-[minmax(280px,1fr)] md:auto-cols-[calc((100%-40px)/3)] gap-5 overflow-x-auto px-1 py-2 -mx-1 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {visorCards.map((card) => {
               const isHovered = hoveredTargetId === card.nodeId;
@@ -391,7 +423,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       onSelectNodeById(card.nodeId);
                     }
                   }}
-                  className={`group relative isolate snap-start shrink-0 w-[285px] sm:w-[315px] text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#18181c] ${
+                  className={`group relative isolate snap-start w-full text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#18181c] ${
                     isHovered
                       ? 'border-[#d4af37]/65 bg-[#1d1d23] shadow-[0_18px_42px_rgba(0,0,0,0.65)]'
                       : 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_14px_36px_rgba(0,0,0,0.55)]'
