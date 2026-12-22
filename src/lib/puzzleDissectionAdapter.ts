@@ -1,0 +1,74 @@
+/**
+ * src/lib/puzzleDissectionAdapter.ts
+ * Adaptador puro para reutilizar BentoDissectionView en /puzzles/:tema (Atlas TGP)
+ * sin duplicar lógica ni alterar los endpoints de D1.
+ */
+
+import type { DissectionEdge, DissectionNode } from './dissectionMath';
+
+export interface PuzzleApiNodeInput {
+  id: string;
+  slug?: string;
+  label: string;
+  type?: string | null;
+  subtipo_entidad?: string | null;
+  wikidata_qid?: string | null;
+  primary_image_url?: string | null;
+  resolved_image_url?: string | null;
+  summary?: string | null;
+  epoch?: string | null;
+  year_start?: number | null;
+  year_end?: number | null;
+}
+
+export interface PuzzleApiEdgeInput {
+  id: string;
+  source_id: string;
+  target_id: string;
+  layer?: string | null;
+  conector_maestro?: string | null;
+  sub_arista?: string | null;
+  verbo_llano?: string | null;
+  relation_label?: string | null;
+  fuente?: string | null;
+  nota_breve?: string | null;
+}
+
+export function adaptPuzzleNodeForDissection(node: PuzzleApiNodeInput): DissectionNode {
+  return {
+    id: node.id,
+    label: node.label,
+    type: node.type || undefined,
+    subtipo_entidad: node.subtipo_entidad || undefined,
+    epoch: node.epoch || undefined,
+    year_start: node.year_start ?? null,
+    year_end: node.year_end ?? null,
+    summary: node.summary || undefined,
+    wikidata_qid: node.wikidata_qid || undefined,
+    primary_image_url: node.resolved_image_url || node.primary_image_url || null
+  };
+}
+
+export function adaptPuzzleEdgeForDissection(edge: PuzzleApiEdgeInput): DissectionEdge {
+  return {
+    id: edge.id,
+    source_id: edge.source_id,
+    target_id: edge.target_id,
+    layer: edge.layer || 'analitica',
+    relation_type: edge.conector_maestro || edge.sub_arista || undefined,
+    relation_label: edge.verbo_llano || edge.relation_label || undefined,
+    book_or_source_title: edge.fuente || undefined,
+    evidence_book: edge.fuente || undefined,
+    evidence_note: edge.nota_breve || undefined
+  };
+}
+
+export function adaptPuzzleDataForDissection(
+  nodes: PuzzleApiNodeInput[],
+  edges: PuzzleApiEdgeInput[]
+): { nodes: DissectionNode[]; edges: DissectionEdge[] } {
+  return {
+    nodes: nodes.map(adaptPuzzleNodeForDissection),
+    edges: edges.map(adaptPuzzleEdgeForDissection)
+  };
+}

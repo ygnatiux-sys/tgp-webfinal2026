@@ -49,6 +49,7 @@ export interface DissectionFilterOptions {
   yearMin: number | null;
   yearMax: number | null;
   includeUndated: boolean;
+  hideIsolated?: boolean;
   maxVisibleNodes: number;
 }
 
@@ -170,6 +171,7 @@ export function computeDissectionSubgraph<
     yearMin,
     yearMax,
     includeUndated,
+    hideIsolated = false,
     maxVisibleNodes
   } = options;
 
@@ -223,6 +225,9 @@ export function computeDissectionSubgraph<
   }
 
   const candidateNodes = nodes.filter((n) => {
+    if (hideIsolated && (fullDegreeMap.get(n.id) || 0) === 0) {
+      return false;
+    }
     if (hasValidPivot && degreeLimit !== 'all' && !hopDistanceByNode.has(n.id)) {
       return false;
     }

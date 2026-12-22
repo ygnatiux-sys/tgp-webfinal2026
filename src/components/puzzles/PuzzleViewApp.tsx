@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
+import {
+  BentoDissectionView,
+  type DissectionSelectionSummary
+} from '../bento-graph/canvas/BentoDissectionView';
+import { BentoSmartAssistantDrawer } from '../bento-graph/canvas/BentoSmartAssistantDrawer';
+import { adaptPuzzleDataForDissection } from '../../lib/puzzleDissectionAdapter';
+import type { DissectionEdge, DissectionNode } from '../../lib/dissectionMath';
+import type { BentoEdge, BentoNode } from '../../lib/bentoGraphDb';
 
 interface PuzzleNode {
   id: string;
@@ -139,6 +147,22 @@ export const PuzzleViewApp: React.FC = () => {
   const [floatingCardOpen, setFloatingCardOpen] = useState(false);
   const [floatingCardHovered, setFloatingCardHovered] = useState(false);
   const [controlsAmbient, setControlsAmbient] = useState(false);
+  const [dissectionMode, setDissectionMode] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [dissectionCrop, setDissectionCrop] = useState<
+    DissectionSelectionSummary<DissectionNode, DissectionEdge>
+  >({ nodes: [], edges: [] });
+
+  const canUseAiTools = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname;
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.startsWith('grafo.') ||
+      document.cookie.includes('CF_Authorization=')
+    );
+  }, []);
 
   const enrichedCacheRef = useRef<Map<string, EnrichedData | null>>(new Map());
   const wikiThumbCacheRef = useRef<Map<string, string>>(new Map());
@@ -598,6 +622,11 @@ export const PuzzleViewApp: React.FC = () => {
     [filteredEdges, selectedEdgeId]
   );
 
+  const dissectionData = useMemo(() => {
+    if (!data) return { nodes: [], edges: [] };
+    return adaptPuzzleDataForDissection(data.nodes, data.edges);
+  }, [data]);
+
   const nodeConnections = useMemo(() => {
     if (!selectedNode || !data) return [];
     const nodeMap = new Map(data.nodes.map((n) => [n.id, n]));
@@ -654,15 +683,28 @@ export const PuzzleViewApp: React.FC = () => {
             </a>
             <button
               type="button"
-              onClick={() => setIsFullBleed((prev) => !prev)}
+              onClick={() => setDissectionMode((prev) => !prev)}
               className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
-                isFullBleed
-                  ? 'border-[#d4af37]/70 bg-[#d4af37]/15 text-[#f5d061]'
+                dissectionMode
+                  ? 'border-[#d4af37] bg-[#d4af37]/20 text-[#f5d061]'
                   : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
               }`}
             >
-              {isFullBleed ? '✕ Vista dividida' : '⤢ Grafo Full-Bleed'}
+              {dissectionMode ? '✕ Vista Clásica' : '◈ Mesa de Disección'}
             </button>
+            {!dissectionMode && (
+              <button
+                type="button"
+                onClick={() => setIsFullBleed((prev) => !prev)}
+                className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                  isFullBleed
+                    ? 'border-[#d4af37]/70 bg-[#d4af37]/15 text-[#f5d061]'
+                    : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
+                }`}
+              >
+                {isFullBleed ? '✕ Vista dividida' : '⤢ Grafo Full-Bleed'}
+              </button>
+            )}
           </div>
         </header>
 
@@ -678,7 +720,36 @@ export const PuzzleViewApp: React.FC = () => {
           </div>
         )}
 
-        {!loading && data && (
+        {!loading && data && dissectionMode && (
+          <div className="h-[calc(100vh-210px)] min-h-[640px] rounded-[24px] overflow-hidden border border-[#d4af37]/25 bg-[#121413] shadow-[0_28px_75px_rgba(0,0,0,0.75)]">
+            <BentoDissectionView
+              nodes={dissectionData.nodes}
+              edges={dissectionData.edges}
+              initialPivotNodeId={selectedNodeId}
+              readOnlyEdges={true}
+              enableAiTools={canUseAiTools}
+              openFullCardLabel="Abrir ficha ↗"
+              onSelectNode={(node) => setSelectedNodeId(node.id)}
+              onOpenFullCard={(node) => {
+                const found = data.nodes.find((n) => n.id === node.id);
+                if (found?.slug) {
+                  window.open(`/entidad/${found.slug}`, '_blank', 'noopener,noreferrer');
+                }
+              }}
+              onCropSelectionChange={(sel) => setDissectionCrop(sel)}
+              onAnalyzeCropWithFlash={
+                canUseAiTools
+                  ? (sel) => {
+                      setDissectionCrop(sel);
+                      setAssistantOpen(true);
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        )}
+
+        {!loading && data && !dissectionMode && (
           <div
             className={`grid grid-cols-1 gap-6 items-start ${
               isFullBleed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'
@@ -1050,6 +1121,17 @@ export const PuzzleViewApp: React.FC = () => {
               </aside>
             )}
           </div>
+        )}
+
+        {canUseAiTools && (
+          <BentoSmartAssistantDrawer
+            isOpen={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+            focusNodes={dissectionCrop.nodes as unknown as BentoNode[]}
+            focusEdges={dissectionCrop.edges as unknown as BentoEdge[]}
+            hubTitle={`Puzzle Atlas: ${tema.replace(/-/g, ' ')}`}
+            isDissectionCrop={dissectionCrop.nodes.length > 0}
+          />
         )}
       </div>
     </div>

@@ -8,6 +8,41 @@
 
 import { fetchGeminiWithFallback } from '../shared/models.js';
 
+function timingSafeEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function isAuthorizedAssistantRequest(request, env) {
+  let hostname = '';
+  try {
+    hostname = new URL(request.url).hostname.toLowerCase();
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return true;
+    }
+  } catch {}
+
+  if (hostname === 'grafo.thegreatpuzzleproject.com') {
+    const cfAccessJwt = (request.headers.get('cf-access-jwt-assertion') || '').trim();
+    if (cfAccessJwt.length > 20) {
+      return true;
+    }
+  }
+
+  const expectedToken = (env?.COLAB_INGEST_TOKEN || env?.ADMIN_TOKEN || '').trim();
+  const authHeader = request.headers.get('authorization') || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (expectedToken && provided && timingSafeEqual(provided, expectedToken)) {
+    return true;
+  }
+
+  return false;
+}
+
 async function queryTursoContext(env, queryText, limit = 4) {
   const rawUrl = (env?.TURSO_DATABASE_URL || '').trim();
   const token = (env?.TURSO_AUTH_TOKEN || '').trim();
@@ -106,6 +141,17 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
       status: 405,
       headers: jsonHeaders
     });
+  }
+
+  if (!isAuthorizedAssistantRequest(request, env)) {
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error:
+          'No autorizado: el Asistente IA / Turso requiere sesión de Cloudflare Access en grafo.thegreatpuzzleproject.com o Bearer token válido.'
+      }),
+      { status: 401, headers: jsonHeaders }
+    );
   }
 
   const body = await request.json().catch(() => ({}));

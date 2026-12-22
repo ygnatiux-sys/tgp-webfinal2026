@@ -48,6 +48,9 @@ export interface BentoDissectionViewProps<
   initialPivotNodeId?: string | null;
   tursoEndpoint?: string;
   edgesEndpoint?: string;
+  readOnlyEdges?: boolean;
+  enableAiTools?: boolean;
+  openFullCardLabel?: string;
   onSelectNode?: (node: N) => void;
   onOpenFullCard?: (node: N) => void;
   onRefreshGraph?: () => void;
@@ -96,6 +99,9 @@ export function BentoDissectionView<
   initialPivotNodeId = null,
   tursoEndpoint = '/api/bento-graph/smart-assistant',
   edgesEndpoint = '/api/bento-graph/edges',
+  readOnlyEdges = false,
+  enableAiTools = true,
+  openFullCardLabel = 'Abrir ficha completa / Run Soma ↗',
   onSelectNode,
   onOpenFullCard,
   onRefreshGraph,
@@ -116,6 +122,7 @@ export function BentoDissectionView<
   const [yearMinInput, setYearMinInput] = useState<string>('');
   const [yearMaxInput, setYearMaxInput] = useState<string>('');
   const [includeUndated, setIncludeUndated] = useState<boolean>(true);
+  const [hideIsolated, setHideIsolated] = useState<boolean>(false);
   const [maxVisibleNodes, setMaxVisibleNodes] = useState<number>(100);
   const [pointerMode, setPointerMode] = useState<'pan' | 'box'>('pan');
   const [showPortraits, setShowPortraits] = useState<boolean>(false);
@@ -163,6 +170,8 @@ export function BentoDissectionView<
     notice: string | null;
     error: string | null;
   }>({ forNodeId: null, loading: false, hits: [], notice: null, error: null });
+  const [tursoModalOpen, setTursoModalOpen] = useState<boolean>(false);
+  const [copiedCitationKey, setCopiedCitationKey] = useState<string | null>(null);
 
   // Sección 2: Lentes Matemáticos
   const [bridgesEnabled, setBridgesEnabled] = useState<boolean>(false);
@@ -215,6 +224,7 @@ export function BentoDissectionView<
         yearMin: parsedYearMin,
         yearMax: parsedYearMax,
         includeUndated,
+        hideIsolated,
         maxVisibleNodes
       }),
     [
@@ -226,6 +236,7 @@ export function BentoDissectionView<
       parsedYearMin,
       parsedYearMax,
       includeUndated,
+      hideIsolated,
       maxVisibleNodes
     ]
   );
@@ -406,8 +417,11 @@ export function BentoDissectionView<
         });
       }
 
+      const isSmallSubgraph = subgraph.visibleNodes.length <= 25;
       const useConcentric = Boolean(
-        pivotNodeId && subgraph.visibleNodes.some((n) => n.id === pivotNodeId)
+        pivotNodeId &&
+          !isSmallSubgraph &&
+          subgraph.visibleNodes.some((n) => n.id === pivotNodeId)
       );
 
       const cy = cytoscape({
@@ -608,16 +622,24 @@ export function BentoDissectionView<
           : ({
               name: 'cose',
               animate: false,
-              padding: 64,
+              padding: isSmallSubgraph ? 34 : 64,
               avoidOverlap: true,
               nodeDimensionsIncludeLabels: true,
-              nodeOverlap: 24,
-              componentSpacing: 95,
-              nodeRepulsion: () => 28000,
-              idealEdgeLength: () => 165,
+              nodeOverlap: isSmallSubgraph ? 18 : 24,
+              componentSpacing: isSmallSubgraph ? 65 : 95,
+              nodeRepulsion: () => (isSmallSubgraph ? 16000 : 28000),
+              idealEdgeLength: () => (isSmallSubgraph ? 130 : 165),
               edgeElasticity: () => 80
             } as any)
       });
+
+      if (isSmallSubgraph) {
+        cy.fit(undefined, 36);
+        if (cy.zoom() > 1.35) {
+          cy.zoom(1.35);
+          cy.center();
+        }
+      }
 
       const syncSelectedNodes = () => {
         const ids: string[] = cy.$('node:selected').map((ele: any) => String(ele.id()));
@@ -863,6 +885,7 @@ export function BentoDissectionView<
     setYearMinInput('');
     setYearMaxInput('');
     setIncludeUndated(true);
+    setHideIsolated(false);
     setMaxVisibleNodes(100);
     setBridgesEnabled(false);
     setPathNodeAId('');
@@ -1084,28 +1107,45 @@ export function BentoDissectionView<
           })}
         </div>
 
-        {/* 3. Capa de Aristas */}
-        <div className="flex items-center rounded-lg bg-[#121413] border border-[#E6E1D6]/12 p-0.5 text-[11px]">
-          {(
-            [
-              { id: 'all', label: 'Todas' },
-              { id: 'analitica', label: 'Analítica (―)' },
-              { id: 'analogica', label: 'Analógica (┄)' }
-            ] as Array<{ id: DissectionLayerFilter; label: string }>
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setLayerFilter(opt.id)}
-              className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-                layerFilter === opt.id
-                  ? 'bg-[#DFBE82]/20 text-[#DFBE82] border border-[#DFBE82]/40 font-medium'
-                  : 'text-[#ABA69B] hover:text-[#F2EDE4]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        {/* 3. Capa de Aristas + Ocultar nodos sueltos */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center rounded-lg bg-[#121413] border border-[#E6E1D6]/12 p-0.5 text-[11px]">
+            {(
+              [
+                { id: 'all', label: 'Todas' },
+                { id: 'analitica', label: 'Analítica (―)' },
+                { id: 'analogica', label: 'Analógica (┄)' }
+              ] as Array<{ id: DissectionLayerFilter; label: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  setLayerFilter(opt.id);
+                  setHideIsolated(opt.id !== 'all');
+                }}
+                className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                  layerFilter === opt.id
+                    ? 'bg-[#DFBE82]/20 text-[#DFBE82] border border-[#DFBE82]/40 font-medium'
+                    : 'text-[#ABA69B] hover:text-[#F2EDE4]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <label
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#121413] border border-[#E6E1D6]/12 px-2.5 py-1.5 text-[11px] text-[#CFC9BD] cursor-pointer hover:border-[#DFBE82]/35 transition"
+            title="Oculta los nodos que quedan sin ninguna arista en la capa o filtro activo"
+          >
+            <input
+              type="checkbox"
+              checked={hideIsolated}
+              onChange={(e) => setHideIsolated(e.target.checked)}
+              className="accent-[#DFBE82]"
+            />
+            <span>Ocultar nodos sueltos</span>
+          </label>
         </div>
 
         {/* 4. Rango de Años + Incluir nodos sin fecha */}
@@ -1166,31 +1206,33 @@ export function BentoDissectionView<
           ◉ Retratos
         </button>
 
-        {/* 6. Conmutador táctil para notebook: Mover mapa vs Recortar caja */}
-        <div className="flex items-center rounded-lg bg-[#121413] border border-[#DFBE82]/30 p-0.5 text-[11px] shrink-0">
-          <button
-            type="button"
-            onClick={() => setPointerMode('pan')}
-            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-              pointerMode === 'pan'
-                ? 'bg-[#262420] text-[#F2EDE4] font-medium'
-                : 'text-[#ABA69B] hover:text-[#F2EDE4]'
-            }`}
-          >
-            ✋ Mover mapa
-          </button>
-          <button
-            type="button"
-            onClick={() => setPointerMode('box')}
-            className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
-              pointerMode === 'box'
-                ? 'bg-[#DFBE82] text-[#121413] font-semibold'
-                : 'text-[#DFBE82]/85 hover:text-[#DFBE82]'
-            }`}
-          >
-            ⬚ Recortar caja
-          </button>
-        </div>
+        {/* 6. Conmutador táctil para notebook: Mover mapa vs Recortar caja (solo cuando IA/recorte está activo) */}
+        {enableAiTools && (
+          <div className="flex items-center rounded-lg bg-[#121413] border border-[#DFBE82]/30 p-0.5 text-[11px] shrink-0">
+            <button
+              type="button"
+              onClick={() => setPointerMode('pan')}
+              className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                pointerMode === 'pan'
+                  ? 'bg-[#262420] text-[#F2EDE4] font-medium'
+                  : 'text-[#ABA69B] hover:text-[#F2EDE4]'
+              }`}
+            >
+              ✋ Mover mapa
+            </button>
+            <button
+              type="button"
+              onClick={() => setPointerMode('box')}
+              className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                pointerMode === 'box'
+                  ? 'bg-[#DFBE82] text-[#121413] font-semibold'
+                  : 'text-[#DFBE82]/85 hover:text-[#DFBE82]'
+              }`}
+            >
+              ⬚ Recortar caja
+            </button>
+          </div>
+        )}
       </header>
 
       {/* CUERPO PRINCIPAL: PANEL ACORDEÓN IZQUIERDO PLEGABLE + LIENZO CYTOSCAPE */}
@@ -1353,12 +1395,13 @@ export function BentoDissectionView<
                             onClick={() => onOpenFullCard(inspectedNode)}
                             className="px-2.5 py-1 rounded-md bg-[#DFBE82]/15 hover:bg-[#DFBE82]/25 border border-[#DFBE82]/40 text-[10.5px] font-mono text-[#DFBE82] cursor-pointer transition"
                           >
-                            Abrir ficha completa / Run Soma ↗
+                            {openFullCardLabel}
                           </button>
                         )}
                       </div>
 
                       {/* Slot de consulta MANUAL a pedido sobre los 1.514 libros de Turso */}
+                      {enableAiTools && (
                       <div className="pt-2.5 border-t border-white/8 space-y-2">
                         <button
                           type="button"
@@ -1382,23 +1425,35 @@ export function BentoDissectionView<
                                 Sin fragmentos directos para «{inspectedNode.label}» en el índice FTS5 de Turso.
                               </div>
                             ) : (
-                              tursoState.hits.map((h, i) => (
-                                <div
-                                  key={`${h.book}-${i}`}
-                                  className="rounded-lg bg-[#181714] border border-white/8 p-2.5 space-y-1"
+                              <div className="space-y-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setTursoModalOpen(true)}
+                                  className="w-full py-1.5 px-2.5 rounded-lg bg-[#DFBE82]/15 hover:bg-[#DFBE82]/25 border border-[#DFBE82]/45 text-[11px] font-mono text-[#DFBE82] font-semibold cursor-pointer transition text-center"
                                 >
-                                  <div className="text-[10.5px] font-mono text-[#DFBE82] truncate">
-                                    {h.author} · {h.book}
-                                  </div>
-                                  <p className="text-[11px] text-[#CFC9BD] leading-snug line-clamp-3">
-                                    {h.excerpt}
-                                  </p>
-                                </div>
-                              ))
+                                  ⤢ Abrir lector ampliado ({tursoState.hits.length} citas)
+                                </button>
+                                {tursoState.hits.map((h, i) => (
+                                  <button
+                                    key={`${h.book}-${i}`}
+                                    type="button"
+                                    onClick={() => setTursoModalOpen(true)}
+                                    className="w-full text-left rounded-lg bg-[#181714] hover:bg-[#201E1A] border border-white/8 hover:border-[#DFBE82]/30 p-2.5 space-y-1 cursor-pointer transition"
+                                  >
+                                    <div className="text-[10.5px] font-mono text-[#DFBE82] truncate">
+                                      {h.author} · {h.book}
+                                    </div>
+                                    <p className="text-[11px] text-[#CFC9BD] leading-snug line-clamp-2">
+                                      {h.excerpt}
+                                    </p>
+                                  </button>
+                                ))}
+                              </div>
                             )}
                           </div>
                         )}
                       </div>
+                      )}
                     </div>
                   ) : (
                     <p className="text-[#8A857B] leading-relaxed">
@@ -1626,7 +1681,8 @@ export function BentoDissectionView<
               )}
             </section>
 
-            {/* ── SECCIÓN 3: CREAR / REFORZAR ARISTA EN D1 (FASE 1D OPERATIVA) ── */}
+            {/* ── SECCIÓN 3: CREAR / REFORZAR ARISTA EN D1 (FASE 1D OPERATIVA, OCULTA EN MODO SOLO LECTURA) ── */}
+            {!readOnlyEdges && (
             <section>
               <button
                 type="button"
@@ -1639,7 +1695,23 @@ export function BentoDissectionView<
                 <span className="text-xs text-[#8A857B]">{openSections.editor ? '▾' : '▸'}</span>
               </button>
 
-              {openSections.editor && (
+              {openSections.editor &&
+                (readOnlyEdges ? (
+                  <div className="px-4 pb-4 text-xs">
+                    <div className="rounded-lg bg-[#181714] border border-[#DFBE82]/25 p-3 text-[11px] font-mono text-[#ABA69B] leading-relaxed">
+                      Solo lectura desde Atlas — editar aristas en{' '}
+                      <a
+                        href="https://grafo.thegreatpuzzleproject.com/"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[#DFBE82] underline hover:text-[#E9CC96]"
+                      >
+                        grafo.thegreatpuzzleproject.com
+                      </a>
+                      .
+                    </div>
+                  </div>
+                ) : (
                 <form onSubmit={handleSaveEdge} className="px-4 pb-4 space-y-2.5 text-xs">
                   {/* Botón rápido para precargar el nodo inspeccionado como Origen */}
                   {inspectedNode && edgeSourceId !== inspectedNode.id && (
@@ -1786,10 +1858,10 @@ export function BentoDissectionView<
                     {edgeSaving ? 'Guardando en D1...' : 'Guardar / Reforzar Arista en D1'}
                   </button>
                 </form>
-              )}
+                ))}
 
               {/* Acceso directo al puente Flash también desde el acordeón */}
-              {cropStats.nodes.length > 0 && onAnalyzeCropWithFlash && (
+              {enableAiTools && cropStats.nodes.length > 0 && onAnalyzeCropWithFlash && (
                 <div className="px-4 pb-4 pt-2 border-t border-white/8 space-y-1.5">
                   <button
                     type="button"
@@ -1806,6 +1878,7 @@ export function BentoDissectionView<
                 </div>
               )}
             </section>
+            )}
           </aside>
         )}
 
@@ -1875,51 +1948,53 @@ export function BentoDissectionView<
           {/* PIE DE LIENZO FLEX LIMPIO (CERO SUPERPOSICIÓN EN PANTALLAS DE LAPTOP) */}
           <footer className="shrink-0 bg-[#161513] border-t border-[#DFBE82]/15 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="rounded-lg bg-[#121413] border border-[#DFBE82]/30 px-2.5 py-1 text-xs font-mono text-[#E6E1D6] flex flex-wrap items-center gap-2">
-                <span>
-                  Recorte activo:{' '}
-                  <strong className="text-[#DFBE82]">{cropStats.nodes.length}</strong> nodos ·{' '}
-                  <strong className="text-[#DFBE82]">{cropStats.edges.length}</strong> aristas
-                </span>
-                {onAnalyzeCropWithFlash && (
-                  <button
-                    type="button"
-                    disabled={cropStats.nodes.length === 0}
-                    onClick={() => onAnalyzeCropWithFlash(cropStats)}
-                    title={
-                      cropStats.nodes.length === 0
-                        ? "Encerrá 5–15 nodos con 'Recortar caja' o tocá 'Tomar visibles'"
-                        : 'Enviar este recorte al Asistente Editorial (Gemini Flash)'
-                    }
-                    className={`px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold transition ${
-                      cropStats.nodes.length > 0
-                        ? 'bg-[#DFBE82] hover:bg-[#E9CC96] text-[#121413] cursor-pointer'
-                        : 'bg-[#24221E] text-[#8A857B] border border-white/10 opacity-60 cursor-not-allowed'
-                    }`}
-                  >
-                    ✦ Analizar recorte con Flash
-                  </button>
-                )}
-                {cropStats.nodes.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleClearCrop}
-                    className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#CFC9BD] hover:text-white border border-white/10 cursor-pointer transition"
-                  >
-                    Limpiar
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleSelectAllVisible}
-                    className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#ABA69B] hover:text-[#DFBE82] border border-white/10 cursor-pointer transition"
-                  >
-                    Tomar visibles
-                  </button>
-                )}
-              </div>
+              {enableAiTools && (
+                <div className="rounded-lg bg-[#121413] border border-[#DFBE82]/30 px-2.5 py-1 text-xs font-mono text-[#E6E1D6] flex flex-wrap items-center gap-2">
+                  <span>
+                    Recorte activo:{' '}
+                    <strong className="text-[#DFBE82]">{cropStats.nodes.length}</strong> nodos ·{' '}
+                    <strong className="text-[#DFBE82]">{cropStats.edges.length}</strong> aristas
+                  </span>
+                  {onAnalyzeCropWithFlash && (
+                    <button
+                      type="button"
+                      disabled={cropStats.nodes.length === 0}
+                      onClick={() => onAnalyzeCropWithFlash(cropStats)}
+                      title={
+                        cropStats.nodes.length === 0
+                          ? "Encerrá 5–15 nodos con 'Recortar caja' o tocá 'Tomar visibles'"
+                          : 'Enviar este recorte al Asistente Editorial (Gemini Flash)'
+                      }
+                      className={`px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold transition ${
+                        cropStats.nodes.length > 0
+                          ? 'bg-[#DFBE82] hover:bg-[#E9CC96] text-[#121413] cursor-pointer'
+                          : 'bg-[#24221E] text-[#8A857B] border border-white/10 opacity-60 cursor-not-allowed'
+                      }`}
+                    >
+                      ✦ Analizar recorte con Flash
+                    </button>
+                  )}
+                  {cropStats.nodes.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleClearCrop}
+                      className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#CFC9BD] hover:text-white border border-white/10 cursor-pointer transition"
+                    >
+                      Limpiar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleSelectAllVisible}
+                      className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#ABA69B] hover:text-[#DFBE82] border border-white/10 cursor-pointer transition"
+                    >
+                      Tomar visibles
+                    </button>
+                  )}
+                </div>
+              )}
 
-              {cropStats.nodes.length > 25 && (
+              {enableAiTools && cropStats.nodes.length > 25 && (
                 <div className="rounded-lg bg-[#221715] border border-[#D97757]/45 px-2.5 py-1 text-[11px] font-mono text-[#F0B8A6]">
                   Óptimo: 5–15 nodos (tenés {cropStats.nodes.length})
                 </div>
@@ -1954,6 +2029,146 @@ export function BentoDissectionView<
           </footer>
         </div>
       </div>
+
+      {/* MODAL AMPLIADO: LECTOR DE CITAS DE BIBLIOTECA (TURSO) */}
+      {tursoModalOpen && tursoState.hits.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => setTursoModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[85vh] flex flex-col rounded-2xl bg-[#121413] border border-[#DFBE82]/35 shadow-2xl overflow-hidden text-[#F2EDE4]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="shrink-0 px-5 py-4 bg-[#161513] border-b border-[#DFBE82]/20 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+                  Lector de Citas de Biblioteca (Turso)
+                </div>
+                <h3 className="font-gloock text-xl text-[#F7F4EC]">
+                  {inspectedNode?.label || 'Entidad'} · {tursoState.hits.length} fragmentos
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const allMd = tursoState.hits
+                      .map(
+                        (h, idx) =>
+                          `### ${idx + 1}. ${h.book} — ${h.author} (${h.estatuto})\n\n> ${h.excerpt.replace(/\n+/g, '\n> ')}`
+                      )
+                      .join('\n\n---\n\n');
+                    navigator.clipboard?.writeText(allMd);
+                    setCopiedCitationKey('all');
+                    setTimeout(() => setCopiedCitationKey(null), 1800);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#DFBE82] hover:bg-[#E7CA94] text-[#121413] font-mono text-[11px] font-semibold cursor-pointer transition"
+                >
+                  {copiedCitationKey === 'all' ? '✓ Todas copiadas (.md)' : 'Copiar todas (.md)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const esc = (s: string) =>
+                      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const title = esc(inspectedNode?.label || 'Citas Turso');
+                    const cardsHtml = tursoState.hits
+                      .map(
+                        (h, idx) => `
+                        <article class="card">
+                          <div class="meta">${idx + 1}. ${esc(h.author)} · <strong>${esc(h.book)}</strong> <span class="badge">${esc(h.estatuto)}</span></div>
+                          <blockquote>${esc(h.excerpt)}</blockquote>
+                        </article>`
+                      )
+                      .join('\n');
+                    const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Citas Turso · ${title}</title>
+<style>
+  body { background:#121413; color:#F2EDE4; font-family: Georgia, serif; max-width:820px; margin:40px auto; padding:0 20px; line-height:1.65; }
+  h1 { font-size:26px; color:#DFBE82; border-bottom:1px solid rgba(223,190,130,0.25); padding-bottom:12px; }
+  .card { background:#161513; border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:18px 20px; margin:18px 0; }
+  .meta { font-family: monospace; font-size:12px; color:#DFBE82; margin-bottom:10px; }
+  .badge { border:1px solid rgba(223,190,130,0.35); border-radius:4px; padding:1px 6px; font-size:10px; text-transform:uppercase; margin-left:6px; }
+  blockquote { margin:0; font-size:15px; color:#E6E1D6; white-space:pre-wrap; }
+  @media print { body { background:#fff; color:#111; } .card { background:#fff; border-color:#ccc; } .meta, h1 { color:#222; } blockquote { color:#111; } }
+</style>
+</head>
+<body>
+  <h1>Lector de Citas · ${title}</h1>
+  ${cardsHtml}
+</body>
+</html>`;
+                    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#1E1C18] hover:bg-[#2A2721] border border-[#DFBE82]/35 font-mono text-[11px] text-[#DFBE82] cursor-pointer transition"
+                >
+                  Abrir en pestaña aparte ↗
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTursoModalOpen(false)}
+                  className="px-3 py-1.5 rounded-lg bg-[#1C1B18] hover:bg-[#272520] border border-white/12 font-mono text-[11px] text-[#CFC9BD] hover:text-white cursor-pointer transition"
+                >
+                  ✕ Cerrar
+                </button>
+              </div>
+            </header>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {tursoState.hits.map((h, i) => {
+                const key = `hit-${i}`;
+                return (
+                  <article
+                    key={`${h.book}-${i}`}
+                    className="rounded-xl bg-[#161513] border border-white/10 p-4 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-mono text-[#DFBE82] font-semibold">
+                          {h.book}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#ABA69B]">
+                          {h.author}
+                          {h.estatuto ? (
+                            <span className="ml-2 px-1.5 py-0.5 rounded bg-[#121413] border border-[#DFBE82]/25 text-[9.5px] uppercase text-[#DFBE82]">
+                              {h.estatuto}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const md = `**${h.book}** — *${h.author}* (${h.estatuto})\n\n> ${h.excerpt.replace(/\n+/g, '\n> ')}`;
+                          navigator.clipboard?.writeText(md);
+                          setCopiedCitationKey(key);
+                          setTimeout(() => setCopiedCitationKey(null), 1800);
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-[#121413] hover:bg-[#24211B] border border-[#DFBE82]/30 text-[10.5px] font-mono text-[#DFBE82] cursor-pointer transition"
+                      >
+                        {copiedCitationKey === key ? '✓ Copiada (.md)' : 'Copiar cita (.md)'}
+                      </button>
+                    </div>
+
+                    <p className="font-serif text-[15px] leading-relaxed text-[#E6E1D6] whitespace-pre-wrap">
+                      {h.excerpt}
+                    </p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
