@@ -280,7 +280,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const edgeId = e.id || `edge-${puzzleSlug}-${slugify(srcId)}-${slugify(subArista)}-${slugify(tgtId)}`.slice(0, 96);
-    const layer = ['RESUENA_CON', 'ENCARNA_HIPOTESIS'].includes(conector) ? 'analogica' : 'analitica';
+    const layer = ['RESUENA_CON', 'MUTA_EN', 'ENCARNA_HIPOTESIS'].includes(conector) ? 'analogica' : 'analitica';
 
     try {
       await db
@@ -293,6 +293,8 @@ export async function onRequestPost({ request, env }) {
           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'pendiente', ?11, ?12, ?13, ?14)
           ON CONFLICT(source_id, relation_type, COALESCE(sub_arista, ''), target_id, nivel_certeza)
           DO UPDATE SET
+            layer = excluded.layer,
+            category = excluded.category,
             relation_label = excluded.relation_label,
             book_or_source_title = excluded.book_or_source_title,
             evidence_note = COALESCE(excluded.evidence_note, bento_edges.evidence_note)`
@@ -301,7 +303,7 @@ export async function onRequestPost({ request, env }) {
           edgeId, srcId, tgtId, layer, layer.toUpperCase(),
           conector, subArista, label, e.matiz_tecnico || null,
           certeza, e.anio_inicio ? String(e.anio_inicio) : null, e.anio_fin ? String(e.anio_fin) : null,
-          fuente, e.nota_breve || null
+          fuente, e.nota_breve || e.evidence_note || null
         )
         .run();
 
