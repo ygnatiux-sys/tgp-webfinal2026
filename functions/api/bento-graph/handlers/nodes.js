@@ -52,11 +52,21 @@ export async function handleNodes(request, env, jsonHeaders) {
       hubMap.set(l.node_id, arr);
     }
 
-    const nodes = rawNodes.map((n) => ({
-      ...n,
-      hub_ids: hubMap.get(n.id) || [],
-      ecosystem_links: safeParseLinks(n.ecosystem_links_json)
-    }));
+    const nodes = rawNodes.map((n) => {
+      let ragBooksPreview = [];
+      if (n.rag_books_preview_json) {
+        try {
+          ragBooksPreview = JSON.parse(n.rag_books_preview_json);
+        } catch {}
+      }
+      return {
+        ...n,
+        hub_ids: hubMap.get(n.id) || [],
+        ecosystem_links: safeParseLinks(n.ecosystem_links_json),
+        rag_books_count: Number(n.rag_books_count || 0),
+        rag_books_preview: Array.isArray(ragBooksPreview) ? ragBooksPreview : []
+      };
+    });
 
     const edges = (edgesR.results || []).map((e) => {
       const norm = migrateLegacyConnector(e.relation_type, e.layer || e.category, e.relation_label);

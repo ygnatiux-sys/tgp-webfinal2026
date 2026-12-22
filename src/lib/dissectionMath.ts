@@ -14,6 +14,12 @@
 export type DissectionLayerFilter = 'all' | 'analitica' | 'analogica';
 export type DissectionDegreeLimit = 1 | 2 | 3 | 'all';
 
+export interface DissectionRagBookItem {
+  titulo: string;
+  autor?: string;
+  tipo: 'obra_propia' | 'mencion';
+}
+
 export interface DissectionNode {
   id: string;
   label: string;
@@ -26,6 +32,9 @@ export interface DissectionNode {
   wikidata_qid?: string | null;
   primary_image_url?: string | null;
   ecosystem_links?: Array<{ tipo?: string; titulo: string; url: string }>;
+  rag_books_count?: number | null;
+  rag_books_preview_json?: string | null;
+  rag_books_preview?: DissectionRagBookItem[];
 }
 
 export interface DissectionEdge {

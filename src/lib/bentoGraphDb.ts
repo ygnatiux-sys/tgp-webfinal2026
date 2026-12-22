@@ -6,6 +6,12 @@
  * TGP Graph Engine v3: Incluye geolocalización granular 1:1 (city_name, lat, lng) y multi-temas (topics_json).
  */
 
+export interface RagBookPreviewItem {
+  titulo: string;
+  autor?: string;
+  tipo: 'obra_propia' | 'mencion';
+}
+
 export interface EcosystemLink {
   tipo: 'web' | 'alternative' | 'ediciones' | 'hemeroteca' | 'atlas' | string;
   titulo: string;
@@ -63,6 +69,9 @@ export interface BentoNode {
   hub_id?: string;
   generation?: number;
   ecosystem_links?: EcosystemLink[];
+  rag_books_count?: number;
+  rag_books_preview_json?: string | null;
+  rag_books_preview?: RagBookPreviewItem[];
 }
 
 export interface BentoEdge {

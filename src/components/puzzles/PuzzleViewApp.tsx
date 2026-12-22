@@ -681,29 +681,33 @@ export const PuzzleViewApp: React.FC = () => {
             >
               Ver Mapas Causales
             </a>
-            <button
-              type="button"
-              onClick={() => setDissectionMode((prev) => !prev)}
-              className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
-                dissectionMode
-                  ? 'border-[#d4af37] bg-[#d4af37]/20 text-[#f5d061]'
-                  : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
-              }`}
-            >
-              {dissectionMode ? '✕ Vista Clásica' : '◈ Mesa de Disección'}
-            </button>
-            {!dissectionMode && (
-              <button
-                type="button"
-                onClick={() => setIsFullBleed((prev) => !prev)}
-                className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
-                  isFullBleed
-                    ? 'border-[#d4af37]/70 bg-[#d4af37]/15 text-[#f5d061]'
-                    : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
-                }`}
-              >
-                {isFullBleed ? '✕ Vista dividida' : '⤢ Grafo Full-Bleed'}
-              </button>
+            {!loading && !error && data && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDissectionMode((prev) => !prev)}
+                  className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                    dissectionMode
+                      ? 'border-[#d4af37] bg-[#d4af37]/20 text-[#f5d061]'
+                      : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
+                  }`}
+                >
+                  {dissectionMode ? '✕ Vista Clásica' : '◈ Mesa de Disección'}
+                </button>
+                {!dissectionMode && (
+                  <button
+                    type="button"
+                    onClick={() => setIsFullBleed((prev) => !prev)}
+                    className={`rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                      isFullBleed
+                        ? 'border-[#d4af37]/70 bg-[#d4af37]/15 text-[#f5d061]'
+                        : 'border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#d4af37]/55 hover:text-white'
+                    }`}
+                  >
+                    {isFullBleed ? '✕ Vista dividida' : '⤢ Grafo Full-Bleed'}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </header>

@@ -149,7 +149,7 @@ export async function onRequestGet({ params, request, env }) {
           id, slug, label, type, subtipo_entidad, wikidata_qid,
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
           summary, epoch, year_start, year_end, region, city_name, lat, lng,
-          topics_json, alias_json
+          topics_json, alias_json, rag_books_count, rag_books_preview_json
         FROM bento_nodes
         WHERE status = 'grounded' AND id IN (${placeholders})
         ORDER BY COALESCE(year_start, 9999) ASC, label ASC`
@@ -157,12 +157,36 @@ export async function onRequestGet({ params, request, env }) {
       .bind(...nodeIds)
       .all();
 
-    const nodes = (nodesRes.results || []).map((n) => ({
-      ...n,
-      resolved_image_url: resolveNodeImageUrl(n),
-      topics: safeJsonParse(n.topics_json, []),
-      aliases: safeJsonParse(n.alias_json, [])
-    }));
+    const nodes = (nodesRes.results || []).map((n) => {
+      const baseNode = {
+        id: n.id,
+        slug: n.slug,
+        label: n.label,
+        type: n.type,
+        subtipo_entidad: n.subtipo_entidad,
+        wikidata_qid: n.wikidata_qid,
+        primary_image_url: n.primary_image_url,
+        r2_thumb_key: n.r2_thumb_key,
+        img_autor: n.img_autor,
+        img_licencia: n.img_licencia,
+        summary: n.summary,
+        epoch: n.epoch,
+        year_start: n.year_start,
+        year_end: n.year_end,
+        region: n.region,
+        city_name: n.city_name,
+        lat: n.lat,
+        lng: n.lng,
+        resolved_image_url: resolveNodeImageUrl(n),
+        topics: safeJsonParse(n.topics_json, []),
+        aliases: safeJsonParse(n.alias_json, [])
+      };
+      if (authorized) {
+        baseNode.rag_books_count = Number(n.rag_books_count || 0);
+        baseNode.rag_books_preview = safeJsonParse(n.rag_books_preview_json, []);
+      }
+      return baseNode;
+    });
 
     const edges = rawEdges.map((e) => ({
       ...e,

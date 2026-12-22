@@ -4,7 +4,7 @@
  * sin duplicar lógica ni alterar los endpoints de D1.
  */
 
-import type { DissectionEdge, DissectionNode } from './dissectionMath';
+import type { DissectionEdge, DissectionNode, DissectionRagBookItem } from './dissectionMath';
 
 export interface PuzzleApiNodeInput {
   id: string;
@@ -19,6 +19,8 @@ export interface PuzzleApiNodeInput {
   epoch?: string | null;
   year_start?: number | null;
   year_end?: number | null;
+  rag_books_count?: number | null;
+  rag_books_preview?: DissectionRagBookItem[];
 }
 
 export interface PuzzleApiEdgeInput {
@@ -45,7 +47,9 @@ export function adaptPuzzleNodeForDissection(node: PuzzleApiNodeInput): Dissecti
     year_end: node.year_end ?? null,
     summary: node.summary || undefined,
     wikidata_qid: node.wikidata_qid || undefined,
-    primary_image_url: node.resolved_image_url || node.primary_image_url || null
+    primary_image_url: node.resolved_image_url || node.primary_image_url || null,
+    rag_books_count: node.rag_books_count ?? undefined,
+    rag_books_preview: Array.isArray(node.rag_books_preview) ? node.rag_books_preview : undefined
   };
 }
 

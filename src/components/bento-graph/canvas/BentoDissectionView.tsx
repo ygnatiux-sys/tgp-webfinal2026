@@ -91,6 +91,18 @@ function resolveNodePalette(node: DissectionNode) {
   return NODE_KIND_PALETTE[key] || { fill: '#9A845C', border: '#DFBE82', label: 'Entidad' };
 }
 
+function resolveNodeRagBooks(node: DissectionNode) {
+  const count = Number(node.rag_books_count || 0);
+  let preview = Array.isArray(node.rag_books_preview) ? node.rag_books_preview : [];
+  if (preview.length === 0 && node.rag_books_preview_json) {
+    try {
+      const parsed = JSON.parse(node.rag_books_preview_json);
+      if (Array.isArray(parsed)) preview = parsed;
+    } catch {}
+  }
+  return { count, preview };
+}
+
 type AccordionSection = 'inspector' | 'lenses' | 'editor';
 
 export function BentoDissectionView<
@@ -178,6 +190,93 @@ export function BentoDissectionView<
   }>({ forNodeId: null, loading: false, hits: [], notice: null, error: null });
   const [tursoModalOpen, setTursoModalOpen] = useState<boolean>(false);
   const [copiedCitationKey, setCopiedCitationKey] = useState<string | null>(null);
+
+  // Sync en tandas Turso -> D1 (Fase 2B-1B, solo en grafo.* / local)
+  const [syncModalOpen, setSyncModalOpen] = useState<boolean>(false);
+  const [syncStatus, setSyncStatus] = useState<{
+    running: boolean;
+    mode: 'dry-run' | 'write' | null;
+    progressText: string;
+    error: string | null;
+    sample: Array<{
+      id: string;
+      label: string;
+      ownedCount: number;
+      mentionCount: number;
+      totalCount: number;
+      preview: Array<{ titulo: string; autor: string; tipo: string }>;
+    }>;
+  }>({ running: false, mode: null, progressText: '', error: null, sample: [] });
+
+  const runTursoCountsSync = async (dryRun: boolean) => {
+    setSyncStatus({
+      running: true,
+      mode: dryRun ? 'dry-run' : 'write',
+      progressText: dryRun
+        ? 'Consultando muestra de 15 nodos en Turso...'
+        : 'Iniciando actualización en tandas de 15 nodos...',
+      error: null,
+      sample: []
+    });
+    try {
+      let offset = 0;
+      let totalProcessed = 0;
+      let totalNodes = 0;
+      const collectedSample: typeof syncStatus.sample = [];
+
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const res = await fetch('/api/bento-graph/sync-turso-counts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dryRun, offset, limit: 15 })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          throw new Error(
+            'Protegido: iniciá sesión desde grafo.thegreatpuzzleproject.com con Cloudflare Access'
+          );
+        }
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || `Error HTTP ${res.status}`);
+        }
+        totalNodes = Number(data.totalNodes || 0);
+        totalProcessed += Number(data.processed || 0);
+        if (Array.isArray(data.sample)) {
+          for (const item of data.sample) {
+            if (collectedSample.length < 15) collectedSample.push(item);
+          }
+        }
+        setSyncStatus((prev) => ({
+          ...prev,
+          progressText: dryRun
+            ? `Muestra lista: ${totalProcessed} de ${totalNodes} nodos analizados (sin escribir en D1).`
+            : `Actualizados ${totalProcessed} / ${totalNodes} nodos en D1...`,
+          sample: collectedSample
+        }));
+
+        if (dryRun || !data.hasMore) break;
+        offset = Number(data.nextOffset || offset + 15);
+      }
+
+      if (!dryRun) {
+        setSyncStatus((prev) => ({
+          ...prev,
+          running: false,
+          progressText: `✓ Sincronización completa: ${totalProcessed} nodos actualizados en D1.`
+        }));
+        onRefreshGraph?.();
+      } else {
+        setSyncStatus((prev) => ({ ...prev, running: false }));
+      }
+    } catch (err: any) {
+      setSyncStatus((prev) => ({
+        ...prev,
+        running: false,
+        error: err?.message || 'No se pudo completar la sincronización con Turso.'
+      }));
+    }
+  };
 
   // Sección 2: Lentes Matemáticos
   const [bridgesEnabled, setBridgesEnabled] = useState<boolean>(false);
@@ -1412,9 +1511,28 @@ export function BentoDissectionView<
                         )}
                       </div>
 
-                      {/* Slot de consulta MANUAL a pedido sobre los 1.514 libros de Turso */}
+                      {/* Resumen precalculado de libros Turso + Slot de consulta MANUAL */}
                       {enableAiTools && (
                       <div className="pt-2.5 border-t border-white/8 space-y-2">
+                        {(() => {
+                          const rag = resolveNodeRagBooks(inspectedNode);
+                          if (rag.count <= 0) return null;
+                          return (
+                            <div className="rounded-lg bg-[#161513] border border-[#DFBE82]/25 p-2.5 space-y-1">
+                              <div className="text-[10.5px] font-mono text-[#DFBE82] font-semibold">
+                                📚 En tu biblioteca: {rag.count} {rag.count === 1 ? 'libro' : 'libros'}
+                              </div>
+                              {rag.preview.slice(0, 3).map((b, idx) => (
+                                <div key={`${b.titulo}-${idx}`} className="text-[10.5px] text-[#CFC9BD] truncate">
+                                  <span className="text-[#8A857B]">
+                                    {b.tipo === 'obra_propia' ? '★ Obra:' : '• Cita:'}
+                                  </span>{' '}
+                                  {b.titulo}
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                         <button
                           type="button"
                           disabled={tursoState.loading && tursoState.forNodeId === inspectedNode.id}
@@ -1956,6 +2074,23 @@ export function BentoDissectionView<
                       {hoveredNodeTip.node.summary}
                     </p>
                   )}
+                  {enableAiTools && (() => {
+                    const rag = resolveNodeRagBooks(hoveredNodeTip.node);
+                    if (rag.count <= 0) return null;
+                    return (
+                      <div className="pt-1 mt-1 border-t border-white/10 space-y-0.5">
+                        <div className="text-[10px] font-mono text-[#DFBE82]">
+                          📚 En tu biblioteca: {rag.count} {rag.count === 1 ? 'libro' : 'libros'}
+                        </div>
+                        {rag.preview.slice(0, 2).map((b, idx) => (
+                          <div key={`${b.titulo}-${idx}`} className="text-[9.5px] text-[#CFC9BD] truncate">
+                            {b.tipo === 'obra_propia' ? '★ ' : '• '}
+                            {b.titulo}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}
@@ -2048,6 +2183,16 @@ export function BentoDissectionView<
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {enableAiTools && (
+                <button
+                  type="button"
+                  onClick={() => setSyncModalOpen(true)}
+                  className="px-2.5 py-1 rounded-lg bg-[#121413] hover:bg-[#22201C] border border-[#DFBE82]/30 text-[11px] font-mono text-[#DFBE82] cursor-pointer transition"
+                  title="Precalcular conteos de libros propios y citas desde Turso hacia D1"
+                >
+                  ↻ Sync libros (Turso)
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => cyRef.current?.fit(undefined, 48)}
@@ -2066,6 +2211,102 @@ export function BentoDissectionView<
           </footer>
         </div>
       </div>
+
+      {/* MODAL AMPLIADO: LECTOR DE CITAS DE BIBLIOTECA (TURSO) */}
+      {syncModalOpen && enableAiTools && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+          onClick={() => !syncStatus.running && setSyncModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-[#121413] border border-[#DFBE82]/35 shadow-2xl overflow-hidden text-[#F2EDE4]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="shrink-0 px-5 py-4 bg-[#161513] border-b border-[#DFBE82]/20 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+                  Sincronización Turso → D1 (En tandas de 15 nodos)
+                </div>
+                <h3 className="font-gloock text-xl text-[#F7F4EC]">
+                  Conteo de Obras Propias y Citas Exactas
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={syncStatus.running}
+                onClick={() => setSyncModalOpen(false)}
+                className="px-3 py-1.5 rounded-lg bg-[#1C1B18] hover:bg-[#272520] border border-white/12 font-mono text-[11px] text-[#CFC9BD] hover:text-white cursor-pointer transition disabled:opacity-50"
+              >
+                ✕ Cerrar
+              </button>
+            </header>
+
+            <div className="p-5 space-y-4 overflow-y-auto">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={syncStatus.running}
+                  onClick={() => runTursoCountsSync(true)}
+                  className="px-3.5 py-2 rounded-lg bg-[#1D1B17] hover:bg-[#28241E] border border-[#DFBE82]/40 text-xs font-mono text-[#DFBE82] cursor-pointer transition disabled:opacity-50"
+                >
+                  Probar muestra (dry-run)
+                </button>
+                <button
+                  type="button"
+                  disabled={syncStatus.running}
+                  onClick={() => runTursoCountsSync(false)}
+                  className="px-3.5 py-2 rounded-lg bg-[#DFBE82] hover:bg-[#E7CA94] text-[#121413] text-xs font-mono font-semibold cursor-pointer transition disabled:opacity-50"
+                >
+                  Actualizar conteos en D1
+                </button>
+              </div>
+
+              {syncStatus.progressText && (
+                <div className="rounded-lg bg-[#161513] border border-white/10 px-3 py-2 text-xs font-mono text-[#DFBE82]">
+                  {syncStatus.progressText}
+                </div>
+              )}
+
+              {syncStatus.error && (
+                <div className="rounded-lg bg-[#221715] border border-[#D97757]/40 px-3 py-2 text-xs text-[#F0B8A6]">
+                  {syncStatus.error}
+                </div>
+              )}
+
+              {syncStatus.sample.length > 0 && (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#161513]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-[10px] font-mono uppercase text-[#8A857B]">
+                        <th className="py-2 px-3">Nodo</th>
+                        <th className="py-2 px-2 text-right">Propias</th>
+                        <th className="py-2 px-2 text-right">Citas</th>
+                        <th className="py-2 px-2 text-right">Total</th>
+                        <th className="py-2 px-3">Principal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {syncStatus.sample.map((row) => (
+                        <tr key={row.id} className="hover:bg-white/[0.02]">
+                          <td className="py-2 px-3 font-medium text-[#F2EDE4]">{row.label}</td>
+                          <td className="py-2 px-2 text-right font-mono text-[#DFBE82]">{row.ownedCount}</td>
+                          <td className="py-2 px-2 text-right font-mono text-[#CFC9BD]">{row.mentionCount}</td>
+                          <td className="py-2 px-2 text-right font-mono font-semibold text-white">{row.totalCount}</td>
+                          <td className="py-2 px-3 text-[11px] text-[#ABA69B] truncate max-w-[260px]">
+                            {row.preview[0]
+                              ? `${row.preview[0].tipo === 'obra_propia' ? '★' : '•'} ${row.preview[0].titulo}`
+                              : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL AMPLIADO: LECTOR DE CITAS DE BIBLIOTECA (TURSO) */}
       {tursoModalOpen && tursoState.hits.length > 0 && (
