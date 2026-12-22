@@ -51,6 +51,9 @@ export interface BentoDissectionViewProps<
   readOnlyEdges?: boolean;
   enableAiTools?: boolean;
   openFullCardLabel?: string;
+  catalogNodes?: N[];
+  activePuzzleSlug?: string | null;
+  activePuzzleEstado?: 'borrador' | 'publicado' | null;
   onSelectNode?: (node: N) => void;
   onOpenFullCard?: (node: N) => void;
   onRefreshGraph?: () => void;
@@ -102,6 +105,9 @@ export function BentoDissectionView<
   readOnlyEdges = false,
   enableAiTools = true,
   openFullCardLabel = 'Abrir ficha completa / Run Soma ↗',
+  catalogNodes,
+  activePuzzleSlug = null,
+  activePuzzleEstado = null,
   onSelectNode,
   onOpenFullCard,
   onRefreshGraph,
@@ -285,6 +291,11 @@ export function BentoDissectionView<
     () => [...subgraph.visibleNodes].sort((a, b) => a.label.localeCompare(b.label, 'es')),
     [subgraph.visibleNodes]
   );
+
+  const edgeCatalogNodesAlpha = useMemo(() => {
+    const sourcePool = catalogNodes && catalogNodes.length > 0 ? catalogNodes : subgraph.visibleNodes;
+    return [...sourcePool].sort((a, b) => a.label.localeCompare(b.label, 'es'));
+  }, [catalogNodes, subgraph.visibleNodes]);
 
   const pivotMatches = useMemo(() => {
     const q = pivotQuery.trim().toLowerCase();
@@ -943,6 +954,7 @@ export function BentoDissectionView<
           book_or_source_title: cleanSourceBook,
           evidence_book: cleanSourceBook,
           evidence_note: `${periodPrefix}${cleanNote}`.trim(),
+          puzzle_slug: activePuzzleSlug || undefined,
           metadata: edgePeriod.trim() ? { period: edgePeriod.trim() } : {}
         })
       });
@@ -1734,7 +1746,7 @@ export function BentoDissectionView<
                       className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
                     >
                       <option value="">Seleccionar origen...</option>
-                      {sortedVisibleNodesAlpha.map((n) => (
+                      {edgeCatalogNodesAlpha.map((n) => (
                         <option key={`src-${n.id}`} value={n.id}>
                           {n.label}
                         </option>
@@ -1752,7 +1764,7 @@ export function BentoDissectionView<
                       className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
                     >
                       <option value="">Seleccionar destino...</option>
-                      {sortedVisibleNodesAlpha.map((n) => (
+                      {edgeCatalogNodesAlpha.map((n) => (
                         <option key={`tgt-${n.id}`} value={n.id}>
                           {n.label}
                         </option>
@@ -1886,6 +1898,31 @@ export function BentoDissectionView<
         <div className="relative flex-1 min-w-0 min-h-0 h-full flex flex-col bg-[#121413]">
           <div className="relative flex-1 min-h-0 w-full">
             <div ref={containerRef} className="w-full h-full" />
+
+            {nodes.length === 0 && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center p-6 pointer-events-none">
+                <div className="pointer-events-auto max-w-md rounded-2xl bg-[#161513]/95 border border-[#DFBE82]/35 p-5 text-center space-y-3 shadow-2xl">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
+                    {activePuzzleEstado === 'publicado' ? '🌐 Puzzle Publicado' : '🔒 Puzzle en Borrador'}
+                  </div>
+                  <p className="text-xs text-[#CFC9BD] leading-relaxed">
+                    Puzzle en borrador (0 vínculos): creá la primera arista en la Sección 3 o cargalo desde Colab.
+                  </p>
+                  {!readOnlyEdges && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDrawerOpen(true);
+                        setOpenSections((prev) => ({ ...prev, editor: true }));
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#DFBE82] hover:bg-[#E7CA94] text-[#121413] font-mono text-[11px] font-semibold cursor-pointer transition"
+                    >
+                      Abrir Sección 3 (+ Crear arista)
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Hover Card Flotante TGP para Nodo (miniatura + años + 1 línea resumen) */}
             {hoveredNodeTip && (

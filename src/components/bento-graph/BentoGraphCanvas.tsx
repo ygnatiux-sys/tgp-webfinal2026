@@ -12,7 +12,8 @@ import type { BentoHub, BentoNode, BentoEdge, BentoReport } from '../../lib/bent
 import { BentoLeafletMap } from './BentoLeafletMap';
 import { useBentoGraphData } from './canvas/useBentoGraphData';
 import { BentoNodeDetailPanel } from './canvas/BentoNodeDetailPanel';
-import { BentoTopDock } from './canvas/BentoTopDock';
+import { BentoTopDock, type TopDockPuzzleItem } from './canvas/BentoTopDock';
+import { adaptPuzzleDataForDissection } from '../../lib/puzzleDissectionAdapter';
 import { BentoBottomDock } from './canvas/BentoBottomDock';
 import { BentoTimeFilterBar } from './canvas/BentoTimeFilterBar';
 import { BentoZoomControls } from './canvas/BentoZoomControls';
@@ -100,10 +101,91 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     edges: []
   });
 
+  // Fase 2A-Bis: Gestión de Puzzles Temáticos (con candadito 🔒 borrador / 🌐 publicado) dentro de grafo.*
+  const [puzzlesList, setPuzzlesList] = useState<TopDockPuzzleItem[]>([]);
+  const [activePuzzleSlug, setActivePuzzleSlug] = useState<string | null>(null);
+  const [activePuzzleMeta, setActivePuzzleMeta] = useState<TopDockPuzzleItem | null>(null);
+  const [activePuzzleNodes, setActivePuzzleNodes] = useState<BentoNode[]>([]);
+  const [activePuzzleEdges, setActivePuzzleEdges] = useState<BentoEdge[]>([]);
+  const [togglingPuzzleState, setTogglingPuzzleState] = useState<boolean>(false);
+
+  const refreshPuzzlesList = async () => {
+    try {
+      const res = await fetch('/api/v1/puzzles', { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok && Array.isArray(data.puzzles)) {
+        setPuzzlesList(data.puzzles);
+      }
+    } catch {}
+  };
+
+  const loadPuzzleInGrafo = async (slug: string) => {
+    try {
+      const res = await fetch(`/api/v1/puzzles/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) return;
+      const adapted = adaptPuzzleDataForDissection(data.nodes || [], data.edges || []);
+      setActivePuzzleSlug(slug);
+      setActivePuzzleMeta(
+        data.meta ||
+          puzzlesList.find((p) => p.slug === slug) || {
+            slug,
+            titulo: slug,
+            estado: 'borrador'
+          }
+      );
+      setActivePuzzleNodes(adapted.nodes as unknown as BentoNode[]);
+      setActivePuzzleEdges(adapted.edges as unknown as BentoEdge[]);
+      setDissectionCrop({ nodes: [], edges: [] });
+      g.setSelectedEntity(null);
+      setRouteMode('taller');
+      setIsGalleryView(false);
+      g.setViewMode('dissection');
+    } catch {}
+  };
+
+  const handleTogglePuzzleState = async () => {
+    if (!activePuzzleSlug) return;
+    const current = puzzlesList.find((p) => p.slug === activePuzzleSlug) || activePuzzleMeta;
+    const nextEstado: 'borrador' | 'publicado' =
+      current?.estado === 'publicado' ? 'borrador' : 'publicado';
+    setTogglingPuzzleState(true);
+    try {
+      const res = await fetch(`/api/v1/puzzles/${encodeURIComponent(activePuzzleSlug)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado: nextEstado })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok) {
+        setActivePuzzleMeta((prev) => (prev ? { ...prev, estado: data.estado } : prev));
+        setPuzzlesList((prev) =>
+          prev.map((p) => (p.slug === activePuzzleSlug ? { ...p, estado: data.estado } : p))
+        );
+      }
+    } finally {
+      setTogglingPuzzleState(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshPuzzlesList();
+    try {
+      const pSlug = new URLSearchParams(window.location.search).get('puzzle');
+      if (pSlug) {
+        loadPuzzleInGrafo(pSlug.toLowerCase());
+      }
+    } catch {}
+  }, []);
+
   const navigateRoute = (nextMode: GraphRouteMode, opts?: { salaSlug?: string; hubId?: string }) => {
     setRouteMode(nextMode);
     setActiveSalaSlug(opts?.salaSlug);
     if (nextMode === 'taller') {
+      setActivePuzzleSlug(null);
+      setActivePuzzleMeta(null);
+      setActivePuzzleNodes([]);
+      setActivePuzzleEdges([]);
       g.handleSelectHub(opts?.hubId);
     }
     try {
@@ -185,13 +267,25 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   // Racimo en foco para el Asistente Smart (prioriza el recorte activo de Mesa de Disección si existe)
   const { focusNodes, focusEdges, activeHubTitle } = useMemo(() => {
     const hubObj = g.hubs.find((h) => h.id === g.currentHubId);
-    const title = hubObj ? hubObj.title : 'Red Global TGP';
+    const title = activePuzzleSlug
+      ? `Puzzle: ${activePuzzleMeta?.titulo || activePuzzleSlug}`
+      : hubObj
+        ? hubObj.title
+        : 'Red Global TGP';
 
     if (!isGalleryView && g.viewMode === 'dissection' && dissectionCrop.nodes.length > 0) {
       return {
         focusNodes: dissectionCrop.nodes,
         focusEdges: dissectionCrop.edges,
         activeHubTitle: `${title} · Recorte (${dissectionCrop.nodes.length} nodos)`
+      };
+    }
+
+    if (activePuzzleSlug) {
+      return {
+        focusNodes: activePuzzleNodes.slice(0, 20),
+        focusEdges: activePuzzleEdges.slice(0, 30),
+        activeHubTitle: title
       };
     }
 
@@ -220,7 +314,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       focusEdges: g.filteredEdges.slice(0, 14),
       activeHubTitle: title
     };
-  }, [isGalleryView, g.viewMode, dissectionCrop, g.selectedEntity, g.filteredNodes, g.filteredEdges, g.hubs, g.currentHubId]);
+  }, [isGalleryView, g.viewMode, dissectionCrop, g.selectedEntity, g.filteredNodes, g.filteredEdges, g.hubs, g.currentHubId, activePuzzleSlug, activePuzzleMeta, activePuzzleNodes, activePuzzleEdges]);
 
   const handleRunSoma = (prompt: string, hubId?: string) => {
     if (onRunSomaPrompt) {
@@ -365,6 +459,11 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           viewMode={activeRailMode}
           currentHubId={g.currentHubId}
           onSelectHub={(hubId) => navigateRoute('taller', { hubId })}
+          puzzles={puzzlesList}
+          activePuzzleSlug={activePuzzleSlug}
+          onSelectPuzzle={loadPuzzleInGrafo}
+          onTogglePuzzleState={handleTogglePuzzleState}
+          togglingPuzzleState={togglingPuzzleState}
           salas={g.salas}
           activeSala={activeSalaObj}
           onGoToLobby={() => navigateRoute('vestibulo')}
@@ -512,11 +611,21 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   />
                 ) : g.viewMode === 'dissection' ? (
                   <BentoDissectionView
-                    nodes={g.hubScopedNodes}
-                    edges={g.edges}
+                    nodes={activePuzzleSlug ? activePuzzleNodes : g.hubScopedNodes}
+                    edges={activePuzzleSlug ? activePuzzleEdges : g.edges}
+                    catalogNodes={g.nodes}
+                    activePuzzleSlug={activePuzzleSlug}
+                    activePuzzleEstado={activePuzzleMeta?.estado || null}
                     initialPivotNodeId={g.selectedEntity?.id || null}
                     onOpenFullCard={(node) => selectNodeToDetail(node, true)}
-                    onRefreshGraph={g.reloadGraph}
+                    onRefreshGraph={
+                      activePuzzleSlug
+                        ? () => {
+                            loadPuzzleInGrafo(activePuzzleSlug);
+                            refreshPuzzlesList();
+                          }
+                        : g.reloadGraph
+                    }
                     onCropSelectionChange={setDissectionCrop}
                     onAnalyzeCropWithFlash={(sel) => {
                       setDissectionCrop(sel);

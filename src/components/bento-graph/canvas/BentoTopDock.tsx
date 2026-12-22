@@ -6,10 +6,23 @@ import React from 'react';
 import type { BentoHub, BentoSala } from '../../../lib/bentoGraphDb';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 
+export interface TopDockPuzzleItem {
+  slug: string;
+  titulo?: string;
+  categoria_hub?: string | null;
+  estado?: 'borrador' | 'publicado';
+  total_edges?: number;
+}
+
 interface BentoTopDockProps {
   viewMode: CanvasViewMode | 'gallery';
   currentHubId?: string;
   onSelectHub: (hubId?: string) => void;
+  puzzles?: TopDockPuzzleItem[];
+  activePuzzleSlug?: string | null;
+  onSelectPuzzle?: (slug: string) => void;
+  onTogglePuzzleState?: () => void;
+  togglingPuzzleState?: boolean;
   salas?: BentoSala[];
   activeSala?: BentoSala | null;
   onGoToLobby?: () => void;
@@ -55,6 +68,11 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   viewMode,
   currentHubId,
   onSelectHub,
+  puzzles = [],
+  activePuzzleSlug = null,
+  onSelectPuzzle,
+  onTogglePuzzleState,
+  togglingPuzzleState = false,
   salas = [],
   activeSala = null,
   onGoToLobby,
@@ -130,14 +148,30 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
             <path d="m20 20-3.5-3.5" strokeLinecap="round" />
           </svg>
           <select
-            aria-label="Seleccionar Constelación agrupada por Sala"
-            value={currentHubId || ''}
-            onChange={(e) => onSelectHub(e.target.value || undefined)}
+            aria-label="Seleccionar Constelación agrupada por Sala o Puzzle Temático"
+            value={activePuzzleSlug ? `puzzle:${activePuzzleSlug}` : currentHubId || ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val.startsWith('puzzle:') && onSelectPuzzle) {
+                onSelectPuzzle(val.slice(7));
+              } else {
+                onSelectHub(val || undefined);
+              }
+            }}
             className="bg-transparent text-xs font-normal text-[#E3E3E3] outline-none cursor-pointer max-w-[190px] sm:max-w-[290px] truncate"
           >
             <option value="" className="bg-[#1E1F20] text-[#E3E3E3]">
               Red Global TGP ({nodesCount} nodos)
             </option>
+            {puzzles.length > 0 && (
+              <optgroup label="Puzzles Temáticos" className="bg-[#141518] text-[#DFBE82]">
+                {puzzles.map((p) => (
+                  <option key={p.slug} value={`puzzle:${p.slug}`} className="bg-[#1E1F20] text-[#E3E3E3]">
+                    {p.estado === 'publicado' ? '🌐' : '🔒'} {p.titulo || p.slug} ({p.total_edges ?? 0})
+                  </option>
+                ))}
+              </optgroup>
+            )}
             {salas.length > 0
               ? salas.map((s) => {
                   const salaHubs = hubs.filter(
@@ -161,6 +195,33 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                 ))}
           </select>
         </div>
+
+        {activePuzzleSlug && onTogglePuzzleState && (() => {
+          const activeP = puzzles.find((p) => p.slug === activePuzzleSlug);
+          const isPub = activeP?.estado === 'publicado';
+          return (
+            <button
+              type="button"
+              disabled={togglingPuzzleState}
+              onClick={() => {
+                const msg = isPub
+                  ? `¿Pasar "${activeP?.titulo || activePuzzleSlug}" a 🔒 Borrador (oculto en Atlas público)?`
+                  : `¿Publicar "${activeP?.titulo || activePuzzleSlug}" en 🌐 Atlas público?`;
+                if (window.confirm(msg)) {
+                  onTogglePuzzleState();
+                }
+              }}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-mono border cursor-pointer transition shrink-0 disabled:opacity-50 ${
+                isPub
+                  ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/60'
+                  : 'bg-[#221E18] text-[#DFBE82] border-[#DFBE82]/35 hover:bg-[#2C261E]'
+              }`}
+              title="Alternar visibilidad pública del Puzzle (🔒 Borrador ↔ 🌐 Publicado)"
+            >
+              {togglingPuzzleState ? 'Guardando...' : isPub ? '🌐 Publicado' : '🔒 Borrador'}
+            </button>
+          );
+        })()}
       </div>
 
       {/* DERECHA: FILTROS LIMPIOS + BOTÓN SPARKLE ASISTENTE */}
