@@ -20,6 +20,7 @@ import { BentoEdgePopover } from './canvas/BentoEdgePopover';
 import { BentoGraphEdgesLayer } from './canvas/BentoGraphEdgesLayer';
 import { BentoGraphNodesLayer } from './canvas/BentoGraphNodesLayer';
 import { BentoCytoscapeView } from './canvas/BentoCytoscapeView';
+import { BentoDissectionView } from './canvas/BentoDissectionView';
 import { BentoOrbital3DView } from './canvas/BentoOrbital3DView';
 import { BentoSigmaMetricsView } from './canvas/BentoSigmaMetricsView';
 import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
@@ -29,7 +30,7 @@ import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresen
 import { BentoSalasLobby, BentoSalaDetailView, BentoMembersGate } from './canvas/BentoSalasViews';
 import { resolveEffectiveAccessMode, isHubLocked } from '../../lib/grafoAccessConfig';
 
-export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma';
+export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma' | 'dissection';
 type GraphRouteMode = 'vestibulo' | 'sala' | 'taller';
 
 function parseGraphRoute(): { mode: GraphRouteMode; salaSlug?: string; hubId?: string } {
@@ -438,7 +439,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             ) : (
               <>
                 {/* LEYENDA Y CONTROLES INFERIORES DISCRETOS */}
-                {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && g.viewMode !== 'orbital' && g.viewMode !== 'sigma' && (
+                {g.viewMode !== 'map' && g.viewMode !== 'cytoscape' && g.viewMode !== 'orbital' && g.viewMode !== 'sigma' && g.viewMode !== 'dissection' && (
                   <BentoBottomDock
                     viewMode={g.viewMode}
                     mindmapSubLayout={g.mindmapSubLayout}
@@ -464,7 +465,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 )}
 
                 {/* BARRA FLOTANTE DE CONTROL TEMPORAL */}
-                {g.viewMode !== 'map' && g.showTimeFilter && (
+                {g.viewMode !== 'map' && g.viewMode !== 'dissection' && g.showTimeFilter && (
                   <BentoTimeFilterBar
                     timeMinYear={g.timeMinYear}
                     setTimeMinYear={g.setTimeMinYear}
@@ -488,6 +489,13 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     edges={g.filteredEdges}
                     onSelectNodeExternal={selectNodeToDetail}
                     externalFocusNodeId={presentationFocusId}
+                  />
+                ) : g.viewMode === 'dissection' ? (
+                  <BentoDissectionView
+                    nodes={g.hubScopedNodes}
+                    edges={g.edges}
+                    initialPivotNodeId={g.selectedEntity?.id || null}
+                    onSelectNode={selectNodeToDetail}
                   />
                 ) : g.viewMode === 'cytoscape' ? (
                   <BentoCytoscapeView

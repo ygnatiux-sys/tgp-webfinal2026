@@ -127,6 +127,21 @@ const RAIL_ITEMS: RailItem[] = [
         <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
       </svg>
     )
+  },
+  {
+    id: 'dissection',
+    label: 'Mesa de Disección',
+    subtitle: 'Six Degrees · Recorte crudo',
+    icon: (
+      <svg className="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="3.2" />
+        <circle cx="5" cy="6" r="1.8" />
+        <circle cx="19" cy="6" r="1.8" />
+        <circle cx="5" cy="18" r="1.8" />
+        <circle cx="19" cy="18" r="1.8" />
+        <path d="M6.5 7.2 9.6 9.8M17.5 7.2l-3.1 2.6M6.5 16.8l3.1-2.6M17.5 16.8l-3.1-2.6" />
+      </svg>
+    )
   }
 ];
 

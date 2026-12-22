@@ -47,6 +47,7 @@ const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
   map: 'Mapa Geográfico',
   cytoscape: 'Red Cytoscape',
   sigma: 'Métricas Sigma',
+  dissection: 'Mesa de Disección',
   gallery: 'Galería Epocal'
 };
 
