@@ -20,7 +20,7 @@ import { BentoEdgePopover } from './canvas/BentoEdgePopover';
 import { BentoGraphEdgesLayer } from './canvas/BentoGraphEdgesLayer';
 import { BentoGraphNodesLayer } from './canvas/BentoGraphNodesLayer';
 import { BentoCytoscapeView } from './canvas/BentoCytoscapeView';
-import { BentoDissectionView } from './canvas/BentoDissectionView';
+import { BentoDissectionView, type DissectionSelectionSummary } from './canvas/BentoDissectionView';
 import { BentoOrbital3DView } from './canvas/BentoOrbital3DView';
 import { BentoSigmaMetricsView } from './canvas/BentoSigmaMetricsView';
 import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
@@ -95,6 +95,10 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [routeMode, setRouteMode] = useState<GraphRouteMode>('taller');
   const [activeSalaSlug, setActiveSalaSlug] = useState<string | undefined>(undefined);
   const [openFullBleedDirectly, setOpenFullBleedDirectly] = useState(false);
+  const [dissectionCrop, setDissectionCrop] = useState<DissectionSelectionSummary<BentoNode, BentoEdge>>({
+    nodes: [],
+    edges: []
+  });
 
   const navigateRoute = (nextMode: GraphRouteMode, opts?: { salaSlug?: string; hubId?: string }) => {
     setRouteMode(nextMode);
@@ -178,10 +182,18 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     }
   };
 
-  // Racimo en foco para el Asistente Smart (entidad seleccionada + vecinos 1-salto, o subgrafo activo)
+  // Racimo en foco para el Asistente Smart (prioriza el recorte activo de Mesa de Disección si existe)
   const { focusNodes, focusEdges, activeHubTitle } = useMemo(() => {
     const hubObj = g.hubs.find((h) => h.id === g.currentHubId);
     const title = hubObj ? hubObj.title : 'Red Global TGP';
+
+    if (!isGalleryView && g.viewMode === 'dissection' && dissectionCrop.nodes.length > 0) {
+      return {
+        focusNodes: dissectionCrop.nodes,
+        focusEdges: dissectionCrop.edges,
+        activeHubTitle: `${title} · Recorte (${dissectionCrop.nodes.length} nodos)`
+      };
+    }
 
     if (g.selectedEntity) {
       const centerId = g.selectedEntity.id;
@@ -208,7 +220,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       focusEdges: g.filteredEdges.slice(0, 14),
       activeHubTitle: title
     };
-  }, [g.selectedEntity, g.filteredNodes, g.filteredEdges, g.hubs, g.currentHubId]);
+  }, [isGalleryView, g.viewMode, dissectionCrop, g.selectedEntity, g.filteredNodes, g.filteredEdges, g.hubs, g.currentHubId]);
 
   const handleRunSoma = (prompt: string, hubId?: string) => {
     if (onRunSomaPrompt) {
@@ -236,6 +248,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       epoch: node.epoch || '',
       summary: node.summary || '',
       imageUrl: node.primary_image_url || '',
+      hasChildren: false,
+      isCollapsed: false,
       rawNode: node
     });
     g.setActiveCarouselIdx(0);
@@ -375,7 +389,13 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           setShowAnalogicaLayer={g.setShowAnalogicaLayer}
           isAssistantOpen={isAssistantOpen}
           onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
-          focusCount={g.selectedEntity ? focusNodes.length : 0}
+          focusCount={
+            !isGalleryView && g.viewMode === 'dissection' && dissectionCrop.nodes.length > 0
+              ? dissectionCrop.nodes.length
+              : g.selectedEntity
+                ? focusNodes.length
+                : 0
+          }
           isPresenting={isPresenting}
           onTogglePresent={() => {
             setIsPresenting((v) => {
@@ -390,8 +410,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           className="flex-1 flex min-h-0 overflow-hidden bg-[#131314] transition-all duration-200"
           style={{ padding: protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
         >
-          {/* PANEL LATERAL DE FICHA DE ENTIDAD (solo al hacer clic en un nodo) */}
-          {g.selectedEntity && (
+          {/* PANEL LATERAL DE FICHA DE ENTIDAD (en Mesa de Disección usa su propio Acordeón Izquierdo) */}
+          {g.selectedEntity && (isGalleryView || g.viewMode !== 'dissection') && (
             <div className="h-full shrink-0 mr-2 rounded-2xl overflow-hidden border border-white/[0.08]">
               <BentoNodeDetailPanel
                 selectedEntity={g.selectedEntity}
@@ -495,7 +515,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     nodes={g.hubScopedNodes}
                     edges={g.edges}
                     initialPivotNodeId={g.selectedEntity?.id || null}
-                    onSelectNode={selectNodeToDetail}
+                    onCropSelectionChange={setDissectionCrop}
                   />
                 ) : g.viewMode === 'cytoscape' ? (
                   <BentoCytoscapeView

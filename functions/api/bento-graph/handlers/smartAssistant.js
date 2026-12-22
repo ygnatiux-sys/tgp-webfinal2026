@@ -113,6 +113,35 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
   const focusEdges = Array.isArray(body.focusEdges) ? body.focusEdges : [];
   const hubTitle = String(body.hubTitle || '').trim();
 
+  // ── MODO 0: SOLO LECTURA DE MENCIONES EN LIBROS TURSO (BAJO DEMANDA MANUAL) ──
+  if (mode === 'turso-mentions') {
+    const rawUrl = (env?.TURSO_DATABASE_URL || '').trim();
+    const token = (env?.TURSO_AUTH_TOKEN || '').trim();
+    if (!rawUrl || !token) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          configured: false,
+          hits: [],
+          notice:
+            'Credenciales TURSO_DATABASE_URL / TURSO_AUTH_TOKEN no presentes en este entorno local (.dev.vars). En Cloudflare Pages activo consulta los 1.514 libros.'
+        }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+    const q = prompt || focusNodes[0]?.label || '';
+    const resTurso = await queryTursoContext(env, q, 5);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        configured: true,
+        source: resTurso.source,
+        hits: resTurso.hits
+      }),
+      { status: 200, headers: jsonHeaders }
+    );
+  }
+
   // ── MODO 3: DESPACHAR POST APROBADO POR HITL ──────────────────────────────
   if (mode === 'dispatch-post') {
     const destination = String(body.destination || 'scriptorium'); // 'hemeroteca' | 'alternative' | 'scriptorium'
