@@ -193,6 +193,81 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
     );
   }
 
+  // ── MODO 0B: TEXTO SUELTO -> LOTE JSON PARA ADUANA (FASE 2B-2) ───────────
+  if (mode === 'raw-to-batch') {
+    if (!prompt) {
+      return new Response(
+        JSON.stringify({ ok: false, error: 'Pegá notas, autores o texto suelto para convertir.' }),
+        { status: 400, headers: jsonHeaders }
+      );
+    }
+    const targetPuzzle = String(body.puzzleSlug || 'gnosticismo')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-') || 'gnosticismo';
+
+    const batchPrompt = `Sos el compilador ontológico de The Great Puzzle Project (TGP).
+Convertí el siguiente texto crudo en un JSON válido listo para POST /api/v1/colab-ingest.
+
+REGLAS ESTRICTAS (NO ROMPER):
+1. "puzzle_slug": "${targetPuzzle}"
+2. Cada nodo en "nodes" debe tener:
+   - "label": string
+   - "slug": string (kebab-case sin tildes)
+   - "type": "autor" | "obra" | "concepto" | "acontecimiento"
+   - "subtipo_entidad": "persona" | "obra" | "lugar" | "hecho" | "institucion" | "concepto_simbolo" | "periodo"
+   - "wikidata_qid": null (o "Q..." SOLO si estás 100% seguro, si no null)
+   - "year_start": number | null, "year_end": number | null, "epoch": string | null
+   - "summary": string (máx 180 caracteres, sobrio y riguroso)
+3. Cada arista en "edges" debe respetar EXACTAMENTE los 6 Conectores Maestros y sus 12 sub_aristas:
+   - "SITUADO_EN": "marco_espacio_tiempo" | "pertenece_a"
+   - "DERIVA_DE": "autoria_o_fuente" | "genealogia_o_influencia" (DIRECCIÓN OBLIGATORIA: source_ref = Posterior/Derivado -> target_ref = Precursor/Matriz)
+   - "DESMONTA_A": "refuta_o_corrige" | "rompe_o_polemiza"
+   - "MUTA_EN": "metamorfosis_soporte" | "reemplaza_o_retoma"
+   - "RESUENA_CON": "paralelo_mitico_simbolico" | "tecnica_convergente"
+   - "ENCARNA_HIPOTESIS": "simboliza" | "sintoma_de"
+4. Campos obligatorios en cada arista:
+   - "source_ref": slug del nodo origen
+   - "target_ref": slug del nodo destino
+   - "relation_type", "sub_arista", "relation_label" (verbo claro en español)
+   - "nivel_certeza": "verificado" | "interpretacion" | "hipotesis_alternativa"
+   - "fuente": si el texto menciona un libro/fuente real, usalo; si NO menciona fuente, escribí EXACTAMENTE "[CITAR FUENTE]" (PROHIBIDO inventar libros o autores).
+   - "nota_breve": string breve
+
+TEXTO CRUDO DEL INVESTIGADOR:
+${prompt}
+
+Devolvé ÚNICAMENTE JSON válido con la estructura { "puzzle_slug": "${targetPuzzle}", "nodes": [...], "edges": [...] }.`;
+
+    const { data, modelUsed } = await fetchGeminiWithFallback(
+      env,
+      'SMART',
+      { contents: [{ parts: [{ text: batchPrompt }] }] },
+      { responseMimeType: 'application/json', thinkingLevel: 'low' }
+    );
+
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return new Response(
+        JSON.stringify({ ok: false, error: 'Flash no devolvió un JSON válido.', rawText }),
+        { status: 502, headers: jsonHeaders }
+      );
+    }
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        mode: 'raw-to-batch',
+        modelUsed,
+        batch: parsed
+      }),
+      { status: 200, headers: jsonHeaders }
+    );
+  }
+
   // ── MODO 3: DESPACHAR POST APROBADO POR HITL ──────────────────────────────
   if (mode === 'dispatch-post') {
     const destination = String(body.destination || 'scriptorium'); // 'hemeroteca' | 'alternative' | 'scriptorium'

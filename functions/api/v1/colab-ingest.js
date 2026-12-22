@@ -5,7 +5,7 @@
  *  - Aristas nuevas entran SIEMPRE como estado_revision = 'pendiente' y exigen fuente obligatoria.
  *  - Autenticación obligatoria Bearer COLAB_INGEST_TOKEN (fail-closed si no está configurado).
  */
-import { jsonResponse } from './_utils.js';
+import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
 import { transmuteUrlToR2 } from '../bento-graph/shared/media.js';
 
 const VALID_TYPES = new Set(['autor', 'obra', 'concepto', 'acontecimiento']);
@@ -39,27 +39,26 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
+}
+
 export async function onRequestPost({ request, env }) {
   const db = env.DB_BENTO_GRAPH;
   if (!db) {
-    return jsonResponse({ ok: false, error: 'Database binding DB_BENTO_GRAPH missing' }, 500);
+    return jsonResponse({ ok: false, error: 'Database binding DB_BENTO_GRAPH missing' }, 500, true);
   }
 
-  const expectedToken = env.COLAB_INGEST_TOKEN;
-  if (!expectedToken) {
+  if (!isAuthorizedGrafoRequest(request, env)) {
     return jsonResponse(
       {
         ok: false,
-        error: 'COLAB_INGEST_TOKEN no configurado en Cloudflare Pages Secrets (fail-closed).'
+        error:
+          'Unauthorized: requiere sesión de Cloudflare Access en grafo.thegreatpuzzleproject.com o Bearer token.'
       },
-      503
+      401,
+      true
     );
-  }
-
-  const authHeader = request.headers.get('authorization') || '';
-  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!timingSafeEqual(provided, expectedToken)) {
-    return jsonResponse({ ok: false, error: 'Unauthorized: token invalido' }, 401);
   }
 
   let body;
@@ -82,6 +81,8 @@ export async function onRequestPost({ request, env }) {
 
   const errors = [];
   const resolvedIdByRef = new Map();
+  const createdNodeIds = [];
+  const createdEdgeIds = [];
   let nodesUpserted = 0;
   let edgesUpserted = 0;
 
@@ -173,6 +174,7 @@ export async function onRequestPost({ request, env }) {
         if (row?.id) {
           resolvedIdByRef.set(qid, row.id);
           resolvedIdByRef.set(slug, row.id);
+          createdNodeIds.push(row.id);
         }
       } else {
         await db
@@ -196,7 +198,10 @@ export async function onRequestPost({ request, env }) {
           .prepare('SELECT id FROM bento_nodes WHERE slug = ?1 LIMIT 1')
           .bind(slug)
           .first();
-        if (row?.id) resolvedIdByRef.set(slug, row.id);
+        if (row?.id) {
+          resolvedIdByRef.set(slug, row.id);
+          createdNodeIds.push(row.id);
+        }
       }
       nodesUpserted++;
     } catch (err) {
@@ -291,6 +296,7 @@ export async function onRequestPost({ request, env }) {
           .prepare('INSERT OR IGNORE INTO bento_edge_puzzles (puzzle_slug, edge_id) VALUES (?1, ?2)')
           .bind(puzzleSlug, actualEdge.id)
           .run();
+        createdEdgeIds.push(actualEdge.id);
       }
       edgesUpserted++;
     } catch (err) {
@@ -304,9 +310,11 @@ export async function onRequestPost({ request, env }) {
     aduana: {
       nodes_upserted: nodesUpserted,
       edges_upserted: edgesUpserted,
+      node_ids: Array.from(new Set(createdNodeIds)),
+      edge_ids: Array.from(new Set(createdEdgeIds)),
       new_nodes_status: 'auto_soma_pending',
       new_edges_estado_revision: 'pendiente'
     },
     errors
-  }, errors.length > 0 && nodesUpserted === 0 && edgesUpserted === 0 ? 400 : 200);
+  }, errors.length > 0 && nodesUpserted === 0 && edgesUpserted === 0 ? 400 : 200, true);
 }

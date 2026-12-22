@@ -4,15 +4,10 @@
  *  - GET: devuelve los elementos pendientes de aprobación (solo lectura).
  *  - POST: aprueba o rechaza lotes (protegido con Bearer COLAB_INGEST_TOKEN).
  */
-import { jsonResponse } from './_utils.js';
+import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
 
-function timingSafeEqual(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
 }
 
 export async function onRequestGet({ env }) {
@@ -63,18 +58,19 @@ export async function onRequestGet({ env }) {
 export async function onRequestPost({ request, env }) {
   const db = env.DB_BENTO_GRAPH;
   if (!db) {
-    return jsonResponse({ ok: false, error: 'Database binding DB_BENTO_GRAPH missing' }, 500);
+    return jsonResponse({ ok: false, error: 'Database binding DB_BENTO_GRAPH missing' }, 500, true);
   }
 
-  const expectedToken = env.COLAB_INGEST_TOKEN;
-  if (!expectedToken) {
-    return jsonResponse({ ok: false, error: 'COLAB_INGEST_TOKEN no configurado (fail-closed)' }, 503);
-  }
-
-  const authHeader = request.headers.get('authorization') || '';
-  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!timingSafeEqual(provided, expectedToken)) {
-    return jsonResponse({ ok: false, error: 'Unauthorized' }, 401);
+  if (!isAuthorizedGrafoRequest(request, env)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error:
+          'Unauthorized: requiere sesión de Cloudflare Access en grafo.thegreatpuzzleproject.com o Bearer token.'
+      },
+      401,
+      true
+    );
   }
 
   let body;
