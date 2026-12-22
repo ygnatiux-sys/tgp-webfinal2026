@@ -58,6 +58,20 @@ function safeParseJson(raw, fallback) {
   }
 }
 
+function extractCleanPhrases(rawName) {
+  const clean = String(rawName || '').trim();
+  if (!clean) return [];
+  const out = [];
+  const base = clean.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  if (base.length >= 4) out.push(base);
+  const parenMatches = clean.match(/\(([^)]+)\)/g) || [];
+  for (const m of parenMatches) {
+    const inner = m.slice(1, -1).trim();
+    if (inner.length >= 5) out.push(inner);
+  }
+  return out;
+}
+
 function matchAuthorBook(bookAuthorNorm, candidateNamesNorm) {
   if (!bookAuthorNorm) return false;
   for (const cand of candidateNamesNorm) {
@@ -192,16 +206,24 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
     const ftsStatements = [];
     const ftsIndexByNodeId = new Map();
     const preparedNodes = batchNodes.map((node) => {
+      const subtipoLower = String(node.subtipo_entidad || '').toLowerCase();
+      const typeLower = String(node.type || '').toLowerCase();
+      const isGeographicNode =
+        typeLower === 'lugar' || subtipoLower === 'lugar' || subtipoLower === 'ciudad';
+
       const aliases = safeParseJson(node.alias_json, []);
-      const rawCandidates = [node.label, ...(Array.isArray(aliases) ? aliases : [])]
-        .map((s) => String(s || '').trim())
-        .filter((s) => s.length >= 4);
+      const rawCandidates = [
+        ...extractCleanPhrases(node.label),
+        ...(Array.isArray(aliases) ? aliases.flatMap((a) => extractCleanPhrases(a)) : [])
+      ];
       const uniqueCandidates = Array.from(new Set(rawCandidates));
       const candidateNamesNorm = uniqueCandidates.map(normText).filter(Boolean);
-      const phraseQueries = uniqueCandidates
-        .filter((c) => c.includes(' ') || c.length >= 6)
-        .slice(0, 4)
-        .map((c) => `"${c.replace(/"/g, ' ').trim()}"`);
+      const phraseQueries = isGeographicNode
+        ? []
+        : uniqueCandidates
+            .filter((c) => c.includes(' ') || c.length >= 6)
+            .slice(0, 4)
+            .map((c) => `"${c.replace(/"/g, ' ').trim()}"`);
 
       if (phraseQueries.length > 0) {
         ftsIndexByNodeId.set(node.id, ftsStatements.length);
@@ -216,7 +238,7 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
         });
       }
 
-      return { node, candidateNamesNorm };
+      return { node, candidateNamesNorm, isGeographicNode };
     });
 
     // Petición HTTP #2 a Turso: todas las consultas FTS5 de la tanda en 1 solo pipeline
@@ -226,9 +248,10 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
     const results = [];
     const d1Statements = [];
 
-    for (const { node, candidateNamesNorm } of preparedNodes) {
+    for (const { node, candidateNamesNorm, isGeographicNode } of preparedNodes) {
       const isPersonOrAuthor =
-        node.type === 'autor' || String(node.subtipo_entidad || '').toLowerCase() === 'persona';
+        !isGeographicNode &&
+        (node.type === 'autor' || String(node.subtipo_entidad || '').toLowerCase() === 'persona');
 
       const ownedMap = new Map();
       if (isPersonOrAuthor) {
@@ -245,7 +268,7 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
 
       const mentionMap = new Map();
       const ftsIdx = ftsIndexByNodeId.get(node.id);
-      if (typeof ftsIdx === 'number' && ftsPipeline[ftsIdx]) {
+      if (!isGeographicNode && typeof ftsIdx === 'number' && ftsPipeline[ftsIdx]) {
         const hits = mapTursoResultRows(ftsPipeline[ftsIdx]);
         for (const h of hits) {
           const bh = String(h.book_hash || '');
@@ -260,8 +283,8 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
 
       const ownedList = Array.from(ownedMap.values());
       const mentionList = Array.from(mentionMap.values());
-      const totalCount = ownedList.length + mentionList.length;
-      const preview = [...ownedList, ...mentionList].slice(0, 4);
+      const totalCount = isGeographicNode ? 0 : ownedList.length + mentionList.length;
+      const preview = isGeographicNode ? [] : [...ownedList, ...mentionList].slice(0, 4);
 
       results.push({
         id: node.id,
@@ -269,6 +292,7 @@ export async function handleSyncTursoCounts(request, env, jsonHeaders) {
         ownedCount: ownedList.length,
         mentionCount: mentionList.length,
         totalCount,
+        note: isGeographicNode ? 'No aplica (nodo geográfico)' : null,
         preview
       });
 
