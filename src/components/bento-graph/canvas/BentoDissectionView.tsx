@@ -47,9 +47,26 @@ export interface BentoDissectionViewProps<
   edges: E[];
   initialPivotNodeId?: string | null;
   tursoEndpoint?: string;
+  edgesEndpoint?: string;
   onSelectNode?: (node: N) => void;
+  onOpenFullCard?: (node: N) => void;
+  onRefreshGraph?: () => void;
+  onAnalyzeCropWithFlash?: (selection: DissectionSelectionSummary<N, E>) => void;
   onCropSelectionChange?: (selection: DissectionSelectionSummary<N, E>) => void;
 }
+
+const CLOSED_CONNECTORS_BY_LAYER: Record<'analitica' | 'analogica', Array<{ id: string; label: string; hint: string }>> = {
+  analitica: [
+    { id: 'DERIVA_DE', label: 'DERIVA_DE', hint: 'Posterior (Origen) deriva de Precursor (Destino)' },
+    { id: 'SITUADO_EN', label: 'SITUADO_EN', hint: 'Entidad situada en lugar, corte o institución' },
+    { id: 'DESMONTA_A', label: 'DESMONTA_A', hint: 'Crítica, refutación o cisma documentado' }
+  ],
+  analogica: [
+    { id: 'RESUENA_CON', label: 'RESUENA_CON', hint: 'Paralelo mítico, simbólico o técnico convergente' },
+    { id: 'MUTA_EN', label: 'MUTA_EN', hint: 'Metamorfosis de soporte, sincretismo o reemplazo' },
+    { id: 'ENCARNA_HIPOTESIS', label: 'ENCARNA_HIPOTESIS', hint: 'Simboliza o funciona como síntoma histórico' }
+  ]
+};
 
 const NODE_KIND_PALETTE: Record<string, { fill: string; border: string; label: string }> = {
   autor: { fill: '#C89B54', border: '#E5C17B', label: 'Autor / Persona' },
@@ -78,7 +95,11 @@ export function BentoDissectionView<
   edges,
   initialPivotNodeId = null,
   tursoEndpoint = '/api/bento-graph/smart-assistant',
+  edgesEndpoint = '/api/bento-graph/edges',
   onSelectNode,
+  onOpenFullCard,
+  onRefreshGraph,
+  onAnalyzeCropWithFlash,
   onCropSelectionChange
 }: BentoDissectionViewProps<N, E>) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -97,9 +118,32 @@ export function BentoDissectionView<
   const [includeUndated, setIncludeUndated] = useState<boolean>(true);
   const [maxVisibleNodes, setMaxVisibleNodes] = useState<number>(100);
   const [pointerMode, setPointerMode] = useState<'pan' | 'box'>('pan');
+  const [showPortraits, setShowPortraits] = useState<boolean>(false);
+
+  // Hover cards flotantes (nodos con miniatura TGP y aristas con relación)
+  const [hoveredNodeTip, setHoveredNodeTip] = useState<{ node: N; x: number; y: number } | null>(null);
+  const [hoveredEdgeTip, setHoveredEdgeTip] = useState<{
+    edge: E;
+    sourceLabel: string;
+    targetLabel: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
   // Recorte manual activo (subgrafo seleccionado)
   const [croppedNodeIds, setCroppedNodeIds] = useState<string[]>([]);
+
+  // Sección 3 (Fase 1D): Formulario de Creación / Refuerzo de Aristas en D1
+  const [edgeSourceId, setEdgeSourceId] = useState<string>('');
+  const [edgeTargetId, setEdgeTargetId] = useState<string>('');
+  const [edgeLayer, setEdgeLayer] = useState<'analitica' | 'analogica'>('analitica');
+  const [edgeRelationType, setEdgeRelationType] = useState<string>('DERIVA_DE');
+  const [edgeRelationLabel, setEdgeRelationLabel] = useState<string>('');
+  const [edgePeriod, setEdgePeriod] = useState<string>('');
+  const [edgeBookSource, setEdgeBookSource] = useState<string>('');
+  const [edgeEvidenceNote, setEdgeEvidenceNote] = useState<string>('');
+  const [edgeSaving, setEdgeSaving] = useState<boolean>(false);
+  const [edgeFeedback, setEdgeFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Fase 1C — Panel lateral izquierdo plegable + Acordeón
   const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
@@ -326,20 +370,25 @@ export function BentoDissectionView<
       const elements: any[] = [];
       for (const n of subgraph.visibleNodes) {
         const deg = subgraph.degreeByNode.get(n.id) || 0;
-        const baseSize = Math.max(20, Math.min(50, 20 + Math.round(Math.sqrt(deg) * 7)));
+        // Ajuste 1: Puntos sobrios tipo Six Degrees (16px a 34px según grado; +6px en modo Retratos)
+        const rawSize = Math.max(16, Math.min(34, 16 + Math.round(Math.sqrt(deg) * 4.8)));
+        const baseSize = showPortraits ? Math.max(30, rawSize + 10) : rawSize;
         const pal = resolveNodePalette(n);
         const isPivot = pivotNodeId === n.id;
+        const imgUrl = n.primary_image_url && /^https?:\/\//i.test(n.primary_image_url) ? n.primary_image_url : '';
 
         elements.push({
           data: {
             id: n.id,
             label: n.label,
-            baseSize: isPivot ? Math.max(baseSize + 8, 38) : baseSize,
-            size: isPivot ? Math.max(baseSize + 8, 38) : baseSize,
+            baseSize: isPivot ? Math.max(baseSize + 6, 30) : baseSize,
+            size: isPivot ? Math.max(baseSize + 6, 30) : baseSize,
             fillColor: isPivot ? '#DFBE82' : pal.fill,
             borderColor: isPivot ? '#FFF3D1' : pal.border,
-            isPivot: isPivot ? 'yes' : 'no'
-          }
+            isPivot: isPivot ? 'yes' : 'no',
+            img: imgUrl
+          },
+          classes: showPortraits && imgUrl ? 'portrait-node' : ''
         });
       }
 
@@ -368,8 +417,8 @@ export function BentoDissectionView<
         selectionType: 'additive',
         userPanningEnabled: pointerMode === 'pan',
         wheelSensitivity: 0.24,
-        minZoom: 0.18,
-        maxZoom: 3.2,
+        minZoom: 0.16,
+        maxZoom: 3.4,
         style: [
           {
             selector: 'node',
@@ -378,29 +427,41 @@ export function BentoDissectionView<
               width: 'data(size)',
               height: 'data(size)',
               'background-color': 'data(fillColor)',
-              'background-opacity': 0.9,
-              'border-width': 1.8,
+              'background-opacity': 0.92,
+              'border-width': 1.6,
               'border-color': 'data(borderColor)',
               label: 'data(label)',
               color: '#EAE5DA',
               'font-family': 'Inter, Plus Jakarta Sans, system-ui, sans-serif',
-              'font-size': 11,
+              'font-size': 10,
               'font-weight': 500,
               'text-valign': 'bottom',
               'text-halign': 'center',
-              'text-margin-y': 6,
+              'text-margin-y': 5,
               'text-background-color': '#121413',
-              'text-background-opacity': 0.86,
-              'text-background-padding': '3px',
+              'text-background-opacity': 0.82,
+              'text-background-padding': '2px',
               'text-background-shape': 'roundrectangle',
-              'text-max-width': '155px',
+              'text-max-width': '125px',
               'text-wrap': 'wrap'
+            }
+          },
+          {
+            selector: 'node.portrait-node',
+            style: {
+              'background-image': 'data(img)',
+              'background-image-crossorigin': 'null' as any,
+              'background-fit': 'cover',
+              'background-position-y': '22%',
+              'background-clip': 'node',
+              'border-width': 2.2,
+              'border-color': '#DFBE82'
             }
           },
           {
             selector: 'node[isPivot = "yes"]',
             style: {
-              'border-width': 3.2,
+              'border-width': 3,
               'font-weight': 700,
               color: '#FFF6DE'
             }
@@ -408,7 +469,7 @@ export function BentoDissectionView<
           {
             selector: 'node.bridge-highlight',
             style: {
-              'border-width': 3.6,
+              'border-width': 3.2,
               'border-color': '#F5D061',
               'background-color': '#D99B38',
               color: '#FFF8E6',
@@ -425,7 +486,7 @@ export function BentoDissectionView<
             selector: 'node.path-highlight',
             style: {
               opacity: 1,
-              'border-width': 3.8,
+              'border-width': 3.5,
               'border-color': '#FFF3D1',
               'background-color': '#DFBE82',
               color: '#FFFFFF',
@@ -436,31 +497,33 @@ export function BentoDissectionView<
             selector: 'node.island-highlight',
             style: {
               opacity: 1,
-              'border-width': 3,
+              'border-width': 2.8,
               'border-color': '#E5C17B'
             }
           },
           {
             selector: 'node:selected',
             style: {
-              'border-width': 3.5,
+              'border-width': 3.2,
               'border-color': '#F5D061',
               'background-color': '#E2B45A',
               'overlay-color': '#DFBE82',
-              'overlay-padding': 5,
+              'overlay-padding': 4,
               'overlay-opacity': 0.18
             }
           },
           {
             selector: 'edge',
             style: {
-              width: 1.35,
+              width: 1.4,
               'curve-style': 'bezier',
               'target-arrow-shape': 'triangle',
-              'arrow-scale': 0.82,
+              'arrow-scale': 0.85,
               'line-color': '#A8894E',
               'target-arrow-color': '#A8894E',
-              opacity: 0.78
+              opacity: 0.78,
+              'overlay-padding': 8,
+              'overlay-opacity': 0
             }
           },
           {
@@ -478,6 +541,18 @@ export function BentoDissectionView<
               'line-dash-pattern': [6, 4],
               'line-color': '#879B8F',
               'target-arrow-color': '#879B8F'
+            }
+          },
+          {
+            selector: 'edge.edge-hovered',
+            style: {
+              width: 2.6,
+              opacity: 1,
+              'line-color': '#F5D061',
+              'target-arrow-color': '#F5D061',
+              'overlay-color': '#DFBE82',
+              'overlay-padding': 6,
+              'overlay-opacity': 0.14
             }
           },
           {
@@ -509,7 +584,7 @@ export function BentoDissectionView<
           {
             selector: 'edge:selected',
             style: {
-              width: 2.6,
+              width: 2.8,
               opacity: 1,
               'line-color': '#F5D061',
               'target-arrow-color': '#F5D061'
@@ -520,8 +595,10 @@ export function BentoDissectionView<
           ? ({
               name: 'concentric',
               animate: false,
-              padding: 54,
-              minNodeSpacing: 42,
+              padding: 64,
+              avoidOverlap: true,
+              nodeDimensionsIncludeLabels: true,
+              minNodeSpacing: 52,
               concentric: (ele: any) => {
                 const dist = subgraph.hopDistanceByNode.get(ele.id()) ?? 4;
                 return 10 - Math.min(9, dist);
@@ -531,9 +608,14 @@ export function BentoDissectionView<
           : ({
               name: 'cose',
               animate: false,
-              padding: 52,
-              nodeRepulsion: () => 11000,
-              idealEdgeLength: () => 125
+              padding: 64,
+              avoidOverlap: true,
+              nodeDimensionsIncludeLabels: true,
+              nodeOverlap: 24,
+              componentSpacing: 95,
+              nodeRepulsion: () => 28000,
+              idealEdgeLength: () => 165,
+              edgeElasticity: () => 80
             } as any)
       });
 
@@ -543,6 +625,51 @@ export function BentoDissectionView<
       };
 
       cy.on('select unselect', 'node', syncSelectedNodes);
+
+      // Hover sobre nodos -> Tarjeta flotante TGP con miniatura, años y resumen
+      cy.on('mouseover', 'node', (evt: any) => {
+        const nid = String(evt.target.id());
+        const raw = visibleNodeMap.get(nid);
+        if (!raw || !containerRef.current) return;
+        const rp = evt.target.renderedPosition();
+        setHoveredEdgeTip(null);
+        setHoveredNodeTip({ node: raw, x: rp.x, y: rp.y });
+        containerRef.current.style.cursor = 'pointer';
+      });
+      cy.on('mouseout', 'node', () => {
+        setHoveredNodeTip(null);
+        if (containerRef.current) containerRef.current.style.cursor = '';
+      });
+
+      // Hover sobre aristas -> Área cómoda + resaltado dorado + etiqueta flotante con relation_type / relation_label
+      cy.on('mouseover', 'edge', (evt: any) => {
+        const edgeEle = evt.target;
+        if (edgeEle.data('isAbsence') === 'yes') return;
+        edgeEle.addClass('edge-hovered');
+        const eid = String(edgeEle.id());
+        const rawEdge = subgraph.visibleEdges.find((e) => e.id === eid);
+        if (rawEdge && containerRef.current) {
+          const mp = edgeEle.renderedMidpoint();
+          setHoveredNodeTip(null);
+          setHoveredEdgeTip({
+            edge: rawEdge,
+            sourceLabel: allNodeMap.get(rawEdge.source_id)?.label || rawEdge.source_id,
+            targetLabel: allNodeMap.get(rawEdge.target_id)?.label || rawEdge.target_id,
+            x: mp.x,
+            y: mp.y
+          });
+          containerRef.current.style.cursor = 'pointer';
+        }
+      });
+      cy.on('mouseout', 'edge', (evt: any) => {
+        evt.target.removeClass('edge-hovered');
+        setHoveredEdgeTip(null);
+        if (containerRef.current) containerRef.current.style.cursor = '';
+      });
+      cy.on('pan zoom', () => {
+        setHoveredNodeTip(null);
+        setHoveredEdgeTip(null);
+      });
 
       cy.on('tap', 'node', (evt: any) => {
         const clickedId = String(evt.target.id());
@@ -593,7 +720,7 @@ export function BentoDissectionView<
         cyRef.current = null;
       }
     };
-  }, [subgraph, pivotNodeId]);
+  }, [subgraph, pivotNodeId, showPortraits]);
 
   // Aplicar en caliente los Lentes Matemáticos (Puentes Brandes, Camino Dijkstra, Islas y Ausencias) sin reconstruir el layout
   useEffect(() => {
@@ -746,6 +873,83 @@ export function BentoDissectionView<
 
   const toggleSection = (key: AccordionSection) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Al cambiar la capa en Sección 3, garantizar que el conector cerrado pertenezca a esa capa
+  const handleEdgeLayerChange = (nextLayer: 'analitica' | 'analogica') => {
+    setEdgeLayer(nextLayer);
+    const allowed = CLOSED_CONNECTORS_BY_LAYER[nextLayer];
+    if (!allowed.some((c) => c.id === edgeRelationType)) {
+      setEdgeRelationType(allowed[0].id);
+    }
+  };
+
+  // Enviar nueva arista / refuerzo a POST /api/bento-graph/edges
+  const handleSaveEdge = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    setEdgeFeedback(null);
+
+    if (!edgeSourceId || !edgeTargetId || edgeSourceId === edgeTargetId) {
+      setEdgeFeedback({ type: 'err', text: 'Elegí dos entidades distintas (Origen y Destino).' });
+      return;
+    }
+    const cleanSourceBook = edgeBookSource.trim();
+    const cleanNote = edgeEvidenceNote.trim();
+    if (!cleanSourceBook) {
+      setEdgeFeedback({
+        type: 'err',
+        text: 'El campo Libro / Fuente es obligatorio por rigor TGP.'
+      });
+      return;
+    }
+
+    setEdgeSaving(true);
+    try {
+      const periodPrefix = edgePeriod.trim() ? `[${edgePeriod.trim()}] ` : '';
+      const finalLabel = edgeRelationLabel.trim() || `${edgeRelationType} (${edgeLayer})`;
+      const res = await fetch(edgesEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_id: edgeSourceId,
+          target_id: edgeTargetId,
+          layer: edgeLayer,
+          category: edgeLayer.toUpperCase(),
+          relation_type: edgeRelationType,
+          relation_label: finalLabel,
+          book_or_source_title: cleanSourceBook,
+          evidence_book: cleanSourceBook,
+          evidence_note: `${periodPrefix}${cleanNote}`.trim(),
+          metadata: edgePeriod.trim() ? { period: edgePeriod.trim() } : {}
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(
+          data.error ||
+            `No se pudo guardar (HTTP ${res.status}). Si estás en local sin D1 remoto, la escritura requiere Cloudflare Pages / Wrangler.`
+        );
+      }
+      setEdgeFeedback({
+        type: 'ok',
+        text: data.reinforced
+          ? `Arista reforzada (+0.5 peso · ${data.evidence_count} fuentes). Refrescando grafo...`
+          : 'Arista guardada en D1 y aprobada. Refrescando grafo...'
+      });
+      setEdgeRelationLabel('');
+      setEdgePeriod('');
+      setEdgeEvidenceNote('');
+      onRefreshGraph?.();
+    } catch (err: any) {
+      setEdgeFeedback({
+        type: 'err',
+        text:
+          err?.message ||
+          'Endpoint D1 no accesible en este servidor local. Probá con Wrangler / Cloudflare Pages.'
+      });
+    } finally {
+      setEdgeSaving(false);
+    }
   };
 
   return (
@@ -943,6 +1147,20 @@ export function BentoDissectionView<
           </select>
         </div>
 
+        {/* 5.5 Botón opcional Retratos (apagado por defecto, ideal en recortes <= 25 nodos) */}
+        <button
+          type="button"
+          onClick={() => setShowPortraits((v) => !v)}
+          className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono transition cursor-pointer ${
+            showPortraits
+              ? 'bg-[#DFBE82]/20 text-[#DFBE82] border-[#DFBE82]/45 font-semibold'
+              : 'bg-[#121413] text-[#ABA69B] border-[#E6E1D6]/12 hover:text-[#F2EDE4]'
+          }`}
+          title="Activar o desactivar miniaturas circulares dentro de los nodos (recomendado en recortes <= 25 nodos)"
+        >
+          ◉ Retratos
+        </button>
+
         {/* 6. Conmutador táctil para notebook: Mover mapa vs Recortar caja */}
         <div className="flex items-center rounded-lg bg-[#121413] border border-[#DFBE82]/30 p-0.5 text-[11px] ml-auto">
           <button
@@ -1063,27 +1281,42 @@ export function BentoDissectionView<
                       );
                     })()
                   ) : inspectedNode ? (
-                    /* INSPECTOR DE ENTIDAD + CONSULTA MANUAL A TURSO */
+                    /* INSPECTOR DE ENTIDAD + MINIATURA TGP + CONSULTA MANUAL A TURSO */
                     <div className="rounded-xl bg-[#121413] border border-white/10 p-3.5 space-y-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] font-mono text-[#DFBE82]">
-                          <span className="uppercase">
-                            {inspectedNode.subtipo_entidad || inspectedNode.type || 'entidad'}
-                          </span>
-                          <span>
-                            {inspectedNode.year_start != null
-                              ? `${inspectedNode.year_start}${
-                                  inspectedNode.year_end ? `–${inspectedNode.year_end}` : ''
-                                }`
-                              : inspectedNode.epoch || 'Sin fecha numérica'}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-serif font-semibold text-[#F5F2EB]">
-                          {inspectedNode.label}
-                        </h3>
-                        {inspectedNode.epoch && inspectedNode.year_start != null && (
-                          <div className="text-[11px] text-[#8A857B]">{inspectedNode.epoch}</div>
+                      <div className="flex items-start gap-3">
+                        {inspectedNode.primary_image_url && /^https?:\/\//i.test(inspectedNode.primary_image_url) ? (
+                          <img
+                            src={inspectedNode.primary_image_url}
+                            alt={inspectedNode.label}
+                            className="w-14 h-14 rounded-xl object-cover object-[50%_20%] border border-[#DFBE82]/35 bg-[#181715] shrink-0 grayscale-[12%] contrast-[1.06]"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-xl bg-[#1A1916] border border-white/10 flex items-center justify-center font-serif text-lg text-[#DFBE82]/60 shrink-0">
+                            {inspectedNode.label.slice(0, 2).toUpperCase()}
+                          </div>
                         )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono text-[#DFBE82]">
+                            <span className="uppercase">
+                              {inspectedNode.subtipo_entidad || inspectedNode.type || 'entidad'}
+                            </span>
+                            <span>
+                              {inspectedNode.year_start != null
+                                ? `${inspectedNode.year_start}${
+                                    inspectedNode.year_end ? `–${inspectedNode.year_end}` : ''
+                                  }`
+                                : inspectedNode.epoch || 'Sin fecha'}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-serif font-semibold text-[#F5F2EB] leading-snug">
+                            {inspectedNode.label}
+                          </h3>
+                          {inspectedNode.epoch && inspectedNode.year_start != null && (
+                            <div className="text-[11px] text-[#8A857B] truncate">
+                              {inspectedNode.epoch}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       {inspectedNode.summary && (
@@ -1114,6 +1347,15 @@ export function BentoDissectionView<
                         >
                           Usar como Pivote
                         </button>
+                        {onOpenFullCard && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenFullCard(inspectedNode)}
+                            className="px-2.5 py-1 rounded-md bg-[#DFBE82]/15 hover:bg-[#DFBE82]/25 border border-[#DFBE82]/40 text-[10.5px] font-mono text-[#DFBE82] cursor-pointer transition"
+                          >
+                            Abrir ficha completa / Run Soma ↗
+                          </button>
+                        )}
                       </div>
 
                       {/* Slot de consulta MANUAL a pedido sobre los 1.514 libros de Turso */}
@@ -1384,85 +1626,277 @@ export function BentoDissectionView<
               )}
             </section>
 
-            {/* ── SECCIÓN 3: MAQUETA VISUAL DE EDICIÓN DE ARISTAS (BLOQUEADA HASTA FASE 1D) ── */}
+            {/* ── SECCIÓN 3: CREAR / REFORZAR ARISTA EN D1 (FASE 1D OPERATIVA) ── */}
             <section>
               <button
                 type="button"
                 onClick={() => toggleSection('editor')}
                 className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[#1C1B18] cursor-pointer transition"
               >
-                <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-[#8A857B] font-semibold">
-                  3. Nueva Arista (Fase 1D)
+                <span className="text-[11px] font-mono uppercase tracking-[0.15em] text-[#DFBE82] font-semibold">
+                  3. Crear / Reforzar Arista (D1)
                 </span>
                 <span className="text-xs text-[#8A857B]">{openSections.editor ? '▾' : '▸'}</span>
               </button>
 
               {openSections.editor && (
-                <div className="px-4 pb-4 space-y-2.5 text-xs opacity-75">
-                  <div className="rounded-lg bg-[#1A1815] border border-[#DFBE82]/20 p-2.5 text-[11px] text-[#ABA69B]">
-                    Maqueta de solo vista en Fase 1C (sin escritura en D1 hasta aprobar Fase 1D).
-                  </div>
-                  <div className="space-y-2 pointer-events-none">
-                    <input
-                      type="text"
-                      disabled
-                      value={inspectedNode?.label || 'Nodo Origen...'}
-                      className="w-full rounded-lg bg-[#121413] border border-white/10 px-2.5 py-1.5 text-xs text-[#8A857B]"
-                    />
-                    <input
-                      type="text"
-                      disabled
-                      value="Nodo Destino..."
-                      className="w-full rounded-lg bg-[#121413] border border-white/10 px-2.5 py-1.5 text-xs text-[#8A857B]"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        disabled
-                        value="analitica"
-                        className="rounded-lg bg-[#121413] border border-white/10 px-2.5 py-1.5 text-xs font-mono text-[#8A857B]"
-                      />
-                      <input
-                        type="text"
-                        disabled
-                        value="DERIVA_DE"
-                        className="rounded-lg bg-[#121413] border border-white/10 px-2.5 py-1.5 text-xs font-mono text-[#8A857B]"
-                      />
-                    </div>
+                <form onSubmit={handleSaveEdge} className="px-4 pb-4 space-y-2.5 text-xs">
+                  {/* Botón rápido para precargar el nodo inspeccionado como Origen */}
+                  {inspectedNode && edgeSourceId !== inspectedNode.id && (
                     <button
                       type="button"
-                      disabled
-                      className="w-full py-1.5 rounded-lg bg-[#24221E] border border-white/10 text-[11px] font-mono text-[#8A857B]"
+                      onClick={() => setEdgeSourceId(inspectedNode.id)}
+                      className="w-full py-1 px-2 rounded-lg bg-[#1A1916] hover:bg-[#23211D] border border-white/10 text-[10.5px] font-mono text-[#CFC9BD] cursor-pointer transition text-left truncate"
                     >
-                      Guardar arista en D1 (Habilitado en 1D)
+                      + Usar «{inspectedNode.label}» como Origen
                     </button>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-mono uppercase text-[#8A857B]">
+                      Nodo Origen {edgeRelationType === 'DERIVA_DE' ? '(Posterior / Receptor)' : ''}
+                    </label>
+                    <select
+                      value={edgeSourceId}
+                      onChange={(e) => setEdgeSourceId(e.target.value)}
+                      className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
+                    >
+                      <option value="">Seleccionar origen...</option>
+                      {sortedVisibleNodesAlpha.map((n) => (
+                        <option key={`src-${n.id}`} value={n.id}>
+                          {n.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-mono uppercase text-[#8A857B]">
+                      Nodo Destino {edgeRelationType === 'DERIVA_DE' ? '(Precursor / Matriz)' : ''}
+                    </label>
+                    <select
+                      value={edgeTargetId}
+                      onChange={(e) => setEdgeTargetId(e.target.value)}
+                      className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
+                    >
+                      <option value="">Seleccionar destino...</option>
+                      {sortedVisibleNodesAlpha.map((n) => (
+                        <option key={`tgt-${n.id}`} value={n.id}>
+                          {n.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-mono uppercase text-[#8A857B]">
+                        Capa
+                      </label>
+                      <select
+                        value={edgeLayer}
+                        onChange={(e) => handleEdgeLayerChange(e.target.value as 'analitica' | 'analogica')}
+                        className="w-full rounded-lg bg-[#121413] border border-white/12 px-2 py-1.5 text-xs font-mono text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
+                      >
+                        <option value="analitica">analitica</option>
+                        <option value="analogica">analogica</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-mono uppercase text-[#8A857B]">
+                        Conector (6 cerrados)
+                      </label>
+                      <select
+                        value={edgeRelationType}
+                        onChange={(e) => setEdgeRelationType(e.target.value)}
+                        className="w-full rounded-lg bg-[#121413] border border-white/12 px-2 py-1.5 text-xs font-mono text-[#DFBE82] focus:border-[#DFBE82]/60 focus:outline-none"
+                      >
+                        {CLOSED_CONNECTORS_BY_LAYER[edgeLayer].map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Vista previa clara de dirección para evitar inversiones */}
+                  <div className="rounded-lg bg-[#121413] border border-[#DFBE82]/25 p-2.5 text-[11px] font-mono leading-relaxed">
+                    <div className="text-[#F2EDE4]">
+                      [{allNodeMap.get(edgeSourceId)?.label || 'Origen'}] —(
+                      <span className="text-[#DFBE82]">{edgeRelationType}</span>)→ [
+                      {allNodeMap.get(edgeTargetId)?.label || 'Destino'}]
+                    </div>
+                    <div className="text-[10px] text-[#8A857B] mt-1">
+                      {CLOSED_CONNECTORS_BY_LAYER[edgeLayer].find((c) => c.id === edgeRelationType)?.hint}
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={edgeRelationLabel}
+                    onChange={(e) => setEdgeRelationLabel(e.target.value)}
+                    placeholder="Etiqueta descriptiva (ej. Retoma el modelo de...)"
+                    className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                  />
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={edgePeriod}
+                      onChange={(e) => setEdgePeriod(e.target.value)}
+                      placeholder="Año/Período"
+                      className="col-span-1 rounded-lg bg-[#121413] border border-white/12 px-2 py-1.5 text-xs font-mono text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={edgeBookSource}
+                      onChange={(e) => setEdgeBookSource(e.target.value)}
+                      placeholder="Libro / Fuente (obligatorio)*"
+                      className="col-span-2 rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                    />
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    value={edgeEvidenceNote}
+                    onChange={(e) => setEdgeEvidenceNote(e.target.value)}
+                    placeholder="Nota de evidencia / página / cita breve..."
+                    className="w-full rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none resize-none"
+                  />
+
+                  {edgeFeedback && (
+                    <div
+                      className={`rounded-lg p-2 text-[11px] leading-snug border ${
+                        edgeFeedback.type === 'ok'
+                          ? 'bg-[#142019] border-emerald-500/35 text-emerald-200'
+                          : 'bg-[#221715] border-[#D97757]/40 text-[#F0B8A6]'
+                      }`}
+                    >
+                      {edgeFeedback.text}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={edgeSaving}
+                    className="w-full py-2 rounded-lg bg-[#DFBE82] hover:bg-[#E7CA94] text-[#121413] font-mono text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+                  >
+                    {edgeSaving ? 'Guardando en D1...' : 'Guardar / Reforzar Arista en D1'}
+                  </button>
+                </form>
+              )}
+
+              {/* Acceso directo al puente Flash también desde el acordeón */}
+              {cropStats.nodes.length > 0 && onAnalyzeCropWithFlash && (
+                <div className="px-4 pb-4 pt-2 border-t border-white/8 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onAnalyzeCropWithFlash(cropStats)}
+                    className="w-full py-2 px-3 rounded-xl bg-[#DFBE82]/15 hover:bg-[#DFBE82]/25 border border-[#DFBE82]/45 text-[11px] font-mono text-[#DFBE82] font-semibold cursor-pointer transition"
+                  >
+                    ✦ Analizar recorte con Flash ({cropStats.nodes.length}n · {cropStats.edges.length}a)
+                  </button>
+                  {cropStats.nodes.length > 25 && (
+                    <div className="text-[10.5px] text-[#D97757] leading-snug">
+                      Sugerencia: recortá entre 5 y 15 nodos para evitar respuestas genéricas.
+                    </div>
+                  )}
                 </div>
               )}
             </section>
           </aside>
         )}
 
-        {/* LIENZO CYTOSCAPE CRUDO (SIN FOTOS) */}
+        {/* LIENZO CYTOSCAPE CRUDO (CON HOVER CARDS TGP + PUENTE FLASH) */}
         <div className="relative flex-1 min-h-0 h-full bg-[#121413]">
           <div ref={containerRef} className="w-full h-full" />
 
-          {/* Contador discreto de Recorte Activo + Estado del subgrafo */}
+          {/* Hover Card Flotante TGP para Nodo (miniatura + años + 1 línea resumen) */}
+          {hoveredNodeTip && (
+            <div
+              className="pointer-events-none absolute z-30 w-64 rounded-xl bg-[#161513]/96 border border-[#DFBE82]/35 shadow-2xl p-3 backdrop-blur-md flex items-start gap-2.5"
+              style={{
+                left: `${Math.max(12, Math.min(hoveredNodeTip.x + 16, (containerRef.current?.clientWidth || 700) - 270))}px`,
+                top: `${Math.max(12, Math.min(hoveredNodeTip.y - 12, (containerRef.current?.clientHeight || 500) - 110))}px`
+              }}
+            >
+              {hoveredNodeTip.node.primary_image_url && /^https?:\/\//i.test(hoveredNodeTip.node.primary_image_url) && (
+                <img
+                  src={hoveredNodeTip.node.primary_image_url}
+                  alt={hoveredNodeTip.node.label}
+                  className="w-11 h-11 rounded-lg object-cover object-[50%_20%] border border-[#DFBE82]/30 bg-[#121413] shrink-0"
+                />
+              )}
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="text-[10px] font-mono text-[#DFBE82]">
+                  {hoveredNodeTip.node.year_start != null
+                    ? `${hoveredNodeTip.node.year_start}${
+                        hoveredNodeTip.node.year_end ? `–${hoveredNodeTip.node.year_end}` : ''
+                      }`
+                    : hoveredNodeTip.node.epoch || hoveredNodeTip.node.type || 'Entidad'}
+                </div>
+                <div className="text-xs font-serif font-semibold text-[#F5F2EB] truncate">
+                  {hoveredNodeTip.node.label}
+                </div>
+                {hoveredNodeTip.node.summary && (
+                  <p className="text-[11px] text-[#ABA69B] line-clamp-1">
+                    {hoveredNodeTip.node.summary}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Hover Badge Flotante para Arista */}
+          {hoveredEdgeTip && (
+            <div
+              className="pointer-events-none absolute z-30 max-w-xs rounded-lg bg-[#161513]/96 border border-[#DFBE82]/40 shadow-xl px-2.5 py-1.5 backdrop-blur-md space-y-0.5"
+              style={{
+                left: `${Math.max(12, Math.min(hoveredEdgeTip.x + 10, (containerRef.current?.clientWidth || 700) - 260))}px`,
+                top: `${Math.max(12, Math.min(hoveredEdgeTip.y - 34, (containerRef.current?.clientHeight || 500) - 70))}px`
+              }}
+            >
+              <div className="text-[10px] font-mono text-[#DFBE82] truncate">
+                {hoveredEdgeTip.sourceLabel} → {hoveredEdgeTip.edge.relation_type || 'VÍNCULO'} →{' '}
+                {hoveredEdgeTip.targetLabel}
+              </div>
+              {hoveredEdgeTip.edge.relation_label && (
+                <div className="text-[10.5px] text-[#DDD7CB] line-clamp-1">
+                  {hoveredEdgeTip.edge.relation_label}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Contador discreto de Recorte Activo + Puente "Analizar recorte con Flash" */}
           <div className="absolute left-3.5 bottom-3.5 z-20 flex flex-wrap items-center gap-2">
-            <div className="rounded-xl bg-[#161513]/95 border border-[#DFBE82]/30 px-3 py-1.5 text-xs font-mono text-[#E6E1D6] shadow-xl backdrop-blur-md flex items-center gap-2.5">
+            <div className="rounded-xl bg-[#161513]/95 border border-[#DFBE82]/30 px-3 py-1.5 text-xs font-mono text-[#E6E1D6] shadow-xl backdrop-blur-md flex flex-wrap items-center gap-2.5">
               <span>
                 Recorte activo:{' '}
                 <strong className="text-[#DFBE82]">{cropStats.nodes.length}</strong> nodos ·{' '}
                 <strong className="text-[#DFBE82]">{cropStats.edges.length}</strong> aristas
               </span>
               {cropStats.nodes.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleClearCrop}
-                  className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#CFC9BD] hover:text-white border border-white/10 cursor-pointer transition"
-                >
-                  Limpiar
-                </button>
+                <>
+                  {onAnalyzeCropWithFlash && (
+                    <button
+                      type="button"
+                      onClick={() => onAnalyzeCropWithFlash(cropStats)}
+                      className="px-2.5 py-0.5 rounded-lg bg-[#DFBE82] hover:bg-[#E9CC96] text-[10.5px] text-[#121413] font-semibold cursor-pointer transition"
+                    >
+                      ✦ Analizar recorte con Flash
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleClearCrop}
+                    className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#CFC9BD] hover:text-white border border-white/10 cursor-pointer transition"
+                  >
+                    Limpiar
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -1473,6 +1907,12 @@ export function BentoDissectionView<
                 </button>
               )}
             </div>
+
+            {cropStats.nodes.length > 25 && (
+              <div className="rounded-xl bg-[#221715]/95 border border-[#D97757]/45 px-3 py-1.5 text-[11px] font-mono text-[#F0B8A6] backdrop-blur-md">
+                Óptimo: 5–15 nodos (tenés {cropStats.nodes.length})
+              </div>
+            )}
 
             <div className="rounded-xl bg-[#161513]/90 border border-white/10 px-3 py-1.5 text-[11px] font-mono text-[#ABA69B] backdrop-blur-md">
               Visibles: {subgraph.visibleNodes.length} nodos · {subgraph.visibleEdges.length} aristas

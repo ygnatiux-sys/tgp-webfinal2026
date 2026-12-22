@@ -72,20 +72,20 @@ async function queryTursoContext(env, queryText, limit = 4) {
   }
 }
 
-function buildFocusBlock(focusNodes = [], focusEdges = [], hubTitle = '') {
+function buildFocusBlock(focusNodes = [], focusEdges = [], hubTitle = '', bridgeSummary = '') {
   const nodesText = focusNodes.length
     ? focusNodes
-        .slice(0, 14)
+        .slice(0, 25)
         .map((n) => `- ${n.label}${n.epoch ? ` (${n.epoch})` : ''}: ${(n.summary || '').slice(0, 180)}`)
         .join('\n')
     : '- Vista general del Universo activo.';
 
   const edgesText = focusEdges.length
     ? focusEdges
-        .slice(0, 16)
+        .slice(0, 35)
         .map(
           (e) =>
-            `- [${e.sourceLabel || e.source_id}] --(${e.relation_type} · ${e.layer || 'analitica'})--> [${e.targetLabel || e.target_id}]${e.evidence_note ? ` | Nota: ${e.evidence_note.slice(0, 120)}` : ''}`
+            `- [${e.sourceLabel || e.source_id}] --(${e.relation_type} · ${e.layer || 'analitica'})--> [${e.targetLabel || e.target_id}]${e.book_or_source_title ? ` | Libro: ${e.book_or_source_title}` : ''}${e.evidence_note ? ` | Nota: ${e.evidence_note.slice(0, 140)}` : ''}`
         )
         .join('\n')
     : '- Sin aristas específicas seleccionadas.';
@@ -93,8 +93,11 @@ function buildFocusBlock(focusNodes = [], focusEdges = [], hubTitle = '') {
   return [
     `UNIVERSO ACTIVO: ${hubTitle || 'Red Global TGP'}`,
     `NODOS EN FOCO (${focusNodes.length}):\n${nodesText}`,
-    `CONEXIONES EN FOCO (${focusEdges.length}):\n${edgesText}`
-  ].join('\n\n');
+    `CONEXIONES EN FOCO (${focusEdges.length}):\n${edgesText}`,
+    bridgeSummary ? `PUENTES DE INTERMEDIACIÓN EN EL RECORTE:\n${bridgeSummary}` : ''
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 export async function handleSmartAssistant(request, env, jsonHeaders) {
@@ -112,6 +115,8 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
   const focusNodes = Array.isArray(body.focusNodes) ? body.focusNodes : [];
   const focusEdges = Array.isArray(body.focusEdges) ? body.focusEdges : [];
   const hubTitle = String(body.hubTitle || '').trim();
+  const dissectionMode = String(body.dissectionMode || '').trim(); // 'hypotheses' | 'chapter-outline' | 'microchronicle' | ''
+  const bridgeSummary = String(body.bridgeSummary || '').trim();
 
   // ── MODO 0: SOLO LECTURA DE MENCIONES EN LIBROS TURSO (BAJO DEMANDA MANUAL) ──
   if (mode === 'turso-mentions') {
@@ -338,7 +343,60 @@ export async function handleSmartAssistant(request, env, jsonHeaders) {
         .join('\n\n')
     : '(Sin fragmentos adicionales de Turso disponibles para esta consulta; apoyate estrictamente en las fichas y notas del Grafo D1).';
 
-  const focusBlock = buildFocusBlock(focusNodes, focusEdges, hubTitle);
+  const focusBlock = buildFocusBlock(focusNodes, focusEdges, hubTitle, bridgeSummary);
+
+  // ── MODO 1B: ANÁLISIS ESTRICTO DE RECORTE DE MESA DE DISECCIÓN (3 MODOS FLASH) ──
+  if (mode === 'dissection-analyze' || dissectionMode) {
+    const modeDirectives = {
+      hypotheses:
+        'ENTREGABLE: Formulá entre 2 y 3 ángulos de tesis / tensiones historiográficas concretas a partir de este recorte. Para cada ángulo citá explícitamente las aristas (Origen -> Relación -> Destino) y los nodos bisagra que lo sostienen.',
+      'chapter-outline':
+        'ENTREGABLE: Proponé un esquema estructurado de capítulo / subcapítulos en Markdown (## y ###) siguiendo el hilo cronológico y lógico de las aristas del recorte, indicando qué fuente o libro respalda cada sección.',
+      microchronicle:
+        'ENTREGABLE: Redactá una microcrónica histórica verificada de 300 a 400 palabras sobre el puente o recorte en español rioplatense culto y sobrio (estilo ensayístico de Xavier Benítez, cero adjetivos grandilocuentes), cerrando con un bloque breve de trazabilidad de fuentes citadas.'
+    };
+    const chosenDirective = modeDirectives[dissectionMode] || modeDirectives.hypotheses;
+
+    const dissectionPrompt = `Sos el asistente editorial de investigación de Xavier Benítez (The Great Puzzle Project).
+REGLA ESTRICTA ANTI-INVENCIÓN:
+- Usá EXCLUSIVAMENTE las aristas del recorte y los pasajes de Turso provistos como columna vertebral.
+- Prohibido inventar fechas, libros, citas o vínculos que no figuren en el contexto.
+- Si falta un dato o una conexión probatoria para sostener un paso, señalalo explícitamente con "[FALTA EVIDENCIA EN EL RECORTE]" en lugar de rellenar.
+
+${focusBlock}
+
+FRAGMENTOS DE BIBLIOTECA TURSO (${lens}):
+${tursoBlock}
+
+${chosenDirective}
+${prompt ? `\nINDICACIÓN EXTRA DEL AUTOR: ${prompt}` : ''}
+
+Respondé en Markdown limpio y listo para copiar directo a un borrador de libro.`;
+
+    const { data, modelUsed } = await fetchGeminiWithFallback(
+      env,
+      'SMART',
+      { contents: [{ parts: [{ text: dissectionPrompt }] }] },
+      { thinkingLevel: 'low' }
+    );
+
+    const answer =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      'No pude generar el análisis estructurado para este recorte.';
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        mode: 'dissection-analyze',
+        dissectionMode: dissectionMode || 'hypotheses',
+        lens,
+        modelUsed,
+        tursoHitsCount: tursoRes.hits.length,
+        answer
+      }),
+      { status: 200, headers: jsonHeaders }
+    );
+  }
 
   // ── MODO 2: FORJAR BORRADOR DE POST DESDE RACIMO ─────────────────────────
   if (mode === 'draft-post') {

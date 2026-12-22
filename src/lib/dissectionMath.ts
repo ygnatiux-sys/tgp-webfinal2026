@@ -24,6 +24,7 @@ export interface DissectionNode {
   year_end?: number | null;
   summary?: string | null;
   wikidata_qid?: string | null;
+  primary_image_url?: string | null;
   ecosystem_links?: Array<{ tipo?: string; titulo: string; url: string }>;
 }
 

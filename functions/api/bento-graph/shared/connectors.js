@@ -258,14 +258,16 @@ export async function upsertOrReinforceEdge(db, params) {
       `INSERT INTO bento_edges (
          id, source_id, target_id, layer, category, relation_type, legacy_relation_type, relation_label,
          weight, evidence_count, evidence_refs_json, last_reinforced_at, external_sync_id,
-         book_or_source_title, evidence_book, edge_image_url, edge_images_array_json, evidence_note, metadata_json
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         book_or_source_title, evidence_book, edge_image_url, edge_images_array_json, evidence_note, metadata_json,
+         estado_revision
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aprobado')
        ON CONFLICT(id) DO UPDATE SET
          layer=excluded.layer, category=excluded.category, relation_type=excluded.relation_type,
          relation_label=excluded.relation_label, weight=excluded.weight,
          book_or_source_title=excluded.book_or_source_title, evidence_book=excluded.evidence_book,
          edge_image_url=COALESCE(NULLIF(excluded.edge_image_url,''), bento_edges.edge_image_url),
-         evidence_note=excluded.evidence_note, last_reinforced_at=excluded.last_reinforced_at`
+         evidence_note=excluded.evidence_note, last_reinforced_at=excluded.last_reinforced_at,
+         estado_revision='aprobado'`
     )
     .bind(
       finalId,

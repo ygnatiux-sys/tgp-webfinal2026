@@ -410,8 +410,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           className="flex-1 flex min-h-0 overflow-hidden bg-[#131314] transition-all duration-200"
           style={{ padding: protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
         >
-          {/* PANEL LATERAL DE FICHA DE ENTIDAD (en Mesa de Disección usa su propio Acordeón Izquierdo) */}
-          {g.selectedEntity && (isGalleryView || g.viewMode !== 'dissection') && (
+          {/* PANEL LATERAL DE FICHA DE ENTIDAD (en Mesa de Disección solo abre Full-Bleed a pedido) */}
+          {g.selectedEntity && (isGalleryView || g.viewMode !== 'dissection' || openFullBleedDirectly) && (
             <div className="h-full shrink-0 mr-2 rounded-2xl overflow-hidden border border-white/[0.08]">
               <BentoNodeDetailPanel
                 selectedEntity={g.selectedEntity}
@@ -515,7 +515,13 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     nodes={g.hubScopedNodes}
                     edges={g.edges}
                     initialPivotNodeId={g.selectedEntity?.id || null}
+                    onOpenFullCard={(node) => selectNodeToDetail(node, true)}
+                    onRefreshGraph={g.reloadGraph}
                     onCropSelectionChange={setDissectionCrop}
+                    onAnalyzeCropWithFlash={(sel) => {
+                      setDissectionCrop(sel);
+                      setIsAssistantOpen(true);
+                    }}
                   />
                 ) : g.viewMode === 'cytoscape' ? (
                   <BentoCytoscapeView
@@ -634,6 +640,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
         focusEdges={focusEdges}
         hubTitle={activeHubTitle}
         currentHubId={g.currentHubId}
+        isDissectionCrop={!isGalleryView && g.viewMode === 'dissection' && dissectionCrop.nodes.length > 0}
         onRunSomaPrompt={handleRunSoma}
       />
     </div>

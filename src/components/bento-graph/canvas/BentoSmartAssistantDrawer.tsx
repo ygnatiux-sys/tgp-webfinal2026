@@ -4,8 +4,9 @@
 // agrega Lentes de Fuente (Biblioteca Turso · Abierto · Híbrido) y
 // disparador editorial: "Crear Post desde este racimo".
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { BentoNode, BentoEdge } from '../../../lib/bentoGraphDb';
+import { rankBridgeNodes } from '../../../lib/dissectionMath';
 
 export type AssistantLens = 'turso' | 'open' | 'hybrid';
 
@@ -41,6 +42,7 @@ interface Props {
   focusEdges: BentoEdge[];
   hubTitle: string;
   currentHubId?: string;
+  isDissectionCrop?: boolean;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
 }
 
@@ -81,6 +83,7 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
   focusEdges,
   hubTitle,
   currentHubId,
+  isDissectionCrop = false,
   onRunSomaPrompt
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -88,6 +91,7 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
   const [lens, setLens] = useState<AssistantLens>('hybrid');
   const [loading, setLoading] = useState(false);
   const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [focusExpanded, setFocusExpanded] = useState(false);
 
@@ -114,22 +118,99 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
 
   const nodeLabelMap = new Map(focusNodes.map((n) => [n.id, n.label]));
 
-  const serializedFocusNodes = focusNodes.slice(0, 14).map((n) => ({
+  const serializedFocusNodes = focusNodes.slice(0, 25).map((n) => ({
     id: n.id,
     label: n.label,
-    epoch: n.epoch || '',
+    epoch: n.epoch || (n.year_start != null ? String(n.year_start) : ''),
     summary: n.summary || ''
   }));
 
-  const serializedFocusEdges = focusEdges.slice(0, 16).map((e) => ({
+  const serializedFocusEdges = focusEdges.slice(0, 35).map((e) => ({
     source_id: e.source_id,
     target_id: e.target_id,
     sourceLabel: nodeLabelMap.get(e.source_id) || e.source_id,
     targetLabel: nodeLabelMap.get(e.target_id) || e.target_id,
     relation_type: e.relation_type,
     layer: e.layer || 'analitica',
+    book_or_source_title: e.book_or_source_title || e.evidence_book || '',
     evidence_note: e.evidence_note || e.relation_label || ''
   }));
+
+  const cropBridgeSummary = useMemo(() => {
+    if (!focusNodes.length || !focusEdges.length) return '';
+    const degMap = new Map<string, number>();
+    focusNodes.forEach((n) => degMap.set(n.id, 0));
+    focusEdges.forEach((e) => {
+      degMap.set(e.source_id, (degMap.get(e.source_id) || 0) + 1);
+      degMap.set(e.target_id, (degMap.get(e.target_id) || 0) + 1);
+    });
+    const { ranking } = rankBridgeNodes(focusNodes, focusEdges, degMap, 5);
+    return ranking.map((r) => `- ${r.label} (bisagra ${r.flowPct}% · ${r.degree} vínculos)`).join('\n');
+  }, [focusNodes, focusEdges]);
+
+  async function runDissectionMode(
+    dissectionMode: 'hypotheses' | 'chapter-outline' | 'microchronicle',
+    label: string
+  ) {
+    if (loading || focusNodes.length === 0) return;
+    const userMsg: ChatMessage = {
+      id: `u-dis-${Date.now()}`,
+      role: 'user',
+      text: `[Mesa de Disección · ${label}] (${focusNodes.length} nodos · ${focusEdges.length} aristas)`,
+      lens
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/bento-graph/smart-assistant', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'dissection-analyze',
+          dissectionMode,
+          lens,
+          prompt: input.trim(),
+          hubTitle,
+          focusNodes: serializedFocusNodes,
+          focusEdges: serializedFocusEdges,
+          bridgeSummary: cropBridgeSummary
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Error analizando el recorte');
+      if (input.trim()) setInput('');
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-dis-${Date.now()}`,
+          role: 'assistant',
+          text: data.answer || '',
+          lens: data.lens,
+          modelUsed: data.modelUsed,
+          tursoHitsCount: data.tursoHitsCount
+        }
+      ]);
+    } catch (err: any) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-dis-${Date.now()}`,
+          role: 'assistant',
+          text: `⚠️ No pude analizar el recorte: ${err?.message || 'Error de conexión'}`
+        }
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCopyMarkdown(msgId: string, markdownText: string) {
+    try {
+      await navigator.clipboard.writeText(markdownText);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => setCopiedMsgId((cur) => (cur === msgId ? null : cur)), 2000);
+    } catch {}
+  }
 
   async function sendChat(customPrompt?: string) {
     const q = (customPrompt ?? input).trim();
@@ -358,6 +439,39 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* BARRA RÁPIDA PERMANENTE DE 3 MODOS CUANDO HAY RECORTE ACTIVO Y YA HAY MENSAJES */}
+      {isDissectionCrop && focusNodes.length > 0 && messages.length > 0 && (
+        <div className="shrink-0 px-3 py-2 bg-[#191815] border-b border-[#DFBE82]/25 flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-mono uppercase text-[#DFBE82] mr-1">
+            Recorte ({focusNodes.length}n):
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => runDissectionMode('hypotheses', 'Hipótesis y tensiones')}
+            className="px-2 py-0.5 rounded-full bg-[#24211B] hover:bg-[#2F2B22] border border-[#DFBE82]/30 text-[10.5px] text-[#F2EDE4] cursor-pointer transition disabled:opacity-50"
+          >
+            Hipótesis
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => runDissectionMode('chapter-outline', 'Esquema de capítulo')}
+            className="px-2 py-0.5 rounded-full bg-[#24211B] hover:bg-[#2F2B22] border border-[#DFBE82]/30 text-[10.5px] text-[#F2EDE4] cursor-pointer transition disabled:opacity-50"
+          >
+            Esquema
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => runDissectionMode('microchronicle', 'Microcrónica verificada')}
+            className="px-2 py-0.5 rounded-full bg-[#24211B] hover:bg-[#2F2B22] border border-[#DFBE82]/30 text-[10.5px] text-[#F2EDE4] cursor-pointer transition disabled:opacity-50"
+          >
+            Microcrónica
+          </button>
+        </div>
+      )}
+
       {/* FEED DE CONVERSACIÓN + TARJETAS HITL ESTILO GEMINI */}
       <div ref={feedRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.length === 0 ? (
@@ -376,6 +490,54 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
                 Elegí una acción directa o preguntame combinando tu Biblioteca Turso y el Grafo.
               </p>
             </div>
+
+            {/* MODOS RÁPIDOS DE MESA DE DISECCIÓN (cuando hay un recorte activo) */}
+            {isDissectionCrop && focusNodes.length > 0 && (
+              <div className="rounded-2xl bg-[#191815] border border-[#DFBE82]/35 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-mono uppercase tracking-[0.14em] text-[#DFBE82] font-semibold">
+                    Recorte de Mesa de Disección
+                  </span>
+                  <span className="text-[10.5px] font-mono text-[#ABA69B]">
+                    {focusNodes.length}n · {focusEdges.length}a
+                  </span>
+                </div>
+                {focusNodes.length > 25 && (
+                  <div className="text-[11px] text-[#F0B8A6]">
+                    Aviso: el recorte supera 25 nodos. Se recomienda entre 5 y 15 nodos para mayor precisión.
+                  </div>
+                )}
+                <div className="grid grid-cols-1 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => runDissectionMode('hypotheses', 'Hipótesis y tensiones')}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#22201B] hover:bg-[#2C2922] border border-[#DFBE82]/25 text-xs text-[#F2EDE4] flex items-center justify-between cursor-pointer transition disabled:opacity-50"
+                  >
+                    <span>1. Hipótesis y tensiones (2–3 ángulos)</span>
+                    <span className="text-[#DFBE82]">✦</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => runDissectionMode('chapter-outline', 'Esquema de capítulo')}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#22201B] hover:bg-[#2C2922] border border-[#DFBE82]/25 text-xs text-[#F2EDE4] flex items-center justify-between cursor-pointer transition disabled:opacity-50"
+                  >
+                    <span>2. Esquema de capítulo</span>
+                    <span className="text-[#DFBE82]">✦</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => runDissectionMode('microchronicle', 'Microcrónica verificada')}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#22201B] hover:bg-[#2C2922] border border-[#DFBE82]/25 text-xs text-[#F2EDE4] flex items-center justify-between cursor-pointer transition disabled:opacity-50"
+                  >
+                    <span>3. Microcrónica verificada (300–400 pal.)</span>
+                    <span className="text-[#DFBE82]">✦</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* BLOQUE ESTILO GEMINI: "Para pasar del mapa a la acción:" */}
             <div className="space-y-2.5 pt-1">
@@ -459,6 +621,16 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
                     className="prose-invert text-[13px] leading-relaxed"
                     dangerouslySetInnerHTML={{ __html: renderMiniMarkdown(m.text) }}
                   />
+
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyMarkdown(m.id, m.draft?.markdownBody || m.text)}
+                      className="px-2.5 py-1 rounded-full bg-[#1E1F20] hover:bg-[#282A2C] border border-white/10 text-[10.5px] font-mono text-[#CFC9BD] hover:text-[#DFBE82] cursor-pointer transition"
+                    >
+                      {copiedMsgId === m.id ? '✓ Copiado en Markdown' : 'Copiar en Markdown'}
+                    </button>
+                  </div>
 
                   {/* TARJETA DE BORRADOR HITL PARA PUBLICAR POST */}
                   {m.draft && (
