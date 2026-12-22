@@ -246,7 +246,10 @@ Devolvé ÚNICAMENTE JSON válido con la estructura { "puzzle_slug": "${targetPu
       { responseMimeType: 'application/json', thinkingLevel: 'low' }
     );
 
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    const rawText = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}')
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
     let parsed = null;
     try {
       parsed = JSON.parse(rawText);
@@ -257,12 +260,24 @@ Devolvé ÚNICAMENTE JSON válido con la estructura { "puzzle_slug": "${targetPu
       );
     }
 
+    const normalizedBatch = {
+      puzzle_slug: String(parsed?.puzzle_slug || targetPuzzle).trim().toLowerCase(),
+      nodes: Array.isArray(parsed?.nodes) ? parsed.nodes : [],
+      edges: Array.isArray(parsed?.edges)
+        ? parsed.edges.map((e) => ({
+            ...e,
+            relation_type: e?.relation_type || e?.conector_maestro || '',
+            fuente: e?.fuente || e?.book_or_source_title || '[CITAR FUENTE]'
+          }))
+        : []
+    };
+
     return new Response(
       JSON.stringify({
         ok: true,
         mode: 'raw-to-batch',
         modelUsed,
-        batch: parsed
+        batch: normalizedBatch
       }),
       { status: 200, headers: jsonHeaders }
     );

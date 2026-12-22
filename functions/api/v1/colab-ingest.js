@@ -135,6 +135,18 @@ export async function onRequestPost({ request, env }) {
       }
     }
     const finalImg = rawImg || (r2Key ? `https://storage.thegreatpuzzleproject.com/${r2Key}` : null);
+    let enrichedDataJson = null;
+    if (typeof n.enriched_data === 'string' && n.enriched_data.trim()) {
+      try {
+        JSON.parse(n.enriched_data);
+        enrichedDataJson = n.enriched_data.trim();
+      } catch {}
+    } else if (n.enriched_data && typeof n.enriched_data === 'object') {
+      try {
+        enrichedDataJson = JSON.stringify(n.enriched_data);
+      } catch {}
+    }
+
     try {
       if (qid) {
         await db
@@ -143,8 +155,8 @@ export async function onRequestPost({ request, env }) {
               id, slug, label, type, subtipo_entidad, wikidata_qid,
               primary_image_url, r2_thumb_key, img_autor, img_licencia,
               summary, epoch, year_start, year_end,
-              region, city_name, lat, lng, status, actualizado_en
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, 'auto_soma_pending', datetime('now'))
+              region, city_name, lat, lng, enriched_data, enriched_at, status, actualizado_en
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, CASE WHEN ?19 IS NOT NULL THEN datetime('now') ELSE NULL END, 'auto_soma_pending', datetime('now'))
             ON CONFLICT(wikidata_qid) DO UPDATE SET
               label = COALESCE(NULLIF(bento_nodes.label, ''), excluded.label),
               subtipo_entidad = COALESCE(bento_nodes.subtipo_entidad, excluded.subtipo_entidad),
@@ -153,6 +165,8 @@ export async function onRequestPost({ request, env }) {
               r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key),
               img_autor = COALESCE(NULLIF(bento_nodes.img_autor, ''), excluded.img_autor),
               img_licencia = COALESCE(NULLIF(bento_nodes.img_licencia, ''), excluded.img_licencia),
+              enriched_data = COALESCE(excluded.enriched_data, bento_nodes.enriched_data),
+              enriched_at = CASE WHEN excluded.enriched_data IS NOT NULL THEN datetime('now') ELSE bento_nodes.enriched_at END,
               actualizado_en = datetime('now')`
           )
           .bind(
@@ -163,7 +177,8 @@ export async function onRequestPost({ request, env }) {
             Number.isFinite(n.year_end) ? n.year_end : null,
             n.region || null, n.city_name || null,
             Number.isFinite(n.lat) ? n.lat : null,
-            Number.isFinite(n.lng) ? n.lng : null
+            Number.isFinite(n.lng) ? n.lng : null,
+            enrichedDataJson
           )
           .run();
 
@@ -181,17 +196,26 @@ export async function onRequestPost({ request, env }) {
           .prepare(
             `INSERT INTO bento_nodes (
               id, slug, label, type, subtipo_entidad, wikidata_qid,
-              summary, epoch, year_start, year_end, status, actualizado_en
-            ) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7, ?8, ?9, 'auto_soma_pending', datetime('now'))
+              primary_image_url, r2_thumb_key, img_autor, img_licencia,
+              summary, epoch, year_start, year_end, enriched_data, enriched_at, status, actualizado_en
+            ) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, CASE WHEN ?14 IS NOT NULL THEN datetime('now') ELSE NULL END, 'auto_soma_pending', datetime('now'))
             ON CONFLICT(slug) DO UPDATE SET
               summary = COALESCE(NULLIF(bento_nodes.summary, ''), excluded.summary),
+              primary_image_url = COALESCE(NULLIF(bento_nodes.primary_image_url, ''), excluded.primary_image_url),
+              r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key),
+              img_autor = COALESCE(NULLIF(bento_nodes.img_autor, ''), excluded.img_autor),
+              img_licencia = COALESCE(NULLIF(bento_nodes.img_licencia, ''), excluded.img_licencia),
+              enriched_data = COALESCE(excluded.enriched_data, bento_nodes.enriched_data),
+              enriched_at = CASE WHEN excluded.enriched_data IS NOT NULL THEN datetime('now') ELSE bento_nodes.enriched_at END,
               actualizado_en = datetime('now')`
           )
           .bind(
             candidateId, slug, label, type, subtipo,
+            finalImg, r2Key, n.img_autor || null, n.img_licencia || null,
             n.summary || null, n.epoch || null,
             Number.isFinite(n.year_start) ? n.year_start : null,
-            Number.isFinite(n.year_end) ? n.year_end : null
+            Number.isFinite(n.year_end) ? n.year_end : null,
+            enrichedDataJson
           )
           .run();
         const row = await db
