@@ -6,6 +6,43 @@ import { ensureSchema } from '../shared/schema.js';
 import { upsertOrReinforceEdge } from '../shared/connectors.js';
 import { transmuteUrlToR2 } from '../shared/media.js';
 
+function timingSafeEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function isAuthorizedEdgeWrite(request, env) {
+  let hostname = '';
+  try {
+    hostname = new URL(request.url).hostname.toLowerCase();
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return true;
+    }
+  } catch {}
+
+  // 1. Cloudflare Zero Trust / Access: válido ÚNICAMENTE en el subdominio protegido grafo.thegreatpuzzleproject.com
+  if (hostname === 'grafo.thegreatpuzzleproject.com') {
+    const cfAccessJwt = (request.headers.get('cf-access-jwt-assertion') || '').trim();
+    if (cfAccessJwt.length > 20) {
+      return true;
+    }
+  }
+
+  // 2. En cualquier otro host (thegreatpuzzleproject.com, *.pages.dev, etc.) exigir Bearer administrativo válido
+  const expectedToken = (env?.COLAB_INGEST_TOKEN || env?.ADMIN_TOKEN || '').trim();
+  const authHeader = request.headers.get('authorization') || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (expectedToken && provided && timingSafeEqual(provided, expectedToken)) {
+    return true;
+  }
+
+  return false;
+}
+
 export async function handleEdges(request, env, jsonHeaders) {
   const db = env.DB_BENTO_GRAPH;
   if (!db) {
@@ -20,6 +57,19 @@ export async function handleEdges(request, env, jsonHeaders) {
       status: 405,
       headers: jsonHeaders
     });
+  }
+
+  if (!isAuthorizedEdgeWrite(request, env)) {
+    return new Response(
+      JSON.stringify({
+        ok: false,
+        error: 'Unauthorized: escritura de aristas protegida por Cloudflare Access o token administrativo.'
+      }),
+      {
+        status: 401,
+        headers: jsonHeaders
+      }
+    );
   }
 
   await ensureSchema(db);

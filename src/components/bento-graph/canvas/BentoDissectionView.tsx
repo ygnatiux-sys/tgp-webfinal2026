@@ -924,6 +924,11 @@ export function BentoDissectionView<
         })
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        throw new Error(
+          'Edición protegida: iniciá sesión desde grafo.thegreatpuzzleproject.com con Cloudflare Access'
+        );
+      }
       if (!res.ok || !data.ok) {
         throw new Error(
           data.error ||
@@ -954,13 +959,13 @@ export function BentoDissectionView<
 
   return (
     <div className="w-full h-full flex flex-col bg-[#121413] text-[#E6E1D6] select-none overflow-hidden">
-      {/* BARRA SUPERIOR FIJA DE FILTROS (ESTILO SIX DEGREES) */}
-      <header className="shrink-0 bg-[#161513] border-b border-[#DFBE82]/15 px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 z-20">
+      {/* BARRA SUPERIOR FIJA DE FILTROS (ESTILO SIX DEGREES, FLUIDA SIN DESBORDAR) */}
+      <header className="shrink-0 w-full min-w-0 bg-[#161513] border-b border-[#DFBE82]/15 px-3 py-2 flex flex-wrap items-center gap-x-2 gap-y-2 z-20">
         {/* Botón plegar/desplegar Acordeón Izquierdo */}
         <button
           type="button"
           onClick={() => setDrawerOpen((v) => !v)}
-          className={`px-2.5 py-1 rounded-lg border text-xs font-mono transition cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border text-xs font-mono transition cursor-pointer shrink-0 ${
             drawerOpen
               ? 'bg-[#22201C] text-[#DFBE82] border-[#DFBE82]/40'
               : 'bg-[#121413] text-[#ABA69B] border-[#E6E1D6]/15 hover:text-[#F2EDE4]'
@@ -971,7 +976,7 @@ export function BentoDissectionView<
         </button>
 
         {/* 1. Buscador / Selector de Nodo Pivote */}
-        <div ref={pivotSearchRef} className="relative min-w-[205px] max-w-[250px]">
+        <div ref={pivotSearchRef} className="relative flex-1 min-w-[165px] max-w-[230px]">
           <div className="flex items-center rounded-lg bg-[#121413] border border-[#E6E1D6]/15 focus-within:border-[#DFBE82]/60 px-2.5 py-1">
             <span className="text-[10px] font-mono uppercase tracking-wider text-[#DFBE82] mr-2 shrink-0">
               Pivote
@@ -1162,7 +1167,7 @@ export function BentoDissectionView<
         </button>
 
         {/* 6. Conmutador táctil para notebook: Mover mapa vs Recortar caja */}
-        <div className="flex items-center rounded-lg bg-[#121413] border border-[#DFBE82]/30 p-0.5 text-[11px] ml-auto">
+        <div className="flex items-center rounded-lg bg-[#121413] border border-[#DFBE82]/30 p-0.5 text-[11px] shrink-0">
           <button
             type="button"
             onClick={() => setPointerMode('pan')}
@@ -1311,11 +1316,6 @@ export function BentoDissectionView<
                           <h3 className="text-base font-serif font-semibold text-[#F5F2EB] leading-snug">
                             {inspectedNode.label}
                           </h3>
-                          {inspectedNode.epoch && inspectedNode.year_start != null && (
-                            <div className="text-[11px] text-[#8A857B] truncate">
-                              {inspectedNode.epoch}
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -1809,86 +1809,98 @@ export function BentoDissectionView<
           </aside>
         )}
 
-        {/* LIENZO CYTOSCAPE CRUDO (CON HOVER CARDS TGP + PUENTE FLASH) */}
-        <div className="relative flex-1 min-h-0 h-full bg-[#121413]">
-          <div ref={containerRef} className="w-full h-full" />
+        {/* LIENZO CYTOSCAPE CRUDO (CON HOVER CARDS TGP + PIE FLEX SIN SUPERPOSICIÓN) */}
+        <div className="relative flex-1 min-w-0 min-h-0 h-full flex flex-col bg-[#121413]">
+          <div className="relative flex-1 min-h-0 w-full">
+            <div ref={containerRef} className="w-full h-full" />
 
-          {/* Hover Card Flotante TGP para Nodo (miniatura + años + 1 línea resumen) */}
-          {hoveredNodeTip && (
-            <div
-              className="pointer-events-none absolute z-30 w-64 rounded-xl bg-[#161513]/96 border border-[#DFBE82]/35 shadow-2xl p-3 backdrop-blur-md flex items-start gap-2.5"
-              style={{
-                left: `${Math.max(12, Math.min(hoveredNodeTip.x + 16, (containerRef.current?.clientWidth || 700) - 270))}px`,
-                top: `${Math.max(12, Math.min(hoveredNodeTip.y - 12, (containerRef.current?.clientHeight || 500) - 110))}px`
-              }}
-            >
-              {hoveredNodeTip.node.primary_image_url && /^https?:\/\//i.test(hoveredNodeTip.node.primary_image_url) && (
-                <img
-                  src={hoveredNodeTip.node.primary_image_url}
-                  alt={hoveredNodeTip.node.label}
-                  className="w-11 h-11 rounded-lg object-cover object-[50%_20%] border border-[#DFBE82]/30 bg-[#121413] shrink-0"
-                />
-              )}
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="text-[10px] font-mono text-[#DFBE82]">
-                  {hoveredNodeTip.node.year_start != null
-                    ? `${hoveredNodeTip.node.year_start}${
-                        hoveredNodeTip.node.year_end ? `–${hoveredNodeTip.node.year_end}` : ''
-                      }`
-                    : hoveredNodeTip.node.epoch || hoveredNodeTip.node.type || 'Entidad'}
+            {/* Hover Card Flotante TGP para Nodo (miniatura + años + 1 línea resumen) */}
+            {hoveredNodeTip && (
+              <div
+                className="pointer-events-none absolute z-30 w-64 rounded-xl bg-[#161513]/96 border border-[#DFBE82]/35 shadow-2xl p-3 backdrop-blur-md flex items-start gap-2.5"
+                style={{
+                  left: `${Math.max(12, Math.min(hoveredNodeTip.x + 16, (containerRef.current?.clientWidth || 700) - 270))}px`,
+                  top: `${Math.max(12, Math.min(hoveredNodeTip.y - 12, (containerRef.current?.clientHeight || 500) - 110))}px`
+                }}
+              >
+                {hoveredNodeTip.node.primary_image_url && /^https?:\/\//i.test(hoveredNodeTip.node.primary_image_url) && (
+                  <img
+                    src={hoveredNodeTip.node.primary_image_url}
+                    alt={hoveredNodeTip.node.label}
+                    className="w-11 h-11 rounded-lg object-cover object-[50%_20%] border border-[#DFBE82]/30 bg-[#121413] shrink-0"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-[10px] font-mono text-[#DFBE82]">
+                    {hoveredNodeTip.node.year_start != null
+                      ? `${hoveredNodeTip.node.year_start}${
+                          hoveredNodeTip.node.year_end ? `–${hoveredNodeTip.node.year_end}` : ''
+                        }`
+                      : hoveredNodeTip.node.epoch || hoveredNodeTip.node.type || 'Entidad'}
+                  </div>
+                  <div className="text-xs font-serif font-semibold text-[#F5F2EB] truncate">
+                    {hoveredNodeTip.node.label}
+                  </div>
+                  {hoveredNodeTip.node.summary && (
+                    <p className="text-[11px] text-[#ABA69B] line-clamp-1">
+                      {hoveredNodeTip.node.summary}
+                    </p>
+                  )}
                 </div>
-                <div className="text-xs font-serif font-semibold text-[#F5F2EB] truncate">
-                  {hoveredNodeTip.node.label}
+              </div>
+            )}
+
+            {/* Hover Badge Flotante para Arista */}
+            {hoveredEdgeTip && (
+              <div
+                className="pointer-events-none absolute z-30 max-w-xs rounded-lg bg-[#161513]/96 border border-[#DFBE82]/40 shadow-xl px-2.5 py-1.5 backdrop-blur-md space-y-0.5"
+                style={{
+                  left: `${Math.max(12, Math.min(hoveredEdgeTip.x + 10, (containerRef.current?.clientWidth || 700) - 260))}px`,
+                  top: `${Math.max(12, Math.min(hoveredEdgeTip.y - 34, (containerRef.current?.clientHeight || 500) - 70))}px`
+                }}
+              >
+                <div className="text-[10px] font-mono text-[#DFBE82] truncate">
+                  {hoveredEdgeTip.sourceLabel} → {hoveredEdgeTip.edge.relation_type || 'VÍNCULO'} →{' '}
+                  {hoveredEdgeTip.targetLabel}
                 </div>
-                {hoveredNodeTip.node.summary && (
-                  <p className="text-[11px] text-[#ABA69B] line-clamp-1">
-                    {hoveredNodeTip.node.summary}
-                  </p>
+                {hoveredEdgeTip.edge.relation_label && (
+                  <div className="text-[10.5px] text-[#DDD7CB] line-clamp-1">
+                    {hoveredEdgeTip.edge.relation_label}
+                  </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
-          {/* Hover Badge Flotante para Arista */}
-          {hoveredEdgeTip && (
-            <div
-              className="pointer-events-none absolute z-30 max-w-xs rounded-lg bg-[#161513]/96 border border-[#DFBE82]/40 shadow-xl px-2.5 py-1.5 backdrop-blur-md space-y-0.5"
-              style={{
-                left: `${Math.max(12, Math.min(hoveredEdgeTip.x + 10, (containerRef.current?.clientWidth || 700) - 260))}px`,
-                top: `${Math.max(12, Math.min(hoveredEdgeTip.y - 34, (containerRef.current?.clientHeight || 500) - 70))}px`
-              }}
-            >
-              <div className="text-[10px] font-mono text-[#DFBE82] truncate">
-                {hoveredEdgeTip.sourceLabel} → {hoveredEdgeTip.edge.relation_type || 'VÍNCULO'} →{' '}
-                {hoveredEdgeTip.targetLabel}
-              </div>
-              {hoveredEdgeTip.edge.relation_label && (
-                <div className="text-[10.5px] text-[#DDD7CB] line-clamp-1">
-                  {hoveredEdgeTip.edge.relation_label}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Contador discreto de Recorte Activo + Puente "Analizar recorte con Flash" */}
-          <div className="absolute left-3.5 bottom-3.5 z-20 flex flex-wrap items-center gap-2">
-            <div className="rounded-xl bg-[#161513]/95 border border-[#DFBE82]/30 px-3 py-1.5 text-xs font-mono text-[#E6E1D6] shadow-xl backdrop-blur-md flex flex-wrap items-center gap-2.5">
-              <span>
-                Recorte activo:{' '}
-                <strong className="text-[#DFBE82]">{cropStats.nodes.length}</strong> nodos ·{' '}
-                <strong className="text-[#DFBE82]">{cropStats.edges.length}</strong> aristas
-              </span>
-              {cropStats.nodes.length > 0 ? (
-                <>
-                  {onAnalyzeCropWithFlash && (
-                    <button
-                      type="button"
-                      onClick={() => onAnalyzeCropWithFlash(cropStats)}
-                      className="px-2.5 py-0.5 rounded-lg bg-[#DFBE82] hover:bg-[#E9CC96] text-[10.5px] text-[#121413] font-semibold cursor-pointer transition"
-                    >
-                      ✦ Analizar recorte con Flash
-                    </button>
-                  )}
+          {/* PIE DE LIENZO FLEX LIMPIO (CERO SUPERPOSICIÓN EN PANTALLAS DE LAPTOP) */}
+          <footer className="shrink-0 bg-[#161513] border-t border-[#DFBE82]/15 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-lg bg-[#121413] border border-[#DFBE82]/30 px-2.5 py-1 text-xs font-mono text-[#E6E1D6] flex flex-wrap items-center gap-2">
+                <span>
+                  Recorte activo:{' '}
+                  <strong className="text-[#DFBE82]">{cropStats.nodes.length}</strong> nodos ·{' '}
+                  <strong className="text-[#DFBE82]">{cropStats.edges.length}</strong> aristas
+                </span>
+                {onAnalyzeCropWithFlash && (
+                  <button
+                    type="button"
+                    disabled={cropStats.nodes.length === 0}
+                    onClick={() => onAnalyzeCropWithFlash(cropStats)}
+                    title={
+                      cropStats.nodes.length === 0
+                        ? "Encerrá 5–15 nodos con 'Recortar caja' o tocá 'Tomar visibles'"
+                        : 'Enviar este recorte al Asistente Editorial (Gemini Flash)'
+                    }
+                    className={`px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold transition ${
+                      cropStats.nodes.length > 0
+                        ? 'bg-[#DFBE82] hover:bg-[#E9CC96] text-[#121413] cursor-pointer'
+                        : 'bg-[#24221E] text-[#8A857B] border border-white/10 opacity-60 cursor-not-allowed'
+                    }`}
+                  >
+                    ✦ Analizar recorte con Flash
+                  </button>
+                )}
+                {cropStats.nodes.length > 0 ? (
                   <button
                     type="button"
                     onClick={handleClearCrop}
@@ -1896,51 +1908,50 @@ export function BentoDissectionView<
                   >
                     Limpiar
                   </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSelectAllVisible}
-                  className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#ABA69B] hover:text-[#DFBE82] border border-white/10 cursor-pointer transition"
-                >
-                  Tomar visibles
-                </button>
-              )}
-            </div>
-
-            {cropStats.nodes.length > 25 && (
-              <div className="rounded-xl bg-[#221715]/95 border border-[#D97757]/45 px-3 py-1.5 text-[11px] font-mono text-[#F0B8A6] backdrop-blur-md">
-                Óptimo: 5–15 nodos (tenés {cropStats.nodes.length})
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSelectAllVisible}
+                    className="px-2 py-0.5 rounded bg-[#24221E] hover:bg-[#2F2C26] text-[10.5px] text-[#ABA69B] hover:text-[#DFBE82] border border-white/10 cursor-pointer transition"
+                  >
+                    Tomar visibles
+                  </button>
+                )}
               </div>
-            )}
 
-            <div className="rounded-xl bg-[#161513]/90 border border-white/10 px-3 py-1.5 text-[11px] font-mono text-[#ABA69B] backdrop-blur-md">
-              Visibles: {subgraph.visibleNodes.length} nodos · {subgraph.visibleEdges.length} aristas
-              {subgraph.wasCapped && (
-                <span className="text-[#DFBE82] ml-1.5">
-                  (tope aplicado sobre {subgraph.totalBeforeCap})
-                </span>
+              {cropStats.nodes.length > 25 && (
+                <div className="rounded-lg bg-[#221715] border border-[#D97757]/45 px-2.5 py-1 text-[11px] font-mono text-[#F0B8A6]">
+                  Óptimo: 5–15 nodos (tenés {cropStats.nodes.length})
+                </div>
               )}
-            </div>
-          </div>
 
-          {/* Controles rápidos de encuadre y reseteo */}
-          <div className="absolute right-3.5 bottom-3.5 z-20 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => cyRef.current?.fit(undefined, 48)}
-              className="px-2.5 py-1.5 rounded-xl bg-[#161513]/95 hover:bg-[#22201C] border border-white/12 text-[11px] font-mono text-[#CFC9BD] hover:text-white cursor-pointer transition"
-            >
-              ⌖ Centrar
-            </button>
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="px-2.5 py-1.5 rounded-xl bg-[#161513]/95 hover:bg-[#22201C] border border-white/12 text-[11px] font-mono text-[#ABA69B] hover:text-[#DFBE82] cursor-pointer transition"
-            >
-              Reiniciar filtros
-            </button>
-          </div>
+              <div className="rounded-lg bg-[#121413] border border-white/10 px-2.5 py-1 text-[11px] font-mono text-[#ABA69B]">
+                Visibles: {subgraph.visibleNodes.length} nodos · {subgraph.visibleEdges.length} aristas
+                {subgraph.wasCapped && (
+                  <span className="text-[#DFBE82] ml-1.5">
+                    (tope sobre {subgraph.totalBeforeCap})
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => cyRef.current?.fit(undefined, 48)}
+                className="px-2.5 py-1 rounded-lg bg-[#121413] hover:bg-[#22201C] border border-white/12 text-[11px] font-mono text-[#CFC9BD] hover:text-white cursor-pointer transition"
+              >
+                ⌖ Centrar
+              </button>
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="px-2.5 py-1 rounded-lg bg-[#121413] hover:bg-[#22201C] border border-white/12 text-[11px] font-mono text-[#ABA69B] hover:text-[#DFBE82] cursor-pointer transition"
+              >
+                Reiniciar filtros
+              </button>
+            </div>
+          </footer>
         </div>
       </div>
     </div>
