@@ -4,7 +4,65 @@
  * Respeta doble aduana: e.estado_revision = 'aprobado' y nodos s/t status = 'grounded'.
  * Query params: ?hipotesis=1 para incluir nivel_certeza = 'hipotesis_alternativa'.
  */
-import { SUB_ARISTA_VERBOS, jsonResponse, resolveNodeImageUrl, safeJsonParse } from '../_utils.js';
+import {
+  PRIVATE_JSON_HEADERS,
+  SUB_ARISTA_VERBOS,
+  isAuthorizedGrafoRequest,
+  jsonResponse,
+  resolveNodeImageUrl,
+  safeJsonParse
+} from '../_utils.js';
+
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
+}
+
+export async function onRequestPatch({ params, request, env }) {
+  const db = env.DB_BENTO_GRAPH;
+  if (!db) {
+    return jsonResponse({ ok: false, error: 'Database binding DB_BENTO_GRAPH missing' }, 500, true);
+  }
+  if (!isAuthorizedGrafoRequest(request, env)) {
+    return jsonResponse(
+      { ok: false, error: 'Unauthorized: cambio de visibilidad protegido por Cloudflare Access.' },
+      401,
+      true
+    );
+  }
+
+  const tema = String(params?.tema || '').trim().toLowerCase();
+  if (!tema || !/^[a-z0-9-]+$/.test(tema)) {
+    return jsonResponse({ ok: false, error: 'Slug de puzzle invalido' }, 400, true);
+  }
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const existing = await db
+      .prepare('SELECT slug, titulo, estado FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1')
+      .bind(tema)
+      .first();
+
+    let nextEstado = String(body?.estado || '').trim().toLowerCase();
+    if (nextEstado !== 'borrador' && nextEstado !== 'publicado') {
+      nextEstado = existing?.estado === 'publicado' ? 'borrador' : 'publicado';
+    }
+
+    await db
+      .prepare(
+        `INSERT INTO bento_puzzles_registry (slug, titulo, estado)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT(slug) DO UPDATE SET
+           estado = excluded.estado,
+           updated_at = CURRENT_TIMESTAMP`
+      )
+      .bind(tema, existing?.titulo || tema, nextEstado)
+      .run();
+
+    return jsonResponse({ ok: true, slug: tema, estado: nextEstado }, 200, true);
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err?.message || 'Update error' }, 500, true);
+  }
+}
 
 export async function onRequestGet({ params, request, env }) {
   const db = env.DB_BENTO_GRAPH;
@@ -17,10 +75,22 @@ export async function onRequestGet({ params, request, env }) {
     return jsonResponse({ ok: false, error: 'Slug de puzzle invalido' }, 400);
   }
 
+  const authorized = isAuthorizedGrafoRequest(request, env);
   const url = new URL(request.url);
   const incluirAlternativas = url.searchParams.get('hipotesis') === '1' ? 1 : 0;
 
   try {
+    const regRow = await db
+      .prepare(
+        'SELECT slug, titulo, descripcion, categoria_hub, estado FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1'
+      )
+      .bind(tema)
+      .first();
+
+    const estado = regRow?.estado || 'borrador';
+    if (!authorized && estado !== 'publicado') {
+      return jsonResponse({ ok: false, error: 'Puzzle no encontrado' }, 404);
+    }
     const edgesRes = await db
       .prepare(
         `SELECT
@@ -53,7 +123,22 @@ export async function onRequestGet({ params, request, env }) {
 
     const rawEdges = edgesRes.results || [];
     if (rawEdges.length === 0) {
-      return jsonResponse({ ok: false, error: `Puzzle '${tema}' sin aristas aprobadas`, puzzle: tema }, 404);
+      if (!authorized) {
+        return jsonResponse({ ok: false, error: 'Puzzle no encontrado' }, 404);
+      }
+      return jsonResponse(
+        {
+          ok: true,
+          puzzle: tema,
+          meta: regRow || { slug: tema, titulo: tema, descripcion: null, categoria_hub: null, estado },
+          incluir_hipotesis_alternativa: incluirAlternativas === 1,
+          stats: { total_nodes: 0, total_edges: 0, conector_counts: {} },
+          nodes: [],
+          edges: []
+        },
+        200,
+        true
+      );
     }
 
     const nodeIds = Array.from(new Set(rawEdges.flatMap((e) => [e.source_id, e.target_id])));
@@ -84,22 +169,27 @@ export async function onRequestGet({ params, request, env }) {
       verbo_llano: SUB_ARISTA_VERBOS[e.sub_arista] || e.relation_label
     }));
 
-    return jsonResponse({
-      ok: true,
-      puzzle: tema,
-      incluir_hipotesis_alternativa: incluirAlternativas === 1,
-      stats: {
-        total_nodes: nodes.length,
-        total_edges: edges.length,
-        conector_counts: edges.reduce((acc, e) => {
-          acc[e.conector_maestro] = (acc[e.conector_maestro] || 0) + 1;
-          return acc;
-        }, {})
+    return jsonResponse(
+      {
+        ok: true,
+        puzzle: tema,
+        meta: regRow || { slug: tema, titulo: tema, descripcion: null, categoria_hub: null, estado },
+        incluir_hipotesis_alternativa: incluirAlternativas === 1,
+        stats: {
+          total_nodes: nodes.length,
+          total_edges: edges.length,
+          conector_counts: edges.reduce((acc, e) => {
+            acc[e.conector_maestro] = (acc[e.conector_maestro] || 0) + 1;
+            return acc;
+          }, {})
+        },
+        nodes,
+        edges
       },
-      nodes,
-      edges
-    });
+      200,
+      authorized
+    );
   } catch (err) {
-    return jsonResponse({ ok: false, error: err?.message || 'Query error' }, 500);
+    return jsonResponse({ ok: false, error: err?.message || 'Query error' }, 500, authorized);
   }
 }

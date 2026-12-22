@@ -109,9 +109,18 @@ export async function handleEdges(request, env, jsonHeaders) {
     metadata: body.metadata || body.metadata_json || {}
   });
 
+  const puzzleSlug = String(body.puzzle_slug || '').trim().toLowerCase();
+  if (puzzleSlug && /^[a-z0-9-]+$/.test(puzzleSlug) && result?.id) {
+    await db
+      .prepare('INSERT OR IGNORE INTO bento_edge_puzzles (puzzle_slug, edge_id) VALUES (?1, ?2)')
+      .bind(puzzleSlug, result.id)
+      .run();
+  }
+
   return new Response(
     JSON.stringify({
       ok: true,
+      puzzle_slug: puzzleSlug || null,
       ...result
     }),
     {

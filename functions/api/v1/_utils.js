@@ -10,6 +10,50 @@ export const PUBLIC_JSON_HEADERS = {
   'cache-control': 'public, max-age=60, stale-while-revalidate=300'
 };
 
+export const PRIVATE_JSON_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, PATCH, POST, OPTIONS',
+  'access-control-allow-headers': 'Content-Type, Authorization',
+  'cache-control': 'no-store'
+};
+
+function timingSafeEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function isAuthorizedGrafoRequest(request, env) {
+  if (!request) return false;
+  let hostname = '';
+  try {
+    hostname = new URL(request.url).hostname.toLowerCase();
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return true;
+    }
+  } catch {}
+
+  if (hostname === 'grafo.thegreatpuzzleproject.com') {
+    const cfAccessJwt = (request.headers.get('cf-access-jwt-assertion') || '').trim();
+    if (cfAccessJwt.length > 20) {
+      return true;
+    }
+  }
+
+  const expectedToken = (env?.COLAB_INGEST_TOKEN || env?.ADMIN_TOKEN || '').trim();
+  const authHeader = request.headers.get('authorization') || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (expectedToken && provided && timingSafeEqual(provided, expectedToken)) {
+    return true;
+  }
+
+  return false;
+}
+
 export const SUB_ARISTA_VERBOS = {
   pertenece_a: 'Integró / Perteneció a',
   marco_espacio_tiempo: 'Ocurrió / Situado en',
@@ -25,10 +69,10 @@ export const SUB_ARISTA_VERBOS = {
   sintoma_de: 'Síntoma histórico de'
 };
 
-export function jsonResponse(payload, status = 200) {
+export function jsonResponse(payload, status = 200, isPrivate = false) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: PUBLIC_JSON_HEADERS
+    headers: isPrivate ? PRIVATE_JSON_HEADERS : PUBLIC_JSON_HEADERS
   });
 }
 
