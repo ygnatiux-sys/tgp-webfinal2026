@@ -100,7 +100,14 @@ Antes de crear o modificar archivos, el agente debe auditar el repositorio actua
 ---
 
 ## Hoja de ruta de próximas tandas (NO implementar aún)
-- **Fase 3:** Lente `Esquema (ChartDB)` — nodos tabulados con filas de atributos y conexiones entre campos.
-- **Fase 4:** Lente `Fuerzas (DoubleLoop)` — árbol causal horizontal con pesos e indicadores de impacto.
+
+- **FASE 3 — Lente `Esquema de atributos (ChartDB)`:**
+  - Tarjetas-tabla editoriales (`SchemaTableNode.tsx`) con cabecera tonal por tipo de entidad, título en `Gloock`, chip Wikidata y 4–5 filas estructuradas en `Inter` (`Cronología`, `Época`, `Territorio`, `Vínculos`, más `dato duro` opcional).
+  - Filas plegables en 1 clic, aristas ortogonales `smoothstep` iluminadas al foco y botón rápido para colapsar/expandir todas las filas en salas grandes.
+
+- **FASE 4 — Lente `Fuerzas e impacto (DoubleLoop)`:**
+  - Árbol causal horizontal (`ImpactNode.tsx`: Antecedentes → Hitos bisagra → Consecuencias) con tamaño graduado por centralidad real (`← N causas · M efectos →`).
+  - Resaltado de cadena causal completa en dos tonos diferenciados (lo que precede vs. lo que desencadena) y filtro rápido `Solo hitos bisagra`.
+
 - **Fase 5:** Lente `Tensiones (Ameliorate)` — aristas semánticas (apoyo/ruptura/derivación) y contraste de tesis.
 - **Fase 6:** Lente `Lecturas (Clay Read Bookgram)` — constelación bibliográfica de obras, extractos y fuentes + panel de Radiografía de densidad (Graphology).

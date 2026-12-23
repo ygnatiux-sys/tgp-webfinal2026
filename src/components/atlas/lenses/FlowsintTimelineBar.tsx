@@ -77,7 +77,7 @@ export const FlowsintTimelineBar: React.FC<FlowsintTimelineBarProps> = ({
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] hover:border-[var(--atlas-accent-border)] text-[11px] text-[var(--atlas-text)] backdrop-blur-md cursor-pointer transition-colors"
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] text-[11px] text-[var(--atlas-text)] backdrop-blur-md cursor-pointer transition-colors"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
@@ -94,7 +94,7 @@ export const FlowsintTimelineBar: React.FC<FlowsintTimelineBarProps> = ({
 
   return (
     <div
-      className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-250px)] min-w-[280px] rounded-2xl bg-[var(--atlas-surface-glass)] border border-[var(--atlas-border)] backdrop-blur-xl px-3.5 py-2 font-['Plus_Jakarta_Sans',sans-serif]"
+      className="pointer-events-auto absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-250px)] min-w-[280px] rounded-2xl bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] backdrop-blur-xl px-3.5 py-2 font-['Plus_Jakarta_Sans',sans-serif]"
       style={{ boxShadow: 'var(--atlas-shadow)' }}
     >
       <div className="flex items-center justify-between gap-3 mb-1.5">
@@ -119,8 +119,8 @@ export const FlowsintTimelineBar: React.FC<FlowsintTimelineBarProps> = ({
               onClick={onToggleUndated}
               className={`px-2 py-0.5 rounded-full text-[10px] border cursor-pointer transition-colors ${
                 includeUndated
-                  ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
-                  : 'bg-transparent text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)]'
+                  ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+                  : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)]'
               }`}
               title="Mantener visibles lugares o entidades sin año asignado"
             >
@@ -131,7 +131,7 @@ export const FlowsintTimelineBar: React.FC<FlowsintTimelineBarProps> = ({
             <button
               type="button"
               onClick={handleClear}
-              className="px-2 py-0.5 rounded-full bg-[var(--atlas-surface-hover)] hover:bg-[var(--atlas-accent)] text-[var(--atlas-accent)] hover:text-[var(--atlas-accent-ink)] border border-[var(--atlas-accent-border)] text-[10px] font-medium cursor-pointer transition-colors"
+              className="px-2 py-0.5 rounded-full bg-[var(--atlas-surface-hover)] hover:bg-[var(--atlas-accent)] text-[var(--atlas-accent)] hover:text-[var(--atlas-accent-ink)] border border-[color:var(--atlas-accent-border)] text-[10px] font-medium cursor-pointer transition-colors"
             >
               Limpiar rango
             </button>
@@ -159,10 +159,10 @@ export const FlowsintTimelineBar: React.FC<FlowsintTimelineBarProps> = ({
               onClick={() => handleYearClick(yr)}
               className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 border cursor-pointer transition-colors ${
                 isEdge
-                  ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] border-[var(--atlas-accent)] font-semibold'
+                  ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] border-[color:var(--atlas-accent)] font-semibold'
                   : inRange
-                    ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
-                    : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:border-[var(--atlas-accent-border)]'
+                    ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+                    : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:border-[color:var(--atlas-accent-border)]'
               }`}
             >
               {yr}

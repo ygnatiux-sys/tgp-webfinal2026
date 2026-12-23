@@ -297,29 +297,29 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const showChrome = !cleanCanvas && (chromeVisible || chromePinned || hasOpenOverlay || isTouchDevice);
 
   return (
-    <div className="atlas-root relative w-screen h-screen -() -() font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
+    <div className="atlas-root relative w-screen h-screen bg-[var(--atlas-bg)] text-[var(--atlas-text)] font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
       {/* LIENZO FULL-BLEED FIJO AL 100% DEL VIEWPORT (CERO SALTOS DE CÁMARA) */}
       <main className="absolute inset-0 w-full h-full">
         {loading ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs -()">
-            <span className="w-2.5 h-2.5 rounded-full -() animate-pulse" />
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-[var(--atlas-muted)]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--atlas-accent)] animate-pulse" />
             <span>Cargando sala «{displayTitle}»…</span>
           </div>
         ) : errorMsg || !graphData ? (
           <div className="w-full h-full flex items-center justify-center p-6">
             <div
-              className="max-w-md w-full rounded-[22px] -() border -() p-7 text-center space-y-4"
+              className="max-w-md w-full rounded-[22px] bg-[var(--atlas-surface)] border border-[color:var(--atlas-border)] p-7 text-center space-y-4"
               style={{ boxShadow: 'var(--atlas-shadow)' }}
             >
-              <h2 className="font-['Gloock',serif] text-2xl -()">
+              <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)]">
                 Sala no disponible todavía
               </h2>
-              <p className="text-sm -() leading-relaxed">
+              <p className="text-sm text-[var(--atlas-muted)] leading-relaxed">
                 {errorMsg || 'Esta sala aún no tiene nodos aprobados para mostrar en el Atlas.'}
               </p>
               <a
                 href={homeHref}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full -() hover:-() -() text-xs font-semibold transition-colors no-underline"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
               >
                 ← Volver a todas las salas
               </a>
@@ -328,16 +328,16 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         ) : cards.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center p-6">
             <div
-              className="max-w-md w-full rounded-[22px] -() border -() p-7 text-center space-y-4"
+              className="max-w-md w-full rounded-[22px] bg-[var(--atlas-surface)] border border-[color:var(--atlas-border)] p-7 text-center space-y-4"
               style={{ boxShadow: 'var(--atlas-shadow)' }}
             >
-              <h2 className="font-['Gloock',serif] text-2xl -()">{displayTitle}</h2>
-              <p className="text-sm -()">
+              <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)]">{displayTitle}</h2>
+              <p className="text-sm text-[var(--atlas-muted)]">
                 Esta sala existe en D1 pero todavía no tiene vínculos aprobados para graficar.
               </p>
               <a
                 href={homeHref}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full -() hover:-() -() text-xs font-semibold transition-colors no-underline"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
               >
                 ← Volver al Atlas
               </a>
@@ -346,7 +346,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         ) : (
           <Suspense
             fallback={
-              <div className="w-full h-full flex items-center justify-center text-xs -()">
+              <div className="w-full h-full flex items-center justify-center text-xs text-[var(--atlas-muted)]">
                 Cargando sala interactiva…
               </div>
             }
@@ -417,14 +417,14 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         <header
           onMouseEnter={handleChromeMouseEnter}
           onMouseLeave={handleChromeMouseLeave}
-          className={`absolute top-0 inset-x-0 z-30 px-3.5 sm:px-5 py-2.5 -() backdrop-blur-xl border-b -() flex flex-wrap items-center justify-between gap-3 transition-opacity duration-500 ${
+          className={`absolute top-0 inset-x-0 z-30 px-3.5 sm:px-5 py-2.5 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[color:var(--atlas-border)] flex flex-wrap items-center justify-between gap-3 transition-opacity duration-500 ${
             showChrome ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
         >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <a
               href={homeHref}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full -() hover:-() border -() hover:-() text-xs font-medium -() hover:-() transition-colors shrink-0 no-underline"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-text-strong)] hover:text-[var(--atlas-accent)] transition-colors shrink-0 no-underline"
             >
               <span aria-hidden="true">←</span>
               <span>Volver al Atlas</span>
@@ -432,15 +432,15 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
 
             <a
               href={homeHref}
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] -() font-semibold shrink-0 no-underline"
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-[var(--atlas-accent)] font-semibold shrink-0 no-underline"
             >
-              <span className="w-1.5 h-1.5 rounded-full -()" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
               <span>Atlas TGP</span>
             </a>
 
-            <span className="-() hidden md:inline">|</span>
+            <span className="text-[var(--atlas-border-strong)] hidden md:inline">|</span>
 
-            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal -() truncate">
+            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[var(--atlas-text-strong)] truncate">
               {displayTitle}
             </h1>
           </div>
@@ -454,8 +454,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   onClick={() => handleSelectTab(tab.id)}
                   className={`px-3 py-1.5 rounded-full text-xs cursor-pointer transition border ${
                     activeTab === tab.id
-                      ? '-() -() -() font-semibold'
-                      : '-() -() -() hover:-() hover:-() hover:-()'
+                      ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] border-[color:var(--atlas-accent)] font-semibold'
+                      : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] hover:border-[color:var(--atlas-accent-border)]'
                   }`}
                 >
                   {tab.label}
@@ -469,7 +469,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               onClick={handleToggleTheme}
               aria-label="Cambiar entre modo noche y modo día"
               title={theme === 'light' ? 'Cambiar a modo noche' : 'Cambiar a modo día pastel'}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full -() hover:-() border -() text-xs -() transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] text-xs text-[var(--atlas-text-strong)] transition-colors cursor-pointer"
             >
               <span aria-hidden="true">{theme === 'light' ? '☀' : '☾'}</span>
               <span className="hidden md:inline text-[11px] font-medium">
@@ -485,10 +485,10 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         <div
           onMouseEnter={handleChromeMouseEnter}
           onMouseLeave={handleChromeMouseLeave}
-          className="absolute top-13 left-13 right-0 z-30 px-4 sm:px-5 py-2 -() backdrop-blur-xl border-b -() flex flex-wrap items-center justify-between gap-2"
+          className="absolute top-[52px] left-[52px] right-0 z-30 px-4 sm:px-5 py-2 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[color:var(--atlas-border)] flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] uppercase tracking-[0.14em] -() mr-1 font-medium">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mr-1 font-medium">
               Filtro:
             </span>
             {perspectives.map((p) => (
@@ -498,8 +498,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 onClick={() => setPerspective(p.id)}
                 className={`px-3 py-1 rounded-full text-[11.5px] cursor-pointer transition border ${
                   perspective === p.id
-                    ? '-() -() -() font-medium'
-                    : 'bg-transparent -() -() hover:-() hover:-()'
+                    ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)] font-medium'
+                    : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
                 }`}
               >
                 {p.label}
@@ -510,7 +510,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           <button
             type="button"
             onClick={() => setFiltersOpen(false)}
-            className="text-[11px] -() hover:-() px-2 py-1 cursor-pointer"
+            className="text-[11px] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] px-2 py-1 cursor-pointer"
           >
             Ocultar ✕
           </button>
@@ -522,7 +522,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         aria-label="Herramientas de sala"
         onMouseEnter={handleChromeMouseEnter}
         onMouseLeave={handleChromeMouseLeave}
-        className={`absolute left-0 top-13 bottom-0 w-13 -() backdrop-blur-xl border-r -() flex flex-col items-center py-3 gap-2 z-40 transition-opacity duration-500 ${
+        className={`absolute left-0 top-[52px] bottom-0 w-[52px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-r border-[color:var(--atlas-border)] flex flex-col items-center py-3 gap-2 z-40 transition-opacity duration-500 ${
           cleanCanvas
             ? 'opacity-0 pointer-events-none'
             : showChrome
@@ -535,15 +535,15 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           href={homeHref}
           title="Inicio · Volver al Atlas"
           aria-label="Volver al Atlas"
-          className="w-9 h-9 rounded-xl flex items-center justify-center -() hover:-() hover:-() border border-transparent hover:-() transition-colors no-underline"
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--atlas-muted)] hover:text-[var(--atlas-accent)] hover:bg-[var(--atlas-surface-hover)] border border-transparent hover:border-[color:var(--atlas-border)] transition-colors no-underline"
         >
-          <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M3 10.5 12 3l9 7.5" />
             <path d="M5 9.5V20h14V9.5" />
           </svg>
         </a>
 
-        <div className="w-6 h-px -() my-0.5" />
+        <div className="w-6 h-px bg-[var(--atlas-border)] my-0.5" />
 
         {/* 2. Lentes */}
         <button
@@ -560,11 +560,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             !isLensesAvailable
               ? 'opacity-30 border-transparent cursor-not-allowed'
               : lensesOpen
-                ? '-() -() -() cursor-pointer'
-                : '-() hover:-() hover:-() border-transparent hover:-() cursor-pointer'
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)] cursor-pointer'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)] cursor-pointer'
           }`}
         >
-          <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="8" />
             <circle cx="12" cy="12" r="3" />
             <path d="M12 4v2M12 18v2M4 12h2M18 12h2" />
@@ -581,11 +581,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             aria-pressed={rightDrawer === 'territorio'}
             className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
               rightDrawer === 'territorio'
-                ? '-() -() -()'
-                : '-() hover:-() hover:-() border-transparent hover:-()'
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)]'
             }`}
           >
-            <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
               <line x1="9" y1="3" x2="9" y2="18" />
               <line x1="15" y1="6" x2="15" y2="21" />
@@ -605,11 +605,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           aria-pressed={filtersOpen}
           className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
             filtersOpen || perspective !== 'todos'
-              ? '-() -() -()'
-              : '-() hover:-() hover:-() border-transparent hover:-()'
+              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+              : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)]'
           }`}
         >
-          <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <line x1="4" y1="6" x2="20" y2="6" />
             <line x1="7" y1="12" x2="17" y2="12" />
             <line x1="10" y1="18" x2="14" y2="18" />
@@ -625,11 +625,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           aria-pressed={rightDrawer === 'expediente'}
           className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
             rightDrawer === 'expediente'
-              ? '-() -() -()'
-              : '-() hover:-() hover:-() border-transparent hover:-()'
+              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+              : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)]'
           }`}
         >
-          <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <polyline points="14 2 14 8 20 8" />
             <line x1="8" y1="13" x2="16" y2="13" />
@@ -655,11 +655,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             aria-pressed={chromePinned}
             className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
               chromePinned
-                ? '-() -() -()'
-                : '-() hover:-() hover:-() border-transparent hover:-()'
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)]'
             }`}
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 17v5" />
               <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4H7v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
             </svg>
@@ -676,9 +676,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           title={cleanCanvas ? 'Restaurar interfaz' : 'Lienzo limpio (ocultar controles)'}
           aria-label="Alternar lienzo limpio"
           aria-pressed={cleanCanvas}
-          className="w-9 h-9 rounded-xl flex items-center justify-center border border-transparent -() hover:-() hover:-() hover:-() transition-colors cursor-pointer"
+          className="w-9 h-9 rounded-xl flex items-center justify-center border border-transparent text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] hover:border-[color:var(--atlas-border)] transition-colors cursor-pointer"
         >
-          <svg className="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M8 3H5a2 2 0 0 0-2 2v3" />
             <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
             <path d="M3 16v3a2 2 0 0 0 2 2h3" />
@@ -695,7 +695,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             setCleanCanvas(false);
             setChromeVisible(true);
           }}
-          className="fixed bottom-4 left-4 z-50 px-3.5 py-1.5 rounded-full -() border -() text-xs font-medium -() backdrop-blur-md cursor-pointer"
+          className="fixed bottom-4 left-4 z-50 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-accent)] backdrop-blur-md cursor-pointer"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           Mostrar interfaz
@@ -707,17 +707,17 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         <div
           role="dialog"
           aria-label="Selector de lentes del Atlas"
-          className="absolute top-16 left-16 z-40 w-[290px] rounded-2xl -() backdrop-blur-xl border -() p-3.5 space-y-2"
+          className="absolute top-[64px] left-[64px] z-40 w-[290px] rounded-2xl bg-[var(--atlas-surface-glass)] backdrop-blur-xl border border-[color:var(--atlas-border)] p-3.5 space-y-2"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
-          <div className="flex items-center justify-between px-1 pb-1.5 border-b -()">
-            <span className="text-[11px] uppercase tracking-[0.18em] -() font-semibold">
+          <div className="flex items-center justify-between px-1 pb-1.5 border-b border-[color:var(--atlas-border)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
               Lentes de lectura
             </span>
             <button
               type="button"
               onClick={() => setLensesOpen(false)}
-              className="text-xs -() hover:-() cursor-pointer"
+              className="text-xs text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] cursor-pointer"
               aria-label="Cerrar selector de lentes"
             >
               ✕
@@ -737,21 +737,21 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl border transition-colors ${
                   lensId === lens.id
-                    ? '-() -() -()'
+                    ? 'bg-[var(--atlas-accent-soft)] border-[color:var(--atlas-accent-border)] text-[var(--atlas-text-strong)]'
                     : lens.ready
-                      ? '-() border-transparent hover:-() -() cursor-pointer'
-                      : 'bg-transparent border-transparent -() opacity-55 cursor-not-allowed'
+                      ? 'bg-[var(--atlas-bg-elevated)] border-transparent hover:border-[color:var(--atlas-border)] text-[var(--atlas-text)] cursor-pointer'
+                      : 'bg-transparent border-transparent text-[var(--atlas-muted)] opacity-55 cursor-not-allowed'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs font-medium">
                   <span>{lens.label}</span>
                   {!lens.ready && (
-                    <span className="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded -() -()">
+                    <span className="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)]">
                       Próximo
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] -() mt-0.5">{lens.desc}</div>
+                <div className="text-[11px] text-[var(--atlas-muted)] mt-0.5">{lens.desc}</div>
               </button>
             ))}
           </div>
@@ -763,23 +763,23 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         <aside
           role="complementary"
           aria-label={rightDrawer === 'territorio' ? 'Mapa de territorio' : 'Expediente del hito'}
-          className="absolute inset-y-0 right-0 z-40 w-full sm:w-100 lg:w-[35%] lg:min-w-[380px] -() backdrop-blur-xl border-l -() flex flex-col"
+          className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
-          <div className="shrink-0 px-5 py-3.5 border-b -() flex items-center justify-between gap-3">
+          <div className="shrink-0 px-5 py-3.5 border-b border-[color:var(--atlas-border)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full -()" />
-              <span className="text-xs uppercase tracking-[0.18em] -() font-semibold">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
+              <span className="text-xs uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
                 {rightDrawer === 'territorio' ? 'Territorio' : 'Expediente'}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] -() hidden sm:inline">Esc para cerrar</span>
+              <span className="text-[10px] text-[var(--atlas-muted)] hidden sm:inline">Esc para cerrar</span>
               <button
                 type="button"
                 onClick={() => setRightDrawer('none')}
                 aria-label="Cerrar panel lateral"
-                className="w-7 h-7 rounded-full -() hover:-() border -() -() hover:-() text-xs flex items-center justify-center cursor-pointer transition-colors"
+                className="w-7 h-7 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] text-xs flex items-center justify-center cursor-pointer transition-colors"
               >
                 ✕
               </button>
@@ -791,7 +791,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               <div className="flex-1 min-h-0">
                 <Suspense
                   fallback={
-                    <div className="w-full h-full flex items-center justify-center text-xs -()">
+                    <div className="w-full h-full flex items-center justify-center text-xs text-[var(--atlas-muted)]">
                       Cargando territorio…
                     </div>
                   }
@@ -809,19 +809,19 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 </Suspense>
               </div>
               {selectedCard && (
-                <div className="shrink-0 p-4 border-t -() -() flex items-center justify-between gap-3">
+                <div className="shrink-0 p-4 border-t border-[color:var(--atlas-border)] bg-[var(--atlas-surface)] flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[11px] -() font-medium">
+                    <div className="text-[11px] text-[var(--atlas-accent)] font-medium">
                       {selectedCard.year ? `${selectedCard.year} · ` : ''}{selectedCard.portName}
                     </div>
-                    <div className="text-sm font-['Gloock',serif] -() truncate">
+                    <div className="text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] truncate">
                       {selectedCard.title}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setRightDrawer('expediente')}
-                    className="shrink-0 px-3 py-1.5 rounded-full -() hover:-() -() hover:-() border -() text-xs font-medium cursor-pointer transition-colors"
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] hover:bg-[var(--atlas-accent)] text-[var(--atlas-accent)] hover:text-[var(--atlas-accent-ink)] border border-[color:var(--atlas-accent-border)] text-xs font-medium cursor-pointer transition-colors"
                   >
                     Ver expediente
                   </button>
@@ -835,7 +835,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               {selectedCard ? (
                 <>
                   {selectedCard.thumbnail && (
-                    <div className="relative rounded-2xl overflow-hidden border -() -() aspect-16/10">
+                    <div className="relative rounded-2xl overflow-hidden border border-[color:var(--atlas-border)] bg-[var(--atlas-bg-elevated)] aspect-[16/10]">
                       <img
                         src={selectedCard.thumbnail}
                         alt={selectedCard.title}
@@ -857,45 +857,45 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       {selectedCard.year ? (
-                        <span className="px-2.5 py-0.5 rounded-full -() -() border -() font-medium">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] font-medium">
                           {selectedCard.year}
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-full -() -() border -() font-medium">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] font-medium">
                           {selectedCard.entityType}
                         </span>
                       )}
                       {selectedCard.portName && (
-                        <span className="px-2.5 py-0.5 rounded-full -() -() border -()">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-text)] border border-[color:var(--atlas-border)]">
                           {selectedCard.portName}
                         </span>
                       )}
                       {selectedCard.wikidataQid && (
-                        <span className="px-2.5 py-0.5 rounded-full -() -() border -()">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)]">
                           {selectedCard.wikidataQid}
                         </span>
                       )}
                     </div>
 
-                    <h2 className="font-['Gloock',serif] text-2xl -() leading-snug">
+                    <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)] leading-snug">
                       {selectedCard.title}
                     </h2>
 
-                    <p className="text-xs -()">
+                    <p className="text-xs text-[var(--atlas-muted)]">
                       {selectedCard.block} · {selectedCard.degree} {selectedCard.degree === 1 ? 'vínculo' : 'vínculos'}
                     </p>
                   </div>
 
-                  <p className="text-sm -() leading-relaxed">
+                  <p className="text-sm text-[var(--atlas-text)] leading-relaxed">
                     {selectedCard.summary}
                   </p>
 
-                  <div className="pt-4 border-t -() flex flex-col gap-2.5">
+                  <div className="pt-4 border-t border-[color:var(--atlas-border)] flex flex-col gap-2.5">
                     {graphData.sourceKind === 'mapa08-json' ? (
                       <button
                         type="button"
                         onClick={() => setLocalPlateNode(selectedCard)}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full -() hover:-() -() text-xs font-semibold transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <span>Abrir ficha completa</span>
                         <span aria-hidden="true">→</span>
@@ -904,7 +904,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                       selectedCard.entityHref && (
                         <a
                           href={selectedCard.entityHref}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full -() hover:-() -() text-xs font-semibold transition-colors no-underline"
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
                         >
                           <span>Abrir ficha completa</span>
                           <span aria-hidden="true">→</span>
@@ -915,7 +915,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                       <button
                         type="button"
                         onClick={() => setRightDrawer('territorio')}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full -() hover:-() border -() -() text-xs font-medium cursor-pointer transition-colors"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] text-[var(--atlas-text-strong)] text-xs font-medium cursor-pointer transition-colors"
                       >
                         Ubicar en territorio
                       </button>
@@ -923,7 +923,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   </div>
                 </>
               ) : (
-                <div className="text-sm -()">
+                <div className="text-sm text-[var(--atlas-muted)]">
                   Seleccioná cualquier hito en el mapa para inspeccionar su expediente.
                 </div>
               )}

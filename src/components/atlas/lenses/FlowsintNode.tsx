@@ -86,10 +86,10 @@ export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data
     <div
       className={`rounded-2xl border transition-all duration-200 select-none font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden ${
         isSelected
-          ? 'bg-[var(--atlas-surface-hover)] border-[var(--atlas-accent)] ring-2 ring-[var(--atlas-accent-soft)]'
+          ? 'bg-[var(--atlas-surface-hover)] border-[color:var(--atlas-accent)] ring-2 ring-[var(--atlas-accent-soft)]'
           : isNeighbor
-            ? 'bg-[var(--atlas-surface-hover)] border-[var(--atlas-accent-border)]'
-            : 'bg-[var(--atlas-surface)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
+            ? 'bg-[var(--atlas-surface-hover)] border-[color:var(--atlas-accent-border)]'
+            : 'bg-[var(--atlas-surface)] border-[color:var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[color:var(--atlas-accent-border)]'
       }`}
       style={{
         width: 264,
@@ -104,7 +104,7 @@ export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data
       />
 
       <div
-        className="px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[var(--atlas-border)]"
+        className="px-3 py-1.5 flex items-center justify-between gap-2 border-b border-[color:var(--atlas-border)]"
         style={{ backgroundColor: theme.bg }}
       >
         <span
@@ -126,7 +126,7 @@ export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data
               src={card.thumbnail}
               alt={card.title}
               loading="lazy"
-              className="w-11 h-11 rounded-xl object-cover object-[50%_18%] border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
+              className="w-11 h-11 rounded-xl object-cover object-[50%_18%] border border-[color:var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
             />
           )}
           <div className="min-w-0 flex-1">
@@ -136,15 +136,15 @@ export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data
           </div>
         </div>
 
-        <div className="pt-2 border-t border-[var(--atlas-border)] flex items-center justify-between gap-2 text-[10.5px]">
+        <div className="pt-2 border-t border-[color:var(--atlas-border)] flex items-center justify-between gap-2 text-[10.5px]">
           <div className="flex items-center gap-1.5 min-w-0">
             {chrono && (
-              <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] border border-[var(--atlas-accent-border)] text-[var(--atlas-accent)] font-medium shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] border border-[color:var(--atlas-accent-border)] text-[var(--atlas-accent)] font-medium shrink-0">
                 {chrono}
               </span>
             )}
             {card.wikidataQid && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)] text-[var(--atlas-muted)] truncate">
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)] text-[var(--atlas-muted)] truncate">
                 {card.wikidataQid}
               </span>
             )}
