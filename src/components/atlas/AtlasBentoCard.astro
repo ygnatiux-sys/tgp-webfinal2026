@@ -1,0 +1,138 @@
+---
+/**
+ * src/components/atlas/AtlasBentoCard.astro
+ * Tarjeta Bento curatorial inspirada en nuestras fichas de entidad (ej. Osvaldo Pugliese).
+ * - Variante `featured`: doble ancho (lg:col-span-2), layout dividido imagen B&N izq. + ficha der.
+ * - Variante `standard`: tarjeta mediana vertical con los mismos tokens Material oscuro.
+ */
+import type { AtlasSalaItem } from '../../data/atlas/atlas-salas-catalog';
+
+interface Props {
+  sala: AtlasSalaItem;
+}
+
+const { sala } = Astro.props;
+const isFeatured = Boolean(sala.destacada);
+---
+
+<article
+  class:list={[
+    'atlas-bento-card group relative rounded-[22px] bg-[#16171A] hover:bg-[#1E2024] border border-white/[0.08] hover:border-[#D4A359]/35 transition-all duration-300 overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)]',
+    isFeatured ? 'lg:col-span-2' : 'lg:col-span-1',
+  ]}
+  data-eje={sala.eje}
+  data-epoca={sala.epoca}
+>
+  <a
+    href={sala.href}
+    target={sala.esExterna ? '_blank' : undefined}
+    rel={sala.esExterna ? 'noopener noreferrer' : undefined}
+    class:list={[
+      'block w-full h-full no-underline text-inherit',
+      isFeatured ? 'grid grid-cols-1 md:grid-cols-12' : 'flex flex-col',
+    ]}
+  >
+    <!-- BLOQUE VISUAL: Retrato / grabado B&N alto contraste + sombra interior + crédito Wikimedia -->
+    <div
+      class:list={[
+        'relative overflow-hidden bg-[#101113]',
+        isFeatured
+          ? 'md:col-span-5 min-h-[240px] sm:min-h-[280px] md:min-h-[340px] border-b md:border-b-0 md:border-r border-white/[0.08]'
+          : 'w-full aspect-[16/10] border-b border-white/[0.08]',
+      ]}
+    >
+      <img
+        src={sala.imagenUrl}
+        alt={sala.imagenAlt}
+        loading={isFeatured ? 'eager' : 'lazy'}
+        decoding="async"
+        class="w-full h-full object-cover object-center grayscale contrast-[1.18] brightness-[0.88] group-hover:grayscale-[35%] group-hover:contrast-[1.08] group-hover:brightness-[0.96] group-hover:scale-[1.03] transition-all duration-700 ease-out"
+      />
+
+      <!-- Sombra interior suave para integrar la lámina con la tarjeta Material -->
+      <div
+        class="pointer-events-none absolute inset-0"
+        style="box-shadow: inset 0 0 55px rgba(13, 14, 16, 0.78); background: linear-gradient(180deg, rgba(13,14,16,0.08) 0%, rgba(13,14,16,0.18) 65%, rgba(13,14,16,0.72) 100%);"
+      ></div>
+
+      <!-- Crédito discreto abajo a la izquierda -->
+      <span class="pointer-events-none absolute bottom-3 left-3.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/75 backdrop-blur-md border border-white/[0.08] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] tracking-wide text-white/60">
+        {sala.imagenCredito}
+      </span>
+
+      {sala.estado === 'interactiva' && (
+        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/80 backdrop-blur-md border border-[#D4A359]/45 font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[#E0B066]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+          Mapa Interactivo
+        </span>
+      )}
+    </div>
+
+    <!-- BLOQUE EDITORIAL: Ficha limpia derecha / inferior -->
+    <div
+      class:list={[
+        'flex flex-col justify-between gap-5 font-["Plus_Jakarta_Sans",sans-serif]',
+        isFeatured ? 'md:col-span-7 p-6 sm:p-8 lg:p-9' : 'flex-1 p-6 sm:p-7',
+      ]}
+    >
+      <div class="space-y-3.5">
+        <!-- Píldoras superiores: Eje + Cronología + Chip Wikidata/fuente -->
+        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4A359]/12 border border-[#D4A359]/30 text-[#E0B066] font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+            {sala.eje}
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-white/65">
+            {sala.rangoCronologico}
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-white/45">
+            {sala.fuenteChip}
+          </span>
+        </div>
+
+        <!-- Título en Gloock -->
+        <h2
+          class:list={[
+            'font-["Gloock",serif] font-normal text-[#F5F2EB] group-hover:text-white leading-[1.12] tracking-[-0.01em] transition-colors',
+            isFeatured ? 'text-2xl sm:text-3xl lg:text-[2.1rem]' : 'text-xl sm:text-2xl',
+          ]}
+        >
+          {sala.titulo}
+        </h2>
+
+        <!-- Tesis breve en 2 líneas -->
+        <p class="text-sm text-[#A5A39D] leading-relaxed line-clamp-2">
+          {sala.tesis}
+        </p>
+      </div>
+
+      <!-- Metadatos breves + CTA -->
+      <div class="pt-4 border-t border-white/[0.08] flex flex-col gap-4">
+        <dl class="grid grid-cols-3 gap-3 text-xs">
+          <div>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Época</dt>
+            <dd class="text-white/85 font-medium truncate">{sala.epoca}</dd>
+          </div>
+          <div>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Territorio</dt>
+            <dd class="text-white/85 font-medium truncate" title={sala.territorio}>{sala.territorio}</dd>
+          </div>
+          <div>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Nodos</dt>
+            <dd class="text-[#E0B066] font-semibold">{sala.nodosCount} hitos</dd>
+          </div>
+        </dl>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="inline-flex items-center gap-2 text-xs sm:text-[13px] font-semibold text-[#D4A359] group-hover:text-[#E0B066] transition-colors">
+            <span>Entrar a la sala</span>
+            <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
+          </span>
+          {sala.esExterna && (
+            <span class="text-[10.5px] text-white/35 tracking-wide">Abre en Grafo TGP</span>
+          )}
+        </div>
+      </div>
+    </div>
+  </a>
+</article>

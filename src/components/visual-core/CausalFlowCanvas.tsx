@@ -72,30 +72,30 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
 
   return (
     <div
-      className={`rounded-xl border transition-all duration-200 select-none ${
+      className={`rounded-2xl border transition-all duration-200 select-none font-['Plus_Jakarta_Sans',sans-serif] ${
         isSelected
-          ? 'bg-[#23252C] border-[#DFBE82] shadow-[0_0_0_2px_rgba(223,190,130,0.35)]'
-          : 'bg-[#1B1C20] border-[#E6E1D6]/14 hover:border-[#DFBE82]/50'
+          ? 'bg-[#1E2024] border-[#D4A359] shadow-[0_0_0_2px_rgba(212,163,89,0.28)]'
+          : 'bg-[#16171A] border-white/[0.08] hover:bg-[#1E2024] hover:border-[#D4A359]/45'
       }`}
       style={{
-        width: zoomLevel === 'near' ? 270 : 230,
+        width: zoomLevel === 'near' ? 276 : 236,
         opacity: isDimmed ? 0.22 : 1
       }}
     >
-      <Handle type="target" position={Position.Left} className="!bg-[#DFBE82] !w-2 !h-2 !border-0" />
+      <Handle type="target" position={Position.Left} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
 
       {zoomLevel === 'far' ? (
-        <div className="p-3 space-y-1">
-          <div className="text-[10px] font-mono uppercase tracking-wider" style={{ color: track.accent }}>
+        <div className="p-3.5 space-y-1">
+          <div className="text-[10.5px] font-medium uppercase tracking-wider" style={{ color: track.accent }}>
             {card.year} · {card.block}
           </div>
-          <div className="text-sm font-serif text-[#F2EDE4] leading-snug">{card.title}</div>
+          <div className="text-sm font-['Gloock',serif] text-[#F5F2EB] leading-snug">{card.title}</div>
         </div>
       ) : (
-        <div className="p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono uppercase tracking-wider">
-            <span style={{ color: track.accent }}>{card.year}</span>
-            <span className="px-1.5 py-0.5 rounded bg-[#141518] text-[#ABA69B] border border-white/8">
+        <div className="p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider">
+            <span className="font-semibold" style={{ color: track.accent }}>{card.year}</span>
+            <span className="px-2 py-0.5 rounded-full bg-[#0D0E10] text-[#A5A39D] border border-white/[0.08]">
               {PHASE_BADGE[card.phase]}
             </span>
           </div>
@@ -105,28 +105,28 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
               <img
                 src={card.thumbnail}
                 alt={card.title}
-                className="w-14 h-14 rounded-lg object-cover border border-white/10 shrink-0 bg-[#141518]"
+                className="w-14 h-14 rounded-xl object-cover grayscale contrast-[1.12] border border-white/[0.08] shrink-0 bg-[#0D0E10]"
                 loading="lazy"
               />
             )}
             <div className="min-w-0">
-              <div className="text-[13px] font-serif text-[#F2EDE4] leading-snug">
+              <div className="text-[13.5px] font-['Gloock',serif] text-[#F5F2EB] leading-snug">
                 {card.title}
               </div>
-              <div className="text-[10px] font-mono text-[#8A857B] mt-0.5">{card.portName}</div>
+              <div className="text-[10.5px] text-white/45 mt-0.5">{card.portName}</div>
             </div>
           </div>
 
           {zoomLevel === 'near' && (
-            <p className="text-[11px] text-[#ABA69B] leading-relaxed line-clamp-3">
+            <p className="text-[11.5px] text-[#A5A39D] leading-relaxed line-clamp-3">
               {card.summary}
             </p>
           )}
 
           {(card.hingeToMap9 || card.hingeToGrafo) && (
-            <div className="pt-1.5 border-t border-white/8 flex flex-wrap gap-1.5">
+            <div className="pt-1.5 border-t border-white/[0.08] flex flex-wrap gap-1.5">
               {card.hingeToMap9 && (
-                <span className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-[#DFBE82]/15 text-[#DFBE82] border border-[#DFBE82]/35">
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35">
                   ↪ {card.hingeToMap9.slice(0, 32)}
                 </span>
               )}
@@ -136,7 +136,7 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="text-[9.5px] font-mono px-1.5 py-0.5 rounded bg-[#A8C7FA]/12 text-[#A8C7FA] border border-[#A8C7FA]/30 hover:underline"
+                  className="text-[10px] px-2 py-0.5 rounded-full bg-[#A8C7FA]/12 text-[#A8C7FA] border border-[#A8C7FA]/30 hover:underline"
                 >
                   ↗ Grafo TGP
                 </a>
@@ -146,7 +146,7 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
         </div>
       )}
 
-      <Handle type="source" position={Position.Right} className="!bg-[#DFBE82] !w-2 !h-2 !border-0" />
+      <Handle type="source" position={Position.Right} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
     </div>
   );
 };
@@ -244,16 +244,17 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   }, []);
 
   return (
-    <div className="relative w-full h-full bg-[#141518]">
+    <div className="relative w-full h-full bg-[#0D0E10] font-['Plus_Jakarta_Sans',sans-serif]">
       {/* Indicador discreto de Zoom Semántico */}
-      <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3 py-1 rounded-full bg-[#1B1C20]/90 border border-[#E6E1D6]/12 text-[10.5px] font-mono text-[#ABA69B]">
-        <span className="text-[#DFBE82]">Zoom semántico:</span>
+      <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16171A]/92 border border-white/[0.08] text-[11px] text-[#A5A39D] backdrop-blur-md">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+        <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
         <span>
           {zoomLevel === 'far'
             ? 'Nivel 1 · Bloques de fuerzas'
             : zoomLevel === 'mid'
-              ? 'Nivel 2 · Hitos y verbos causales'
-              : 'Nivel 3 · Fichas Wikipedia cacheadas'}
+              ? 'Nivel 2 · Hitos y vínculos causales'
+              : 'Nivel 3 · Fichas detalladas'}
         </span>
       </div>
 
@@ -269,18 +270,18 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         maxZoom={1.6}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#2B2E36" gap={22} size={1} />
-        <Controls className="!bg-[#1B1C20] !border-[#E6E1D6]/15 !rounded-xl overflow-hidden" />
+        <Background color="#24262C" gap={24} size={1} />
+        <Controls className="!bg-[#16171A] !border-white/[0.08] !rounded-2xl overflow-hidden" />
         <MiniMap
           pannable
           zoomable
           nodeColor={(n) => {
             const c = (n.data as CustomNodeData)?.card;
-            if (!c) return '#DFBE82';
-            return c.track === 'america' ? '#58B99D' : c.track === 'europa' ? '#A8C7FA' : '#DFBE82';
+            if (!c) return '#D4A359';
+            return c.track === 'america' ? '#58B99D' : c.track === 'europa' ? '#A8C7FA' : '#D4A359';
           }}
-          maskColor="rgba(20,21,24,0.72)"
-          style={{ background: '#18191D', border: '1px solid rgba(230,225,214,0.12)', borderRadius: 10 }}
+          maskColor="rgba(13,14,16,0.74)"
+          style={{ background: '#16171A', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16 }}
         />
       </ReactFlow>
     </div>

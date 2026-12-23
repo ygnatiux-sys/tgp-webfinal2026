@@ -38,45 +38,57 @@ const parsedGeo = JSON.parse(mapa08Geo) as GeoJSON.FeatureCollection;
 const cards = mapa08Data.nodes as AtlasCardNode[];
 const edges = mapa08Data.edges as AtlasCausalEdge[];
 
-export const AtlasPilotApp: React.FC = () => {
+interface AtlasPilotAppProps {
+  backHref?: string;
+  salaTitle?: string;
+}
+
+export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
+  backHref = '/atlas/',
+  salaTitle,
+}) => {
   const [activeTab, setActiveTab] = useState<AtlasTab>('causal-geo');
   const [perspective, setPerspective] = useState<AtlasPerspective>('todos');
   const [selectedCard, setSelectedCard] = useState<AtlasCardNode | null>(cards[8] || cards[0] || null);
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[#141518] text-[#E6E1D6] overflow-hidden">
-      {/* Cabecera editorial sobria */}
-      <header className="shrink-0 px-4 py-2.5 bg-[#18191D] border-b border-[#E6E1D6]/10 flex flex-wrap items-center justify-between gap-3">
+    <div className="w-screen h-screen flex flex-col bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
+      {/* Cabecera editorial Material oscuro */}
+      <header className="shrink-0 px-4 sm:px-5 py-3 bg-[#16171A] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-[#DFBE82]" />
-            <span className="text-xs font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
-              TGP Atlas Causal
-            </span>
+          <a
+            href={backHref}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] hover:border-[#D4A359]/45 text-xs font-medium text-[#ECE8DF] hover:text-[#E0B066] transition-colors shrink-0 no-underline"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Volver a las salas</span>
+          </a>
+          <span className="text-white/15 hidden md:inline">|</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2 h-2 rounded-full bg-[#D4A359] shrink-0" />
+            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[#F5F2EB] truncate">
+              {salaTitle || mapa08Data.titulo}
+            </h1>
           </div>
-          <span className="text-[#E6E1D6]/20 hidden md:inline">|</span>
-          <h1 className="text-sm font-serif text-[#F2EDE4] truncate hidden md:block">
-            {mapa08Data.titulo}
-          </h1>
         </div>
 
-        {/* Selector de las 5 vistas en sus roles exactos */}
-        <nav className="flex items-center gap-1.5 flex-wrap">
+        {/* Selector de vistas con lenguaje editorial para el lector */}
+        <nav className="flex items-center gap-1.5 flex-wrap" aria-label="Vistas de la sala">
           {[
-            { id: 'causal-geo', label: '1+2. Causal + Mapa' },
-            { id: 'geo-full', label: '2. Territorio Mudo' },
-            { id: 'd3-sankey', label: '3. Flujos D3' },
-            { id: 'cytoscape', label: '4. Institucional & Ruta' },
-            { id: 'sigma', label: '5. Radiografía Sigma' }
+            { id: 'causal-geo', label: 'Mapa causal' },
+            { id: 'geo-full', label: 'Territorio' },
+            { id: 'd3-sankey', label: 'Flujos' },
+            { id: 'cytoscape', label: 'Institucional' },
+            { id: 'sigma', label: 'Red de vínculos' }
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as AtlasTab)}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-mono cursor-pointer transition border ${
+              className={`px-3.5 py-1.5 rounded-full text-xs cursor-pointer transition border ${
                 activeTab === tab.id
-                  ? 'bg-[#DFBE82] text-[#141518] border-[#DFBE82] font-semibold'
-                  : 'bg-[#1B1C20] text-[#ABA69B] border-[#E6E1D6]/12 hover:text-[#F2EDE4] hover:border-[#DFBE82]/40'
+                  ? 'bg-[#D4A359] text-[#0D0E10] border-[#D4A359] font-semibold'
+                  : 'bg-[#1E2024]/70 text-[#A5A39D] border-white/[0.08] hover:text-[#F5F2EB] hover:bg-[#1E2024] hover:border-[#D4A359]/40'
               }`}
             >
               {tab.label}
@@ -84,10 +96,10 @@ export const AtlasPilotApp: React.FC = () => {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 text-[11px] font-mono">
+        <div className="flex items-center gap-2 text-xs">
           <a
             href="https://grafo.thegreatpuzzleproject.com/"
-            className="px-2.5 py-1 rounded-full bg-[#1B1C20] hover:bg-[#25272E] border border-[#E6E1D6]/12 text-[#DFBE82] transition"
+            className="px-3 py-1.5 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] text-[#D4A359] hover:text-[#E0B066] transition no-underline"
           >
             Salas en Grafo ↗
           </a>
@@ -96,9 +108,9 @@ export const AtlasPilotApp: React.FC = () => {
 
       {/* Barra de Lentes de Perspectiva (para vistas 1 y 2) */}
       {(activeTab === 'causal-geo' || activeTab === 'geo-full') && (
-        <div className="shrink-0 px-4 py-2 bg-[#141518] border-b border-[#E6E1D6]/8 flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 px-4 sm:px-5 py-2 bg-[#0D0E10] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A857B] mr-1">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-white/40 mr-1 font-medium">
               Lente:
             </span>
             {PERSPECTIVES.map((p) => (
@@ -106,10 +118,10 @@ export const AtlasPilotApp: React.FC = () => {
                 key={p.id}
                 type="button"
                 onClick={() => setPerspective(p.id)}
-                className={`px-2.5 py-1 rounded-full text-[11px] cursor-pointer transition border ${
+                className={`px-3 py-1 rounded-full text-[11.5px] cursor-pointer transition border ${
                   perspective === p.id
-                    ? 'bg-[#DFBE82]/18 text-[#DFBE82] border-[#DFBE82]/50 font-medium'
-                    : 'bg-transparent text-[#ABA69B] border-[#E6E1D6]/10 hover:text-[#F2EDE4]'
+                    ? 'bg-[#D4A359]/16 text-[#E0B066] border-[#D4A359]/50 font-medium'
+                    : 'bg-transparent text-[#A5A39D] border-white/[0.08] hover:text-[#F5F2EB] hover:bg-[#16171A]'
                 }`}
               >
                 {p.label}
@@ -118,14 +130,14 @@ export const AtlasPilotApp: React.FC = () => {
           </div>
 
           {selectedCard && (
-            <div className="text-[11px] text-[#ABA69B] flex items-center gap-2 truncate">
-              <span className="font-mono text-[#DFBE82]">{selectedCard.year}</span>
-              <span className="text-[#F2EDE4] truncate">{selectedCard.title}</span>
+            <div className="text-xs text-[#A5A39D] flex items-center gap-2 truncate">
+              <span className="text-[#D4A359] font-semibold">{selectedCard.year}</span>
+              <span className="text-[#F5F2EB] font-['Gloock',serif] truncate">{selectedCard.title}</span>
               <a
                 href={selectedCard.wikiUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#A8C7FA] hover:underline font-mono text-[10px] shrink-0"
+                className="text-[#E0B066] hover:underline text-[11px] shrink-0"
               >
                 Wikipedia ↗
               </a>
@@ -169,22 +181,22 @@ export const AtlasPilotApp: React.FC = () => {
                 </div>
                 {/* Ficha Wikipedia cacheada del hito activo */}
                 {selectedCard && (
-                  <div className="shrink-0 p-4 bg-[#18191D] border-t border-[#E6E1D6]/10 flex items-start gap-3">
+                  <div className="shrink-0 p-4 sm:p-5 bg-[#16171A] border-t border-white/[0.08] flex items-start gap-3.5">
                     {selectedCard.thumbnail && (
                       <img
                         src={selectedCard.thumbnail}
                         alt={selectedCard.title}
-                        className="w-16 h-16 rounded-lg object-cover border border-white/10 shrink-0"
+                        className="w-16 h-16 rounded-2xl object-cover grayscale contrast-[1.12] border border-white/[0.08] shrink-0"
                       />
                     )}
                     <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 text-[10px] font-mono text-[#DFBE82]">
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[#D4A359]">
                         <span>{selectedCard.year}</span>
-                        <span>·</span>
-                        <span>{selectedCard.portName}</span>
+                        <span className="text-white/25">·</span>
+                        <span className="text-white/70">{selectedCard.portName}</span>
                       </div>
-                      <div className="text-sm font-serif text-[#F2EDE4]">{selectedCard.title}</div>
-                      <p className="text-[11.5px] text-[#ABA69B] leading-relaxed line-clamp-3">
+                      <div className="text-[15px] font-['Gloock',serif] text-[#F5F2EB] leading-snug">{selectedCard.title}</div>
+                      <p className="text-xs text-[#A5A39D] leading-relaxed line-clamp-3">
                         {selectedCard.summary}
                       </p>
                     </div>

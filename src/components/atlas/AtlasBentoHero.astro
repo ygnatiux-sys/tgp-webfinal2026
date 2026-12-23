@@ -1,0 +1,124 @@
+---
+/**
+ * src/components/atlas/AtlasBentoHero.astro
+ * Bloque 1 — Umbral editorial del Atlas TGP (~66–72vh para dejar asomar las salas abajo).
+ * Tokens: #0D0E10 fondo mate carbón, #16171A superficies, #D4A359 acento ámbar, Gloock + Plus Jakarta Sans.
+ */
+import { ATLAS_EJES, ATLAS_EPOCAS } from '../../data/atlas/atlas-salas-catalog';
+
+interface Props {
+  totalSalas: number;
+  totalNodos: number;
+}
+
+const { totalSalas, totalNodos } = Astro.props;
+---
+
+<header class="relative w-full min-h-[64vh] lg:min-h-[68vh] flex flex-col justify-between bg-[#0D0E10] text-[#ECE8DF] border-b border-white/[0.08] overflow-hidden">
+  <!-- Halo ambiental sutil en el borde superior (cero ruido visual) -->
+  <div
+    class="pointer-events-none absolute inset-x-0 -top-24 h-80 opacity-60"
+    style="background: radial-gradient(ellipse 65% 70% at 50% 0%, rgba(212, 163, 89, 0.10) 0%, rgba(13, 14, 16, 0) 72%);"
+  ></div>
+
+  <!-- Barra superior minimalista -->
+  <div class="relative z-10 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-7 flex items-center justify-between gap-4">
+    <a
+      href="/atlas/"
+      class="inline-flex items-center gap-2.5 text-xs font-['Plus_Jakarta_Sans',sans-serif] tracking-[0.22em] uppercase text-[#ECE8DF]/90 hover:text-[#E0B066] transition-colors no-underline"
+    >
+      <span class="w-2 h-2 rounded-full bg-[#D4A359] shadow-[0_0_10px_rgba(212,163,89,0.55)]"></span>
+      <span class="font-semibold">TGP Atlas</span>
+      <span class="text-white/25 hidden sm:inline">·</span>
+      <span class="text-white/45 hidden sm:inline tracking-[0.16em]">Salas de Investigación</span>
+    </a>
+
+    <div class="flex items-center gap-2.5 font-['Plus_Jakarta_Sans',sans-serif] text-xs">
+      <a
+        href="https://thegreatpuzzleproject.com/"
+        class="px-3.5 py-1.5 rounded-full bg-[#16171A] hover:bg-[#1E2024] border border-white/[0.08] text-white/70 hover:text-white transition-colors no-underline"
+      >
+        Hemeroteca
+      </a>
+      <a
+        href="https://grafo.thegreatpuzzleproject.com/"
+        class="px-3.5 py-1.5 rounded-full bg-[#16171A] hover:bg-[#1E2024] border border-white/[0.08] text-[#D4A359] hover:text-[#E0B066] transition-colors no-underline"
+      >
+        Grafo ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Núcleo editorial del Umbral -->
+  <div class="relative z-10 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 lg:py-20">
+    <div class="max-w-3xl space-y-5">
+      <div class="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-[#16171A] border border-white/[0.08] font-['Plus_Jakarta_Sans',sans-serif] text-[11px] tracking-[0.18em] uppercase text-white/65">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+        <span>{totalSalas} salas curatoriales</span>
+        <span class="text-white/25">·</span>
+        <span>{totalNodos}+ nodos verificados</span>
+      </div>
+
+      <h1 class="font-['Gloock',serif] text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] leading-[1.03] tracking-[-0.015em] text-[#F5F2EB] font-normal">
+        Atlas de Rompecabezas Históricos
+      </h1>
+
+      <p class="font-['Plus_Jakarta_Sans',sans-serif] text-sm sm:text-base md:text-[17px] leading-relaxed text-[#A5A39D] max-w-2xl font-normal">
+        Cada sala reúne un proceso histórico en red: causas paralelas, territorio, flujos materiales y fuentes primarias de Wikidata. Elegí una sala para abrir su mapa causal interactivo.
+      </p>
+    </div>
+
+    <!-- Barra minimalista de filtros por Eje y Época -->
+    <div class="mt-9 pt-6 border-t border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
+      <!-- Filtros por Eje Temático -->
+      <div class="flex items-center gap-2 flex-wrap" role="group" aria-label="Filtrar salas por eje temático">
+        <span class="text-[11px] uppercase tracking-[0.18em] text-white/40 mr-1.5 font-medium">
+          Eje
+        </span>
+        {ATLAS_EJES.map((eje, idx) => (
+          <button
+            type="button"
+            data-atlas-filter-eje={eje}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border',
+              idx === 0
+                ? 'bg-[#1E2024] text-[#F5F2EB] border-[#D4A359]/60 font-medium'
+                : 'bg-[#16171A] text-white/60 border-white/[0.08] hover:bg-[#1E2024] hover:text-white/90',
+            ]}
+          >
+            <span
+              class:list={[
+                'filter-dot w-1.5 h-1.5 rounded-full transition-opacity',
+                idx === 0 ? 'bg-[#D4A359] opacity-100' : 'bg-[#D4A359] opacity-0',
+              ]}
+            ></span>
+            <span>{eje}</span>
+          </button>
+        ))}
+      </div>
+
+      <!-- Filtros por Época -->
+      <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filtrar salas por época">
+        <span class="text-[11px] uppercase tracking-[0.18em] text-white/40 mr-1 font-medium">
+          Época
+        </span>
+        {ATLAS_EPOCAS.map((epoca, idx) => (
+          <button
+            type="button"
+            data-atlas-filter-epoca={epoca}
+            aria-pressed={idx === 0 ? 'true' : 'false'}
+            class:list={[
+              'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border',
+              idx === 0
+                ? 'bg-[#D4A359]/15 text-[#E0B066] border-[#D4A359]/45 font-medium'
+                : 'bg-transparent text-white/50 border-white/[0.08] hover:text-white/85 hover:bg-[#16171A]',
+            ]}
+          >
+            {epoca}
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+</header>

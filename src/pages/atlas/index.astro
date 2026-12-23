@@ -1,14 +1,32 @@
 ---
 // src/pages/atlas/index.astro
-// Subdominio hermano atlas.thegreatpuzzleproject.com (Piloto Mapa #8: La expansión ultramarina 1453–1520)
+// Portada curatorial Bento de atlas.thegreatpuzzleproject.com
+// CERO React Flow ni nodos internos en la carga inicial: únicamente catálogo liviano de salas.
+export const prerender = true;
+
 import Layout from '../../layouts/Layout.astro';
-import { AtlasPilotApp } from '../../components/atlas/AtlasPilotApp';
+import AtlasBentoHero from '../../components/atlas/AtlasBentoHero.astro';
+import AtlasBentoGrid from '../../components/atlas/AtlasBentoGrid.astro';
+import { ATLAS_SALAS_CATALOG } from '../../data/atlas/atlas-salas-catalog';
+
+const totalSalas = ATLAS_SALAS_CATALOG.length;
+const totalNodos = ATLAS_SALAS_CATALOG.reduce((acc, s) => acc + s.nodosCount, 0);
 ---
 
 <Layout
-  title="TGP Atlas Causal · Mapa #8: La expansión ultramarina (1453–1520)"
-  description="Mapa causal interactivo con carriles paralelos Europa/América, territorio físico mudo sin fronteras modernas, flujos materiales D3 y auditoría institucional."
+  title="TGP Atlas · Salas de Rompecabezas Históricos"
+  description="Portada curatorial de salas temáticas del Atlas TGP: mapas causales, territorio mudo, flujos materiales y red de vínculos con fuentes de Wikidata."
   canonicalUrl="https://atlas.thegreatpuzzleproject.com/"
+  bodyClass="bg-[#0D0E10] text-[#ECE8DF] antialiased selection:bg-[#D4A359]/30 selection:text-white"
+  bodyStyle="background-color: #0D0E10;"
 >
-  <AtlasPilotApp client:only="react" />
+  <main class="min-h-screen bg-[#0D0E10] text-[#ECE8DF] pb-20">
+    <AtlasBentoHero totalSalas={totalSalas} totalNodos={totalNodos} />
+    <AtlasBentoGrid salas={ATLAS_SALAS_CATALOG} />
+
+    <footer class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-xs text-white/40">
+      <span>The Great Puzzle Project · Atlas Causal &amp; Salas Curatoriales</span>
+      <span>Imágenes de dominio público / Wikimedia Commons cacheadas en R2</span>
+    </footer>
+  </main>
 </Layout>
