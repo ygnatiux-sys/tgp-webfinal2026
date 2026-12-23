@@ -341,7 +341,7 @@ h1{font-family:'Gloock',Georgia,serif;font-weight:400;font-size:clamp(34px,4.2vw
 /* Puzzles Row */
 .puzzles-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .puzzles-label{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted-dim)}
-.pill-hub{display:inline-flex;align-items:center;gap:7px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:500;padding:5px 13px;border-radius:999px;border:1px solid var(--border-strong);background:rgba(255,255,255,.03);color:var(--ink);text-transform:capitalize;transition:border-color .2s,background .2s}
+.pill-hub{display:inline-flex;align-items:center;gap:7px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:500;padding:5px 13px;border-radius:999px;border:1px solid var(--border-strong);background:rgba(255,255,255,.03);color:var(--ink);transition:border-color .2s,background .2s}
 .pill-hub:hover{border-color:var(--amber-border);background:var(--amber-soft);color:#fff}
 .pill-hub-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);flex-shrink:0}
 

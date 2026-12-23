@@ -338,7 +338,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
                   <a
                     key={p}
                     href={`/puzzles/${p}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#8bb4e0]/25 bg-[#8bb4e0]/10 px-3 py-1 font-inter text-xs text-[#8bb4e0] capitalize transition hover:border-[#52aaff]/50 hover:bg-[#8bb4e0]/18 hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#8bb4e0]/25 bg-[#8bb4e0]/10 px-3 py-1 font-inter text-xs text-[#8bb4e0] transition hover:border-[#52aaff]/50 hover:bg-[#8bb4e0]/18 hover:text-white"
                   >
                     <span className="h-1 w-1 rounded-full bg-[#8bb4e0]" />
                     {p.replace(/-/g, ' ')}

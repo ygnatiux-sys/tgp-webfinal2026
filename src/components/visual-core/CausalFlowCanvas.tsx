@@ -3,7 +3,7 @@
 // Reutilizable entre atlas.thegreatpuzzleproject.com y grafo.thegreatpuzzleproject.com
 // Incluye: carriles paralelos Europa/América, zoom semántico en 3 niveles, lentes de perspectiva y nodos bisagra.
 
-import React, { useMemo, useState, useCallback, useEffect } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import {
   ReactFlow,
   Background,
@@ -15,11 +15,13 @@ import {
   type Node,
   type Edge,
   type NodeProps,
-  type Viewport
+  type Viewport,
+  type ReactFlowInstance
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import dagre from '@dagrejs/dagre';
 import { FlowsintNode } from '../atlas/lenses/FlowsintNode';
+import { GalleryNode } from '../atlas/lenses/GalleryNode';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -80,8 +82,9 @@ function truncateEdgeLabel(text: string, maxLen = 28): string {
 
 function getNodeStageBadge(card: AtlasCardNode): string {
   const entity = card as Partial<AtlasEntityNode>;
-  const epoch = typeof entity.epoch === 'string' ? entity.epoch.trim() : '';
-  if (epoch) return epoch;
+  const rawEpoch = typeof entity.epoch === 'string' ? entity.epoch.trim() : '';
+  const cleanEpoch = rawEpoch.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  if (cleanEpoch) return cleanEpoch;
   return PHASE_BADGE[card.phase] || 'Hito';
 }
 
@@ -196,7 +199,8 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
 
 const NODE_TYPES = {
   causalCard: CausalCardNode,
-  flowsintNode: FlowsintNode
+  flowsintNode: FlowsintNode,
+  galleryNode: GalleryNode
 };
 
 type TraceDepth = 1 | 2 | 'all';
@@ -261,8 +265,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [timeRange, setTimeRange] = useState<TimeRangeSelection | null>(null);
   const [includeUndated, setIncludeUndated] = useState<boolean>(true);
   const [theme, setTheme] = useState<AtlasTheme>(() => getAtlasTheme());
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
+  const isMovingRef = useRef<boolean>(false);
+  const prevGalleryRef = useRef<boolean>(lensId === 'brober');
 
   useEffect(() => {
     const onTheme = (e: Event) => {
@@ -275,9 +283,22 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const isLight = theme === 'light';
 
   const isFlowsint = lensId === 'flowsint';
+  const isGallery = lensId === 'brober';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
-  // 1. Precalcular posiciones Dagre una sola vez por sala (sin saltos de cámara al cambiar lente o foco)
+  // Reencuadre suave de cámara ÚNICAMENTE al entrar o salir de Galería visual (nunca al seleccionar/hover nodos)
+  useEffect(() => {
+    if (prevGalleryRef.current !== isGallery) {
+      prevGalleryRef.current = isGallery;
+      setHoveredNodeId(null);
+      const id = window.setTimeout(() => {
+        rfInstanceRef.current?.fitView({ padding: 0.14, duration: 380 });
+      }, 40);
+      return () => window.clearTimeout(id);
+    }
+  }, [isGallery]);
+
+  // 1. Precalcular posiciones Dagre una sola vez por sala (layout estándar + layout amplio para Galería)
   const layoutPositions = useMemo(() => {
     const g = new dagre.graphlib.Graph();
     g.setDefaultEdgeLabel(() => ({}));
@@ -305,6 +326,32 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     return positions;
   }, [cards, edges]);
 
+  const galleryLayoutPositions = useMemo(() => {
+    const g = new dagre.graphlib.Graph();
+    g.setDefaultEdgeLabel(() => ({}));
+    g.setGraph({ rankdir: 'LR', ranksep: 165, nodesep: 78, marginx: 40, marginy: 40 });
+
+    cards.forEach((c) => {
+      g.setNode(c.id, { width: 244, height: 320 });
+    });
+    edges.forEach((e) => {
+      if (g.hasNode(e.source) && g.hasNode(e.target)) {
+        g.setEdge(e.source, e.target);
+      }
+    });
+    dagre.layout(g);
+
+    const positions = new Map<string, { x: number; y: number }>();
+    cards.forEach((c) => {
+      const pos = g.node(c.id) || { x: 0, y: 0 };
+      positions.set(c.id, {
+        x: pos.x - 122,
+        y: pos.y - 160
+      });
+    });
+    return positions;
+  }, [cards, edges]);
+
   // 2. Precalcular mapa de adyacencia una sola vez por sala
   const adjacencyMap = useMemo(() => {
     const adj = new Map<string, Set<string>>();
@@ -326,6 +373,11 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         ? getNeighborhood(selectedId, adjacencyMap, traceDepth === 2 ? 2 : 1)
         : null;
 
+    const galleryActiveId = isGallery ? hoveredNodeId || selectedId : null;
+    const galleryNeighborhood = galleryActiveId
+      ? getNeighborhood(galleryActiveId, adjacencyMap, 1)
+      : null;
+
     const timeVisibleIds = new Set<string>();
     entityCards.forEach((c) => {
       if (!isFlowsint || matchesTimeRange(c, timeRange, includeUndated)) {
@@ -333,15 +385,35 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       }
     });
 
+    const activePositions = isGallery ? galleryLayoutPositions : layoutPositions;
+
     const rfNodes: Node[] = entityCards.map((c) => {
-      const pos = layoutPositions.get(c.id) || { x: 0, y: 0 };
+      const pos = activePositions.get(c.id) || { x: 0, y: 0 };
       const perspectiveDimmed = perspective !== 'todos' && !c.perspectives.includes(perspective);
       const timeDimmed = isFlowsint && !timeVisibleIds.has(c.id);
       const focusDimmed = Boolean(neighborhood && !neighborhood.focused.has(c.id));
-      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed;
+      const galleryDimmed = Boolean(galleryNeighborhood && !galleryNeighborhood.focused.has(c.id));
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed;
       const isNeighbor = Boolean(
-        isFlowsint && neighborhood && c.id !== selectedId && neighborhood.focused.has(c.id)
+        (isFlowsint && neighborhood && c.id !== selectedId && neighborhood.focused.has(c.id)) ||
+          (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id))
       );
+
+      if (isGallery) {
+        return {
+          id: c.id,
+          type: 'galleryNode',
+          position: pos,
+          data: {
+            card: c,
+            zoomLevel,
+            isDimmed,
+            isSelected: selectedId === c.id,
+            isNeighbor,
+            isLight
+          }
+        };
+      }
 
       if (isFlowsint) {
         return {
@@ -381,21 +453,29 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           (traceDepth === 2 || e.source === selectedId || e.target === selectedId)
       );
       const focusDimmed = Boolean(neighborhood && !focusTouches);
-      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed;
+      const galleryTouches = Boolean(
+        galleryActiveId && (e.source === galleryActiveId || e.target === galleryActiveId)
+      );
+      const galleryDimmed = Boolean(isGallery && galleryActiveId && !galleryTouches);
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed;
 
       const edgeId = `e-${idx}-${e.source}-${e.target}`;
       const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
       const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
       const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
-      const showLabel = isFlowsint
-        ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
-        : zoomLevel !== 'far' || isEdgeActive;
+      const showLabel = isGallery
+        ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
+        : isFlowsint
+          ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+          : zoomLevel !== 'far' || isEdgeActive;
 
       const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
       const defaultStroke = isLight ? 'rgba(74,111,165,0.54)' : 'rgba(139,180,224,0.52)';
+      const galleryIdleStroke = isLight ? 'rgba(74,111,165,0.22)' : 'rgba(139,180,224,0.18)';
       const dimStroke = isLight ? 'rgba(68,60,48,0.16)' : 'rgba(230,228,222,0.14)';
       const labelBg = isLight ? '#FAF7F0' : '#24262C';
-      const labelFill = isEdgeActive || (isFlowsint && focusTouches)
+      const isHighlighted = isEdgeActive || (isFlowsint && focusTouches) || (isGallery && galleryTouches);
+      const labelFill = isHighlighted
         ? accentStroke
         : isDimmed
           ? (isLight ? '#999184' : '#6C707A')
@@ -405,6 +485,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         id: edgeId,
         source: e.source,
         target: e.target,
+        type: isGallery ? 'default' : undefined,
         label: showLabel ? shortEdgeText : undefined,
         data: {
           fullLabel: fullEdgeText,
@@ -412,22 +493,34 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           fuente: e.fuente || '',
           nota: e.notaBreve || ''
         },
-        animated: !isFlowsint && !isDimmed && perspective !== 'todos',
+        animated: !isFlowsint && !isGallery && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: isDimmed ? (isLight ? '#CBD5E1' : '#3C4043') : isEdgeActive || (isFlowsint && focusTouches) ? accentStroke : defaultStroke,
-          width: 15,
-          height: 15
+          color: isDimmed
+            ? (isLight ? '#CBD5E1' : '#3C4043')
+            : isHighlighted
+              ? accentStroke
+              : isGallery
+                ? galleryIdleStroke
+                : defaultStroke,
+          width: isGallery && !isHighlighted ? 11 : 15,
+          height: isGallery && !isHighlighted ? 11 : 15
         },
         style: {
-          stroke: isDimmed ? dimStroke : isEdgeActive || (isFlowsint && focusTouches) ? accentStroke : defaultStroke,
-          strokeWidth: isDimmed ? 1 : isEdgeActive ? 2.4 : isFlowsint && focusTouches ? 2.1 : 1.6,
-          opacity: isDimmed ? 0.2 : 1
+          stroke: isDimmed
+            ? dimStroke
+            : isHighlighted
+              ? accentStroke
+              : isGallery
+                ? galleryIdleStroke
+                : defaultStroke,
+          strokeWidth: isDimmed ? 0.9 : isEdgeActive ? 2.4 : isHighlighted ? 2.0 : isGallery ? 1.15 : 1.6,
+          opacity: isDimmed ? (isGallery ? 0.14 : 0.2) : 1
         },
         labelStyle: {
           fill: labelFill,
           fontSize: 10.5,
-          fontWeight: isEdgeActive || (isFlowsint && focusTouches) ? 600 : 400,
+          fontWeight: isHighlighted ? 600 : 400,
           fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif'
         },
         labelBgStyle: {
@@ -444,11 +537,14 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     cards,
     edges,
     layoutPositions,
+    galleryLayoutPositions,
     adjacencyMap,
     perspective,
     selectedId,
+    hoveredNodeId,
     zoomLevel,
     isFlowsint,
+    isGallery,
     traceDepth,
     timeRange,
     includeUndated,
@@ -466,7 +562,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     return d.fullLabel || d.nota || d.fuente ? d : null;
   }, [flowEdges, hoveredEdgeId, selectedEdgeId]);
 
+  const handleMoveStart = useCallback(() => {
+    isMovingRef.current = true;
+  }, []);
+
   const handleMoveEnd = useCallback((_: unknown, vp: Viewport) => {
+    isMovingRef.current = false;
     setZoom(vp.zoom);
   }, []);
 
@@ -479,7 +580,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
-          {isFlowsint ? (
+          {isGallery ? (
+            <>
+              <span className="text-[var(--atlas-accent)] font-medium">Galería visual:</span>
+              <span>Pasá el cursor sobre una lámina para revelar sus vínculos · clic para abrir expediente</span>
+            </>
+          ) : isFlowsint ? (
             <>
               <span className="text-[var(--atlas-accent)] font-medium">Expediente forense:</span>
               <span>
@@ -588,19 +694,38 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
+        onInit={(inst) => {
+          rfInstanceRef.current = inst;
+        }}
+        onNodeMouseEnter={(_, node) => {
+          if (isGallery && !isMovingRef.current) {
+            setHoveredNodeId(node.id);
+          }
+        }}
+        onNodeMouseLeave={() => {
+          if (isGallery && !isMovingRef.current) {
+            setHoveredNodeId(null);
+          }
+        }}
         onNodeClick={(_, node) => {
           setSelectedEdgeId(null);
           onSelectCard((node.data as { card: AtlasCardNode }).card);
         }}
-        onEdgeMouseEnter={(_, edge) => setHoveredEdgeId(edge.id)}
-        onEdgeMouseLeave={() => setHoveredEdgeId(null)}
+        onEdgeMouseEnter={(_, edge) => {
+          if (!isMovingRef.current) setHoveredEdgeId(edge.id);
+        }}
+        onEdgeMouseLeave={() => {
+          if (!isMovingRef.current) setHoveredEdgeId(null);
+        }}
         onEdgeClick={(_, edge) => setSelectedEdgeId((prev) => (prev === edge.id ? null : edge.id))}
         onPaneClick={() => {
           setSelectedEdgeId(null);
-          if (isFlowsint) {
+          setHoveredNodeId(null);
+          if (isFlowsint || isGallery) {
             onClearSelection?.();
           }
         }}
+        onMoveStart={handleMoveStart}
         onMoveEnd={handleMoveEnd}
         fitView
         fitViewOptions={{ padding: 0.16 }}
