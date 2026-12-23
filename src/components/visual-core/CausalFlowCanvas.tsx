@@ -107,8 +107,8 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
     <div
       className={`rounded-2xl border transition-all duration-200 select-none overflow-hidden font-['Plus_Jakarta_Sans',sans-serif] ${
         isSelected
-          ? 'bg-[var(--atlas-surface-hover)] border-[var(--atlas-accent)] ring-2 ring-[var(--atlas-accent-soft)]'
-          : 'bg-[var(--atlas-surface)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
+          ? '-() -() ring-2 -()'
+          : '-() -() hover:-() hover:-()'
       }`}
       style={{
         width: zoomLevel === 'near' ? 276 : 236,
@@ -125,26 +125,26 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
       {zoomLevel === 'far' ? (
         <div>
           <div
-            className="px-3.5 py-1.5 font-inter text-[10px] font-semibold uppercase tracking-wider border-b border-[var(--atlas-border)]"
+            className="px-3.5 py-1.5 font-inter text-[10px] font-semibold uppercase tracking-wider border-b -()"
             style={{ backgroundColor: track.bg, color: track.accent }}
           >
             {yearLabel ? `${yearLabel} · ` : ''}{card.block}
           </div>
-          <div className="p-3 text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
+          <div className="p-3 text-sm font-['Gloock',serif] -() leading-snug">
             {card.title}
           </div>
         </div>
       ) : (
         <div>
           <div
-            className="px-3.5 py-1.5 flex items-center justify-between gap-2 font-inter text-[10px] uppercase tracking-wider border-b border-[var(--atlas-border)]"
+            className="px-3.5 py-1.5 flex items-center justify-between gap-2 font-inter text-[10px] uppercase tracking-wider border-b -()"
             style={{ backgroundColor: phaseBand.bg }}
           >
             <span className="font-semibold" style={{ color: phaseBand.color }}>
               {yearLabel || card.block}
             </span>
             <span
-              className="font-medium truncate max-w-[140px]"
+              className="font-medium truncate max-w-35"
               style={{ color: phaseBand.color }}
             >
               {stageBadge}
@@ -157,29 +157,29 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
                 <img
                   src={card.thumbnail}
                   alt={card.title}
-                  className="w-14 h-14 rounded-xl object-cover object-[50%_18%] border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
+                  className="w-14 h-14 rounded-xl object-cover object-[50%_18%] border -() shrink-0 -()"
                   loading="lazy"
                 />
               )}
               <div className="min-w-0">
-                <div className="text-[13.5px] font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
+                <div className="text-[13.5px] font-['Gloock',serif] -() leading-snug">
                   {card.title}
                 </div>
                 {card.portName && (
-                  <div className="font-inter text-[10.5px] text-[var(--atlas-muted)] mt-0.5">{card.portName}</div>
+                  <div className="font-inter text-[10.5px] -() mt-0.5">{card.portName}</div>
                 )}
               </div>
             </div>
 
             {zoomLevel === 'near' && (
-              <p className="text-[11.5px] text-[var(--atlas-muted)] leading-relaxed line-clamp-3">
+              <p className="text-[11.5px] -() leading-relaxed line-clamp-3">
                 {card.summary}
               </p>
             )}
 
             {card.hingeToMap9 && (
-              <div className="pt-1.5 border-t border-[var(--atlas-border)] flex flex-wrap gap-1.5">
-                <span className="font-inter text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)]">
+              <div className="pt-1.5 border-t -() flex flex-wrap gap-1.5">
+                <span className="font-inter text-[10px] px-2 py-0.5 rounded-full -() -() border -()">
                   ↪ {card.hingeToMap9.slice(0, 32)}
                 </span>
               </div>
@@ -572,22 +572,22 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   }, []);
 
   return (
-    <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
+    <div className="relative w-full h-full -() font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       {/* Indicador discreto de Zoom Semántico o Modo Forense */}
       {!cleanCanvas && (
         <div
-          className="absolute top-16 left-16 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md"
+          className="absolute top-16 left-16 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full -() border -() text-[11px] -() backdrop-blur-md"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
+          <span className="w-1.5 h-1.5 rounded-full -()"></span>
           {isGallery ? (
             <>
-              <span className="text-[var(--atlas-accent)] font-medium">Galería visual:</span>
+              <span className="-() font-medium">Galería visual:</span>
               <span>Pasá el cursor sobre una lámina para revelar sus vínculos · clic para abrir expediente</span>
             </>
           ) : isFlowsint ? (
             <>
-              <span className="text-[var(--atlas-accent)] font-medium">Expediente forense:</span>
+              <span className="-() font-medium">Expediente forense:</span>
               <span>
                 {selectedId
                   ? 'Tocá el fondo para restaurar la sala'
@@ -596,7 +596,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
             </>
           ) : (
             <>
-              <span className="text-[var(--atlas-accent)] font-medium">Zoom semántico:</span>
+              <span className="-() font-medium">Zoom semántico:</span>
               <span>
                 {zoomLevel === 'far'
                   ? 'Nivel 1 · Bloques de fuerzas'
@@ -612,10 +612,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       {/* Píldora flotante "Seguir el rastro" */}
       {!cleanCanvas && isFlowsint && selectedId && (
         <div
-          className="absolute top-16 right-4 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] backdrop-blur-md"
+          className="absolute top-16 right-4 z-20 flex items-center gap-1 px-2 py-1 rounded-full -() border -() backdrop-blur-md"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
-          <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--atlas-accent)] font-semibold px-2 hidden sm:inline">
+          <span className="text-[10.5px] uppercase tracking-[0.14em] -() font-semibold px-2 hidden sm:inline">
             Seguir el rastro
           </span>
           {(
@@ -631,8 +631,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               onClick={() => setTraceDepth(opt.id)}
               className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
                 traceDepth === opt.id
-                  ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
-                  : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                  ? '-() -() font-semibold'
+                  : '-() hover:-() hover:-()'
               }`}
             >
               {opt.label}
@@ -644,22 +644,22 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       {/* Tarjeta discreta con el texto completo de la arista en hover / selección */}
       {activeEdgeDetail && (
         <div
-          className="pointer-events-none absolute bottom-14 left-1/2 -translate-x-1/2 z-20 max-w-lg px-4 py-2.5 rounded-2xl bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] backdrop-blur-xl text-xs space-y-1"
+          className="pointer-events-none absolute bottom-14 left-1/2 -translate-x-1/2 z-20 max-w-lg px-4 py-2.5 rounded-2xl -() border -() backdrop-blur-xl text-xs space-y-1"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <div className="flex items-center gap-2">
             {activeEdgeDetail.conector && (
-              <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] text-[10px] font-semibold uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded-full -() -() text-[10px] font-semibold uppercase tracking-wider">
                 {activeEdgeDetail.conector.replace(/_/g, ' ')}
               </span>
             )}
-            <span className="font-medium text-[var(--atlas-text-strong)]">{activeEdgeDetail.fullLabel}</span>
+            <span className="font-medium -()">{activeEdgeDetail.fullLabel}</span>
           </div>
           {activeEdgeDetail.nota && (
-            <p className="text-[11px] text-[var(--atlas-muted)] leading-snug">{activeEdgeDetail.nota}</p>
+            <p className="text-[11px] -() leading-snug">{activeEdgeDetail.nota}</p>
           )}
           {activeEdgeDetail.fuente && (
-            <p className="text-[10.5px] text-[var(--atlas-accent)]/85 truncate">Fuente: {activeEdgeDetail.fuente}</p>
+            <p className="text-[10.5px] -()/85 truncate">Fuente: {activeEdgeDetail.fuente}</p>
           )}
         </div>
       )}
@@ -671,8 +671,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           onClick={() => setMiniMapOpen((v) => !v)}
           className={`absolute bottom-3 right-3 z-10 px-3 py-1.5 rounded-full text-[11px] border backdrop-blur-md cursor-pointer transition-colors ${
             miniMapOpen
-              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
-              : 'bg-[var(--atlas-surface-glass)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+              ? '-() -() -()'
+              : '-() -() -() hover:-() hover:-()'
           }`}
         >
           {miniMapOpen ? 'Ocultar vista general' : 'Vista general'}

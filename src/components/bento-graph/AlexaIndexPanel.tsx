@@ -34,7 +34,7 @@ function countWords(text: string): number {
 const STATUS_BADGE: Record<string, string> = {
   ready: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300',
   script_ready: 'border-[#d4af37]/45 bg-[#d4af37]/15 text-[#f5d061]',
-  pending: 'border-white/15 bg-white/[0.05] text-zinc-400'
+  pending: 'border-white/15 bg-white/5 text-zinc-400'
 };
 
 export const AlexaIndexPanel: React.FC = () => {
@@ -249,7 +249,7 @@ export const AlexaIndexPanel: React.FC = () => {
           <div className="flex items-center gap-2 text-xs">
             <a
               href="/tgp-app/bento-hubs/"
-              className="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-zinc-300 hover:border-[#d4af37]/50 hover:text-white"
+              className="rounded-lg border border-white/15 bg-white/4 px-3 py-1.5 text-zinc-300 hover:border-[#d4af37]/50 hover:text-white"
             >
               ← Volver al Grafo
             </a>
@@ -447,7 +447,7 @@ export const AlexaIndexPanel: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleCopyFfmpeg}
-                        className="rounded-lg border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[11px] text-zinc-200 hover:border-[#8bb4e0]/50 cursor-pointer"
+                        className="rounded-lg border border-white/15 bg-white/4 px-3 py-1.5 text-[11px] text-zinc-200 hover:border-[#8bb4e0]/50 cursor-pointer"
                       >
                         {copiedFfmpeg ? '✓ Comando copiado' : 'Copiar comando FFmpeg'}
                       </button>
@@ -501,7 +501,7 @@ export const AlexaIndexPanel: React.FC = () => {
                         type="button"
                         disabled={saving}
                         onClick={() => handleSave()}
-                        className="rounded-xl border border-white/15 bg-white/[0.08] px-4 py-2 text-xs font-medium text-white hover:bg-white/[0.14] disabled:opacity-50 cursor-pointer"
+                        className="rounded-xl border border-white/15 bg-white/8 px-4 py-2 text-xs font-medium text-white hover:bg-white/14 disabled:opacity-50 cursor-pointer"
                       >
                         {saving ? 'Guardando...' : 'Guardar cambios'}
                       </button>
