@@ -1,0 +1,345 @@
+---
+/**
+ * src/components/atlas/AtlasBriefSheet.astro
+ * Bottom Sheet / Modal curatorial que se despliega desde la mitad inferior (~68vh)
+ * mostrando las 3 imágenes Wikimedia con Ken Burns lento y el Brief íntegro de la sala.
+ */
+---
+
+<div
+  id="atlas-brief-backdrop"
+  class="fixed inset-0 z-[90] hidden items-end justify-center bg-black/72 backdrop-blur-sm transition-opacity duration-300 opacity-0"
+  aria-hidden="true"
+>
+  <div
+    id="atlas-brief-panel"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="atlas-brief-title"
+    class="w-full max-w-[1220px] max-h-[76vh] flex flex-col rounded-t-[26px] bg-[#16171A] border-t border-x border-white/[0.11] text-[#F2F3F5] shadow-[0_-24px_70px_rgba(0,0,0,0.72)] translate-y-10 transition-transform duration-300 ease-out overflow-hidden"
+  >
+    <!-- Manija superior + Cabecera compacta -->
+    <div class="shrink-0 px-6 sm:px-8 pt-3 pb-4 bg-[#121316] border-b border-white/[0.08]">
+      <div class="w-12 h-1 rounded-full bg-white/15 mx-auto mb-3.5"></div>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1.5 min-w-0 flex-1">
+          <div id="atlas-brief-meta" class="flex flex-wrap items-center gap-2 font-['Inter',sans-serif] text-[10.5px] uppercase tracking-[0.14em] text-[#9AA0A6]"></div>
+          <h2 id="atlas-brief-title" class="font-['Gloock',serif] font-normal text-2xl sm:text-[1.85rem] leading-[1.12] text-white"></h2>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0">
+          <a
+            id="atlas-brief-enter-link"
+            href="#"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#111214] font-['Plus_Jakarta_Sans',sans-serif] text-xs font-semibold transition-colors no-underline"
+          >
+            <span>Explorar sala interactiva</span>
+            <span>→</span>
+          </a>
+          <button
+            id="atlas-brief-close"
+            type="button"
+            aria-label="Cerrar brief curatorial"
+            class="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/80 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cuerpo en 2 columnas: Ken Burns visual a la izquierda + Brief íntegro scrolleable a la derecha -->
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+      <!-- Columna visual Ken Burns (hasta 3 imágenes Wikimedia en R2) -->
+      <div class="lg:col-span-4 bg-[#121316] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between gap-4 overflow-y-auto">
+        <div id="atlas-brief-gallery" class="relative w-full aspect-[4/3] lg:aspect-[4/5] rounded-[18px] overflow-hidden border border-white/[0.08] bg-[#18191D]"></div>
+        <div class="space-y-3">
+          <div id="atlas-brief-credits" class="font-['Inter',sans-serif] text-[11px] text-[#8C919A] leading-relaxed"></div>
+          <div id="atlas-brief-aristas-box" class="hidden rounded-xl bg-[#16171A] border border-white/[0.07] p-3.5 space-y-2">
+            <div class="font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D4A359]">
+              Aristas dirigidas de la sala
+            </div>
+            <div id="atlas-brief-aristas-list" class="space-y-1.5 text-xs font-['Plus_Jakarta_Sans',sans-serif] text-white/75"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna de contenido completo sin recortes -->
+      <div id="atlas-brief-content" class="lg:col-span-8 p-6 sm:p-8 overflow-y-auto space-y-7 font-['Plus_Jakarta_Sans',sans-serif]"></div>
+    </div>
+  </div>
+</div>
+
+<style is:global>
+  @keyframes atlasKenBurnsSlide {
+    0% {
+      opacity: 0;
+      transform: scale(1.0);
+    }
+    8% {
+      opacity: 1;
+    }
+    33% {
+      opacity: 1;
+      transform: scale(1.065);
+    }
+    42% {
+      opacity: 0;
+      transform: scale(1.08);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.0);
+    }
+  }
+
+  .atlas-kb-slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+    animation: atlasKenBurnsSlide 21s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .atlas-kb-slide:nth-child(1) {
+    animation-delay: 0s;
+    opacity: 1;
+  }
+  .atlas-kb-slide:nth-child(2) {
+    animation-delay: 7s;
+  }
+  .atlas-kb-slide:nth-child(3) {
+    animation-delay: 14s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .atlas-kb-slide {
+      animation: none !important;
+      transform: none !important;
+    }
+    .atlas-kb-slide:first-child {
+      opacity: 1 !important;
+    }
+    .atlas-kb-slide:not(:first-child) {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+  function initAtlasBriefSheet() {
+    const backdrop = document.getElementById('atlas-brief-backdrop');
+    const panel = document.getElementById('atlas-brief-panel');
+    const closeBtn = document.getElementById('atlas-brief-close');
+    const dataEl = document.getElementById('atlas-briefs-data');
+    if (!backdrop || !panel || !dataEl || backdrop.dataset.ready === 'true') return;
+    backdrop.dataset.ready = 'true';
+
+    let catalogMap: Record<string, any> = {};
+    try {
+      const list = JSON.parse(dataEl.textContent || '[]');
+      for (const item of list) catalogMap[item.slug] = item;
+    } catch {}
+
+    const metaEl = document.getElementById('atlas-brief-meta');
+    const titleEl = document.getElementById('atlas-brief-title');
+    const enterLink = document.getElementById('atlas-brief-enter-link') as HTMLAnchorElement | null;
+    const galleryEl = document.getElementById('atlas-brief-gallery');
+    const creditsEl = document.getElementById('atlas-brief-credits');
+    const aristasBox = document.getElementById('atlas-brief-aristas-box');
+    const aristasList = document.getElementById('atlas-brief-aristas-list');
+    const contentEl = document.getElementById('atlas-brief-content');
+
+    const esc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    function openBrief(slug: string) {
+      const sala = catalogMap[slug];
+      if (!sala || !sala.briefCuratorial) return;
+      const brief = sala.briefCuratorial;
+
+      const isAtlasHost = window.location.hostname.toLowerCase().startsWith('atlas.');
+      const targetHref = isAtlasHost ? `/sala/${sala.slug}` : sala.href;
+
+      if (titleEl) titleEl.textContent = sala.titulo;
+      if (enterLink) enterLink.href = targetHref;
+
+      if (metaEl) {
+        metaEl.innerHTML = `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4A359]/15 border border-[#D4A359]/35 text-[#D4A359] font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>${esc(sala.eje)}
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-white/80">${esc(sala.rangoCronologico)}</span>
+          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-white/60">${esc(sala.territorio)}</span>
+        `;
+      }
+
+      const imgs =
+        Array.isArray(sala.imagenesGaleria) && sala.imagenesGaleria.length > 0
+          ? sala.imagenesGaleria
+          : [{ url: sala.imagenUrl, alt: sala.imagenAlt, credito: sala.imagenCredito }];
+
+      if (galleryEl) {
+        galleryEl.innerHTML =
+          imgs
+            .map((im: any) =>
+              imgs.length > 1
+                ? `<img src="${esc(im.url)}" alt="${esc(im.alt)}" class="atlas-kb-slide" loading="eager" decoding="async" />`
+                : `<img src="${esc(im.url)}" alt="${esc(im.alt)}" class="w-full h-full object-cover" loading="eager" decoding="async" />`
+            )
+            .join('') +
+          `<div class="pointer-events-none absolute inset-0" style="background:linear-gradient(180deg,rgba(13,14,16,0.04) 0%,rgba(13,14,16,0.12) 60%,rgba(13,14,16,0.78) 100%)"></div>`;
+      }
+
+      if (creditsEl) {
+        creditsEl.innerHTML = imgs
+          .map((im: any, idx: number) => `<div><span class="text-[#D4A359] font-mono">0${idx + 1}.</span> ${esc(im.credito)}</div>`)
+          .join('');
+      }
+
+      if (aristasBox && aristasList && Array.isArray(brief.aristas) && brief.aristas.length > 0) {
+        aristasBox.classList.remove('hidden');
+        aristasList.innerHTML = brief.aristas
+          .map(
+            (a: any) =>
+              `<div><code class="text-[#D4A359] font-mono text-[11px]">${esc(a.codigo)}</code> <span class="text-white/90 font-medium">(${esc(a.etiqueta)})</span>: ${esc(a.uso)}</div>`
+          )
+          .join('');
+      } else if (aristasBox) {
+        aristasBox.classList.add('hidden');
+      }
+
+      if (contentEl) {
+        const crucesHtml = Array.isArray(brief.cruces)
+          ? brief.cruces
+              .map(
+                (c: any, i: number) => `
+              <div class="rounded-2xl bg-[#121316] border border-white/[0.08] p-4 sm:p-5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="font-['Inter',sans-serif] text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#D4A359]">
+                    0${i + 1} · ${esc(c.sigloYLugar)}
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#D4A359]/12 border border-[#D4A359]/30 font-mono text-[10px] text-[#E8C88A]">
+                    ${esc(c.arista)}
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13.5px] leading-relaxed">
+                  <div class="rounded-xl bg-white/[0.025] border border-white/[0.06] p-3">
+                    <div class="font-['Inter',sans-serif] text-[9.5px] uppercase tracking-[0.14em] text-emerald-300/90 mb-1">Tesis</div>
+                    <div class="text-white/85">${esc(c.tesis)}</div>
+                  </div>
+                  <div class="rounded-xl bg-white/[0.025] border border-white/[0.06] p-3">
+                    <div class="font-['Inter',sans-serif] text-[9.5px] uppercase tracking-[0.14em] text-sky-300/90 mb-1">Fricción</div>
+                    <div class="text-white/85">${esc(c.friccion)}</div>
+                  </div>
+                </div>
+                <div class="font-['Inter',sans-serif] text-[11px] text-[#8C919A] pt-1">
+                  <strong class="text-white/65 font-medium">Fuente:</strong> ${esc(c.fuente)}
+                </div>
+              </div>`
+              )
+              .join('')
+          : '';
+
+        const ensayosHtml = Array.isArray(brief.marcoHistoriografico)
+          ? brief.marcoHistoriografico
+              .map((p: string) => `<p class="text-[14.5px] leading-[1.68] text-white/80">${esc(p)}</p>`)
+              .join('')
+          : '';
+
+        const titulosAltHtml = Array.isArray(brief.titulosAlternativos)
+          ? `<div class="rounded-xl bg-[#121316] border border-white/[0.07] p-4 space-y-1.5">
+              <div class="font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8C919A]">Nomenclatura curatorial de la sala</div>
+              ${brief.titulosAlternativos.map((t: string) => `<div class="text-xs text-white/75">• ${esc(t)}</div>`).join('')}
+            </div>`
+          : '';
+
+        contentEl.innerHTML = `
+          ${
+            brief.precisionHistoriografica
+              ? `<section class="border-l-2 border-[#D4A359] pl-4 space-y-1.5">
+                  <div class="font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.16em] text-[#D4A359]">Precisión historiográfica</div>
+                  <p class="text-[14.5px] leading-[1.65] text-white/88 m-0">${esc(brief.precisionHistoriografica)}</p>
+                </section>`
+              : ''
+          }
+          ${titulosAltHtml}
+          ${
+            crucesHtml
+              ? `<section class="space-y-3">
+                  <div class="font-['Inter',sans-serif] text-[11px] font-semibold uppercase tracking-[0.16em] text-white/90">
+                    Mapa de cruces · Cara a Cara (Tesis vs. Fricción)
+                  </div>
+                  <div class="space-y-3">${crucesHtml}</div>
+                </section>`
+              : ''
+          }
+          ${
+            ensayosHtml
+              ? `<section class="space-y-3.5 pt-2 border-t border-white/[0.08]">
+                  <div class="font-['Inter',sans-serif] text-[11px] font-semibold uppercase tracking-[0.16em] text-[#D4A359]">
+                    Étienne Gilson, la Erística y la Gramática Especulativa
+                  </div>
+                  <div class="space-y-3.5">${ensayosHtml}</div>
+                </section>`
+              : ''
+          }
+        `;
+        contentEl.scrollTop = 0;
+      }
+
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+      backdrop.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-y-10');
+      });
+    }
+
+    function closeBrief() {
+      backdrop.classList.add('opacity-0');
+      panel.classList.add('translate-y-10');
+      backdrop.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      setTimeout(() => {
+        backdrop.classList.add('hidden');
+        backdrop.classList.remove('flex');
+      }, 260);
+    }
+
+    document.addEventListener('click', (ev) => {
+      const target = ev.target as HTMLElement | null;
+      const trigger = target?.closest<HTMLElement>('[data-open-atlas-brief]');
+      if (trigger) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const slug = trigger.dataset.openAtlasBrief;
+        if (slug) openBrief(slug);
+        return;
+      }
+      if (ev.target === backdrop) closeBrief();
+    });
+
+    closeBtn?.addEventListener('click', closeBrief);
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && !backdrop.classList.contains('hidden')) closeBrief();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAtlasBriefSheet);
+  } else {
+    initAtlasBriefSheet();
+  }
+  document.addEventListener('astro:page-load', initAtlasBriefSheet);
+</script>

@@ -37,6 +37,7 @@ function parseArgs(argv) {
     approve: false,
     strict: false,
     local: false,
+    createRoom: false,
   };
   for (const a of argv) {
     if (a.startsWith('--file=')) opts.file = a.slice('--file='.length).trim();
@@ -46,8 +47,101 @@ function parseArgs(argv) {
     else if (a === '--approve') opts.approve = true;
     else if (a === '--strict') opts.strict = true;
     else if (a === '--local') opts.local = true;
+    else if (a === '--create-room') opts.createRoom = true;
   }
   return opts;
+}
+
+const JSONLD_REL_MAP = {
+  DESMONTA_A: { relation_type: 'DESMONTA_A', sub_arista: 'refuta_o_corrige' },
+  CONDENA_A: { relation_type: 'DESMONTA_A', sub_arista: 'rompe_o_polemiza', matiz_tecnico: 'CONDENA_A' },
+  REVISA_A: { relation_type: 'DESMONTA_A', sub_arista: 'refuta_o_corrige', matiz_tecnico: 'REVISA_A' },
+  SISTEMATIZA_A: { relation_type: 'DERIVA_DE', sub_arista: 'genealogia_o_influencia', matiz_tecnico: 'SISTEMATIZA_A' },
+  DERIVA_DE: { relation_type: 'DERIVA_DE', sub_arista: 'genealogia_o_influencia' },
+  SITUADO_EN: { relation_type: 'SITUADO_EN', sub_arista: 'marco_espacio_tiempo' },
+  MUTA_EN: { relation_type: 'MUTA_EN', sub_arista: 'reemplaza_o_retoma' },
+  RESUENA_CON: { relation_type: 'RESUENA_CON', sub_arista: 'tecnica_convergente' },
+  ENCARNA_HIPOTESIS: { relation_type: 'ENCARNA_HIPOTESIS', sub_arista: 'simboliza' },
+};
+
+function stripLdPrefix(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  const idx = s.lastIndexOf('/');
+  return idx >= 0 ? s.slice(idx + 1) : s.replace(/^tgp:/i, '');
+}
+
+function normalizeJsonLdPayload(raw) {
+  if (!raw || (!Array.isArray(raw['@graph']) && !raw['@context'] && !raw.room)) {
+    return raw;
+  }
+  const roomObj = raw.room || raw.puzzle_meta || null;
+  const roomSlug = slugify(raw.puzzle_slug || stripLdPrefix(roomObj?.id || roomObj?.slug || ''));
+  const rawNodes = Array.isArray(raw.nodes) ? raw.nodes : Array.isArray(raw['@graph']) ? raw['@graph'] : [];
+  const rawEdges = Array.isArray(raw.edges) ? raw.edges : [];
+
+  const nodes = rawNodes.map((n) => {
+    const ldType = String(n.type || n['@type'] || '').toLowerCase();
+    let mappedType = VALID_TYPES.has(ldType) ? ldType : 'autor';
+    let mappedSub = VALID_SUBTIPOS.has(String(n.subtipo_entidad || '').toLowerCase())
+      ? String(n.subtipo_entidad).toLowerCase()
+      : 'persona';
+    if (ldType.includes('work') || ldType.includes('obra')) {
+      mappedType = 'obra';
+      mappedSub = 'obra';
+    } else if (ldType.includes('place') || ldType.includes('lugar')) {
+      mappedType = 'concepto';
+      mappedSub = 'lugar';
+    } else if (ldType.includes('event') || ldType.includes('hecho')) {
+      mappedType = 'acontecimiento';
+      mappedSub = 'hecho';
+    } else if (ldType.includes('concept') || ldType.includes('instit')) {
+      mappedType = 'concepto';
+      mappedSub = ldType.includes('instit') ? 'institucion' : 'concepto_simbolo';
+    }
+    return {
+      ...n,
+      slug: slugify(n.slug || stripLdPrefix(n.id || n['@id']) || n.label),
+      label: n.label,
+      type: mappedType,
+      subtipo_entidad: mappedSub,
+      epoch: n.epoch || n.century || null,
+      year_start: Number.isFinite(n.year_start) ? n.year_start : Number.isFinite(n.yearStart) ? n.yearStart : null,
+      year_end: Number.isFinite(n.year_end) ? n.year_end : Number.isFinite(n.yearEnd) ? n.yearEnd : null,
+      summary: n.summary || null,
+    };
+  });
+
+  const edges = rawEdges.map((e) => {
+    const rawRel = String(e.relation_type || e.relation || '').trim().toUpperCase();
+    const mapped = JSONLD_REL_MAP[rawRel] || { relation_type: rawRel, sub_arista: e.sub_arista || '' };
+    return {
+      ...e,
+      source_ref: e.source_ref || slugify(stripLdPrefix(e.source)),
+      target_ref: e.target_ref || slugify(stripLdPrefix(e.target)),
+      relation_type: mapped.relation_type,
+      sub_arista: e.sub_arista || mapped.sub_arista,
+      relation_label: e.relation_label || e.relationLabel || rawRel,
+      matiz_tecnico: e.matiz_tecnico || mapped.matiz_tecnico || null,
+      fuente: e.fuente || e.book_or_source_title || e.citation || '',
+      nota_breve: e.nota_breve || e.evidence_note || e.citation || null,
+    };
+  });
+
+  return {
+    ...raw,
+    puzzle_slug: roomSlug || raw.puzzle_slug,
+    room: roomObj
+      ? {
+          slug: roomSlug,
+          titulo: roomObj.titulo || roomObj.label || roomSlug,
+          descripcion: roomObj.descripcion || roomObj.description || roomObj.summary || '',
+          categoria_hub: roomObj.categoria_hub || roomObj.eje || 'Historia de las Ideas',
+        }
+      : null,
+    nodes,
+    edges,
+  };
 }
 
 function slugify(text) {
@@ -78,7 +172,8 @@ function main() {
     process.exit(1);
   }
 
-  const raw = JSON.parse(fs.readFileSync(absFile, 'utf8'));
+  const rawInput = JSON.parse(fs.readFileSync(absFile, 'utf8'));
+  const raw = normalizeJsonLdPayload(rawInput);
   const puzzleSlug = (opts.puzzle || String(raw.puzzle_slug || '')).trim().toLowerCase();
   if (!puzzleSlug || !/^[a-z0-9-]+$/.test(puzzleSlug)) {
     console.error(`puzzle_slug inválido: '${puzzleSlug}'`);
@@ -204,6 +299,22 @@ function main() {
   const edgeStatus = opts.approve ? 'aprobado' : 'pendiente';
   const sqlLines = [];
 
+  // Auto-registro de sala nueva en estado privado ('borrador' en bento_puzzles_registry + 'privada' en bento_salas)
+  const roomMeta = raw.room || raw.puzzle_meta || null;
+  if (roomMeta || opts.createRoom) {
+    const roomTitle = String(roomMeta?.titulo || roomMeta?.label || puzzleSlug.replace(/-/g, ' ')).trim();
+    const roomDesc = String(roomMeta?.descripcion || roomMeta?.description || '').trim();
+    const roomCat = String(roomMeta?.categoria_hub || 'Historia de las Ideas').trim();
+    sqlLines.push(
+      `INSERT OR IGNORE INTO bento_puzzles_registry (slug, titulo, descripcion, categoria_hub, estado) ` +
+      `VALUES (${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomDesc)}, ${sqlVal(roomCat)}, 'borrador');`
+    );
+    sqlLines.push(
+      `INSERT OR IGNORE INTO bento_salas (id, slug, titulo, subtitulo, descripcion_breve, destino_editorial_principal, acceso, orden) ` +
+      `VALUES (${sqlVal(`sala-${puzzleSlug}`)}, ${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomCat)}, ${sqlVal(roomDesc)}, 'atlas', 'privada', 20);`
+    );
+  }
+
   for (const n of validNodes) {
     const candidateId = `node-colab-${n.slug}`;
     const conflictCol = n.qid ? 'wikidata_qid' : 'slug';
@@ -221,6 +332,12 @@ function main() {
       `epoch = COALESCE(NULLIF(bento_nodes.epoch, ''), excluded.epoch), ` +
       `year_start = COALESCE(bento_nodes.year_start, excluded.year_start), ` +
       `year_end = COALESCE(bento_nodes.year_end, excluded.year_end), ` +
+      `primary_image_url = COALESCE(NULLIF(bento_nodes.primary_image_url, ''), excluded.primary_image_url), ` +
+      `r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key), ` +
+      `img_autor = COALESCE(NULLIF(bento_nodes.img_autor, ''), excluded.img_autor), ` +
+      `img_licencia = COALESCE(NULLIF(bento_nodes.img_licencia, ''), excluded.img_licencia), ` +
+      `enriched_data = COALESCE(excluded.enriched_data, bento_nodes.enriched_data), ` +
+      `enriched_at = CASE WHEN excluded.enriched_data IS NOT NULL THEN datetime('now') ELSE bento_nodes.enriched_at END, ` +
       `actualizado_en = datetime('now')` +
       (opts.approve ? `, status = 'grounded'` : '') +
       `;`

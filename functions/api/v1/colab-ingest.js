@@ -73,6 +73,32 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: false, error: 'puzzle_slug requerido (ej. folclore, tango)' }, 400);
   }
 
+  // Registro automático de nueva sala en estado privado ('borrador' / 'privada') si se solicita desde el modal web
+  const createRoom = body?.create_room && typeof body.create_room === 'object' ? body.create_room : null;
+  if (createRoom) {
+    const roomTitle = String(createRoom.titulo || createRoom.label || puzzleSlug.replace(/-/g, ' ')).trim();
+    const roomDesc = String(createRoom.descripcion || createRoom.description || '').trim();
+    const roomCat = String(createRoom.categoria_hub || 'Historia de las Ideas').trim();
+    try {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO bento_puzzles_registry (slug, titulo, descripcion, categoria_hub, estado)
+           VALUES (?1, ?2, ?3, ?4, 'borrador')`
+        )
+        .bind(puzzleSlug, roomTitle, roomDesc, roomCat)
+        .run();
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO bento_salas (id, slug, titulo, subtitulo, descripcion_breve, destino_editorial_principal, acceso, orden)
+           VALUES (?1, ?2, ?3, ?4, ?5, 'atlas', 'privada', 20)`
+        )
+        .bind(`sala-${puzzleSlug}`, puzzleSlug, roomTitle, roomCat, roomDesc)
+        .run();
+    } catch {
+      // Si ya existía o falla opcionalmente bento_salas, continuamos sin romper la ingesta
+    }
+  }
+
   const nodes = Array.isArray(body?.nodes) ? body.nodes : [];
   const edges = Array.isArray(body?.edges) ? body.edges : [];
   if (nodes.length === 0 && edges.length === 0) {

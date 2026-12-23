@@ -15,6 +15,107 @@ export const MAESTRO_SUB_MAP: Record<string, string[]> = {
   ENCARNA_HIPOTESIS: ['simboliza', 'sintoma_de']
 };
 
+const JSONLD_REL_MAP: Record<string, { relation_type: string; sub_arista: string; matiz_tecnico?: string }> = {
+  DESMONTA_A: { relation_type: 'DESMONTA_A', sub_arista: 'refuta_o_corrige' },
+  CONDENA_A: { relation_type: 'DESMONTA_A', sub_arista: 'rompe_o_polemiza', matiz_tecnico: 'CONDENA_A' },
+  REVISA_A: { relation_type: 'DESMONTA_A', sub_arista: 'refuta_o_corrige', matiz_tecnico: 'REVISA_A' },
+  SISTEMATIZA_A: { relation_type: 'DERIVA_DE', sub_arista: 'genealogia_o_influencia', matiz_tecnico: 'SISTEMATIZA_A' },
+  DERIVA_DE: { relation_type: 'DERIVA_DE', sub_arista: 'genealogia_o_influencia' },
+  SITUADO_EN: { relation_type: 'SITUADO_EN', sub_arista: 'marco_espacio_tiempo' },
+  MUTA_EN: { relation_type: 'MUTA_EN', sub_arista: 'reemplaza_o_retoma' },
+  RESUENA_CON: { relation_type: 'RESUENA_CON', sub_arista: 'tecnica_convergente' },
+  ENCARNA_HIPOTESIS: { relation_type: 'ENCARNA_HIPOTESIS', sub_arista: 'simboliza' }
+};
+
+function slugifyClient(text: string): string {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function stripLdPrefix(val: any): string {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  const idx = s.lastIndexOf('/');
+  return idx >= 0 ? s.slice(idx + 1) : s.replace(/^tgp:/i, '');
+}
+
+function normalizeJsonLdClient(parsed: any): { normalized: any; isJsonLd: boolean; detectedRoom?: { slug: string; titulo: string; descripcion: string } } {
+  const isJsonLd = Boolean(parsed && (Array.isArray(parsed['@graph']) || parsed['@context'] || parsed.room));
+  if (!isJsonLd) return { normalized: parsed, isJsonLd: false };
+
+  const roomObj = parsed.room || null;
+  const roomSlug = slugifyClient(parsed.puzzle_slug || stripLdPrefix(roomObj?.id || roomObj?.slug || ''));
+  const rawNodes = Array.isArray(parsed.nodes) ? parsed.nodes : Array.isArray(parsed['@graph']) ? parsed['@graph'] : [];
+  const rawEdges = Array.isArray(parsed.edges) ? parsed.edges : [];
+
+  const nodes = rawNodes.map((n: any) => {
+    const ldType = String(n?.type || n?.['@type'] || '').toLowerCase();
+    let type = ['autor', 'obra', 'concepto', 'acontecimiento'].includes(ldType) ? ldType : 'autor';
+    let subtipo = String(n?.subtipo_entidad || 'persona').toLowerCase();
+    if (ldType.includes('work') || ldType.includes('obra')) {
+      type = 'obra';
+      subtipo = 'obra';
+    } else if (ldType.includes('place') || ldType.includes('lugar')) {
+      type = 'concepto';
+      subtipo = 'lugar';
+    } else if (ldType.includes('event') || ldType.includes('hecho')) {
+      type = 'acontecimiento';
+      subtipo = 'hecho';
+    } else if (ldType.includes('concept') || ldType.includes('instit')) {
+      type = 'concepto';
+      subtipo = ldType.includes('instit') ? 'institucion' : 'concepto_simbolo';
+    }
+    return {
+      ...n,
+      slug: slugifyClient(n?.slug || stripLdPrefix(n?.id || n?.['@id']) || n?.label || ''),
+      label: n?.label || '',
+      type,
+      subtipo_entidad: subtipo,
+      epoch: n?.epoch || n?.century || null,
+      year_start: Number.isFinite(n?.year_start) ? n.year_start : Number.isFinite(n?.yearStart) ? n.yearStart : null,
+      year_end: Number.isFinite(n?.year_end) ? n.year_end : Number.isFinite(n?.yearEnd) ? n.yearEnd : null,
+      summary: n?.summary || null
+    };
+  });
+
+  const edges = rawEdges.map((e: any) => {
+    const rawRel = String(e?.relation_type || e?.relation || '').trim().toUpperCase();
+    const mapped = JSONLD_REL_MAP[rawRel] || { relation_type: rawRel, sub_arista: e?.sub_arista || '' };
+    return {
+      ...e,
+      source_ref: e?.source_ref || slugifyClient(stripLdPrefix(e?.source)),
+      target_ref: e?.target_ref || slugifyClient(stripLdPrefix(e?.target)),
+      relation_type: mapped.relation_type,
+      sub_arista: e?.sub_arista || mapped.sub_arista,
+      relation_label: e?.relation_label || e?.relationLabel || rawRel,
+      matiz_tecnico: e?.matiz_tecnico || mapped.matiz_tecnico || null,
+      fuente: e?.fuente || e?.book_or_source_title || e?.citation || '',
+      nota_breve: e?.nota_breve || e?.evidence_note || e?.citation || null
+    };
+  });
+
+  return {
+    isJsonLd: true,
+    detectedRoom: roomSlug
+      ? {
+          slug: roomSlug,
+          titulo: String(roomObj?.label || roomObj?.titulo || roomSlug.replace(/-/g, ' ')),
+          descripcion: String(roomObj?.description || roomObj?.descripcion || '')
+        }
+      : undefined,
+    normalized: {
+      ...parsed,
+      puzzle_slug: roomSlug || parsed.puzzle_slug,
+      nodes,
+      edges
+    }
+  };
+}
+
 interface BentoBatchImportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -35,6 +136,11 @@ export function BentoBatchImportModal({
   onOpenTursoSync
 }: BentoBatchImportModalProps) {
   const [importTab, setImportTab] = useState<'json' | 'raw'>('json');
+  const [roomMode, setRoomMode] = useState<'current' | 'new'>(activePuzzleSlug ? 'current' : 'new');
+  const [newRoomSlug, setNewRoomSlug] = useState<string>('');
+  const [newRoomTitle, setNewRoomTitle] = useState<string>('');
+  const [newRoomDesc, setNewRoomDesc] = useState<string>('');
+  const [newRoomCategory, setNewRoomCategory] = useState<string>('Historia de las Ideas');
   const [importJsonText, setImportJsonText] = useState<string>('');
   const [importRawText, setImportRawText] = useState<string>('');
   const [importTemplateCopied, setImportTemplateCopied] = useState<boolean>(false);
@@ -117,9 +223,9 @@ export function BentoBatchImportModal({
     setImportFeedback(null);
     setIngestedBatchIds(null);
     setApprovedSuccess(false);
-    let parsed: any;
+    let rawParsed: any;
     try {
-      parsed = JSON.parse(rawJson);
+      rawParsed = JSON.parse(rawJson);
     } catch (e: any) {
       setImportPreview({
         valid: false,
@@ -134,15 +240,37 @@ export function BentoBatchImportModal({
       return;
     }
 
+    const { normalized: parsed, isJsonLd, detectedRoom } = normalizeJsonLdClient(rawParsed);
     const errs: string[] = [];
     const warns: string[] = [...extraWarnings];
+    if (isJsonLd) {
+      warns.unshift('✓ Formato JSON-LD detectado y adaptado automáticamente al esquema de 6 conectores TGP.');
+    }
+
+    let effectiveMode = roomMode;
+    let effectiveNewSlug = slugifyClient(newRoomSlug);
+    if (detectedRoom && detectedRoom.slug && detectedRoom.slug !== activePuzzleSlug) {
+      effectiveMode = 'new';
+      setRoomMode('new');
+      if (!effectiveNewSlug) {
+        effectiveNewSlug = detectedRoom.slug;
+        setNewRoomSlug(detectedRoom.slug);
+      }
+      if (!newRoomTitle && detectedRoom.titulo) setNewRoomTitle(detectedRoom.titulo);
+      if (!newRoomDesc && detectedRoom.descripcion) setNewRoomDesc(detectedRoom.descripcion);
+    }
+
     let hasMissingSubArista = false;
-    const pSlug = String(activePuzzleSlug || parsed?.puzzle_slug || '')
+    const pSlug = String(
+      effectiveMode === 'new'
+        ? effectiveNewSlug || parsed?.puzzle_slug || ''
+        : activePuzzleSlug || parsed?.puzzle_slug || ''
+    )
       .trim()
       .toLowerCase();
     const validSlug = Boolean(pSlug && /^[a-z0-9-]+$/.test(pSlug));
     if (!validSlug) {
-      errs.push('Falta puzzle_slug válido (ej. gnosticismo).');
+      errs.push('Falta puzzle_slug válido (ej. disputa-escolastica-neotomismo).');
     }
 
     const batchNodes = Array.isArray(parsed?.nodes) ? parsed.nodes : [];
@@ -289,13 +417,21 @@ export function BentoBatchImportModal({
       const accEdgeIds = new Set<string>();
       const accErrors: string[] = [];
 
-      const postChunk = async (nodesPart: any[], edgesPart: any[]) => {
+      const postChunk = async (nodesPart: any[], edgesPart: any[], includeRoomMeta: boolean) => {
         step++;
         setSubmitProgress(`Bloque ${step}/${totalSteps}...`);
+        const reqBody: any = { puzzle_slug: pSlug, nodes: nodesPart, edges: edgesPart };
+        if (includeRoomMeta && roomMode === 'new') {
+          reqBody.create_room = {
+            titulo: newRoomTitle.trim() || pSlug.replace(/-/g, ' '),
+            descripcion: newRoomDesc.trim(),
+            categoria_hub: newRoomCategory.trim() || 'Historia de las Ideas'
+          };
+        }
         const res = await fetch('/api/v1/colab-ingest', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ puzzle_slug: pSlug, nodes: nodesPart, edges: edgesPart })
+          body: JSON.stringify(reqBody)
         });
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
@@ -314,8 +450,15 @@ export function BentoBatchImportModal({
         if (Array.isArray(data?.errors)) accErrors.push(...data.errors);
       };
 
-      for (const nc of nodeChunks) await postChunk(nc, []);
-      for (const ec of edgeChunks) await postChunk([], ec);
+      let roomMetaSent = false;
+      for (const nc of nodeChunks) {
+        await postChunk(nc, [], !roomMetaSent);
+        roomMetaSent = true;
+      }
+      for (const ec of edgeChunks) {
+        await postChunk([], ec, !roomMetaSent);
+        roomMetaSent = true;
+      }
 
       const nodeIds = Array.from(accNodeIds);
       const edgeIds = Array.from(accEdgeIds);
@@ -459,9 +602,90 @@ export function BentoBatchImportModal({
             </div>
           ) : (
             <div className="space-y-3">
+              {/* Selector de Destino: Sala actual vs + Crear nueva sala */}
+              <div className="rounded-xl bg-[#161513] border border-white/10 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#ABA69B]">
+                    Destino en D1
+                  </span>
+                  <div className="flex rounded-lg bg-[#121413] border border-white/12 p-0.5 text-[11px] font-mono">
+                    {activePuzzleSlug && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoomMode('current');
+                          setImportPreview(null);
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                          roomMode === 'current'
+                            ? 'bg-[#DFBE82]/20 text-[#DFBE82] font-semibold'
+                            : 'text-[#ABA69B] hover:text-white'
+                        }`}
+                      >
+                        Sala actual ({activePuzzleSlug})
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoomMode('new');
+                        setImportPreview(null);
+                      }}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                        roomMode === 'new'
+                          ? 'bg-[#DFBE82] text-[#121413] font-semibold'
+                          : 'text-[#ABA69B] hover:text-white'
+                      }`}
+                    >
+                      + Crear nueva sala 🔒
+                    </button>
+                  </div>
+                </div>
+
+                {roomMode === 'new' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={newRoomSlug}
+                      onChange={(e) => {
+                        setNewRoomSlug(slugifyClient(e.target.value));
+                        setImportPreview(null);
+                      }}
+                      placeholder="slug-nueva-sala (ej. disputa-escolastica-neotomismo)"
+                      className="rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 font-mono text-[11.5px] text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={newRoomTitle}
+                      onChange={(e) => setNewRoomTitle(e.target.value)}
+                      placeholder="Título editorial de la sala"
+                      className="rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={newRoomDesc}
+                      onChange={(e) => setNewRoomDesc(e.target.value)}
+                      placeholder="Tesis o descripción breve (opcional)"
+                      className="rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] placeholder-[#6E6A61] focus:border-[#DFBE82]/60 focus:outline-none"
+                    />
+                    <select
+                      value={newRoomCategory}
+                      onChange={(e) => setNewRoomCategory(e.target.value)}
+                      className="rounded-lg bg-[#121413] border border-white/12 px-2.5 py-1.5 text-xs text-[#F2EDE4] focus:border-[#DFBE82]/60 focus:outline-none"
+                    >
+                      <option value="Historia de las Ideas">Historia de las Ideas</option>
+                      <option value="Geopolítica & Rutas">Geopolítica & Rutas</option>
+                      <option value="Cultura & Música">Cultura & Música</option>
+                      <option value="Arqueosemiótica">Arqueosemiótica</option>
+                      <option value="Historia Social">Historia Social</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs text-[#ABA69B]">
-                  Pegá el JSON de 5–50 nodos/aristas generado con Gemini o Colab:
+                  Pegá un lote JSON estándar o un <strong>JSON-LD</strong> (<code className="text-[#DFBE82]">@graph</code> + <code className="text-[#DFBE82]">room</code>) generado con Gemini:
                 </span>
                 <button
                   type="button"
