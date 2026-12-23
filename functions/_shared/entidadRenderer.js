@@ -16,26 +16,35 @@ const I18N = {
     prefix: '',
     htmlLang: 'es',
     inLanguage: 'es',
+    backToAtlas: '← Volver al Atlas',
     topLinkLabel: 'thegreatpuzzleproject.com ↗',
     notFoundTitle: 'Entidad no encontrada',
     notFoundBody: 'No encontramos una entidad publicada con el identificador',
-    exploreAtlas: 'Explorar Puzzles del Atlas →',
-    exploreGraph: 'Explorar conexiones en el Grafo →',
+    exploreAtlas: 'Explorar Salas del Atlas →',
+    exploreGraph: 'Ver en la sala del Atlas →',
     connectionsTitle: 'Conexiones verificadas',
+    outgoingTitle: 'Relaciones salientes',
+    outgoingSub: 'Vínculos, obras y proyecciones que parten desde esta ficha',
+    incomingTitle: 'Relaciones entrantes',
+    incomingSub: 'Influencias, derivaciones y antecedentes que convergen en esta ficha',
     audioLabel: 'Cápsula de voz · TGP',
     audioCapPrefix: 'Cápsula de audio',
     epochLabel: 'Época',
     chronoLabel: 'Cronología',
     territoryLabel: 'Territorio',
+    puzzlesLabel: 'Puzzles:',
     noDates: 'Sin fechas cerradas',
     noPlace: 'Sin localizar',
     noEpoch: 'No especificada',
     sourcePrefix: 'Fuente',
-    dossierBtn: 'Ver expediente completo y fuentes ▾',
+    dossierOpen: 'Desplegar expediente biográfico',
+    dossierClose: 'Contraer expediente biográfico',
+    recordsWord: 'registros',
+    extRefsTitle: 'Archivos y referencias externas',
     akaLabel: 'También conocido como',
     creditFallback: 'Archivo visual · The Great Puzzle Project',
     footerLeft: 'Índice Evergreen de Entidades · The Great Puzzle Project',
-    footerRight: 'Atlas de Puzzles ↗',
+    footerRight: 'Atlas de Salas ↗',
     albumFallback: 'Índice Evergreen TGP',
     ogSuffix: 'Índice Evergreen TGP'
   },
@@ -43,26 +52,35 @@ const I18N = {
     prefix: '/en',
     htmlLang: 'en',
     inLanguage: 'en',
+    backToAtlas: '← Back to Atlas',
     topLinkLabel: 'thegreatpuzzleproject.com ↗',
     notFoundTitle: 'Entity not found',
     notFoundBody: 'We could not find a published entity with identifier',
-    exploreAtlas: 'Explore Atlas Puzzles →',
-    exploreGraph: 'Explore connections in the Graph →',
+    exploreAtlas: 'Explore Atlas Rooms →',
+    exploreGraph: 'Open in Atlas room →',
     connectionsTitle: 'Verified connections',
+    outgoingTitle: 'Outgoing relations',
+    outgoingSub: 'Links, works, and projections originating from this entity',
+    incomingTitle: 'Incoming relations',
+    incomingSub: 'Influences, derivations, and antecedents converging on this entity',
     audioLabel: 'Voice capsule · TGP',
     audioCapPrefix: 'Audio capsule',
     epochLabel: 'Era',
     chronoLabel: 'Chronology',
     territoryLabel: 'Territory',
+    puzzlesLabel: 'Puzzles:',
     noDates: 'Undated',
     noPlace: 'Unlocated',
     noEpoch: 'Not specified',
     sourcePrefix: 'Source',
-    dossierBtn: 'View full dossier and sources ▾',
+    dossierOpen: 'Expand biographical dossier',
+    dossierClose: 'Collapse biographical dossier',
+    recordsWord: 'records',
+    extRefsTitle: 'Archives and external references',
     akaLabel: 'Also known as',
     creditFallback: 'Visual archive · The Great Puzzle Project',
     footerLeft: 'Evergreen Entity Index · The Great Puzzle Project',
-    footerRight: 'Atlas Puzzles ↗',
+    footerRight: 'Atlas Rooms ↗',
     albumFallback: 'TGP Evergreen Index',
     ogSuffix: 'TGP Evergreen Index'
   },
@@ -70,26 +88,35 @@ const I18N = {
     prefix: '/pt',
     htmlLang: 'pt-BR',
     inLanguage: 'pt',
+    backToAtlas: '← Voltar ao Atlas',
     topLinkLabel: 'thegreatpuzzleproject.com ↗',
     notFoundTitle: 'Entidade não encontrada',
     notFoundBody: 'Não encontramos uma entidade publicada com o identificador',
-    exploreAtlas: 'Explorar Puzzles do Atlas →',
-    exploreGraph: 'Explorar conexões no Grafo →',
+    exploreAtlas: 'Explorar Salas do Atlas →',
+    exploreGraph: 'Abrir na sala do Atlas →',
     connectionsTitle: 'Conexões verificadas',
+    outgoingTitle: 'Relações de saída',
+    outgoingSub: 'Vínculos, obras e projeções que partem desta ficha',
+    incomingTitle: 'Relações de entrada',
+    incomingSub: 'Influências, derivações e antecedentes que convergem para esta ficha',
     audioLabel: 'Cápsula de voz · TGP',
     audioCapPrefix: 'Cápsula de áudio',
     epochLabel: 'Época',
     chronoLabel: 'Cronologia',
     territoryLabel: 'Território',
+    puzzlesLabel: 'Puzzles:',
     noDates: 'Sem datas fechadas',
     noPlace: 'Sem localização',
     noEpoch: 'Não especificada',
     sourcePrefix: 'Fonte',
-    dossierBtn: 'Ver dossiê completo e fontes ▾',
+    dossierOpen: 'Expandir dossiê biográfico',
+    dossierClose: 'Recolher dossiê biográfico',
+    recordsWord: 'registros',
+    extRefsTitle: 'Arquivos e referências externas',
     akaLabel: 'Também conhecido como',
     creditFallback: 'Arquivo visual · The Great Puzzle Project',
     footerLeft: 'Índice Evergreen de Entidades · The Great Puzzle Project',
-    footerRight: 'Atlas de Puzzles ↗',
+    footerRight: 'Atlas de Salas ↗',
     albumFallback: 'Índice Evergreen TGP',
     ogSuffix: 'Índice Evergreen TGP'
   }
@@ -170,66 +197,223 @@ function resolveAudioUrl(key) {
   return `${R2_BASE}/${clean}`;
 }
 
+const EXT_LINK_LABELS = {
+  wikipedia_es: 'Wikipedia (ES)',
+  wikipedia_en: 'Wikipedia (EN)',
+  wikipedia_pt: 'Wikipedia (PT)',
+  wikidata: 'Wikidata',
+  sitio_oficial: 'Sitio oficial',
+  official_website: 'Sitio oficial',
+  commons: 'Wikimedia Commons',
+  wikimedia_commons: 'Wikimedia Commons',
+  loc: 'Library of Congress',
+  library_of_congress: 'Library of Congress',
+  bnf: 'BnF (Francia)',
+  discogs: 'Discogs',
+  spotify: 'Spotify',
+  viaf: 'VIAF',
+  musicbrainz: 'MusicBrainz',
+  imdb: 'IMDb'
+};
+
+function formatDossierKey(k) {
+  return String(k || '')
+    .replace(/_/g, ' ')
+    .replace(/\bfecha\s+/i, '')
+    .trim();
+}
+
+function extractExternalLinks(enriched, ecoLinks, wikidataUrl) {
+  const out = [];
+  const seen = new Set();
+  const push = (label, url) => {
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl) || seen.has(cleanUrl)) return;
+    seen.add(cleanUrl);
+    out.push({ label: String(label || cleanUrl).trim(), url: cleanUrl });
+  };
+
+  const rawExt = enriched?.enlaces_externos;
+  if (Array.isArray(rawExt)) {
+    for (const item of rawExt) {
+      if (item && typeof item === 'object' && item.url) {
+        push(item.label || item.titulo || item.name || item.url, item.url);
+      }
+    }
+  } else if (rawExt && typeof rawExt === 'object') {
+    for (const [k, v] of Object.entries(rawExt)) {
+      if (typeof v === 'string' && v.trim()) {
+        const pretty = EXT_LINK_LABELS[k.toLowerCase()] || k.replace(/_/g, ' ');
+        push(pretty, v);
+      } else if (v && typeof v === 'object' && v.url) {
+        push(v.label || v.titulo || EXT_LINK_LABELS[k.toLowerCase()] || k, v.url);
+      }
+    }
+  }
+
+  if (wikidataUrl) push('Wikidata', wikidataUrl);
+
+  if (Array.isArray(ecoLinks)) {
+    for (const l of ecoLinks) {
+      if (l?.url) push(l.titulo || l.label || l.url, l.url);
+    }
+  }
+  return out;
+}
+
 const INLINE_CSS = `
-:root{--bg:#131314;--panel:#18181c;--panel2:#121216;--border:rgba(255,255,255,.1);--ink:#f5f5f7;--muted:#9aa0a6;--slate:#8bb4e0;--action:#2997ff;--action-hover:#52aaff;--slate-bg:rgba(139,180,224,.12);--slate-border:rgba(139,180,224,.32)}
-*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.6}
-a{color:var(--slate);text-decoration:none}a:hover{color:var(--action-hover);text-decoration:underline}
-.wrap{max-width:1040px;margin:0 auto;padding:24px 18px 64px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;margin-bottom:26px;border-bottom:1px solid var(--border)}
-.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:600;letter-spacing:.04em;text-decoration:none}
-.brand img{width:28px;height:28px;border-radius:6px;object-fit:contain;border:1px solid var(--border);background:#121216}
+:root{
+  --bg:#0D0E10;
+  --surface:#16171A;
+  --surface-stage:#121316;
+  --surface-hover:#1E2024;
+  --border:rgba(255,255,255,.08);
+  --border-strong:rgba(255,255,255,.14);
+  --ink:#F2F3F5;
+  --ink-soft:rgba(242,243,245,.76);
+  --muted:#8C919A;
+  --muted-dim:#666B73;
+  --amber:#D4A359;
+  --amber-soft:rgba(212,163,89,.13);
+  --amber-border:rgba(212,163,89,.32);
+  --blue:#3B82F6;
+  --blue-hover:#60A5FA;
+  --blue-soft:rgba(59,130,246,.14);
+  --blue-border:rgba(59,130,246,.32);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.58}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 72px}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;margin-bottom:28px;border-bottom:1px solid var(--border)}
+.top-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.back-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:500;transition:background .2s,border-color .2s}
+.back-btn:hover{background:var(--surface-hover);border-color:var(--amber-border);color:#fff}
+.brand{display:flex;align-items:center;gap:8px;color:var(--muted);font-family:'Inter',system-ui,sans-serif;font-size:11.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase}
+.brand img{width:22px;height:22px;border-radius:5px;object-fit:contain;border:1px solid var(--border);background:var(--surface-stage)}
+.brand:hover{color:var(--ink)}
 .top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lang-sw{display:inline-flex;gap:4px}
-.lang-sw a{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:600;padding:4px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);text-decoration:none;text-transform:uppercase}
-.lang-sw a.active{border-color:var(--slate-border);background:var(--slate-bg);color:var(--slate)}
-.top-link{font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:500;color:var(--slate);padding:6px 12px;border-radius:999px;border:1px solid var(--slate-border);background:var(--slate-bg);text-decoration:none}
-.top-link:hover{background:rgba(139,180,224,.2);text-decoration:none}
-.card{display:grid;grid-template-columns:320px 1fr;gap:28px;background:var(--panel);border:1px solid var(--border);border-radius:26px;padding:26px;box-shadow:0 28px 68px rgba(0,0,0,.58)}
-.media-col{display:flex;flex-direction:column;gap:10px}
-.portrait{position:relative;width:100%;aspect-ratio:4/5;border-radius:18px;overflow:hidden;border:1px solid var(--border);background:linear-gradient(145deg,#1d1d24,#121216);display:flex;align-items:center;justify-content:center}
-.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block;filter:grayscale(100%) contrast(1.06) brightness(.97)}
-.portrait::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 42%,rgba(12,12,16,.48) 80%,rgba(12,12,16,.82) 100%)}
-.monogram{font-family:'Gloock',Georgia,serif;font-size:56px;color:rgba(255,255,255,.14);letter-spacing:.04em}
-.credit{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted);line-height:1.45}
-.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.15em;color:var(--slate);margin-bottom:10px}
-.pill-wd{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid var(--slate-border);background:var(--slate-bg);color:var(--slate);font-family:'Inter',system-ui,sans-serif;font-size:10.5px;letter-spacing:.06em;text-decoration:none}
-.pill-wd:hover{background:rgba(139,180,224,.22);text-decoration:none}
-h1{font-family:'Gloock',Georgia,serif;font-weight:400;font-size:clamp(30px,4.2vw,44px);line-height:1.08;margin:0 0 14px;color:#ffffff}
-.script-box{background:var(--panel2);border-left:2px solid var(--slate);border-radius:0 12px 12px 0;padding:13px 16px;margin:0 0 16px;font-size:14.5px;color:#e3e5eb}
-.summary{margin:0 0 18px;font-size:14.5px;color:rgba(255,255,255,.76)}
-.audio-bar{display:flex;align-items:center;gap:12px;background:#121216;border:1px solid var(--slate-border);border-radius:14px;padding:11px 14px;margin:0 0 20px}
-.play-btn{width:40px;height:40px;border-radius:50%;border:0;background:var(--slate);color:#0b192c;font-weight:700;font-size:15px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
-.play-btn:hover{background:var(--action-hover)}
+.lang-sw a{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:999px;border:1px solid var(--border);color:var(--muted);text-transform:uppercase;transition:border-color .2s,color .2s}
+.lang-sw a.active{border-color:var(--amber-border);background:var(--amber-soft);color:var(--amber)}
+.top-link{font-family:'Inter',system-ui,sans-serif;font-size:11.5px;font-weight:500;color:var(--muted);padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:transparent;transition:border-color .2s,color .2s}
+.top-link:hover{border-color:var(--border-strong);color:var(--ink)}
+
+/* Main Material You Graphite Card */
+.card{display:grid;grid-template-columns:410px 1fr;background:var(--surface);border:1px solid var(--border);border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.media-col{background:var(--surface-stage);border-right:1px solid var(--border);padding:44px 36px 24px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+.portrait-stage{flex:1;display:flex;align-items:center;justify-content:center}
+.portrait{position:relative;width:100%;max-width:320px;aspect-ratio:4/5;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.06);background:#18191D;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block;filter:grayscale(100%) contrast(1.06) brightness(.96)}
+.portrait::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 46%,rgba(12,13,16,.38) 82%,rgba(12,13,16,.72) 100%)}
+.monogram{font-family:'Gloock',Georgia,serif;font-size:62px;color:rgba(255,255,255,.14);letter-spacing:.04em}
+.credit{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted-dim);line-height:1.45}
+
+.info-col{padding:38px 44px 36px;display:flex;flex-direction:column}
+.eyebrow-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.eyebrow{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.15em;color:var(--muted)}
+.eyebrow-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0}
+.pill-wd{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;border:1px solid var(--border-strong);background:rgba(255,255,255,.025);color:rgba(242,243,245,.74);font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;transition:border-color .2s,color .2s,background .2s}
+.pill-wd:hover{border-color:var(--amber-border);background:var(--amber-soft);color:#fff}
+
+h1{font-family:'Gloock',Georgia,serif;font-weight:400;font-size:clamp(34px,4.2vw,48px);line-height:1.06;letter-spacing:-.01em;margin:0 0 14px;color:#FFFFFF}
+.dek{margin:0 0 22px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px;font-weight:400;line-height:1.58;color:var(--ink-soft)}
+.script-box{border-left:2px solid var(--amber);padding:2px 0 2px 15px;margin:0 0 22px;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15.5px;line-height:1.6;color:rgba(242,243,245,.86)}
+
+/* Sober Graphite Audio Bar (Conditional) */
+.audio-bar{display:flex;align-items:center;gap:12px;background:var(--surface-stage);border:1px solid var(--border-strong);border-radius:14px;padding:11px 14px;margin:0 0 22px}
+.play-btn{width:38px;height:38px;border-radius:50%;border:0;background:var(--amber);color:#111214;font-weight:700;font-size:14px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:opacity .2s}
+.play-btn:hover{opacity:.88}
 .wave-wrap{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.wave-el{width:100%;min-height:34px}
+.wave-el{width:100%;min-height:32px}
 .audio-meta{display:flex;align-items:center;justify-content:space-between;font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted)}
-.rate-btn{background:rgba(255,255,255,.06);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:4px 8px;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0}
+.rate-btn{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--ink);border-radius:8px;padding:4px 8px;font-family:'Inter',system-ui,sans-serif;font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0}
 .native-fallback{width:100%;height:34px;filter:invert(.9) hue-rotate(180deg);display:none}
-.meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
-.meta-cell{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
-.meta-k{font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:3px}
-.meta-v{font-family:'Inter',system-ui,sans-serif;font-size:13px;font-weight:500;color:var(--ink)}
-.pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
-.pill-hub{font-family:'Inter',system-ui,sans-serif;font-size:11.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--slate-border);background:var(--slate-bg);color:var(--slate);text-decoration:none;text-transform:capitalize}
-.pill-hub:hover{background:rgba(139,180,224,.22);text-decoration:none}
-.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
-.cta-graph{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;background:var(--slate-bg);border:1px solid var(--slate-border);color:var(--slate);font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:600;text-decoration:none}
-.cta-graph:hover{background:rgba(139,180,224,.22);color:#ffffff;text-decoration:none}
-details.dossier{margin-top:20px;border:1px solid var(--slate-border);border-radius:14px;background:rgba(41,151,255,.05);padding:12px 15px}
-details.dossier summary{cursor:pointer;font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--action);list-style:none}
-details.dossier summary:hover{color:var(--action-hover)}
+
+.rule{border:0;border-top:1px solid var(--border);margin:20px 0}
+
+/* Clean Borderless Metadata Grid */
+.meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}
+.meta-k{font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted-dim);margin-bottom:5px}
+.meta-v{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14.5px;font-weight:500;color:var(--ink);line-height:1.4}
+
+/* Puzzles Row */
+.puzzles-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.puzzles-label{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted-dim)}
+.pill-hub{display:inline-flex;align-items:center;gap:7px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:500;padding:5px 13px;border-radius:999px;border:1px solid var(--border-strong);background:rgba(255,255,255,.03);color:var(--ink);text-transform:capitalize;transition:border-color .2s,background .2s}
+.pill-hub:hover{border-color:var(--amber-border);background:var(--amber-soft);color:#fff}
+.pill-hub-dot{width:5px;height:5px;border-radius:50%;background:var(--amber);flex-shrink:0}
+
+/* Collapsible Biographical Dossier */
+details.dossier{margin-top:2px}
+details.dossier summary{cursor:pointer;display:inline-flex;align-items:center;gap:9px;font-family:'Inter',system-ui,sans-serif;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.15em;color:var(--blue);list-style:none;padding:4px 0;user-select:none;transition:color .2s}
+details.dossier summary:hover{color:var(--blue-hover)}
 details.dossier summary::-webkit-details-marker{display:none}
-.dossier-body{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:rgba(255,255,255,.78);display:grid;gap:8px}
-.neighbors{margin-top:28px}
-.neighbors h2{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:600;font-size:20px;margin:0 0 14px;color:#f5f5f7}
-.n-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
-.n-card{display:block;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:13px 15px;text-decoration:none;transition:border-color .2s}
-.n-card:hover{border-color:var(--slate-border);text-decoration:none}
-.n-rel{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;color:var(--slate);margin-bottom:4px}
-.n-name{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:4px}
-.n-src{font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:var(--muted)}
-.foot{margin-top:42px;padding-top:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:var(--muted)}
-@media(max-width:780px){.card{grid-template-columns:1fr;padding:18px}.portrait{max-height:360px;aspect-ratio:16/11}.meta-grid{grid-template-columns:1fr}}
+.dossier-count{color:var(--muted);font-weight:500;letter-spacing:.08em}
+.dossier-chev{font-size:12px;transition:transform .2s;display:inline-block}
+details.dossier[open] .dossier-chev{transform:rotate(180deg)}
+details.dossier .lbl-open{display:inline}
+details.dossier .lbl-close{display:none}
+details.dossier[open] .lbl-open{display:none}
+details.dossier[open] .lbl-close{display:inline}
+
+.dossier-body{margin-top:18px;display:flex;flex-direction:column;gap:18px}
+.wiki-quote{border-left:2px solid var(--amber);padding:2px 0 2px 14px;margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:14.5px;line-height:1.62;color:rgba(242,243,245,.86)}
+.dossier-grid{background:var(--surface-stage);border:1px solid var(--border);border-radius:16px;padding:18px 22px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 24px}
+.d-item-k{font-family:'Inter',system-ui,sans-serif;font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted-dim);margin-bottom:4px}
+.d-item-v{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:13.5px;color:var(--ink);line-height:1.45}
+.ext-refs-title{font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted-dim);margin-bottom:10px}
+.ext-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ext-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 13px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-stage);font-family:'Inter',system-ui,sans-serif;font-size:12px;font-weight:500;color:rgba(242,243,245,.82);transition:border-color .2s,background .2s,color .2s}
+.ext-chip:hover{border-color:var(--amber-border);background:var(--surface-hover);color:#fff}
+
+/* Horizontal Sliding Triptych Relations */
+.rel-section{margin-top:46px;padding-top:34px;border-top:1px solid var(--border)}
+.rel-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+.rel-title{margin:0 0 4px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.16em}
+.rel-title.out{color:var(--amber)}
+.rel-title.in{color:var(--blue)}
+.rel-sub{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:13.5px;color:var(--muted)}
+.rel-nav{display:inline-flex;align-items:center;gap:8px;flex-shrink:0}
+.rel-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:rgba(242,243,245,.82);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,color .2s}
+.rel-btn:hover{background:var(--surface-hover);border-color:rgba(255,255,255,.28);color:#fff}
+
+.rel-track{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:6px;scrollbar-width:none}
+.rel-track::-webkit-scrollbar{display:none}
+.rel-card{flex:0 0 calc((100% - 36px) / 3);min-width:290px;scroll-snap-align:start;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;transition:border-color .25s,transform .25s,background .25s}
+.rel-card:hover{border-color:var(--border-strong);background:var(--surface-hover);transform:translateY(-2px)}
+.rel-media{position:relative;height:176px;background:#1A1B1F;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rel-media img{width:100%;height:100%;object-fit:cover;object-position:50% 24%;filter:grayscale(100%) contrast(1.06) brightness(.9);transition:transform .45s ease,filter .35s ease}
+.rel-card:hover .rel-media img{transform:scale(1.03);filter:grayscale(35%) contrast(1.04) brightness(.96)}
+.rel-media::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(13,14,16,.24) 0%,rgba(13,14,16,0) 45%,rgba(22,23,26,.94) 100%)}
+.rel-mono{font-family:'Gloock',Georgia,serif;font-size:40px;color:rgba(255,255,255,.14);letter-spacing:.04em}
+.rel-badge{position:absolute;top:12px;left:12px;z-index:2;max-width:calc(100% - 76px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 10px;border-radius:999px;font-family:'Inter',system-ui,sans-serif;font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;backdrop-filter:blur(8px)}
+.rel-badge.out{background:rgba(212,163,89,.22);border:1px solid rgba(212,163,89,.42);color:#F3CF8E}
+.rel-badge.in{background:rgba(59,130,246,.22);border:1px solid rgba(59,130,246,.42);color:#93C5FD}
+.rel-year{position:absolute;top:12px;right:12px;z-index:2;padding:4px 9px;border-radius:999px;background:rgba(13,14,16,.78);border:1px solid rgba(255,255,255,.14);font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;color:rgba(242,243,245,.86);backdrop-filter:blur(8px)}
+
+.rel-body{padding:14px 18px 16px;display:flex;flex-direction:column;flex:1}
+.rel-type{font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.13em;color:var(--muted-dim);margin-bottom:6px}
+.rel-name{font-family:'Gloock',Georgia,serif;font-weight:400;font-size:22px;line-height:1.15;color:#FFFFFF;margin:0 0 8px}
+.rel-note{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:13px;line-height:1.5;color:var(--ink-soft);margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rel-foot{margin-top:auto;padding-top:11px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted-dim)}
+.rel-src{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.foot{margin-top:52px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:var(--muted-dim)}
+.foot a:hover{color:var(--ink)}
+
+@media(max-width:960px){
+  .card{grid-template-columns:1fr}
+  .media-col{border-right:0;border-bottom:1px solid var(--border);padding:28px 24px 18px}
+  .portrait{max-width:260px}
+  .info-col{padding:26px 24px 28px}
+  .rel-card{flex:0 0 82%;min-width:260px}
+}
+@media(max-width:640px){
+  .meta-grid{grid-template-columns:1fr 1fr}
+  .dossier-grid{grid-template-columns:1fr}
+}
 `.trim();
 
 function renderNotFoundHtml(slug, t) {
@@ -252,8 +436,8 @@ function renderNotFoundHtml(slug, t) {
     <div>
       <div class="eyebrow">${escHtml(t.ogSuffix)} · 404</div>
       <h1>${escHtml(t.notFoundTitle)}</h1>
-      <p class="summary">${escHtml(t.notFoundBody)} <code>${escHtml(slug)}</code>.</p>
-      <a class="cta-graph" href="${ATLAS_HOST}/puzzles/">${escHtml(t.exploreAtlas)}</a>
+      <p class="dek">${escHtml(t.notFoundBody)} <code>${escHtml(slug)}</code>.</p>
+      <a class="back-btn" href="/">${escHtml(t.exploreAtlas)}</a>
     </div>
   </div>
 </div>
@@ -306,9 +490,14 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
         .prepare(
           `SELECT
             e.id, e.source_id, e.target_id, e.relation_type, e.sub_arista, e.relation_label,
+            e.anio_inicio, e.evidence_note,
             COALESCE(NULLIF(TRIM(e.book_or_source_title), ''), e.evidence_book) AS fuente,
             ns.slug AS source_slug, ns.label AS source_label,
-            nt.slug AS target_slug, nt.label AS target_label
+            ns.type AS source_type, ns.subtipo_entidad AS source_subtipo,
+            ns.primary_image_url AS source_img, ns.r2_thumb_key AS source_r2,
+            nt.slug AS target_slug, nt.label AS target_label,
+            nt.type AS target_type, nt.subtipo_entidad AS target_subtipo,
+            nt.primary_image_url AS target_img, nt.r2_thumb_key AS target_r2
           FROM bento_edges e
           JOIN bento_nodes ns ON ns.id = e.source_id
           JOIN bento_nodes nt ON nt.id = e.target_id
@@ -317,7 +506,7 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
             AND ns.status = 'grounded'
             AND nt.status = 'grounded'
           ORDER BY COALESCE(e.anio_inicio, '9999') ASC, e.id ASC
-          LIMIT 24`
+          LIMIT 36`
         )
         .bind(node.id)
         .all(),
@@ -372,15 +561,34 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
     const primaryPuzzle = puzzles[0] || null;
     const albumTitle = primaryPuzzle ? primaryPuzzle.titulo : t.albumFallback;
 
-    const neighbors = (linksRes.results || []).map((e) => {
+    const outgoing = [];
+    const incoming = [];
+    for (const e of linksRes.results || []) {
       const isOut = e.source_id === node.id;
-      return {
+      const otherSubtipoRaw = String(
+        isOut ? e.target_subtipo || e.target_type || '' : e.source_subtipo || e.source_type || ''
+      ).toLowerCase();
+      const otherSubtipoEntry = SUBTIPO_LABELS[otherSubtipoRaw];
+      const otherTypeLabel = otherSubtipoEntry
+        ? otherSubtipoEntry[safeLang] || otherSubtipoEntry.es
+        : otherSubtipoRaw || 'Entidad';
+      const otherImg = resolveNodeImageUrl({
+        primary_image_url: isOut ? e.target_img : e.source_img,
+        r2_thumb_key: isOut ? e.target_r2 : e.source_r2
+      });
+      const item = {
         slug: isOut ? e.target_slug : e.source_slug,
         label: isOut ? e.target_label : e.source_label,
-        verbo: SUB_ARISTA_VERBOS[e.sub_arista] || e.relation_label || e.relation_type,
-        fuente: e.fuente || ''
+        verbo: SUB_ARISTA_VERBOS[e.sub_arista] || e.relation_label || e.relation_type || '',
+        year: e.anio_inicio ? String(e.anio_inicio).trim() : '',
+        note: e.evidence_note ? String(e.evidence_note).trim() : '',
+        fuente: e.fuente ? String(e.fuente).trim() : '',
+        typeLabel: otherTypeLabel,
+        imgUrl: otherImg
       };
-    });
+      if (isOut) outgoing.push(item);
+      else incoming.push(item);
+    }
 
     const enriched = safeJsonParse(node.enriched_data, null);
     const aliases = safeJsonParse(node.alias_json, []);
@@ -388,13 +596,10 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
     const subtipoEntry = SUBTIPO_LABELS[String(node.subtipo_entidad || node.type || '').toLowerCase()];
     const subtipoLabel = subtipoEntry ? subtipoEntry[safeLang] || subtipoEntry.es : 'Entity';
     const chronology = formatChronology(node.year_start, node.year_end, safeLang);
-    const territory = [node.city_name, node.region].filter(Boolean).join(' · ') || t.noPlace;
+    const territory = [node.city_name, node.region].filter(Boolean).join(', ') || t.noPlace;
 
     const canonicalUrl = `${ATLAS_HOST}${t.prefix}/entidad/${encodeURIComponent(node.slug)}`;
     const metaDesc = (displayScript || displaySummary || `${displayTitle} · The Great Puzzle Project`).slice(0, 160);
-    const graphExploreUrl = primaryPuzzle
-      ? `${ATLAS_HOST}/puzzles/${encodeURIComponent(primaryPuzzle.slug)}?nodo=${encodeURIComponent(node.slug)}`
-      : `${ATLAS_HOST}/puzzles/`;
 
     const hreflangLinks = availableLangs
       .map((l) => {
@@ -535,13 +740,13 @@ try {
   const ws = WaveSurfer.create({
     container: waveEl,
     media: audioEl,
-    waveColor: 'rgba(245,245,247,0.28)',
-    progressColor: '#8bb4e0',
-    cursorColor: '#2997ff',
+    waveColor: 'rgba(242,243,245,0.22)',
+    progressColor: '#D4A359',
+    cursorColor: '#E0B066',
     barWidth: 2,
     barGap: 2,
     barRadius: 2,
-    height: 34
+    height: 32
   });
   playBtn.onclick = () => ws.playPause();
   ws.on('error', enableFallback);
@@ -552,46 +757,130 @@ try {
       : '';
 
     const datosDuros = enriched?.datos_duros && typeof enriched.datos_duros === 'object' ? Object.entries(enriched.datos_duros) : [];
+    const extLinks = extractExternalLinks(enriched, ecoLinks, wikidataUrl);
+    const dossierCount = datosDuros.length + extLinks.length + (enriched?.extracto_wiki_es ? 1 : 0);
+
     const dossierHtml =
-      datosDuros.length > 0 || (Array.isArray(aliases) && aliases.length > 0) || (Array.isArray(ecoLinks) && ecoLinks.length > 0) || enriched?.extracto_wiki_es
+      dossierCount > 0 || (Array.isArray(aliases) && aliases.length > 0)
         ? `
+        <hr class="rule" />
         <details class="dossier">
-          <summary>${escHtml(t.dossierBtn)}</summary>
+          <summary>
+            <span class="lbl-open">${escHtml(t.dossierOpen)}</span>
+            <span class="lbl-close">${escHtml(t.dossierClose)}</span>
+            <span class="dossier-count">(${dossierCount} ${escHtml(t.recordsWord)})</span>
+            <span class="dossier-chev" aria-hidden="true">⌄</span>
+          </summary>
           <div class="dossier-body">
-            ${enriched?.extracto_wiki_es ? `<p style="margin:0">${escHtml(enriched.extracto_wiki_es)}</p>` : ''}
-            ${aliases.length ? `<div><strong>${escHtml(t.akaLabel)}:</strong> ${escHtml(aliases.join(', '))}</div>` : ''}
-            ${datosDuros
-              .map(
-                ([k, v]) =>
-                  `<div><strong>${escHtml(k)}:</strong> ${escHtml(Array.isArray(v) ? v.join(', ') : String(v))}</div>`
-              )
-              .join('')}
-            ${ecoLinks
-              .filter((l) => l?.url)
-              .map((l) => `<div><a href="${escHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escHtml(l.titulo || l.url)} ↗</a></div>`)
-              .join('')}
+            ${enriched?.extracto_wiki_es ? `<p class="wiki-quote">${escHtml(enriched.extracto_wiki_es)}</p>` : ''}
+            ${
+              datosDuros.length > 0 || aliases.length > 0
+                ? `<div class="dossier-grid">
+                    ${datosDuros
+                      .map(
+                        ([k, v]) =>
+                          `<div><div class="d-item-k">${escHtml(formatDossierKey(k))}</div><div class="d-item-v">${escHtml(Array.isArray(v) ? v.join(', ') : String(v))}</div></div>`
+                      )
+                      .join('')}
+                    ${
+                      aliases.length > 0
+                        ? `<div><div class="d-item-k">${escHtml(t.akaLabel)}</div><div class="d-item-v">${escHtml(aliases.join(', '))}</div></div>`
+                        : ''
+                    }
+                  </div>`
+                : ''
+            }
+            ${
+              extLinks.length > 0
+                ? `<div>
+                    <div class="ext-refs-title">${escHtml(t.extRefsTitle)}</div>
+                    <div class="ext-chips">
+                      ${extLinks
+                        .map(
+                          (l) =>
+                            `<a class="ext-chip" href="${escHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escHtml(l.label)} ↗</a>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>`
+                : ''
+            }
           </div>
         </details>`
         : '';
 
-    const neighborsHtml =
-      neighbors.length > 0
-        ? `
-        <section class="neighbors" aria-label="${escHtml(t.connectionsTitle)}">
-          <h2>${escHtml(t.connectionsTitle)} (${neighbors.length})</h2>
-          <div class="n-grid">
-            ${neighbors
-              .map(
-                (nb) => `
-              <a class="n-card" href="${t.prefix}/entidad/${encodeURIComponent(nb.slug)}">
-                <div class="n-rel">${escHtml(nb.verbo)}</div>
-                <div class="n-name">${escHtml(nb.label)}</div>
-                ${nb.fuente ? `<div class="n-src">${escHtml(t.sourcePrefix)}: ${escHtml(nb.fuente)}</div>` : ''}
-              </a>`
-              )
-              .join('')}
+    const renderRelationSection = (items, dir) => {
+      if (!items.length) return '';
+      const isOut = dir === 'out';
+      const title = isOut ? t.outgoingTitle : t.incomingTitle;
+      const sub = isOut ? t.outgoingSub : t.incomingSub;
+      const arrow = isOut ? '→' : '←';
+      const trackId = `rel-track-${dir}`;
+      return `
+      <section class="rel-section" aria-label="${escHtml(title)}">
+        <div class="rel-head">
+          <div>
+            <h2 class="rel-title ${dir}">${escHtml(title)} (${items.length})</h2>
+            <p class="rel-sub">${escHtml(sub)}</p>
           </div>
-        </section>`
+          <div class="rel-nav">
+            <button type="button" class="rel-btn" data-rel-scroll="${trackId}" data-dir="-1" aria-label="Anterior">‹</button>
+            <button type="button" class="rel-btn" data-rel-scroll="${trackId}" data-dir="1" aria-label="Siguiente">›</button>
+          </div>
+        </div>
+        <div class="rel-track" id="${trackId}">
+          ${items
+            .map((nb) => {
+              const mono = String(nb.label || 'TG')
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0] || '')
+                .join('')
+                .toUpperCase();
+              return `
+            <a class="rel-card" href="${t.prefix}/entidad/${encodeURIComponent(nb.slug)}">
+              <div class="rel-media">
+                ${
+                  nb.imgUrl
+                    ? `<img src="${escHtml(nb.imgUrl)}" alt="${escHtml(nb.label)}" loading="lazy" decoding="async" />`
+                    : `<span class="rel-mono">${escHtml(mono || 'TG')}</span>`
+                }
+                ${nb.verbo ? `<span class="rel-badge ${dir}">${escHtml(nb.verbo)}</span>` : ''}
+                ${nb.year ? `<span class="rel-year">${escHtml(nb.year)}</span>` : ''}
+              </div>
+              <div class="rel-body">
+                <div class="rel-type">${arrow} ${escHtml(nb.typeLabel)}</div>
+                <h3 class="rel-name">${escHtml(nb.label)}</h3>
+                ${nb.note ? `<p class="rel-note">${escHtml(nb.note)}</p>` : ''}
+                ${
+                  nb.fuente
+                    ? `<div class="rel-foot"><span class="rel-src">${escHtml(nb.fuente)}</span><span aria-hidden="true">›</span></div>`
+                    : ''
+                }
+              </div>
+            </a>`;
+            })
+            .join('')}
+        </div>
+      </section>`;
+    };
+
+    const neighborsHtml = `${renderRelationSection(outgoing, 'out')}${renderRelationSection(incoming, 'in')}`;
+    const carouselScriptHtml =
+      outgoing.length > 0 || incoming.length > 0
+        ? `
+<script>
+document.querySelectorAll('[data-rel-scroll]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const track = document.getElementById(btn.getAttribute('data-rel-scroll'));
+    if (!track) return;
+    const dir = Number(btn.getAttribute('data-dir') || 1);
+    const card = track.querySelector('.rel-card');
+    const step = card ? card.getBoundingClientRect().width + 18 : 340;
+    track.scrollBy({ left: dir * step, behavior: 'smooth' });
+  });
+});
+</script>`
         : '';
 
     const html = `<!doctype html>
@@ -619,10 +908,13 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
 <body>
 <div class="wrap">
   <header class="topbar">
-    <a class="brand" href="https://thegreatpuzzleproject.com">
-      <img src="${TGP_LOGO_PNG}" alt="Logo The Great Puzzle Project" width="28" height="28" />
-      <span>The Great Puzzle Project</span>
-    </a>
+    <div class="top-left">
+      <a class="back-btn" href="/">${escHtml(t.backToAtlas)}</a>
+      <a class="brand" href="/">
+        <img src="${TGP_LOGO_PNG}" alt="Logo The Great Puzzle Project" width="22" height="22" />
+        <span>Atlas TGP</span>
+      </a>
+    </div>
     <div class="top-right">
       ${langSwitcherHtml}
       <a class="top-link" href="https://thegreatpuzzleproject.com">${t.topLinkLabel}</a>
@@ -631,12 +923,14 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
 
   <main class="card">
     <div class="media-col">
-      <div class="portrait">
-        ${
-          imgUrl
-            ? `<img src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" />`
-            : `<span class="monogram">${escHtml(String(displayTitle || 'TG').slice(0, 2).toUpperCase())}</span>`
-        }
+      <div class="portrait-stage">
+        <div class="portrait">
+          ${
+            imgUrl
+              ? `<img src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" />`
+              : `<span class="monogram">${escHtml(String(displayTitle || 'TG').slice(0, 2).toUpperCase())}</span>`
+          }
+        </div>
       </div>
       ${
         node.img_autor || node.img_licencia
@@ -645,41 +939,50 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
       }
     </div>
 
-    <div>
-      <div class="eyebrow">
-        <span>${escHtml(subtipoLabel)}</span>
-        ${node.epoch ? `<span>· ${escHtml(node.epoch)}</span>` : ''}
+    <div class="info-col">
+      <div class="eyebrow-row">
+        <div class="eyebrow">
+          <span class="eyebrow-dot" aria-hidden="true"></span>
+          <span>${escHtml(subtipoLabel)}</span>
+          ${node.epoch ? `<span>· ${escHtml(node.epoch)}</span>` : ''}
+          ${Number.isFinite(node.year_start) || Number.isFinite(node.year_end) ? `<span>· ${escHtml(chronology)}</span>` : ''}
+        </div>
         ${
           wikidataUrl
-            ? `<a class="pill-wd" href="${escHtml(wikidataUrl)}" target="_blank" rel="noopener noreferrer">Wikidata ${escHtml(node.wikidata_qid || '↗')}</a>`
+            ? `<a class="pill-wd" href="${escHtml(wikidataUrl)}" target="_blank" rel="noopener noreferrer">Wikidata ${escHtml(node.wikidata_qid || '')} ↗</a>`
             : ''
         }
       </div>
 
       <h1>${escHtml(displayTitle)}</h1>
 
-      ${displayScript ? `<div class="script-box">${escHtml(displayScript)}</div>` : ''}
-      ${displaySummary ? `<p class="summary">${escHtml(displaySummary)}</p>` : ''}
+      ${displaySummary ? `<p class="dek">${escHtml(displaySummary)}</p>` : ''}
+      ${displayScript && displayScript !== displaySummary ? `<div class="script-box">${escHtml(displayScript)}</div>` : ''}
 
       ${audioBlockHtml}
 
+      <hr class="rule" />
+
       <div class="meta-grid">
-        <div class="meta-cell"><div class="meta-k">${escHtml(t.epochLabel)}</div><div class="meta-v">${escHtml(node.epoch || t.noEpoch)}</div></div>
-        <div class="meta-cell"><div class="meta-k">${escHtml(t.chronoLabel)}</div><div class="meta-v">${escHtml(chronology)}</div></div>
-        <div class="meta-cell"><div class="meta-k">${escHtml(t.territoryLabel)}</div><div class="meta-v">${escHtml(territory)}</div></div>
+        <div><div class="meta-k">${escHtml(t.epochLabel)}</div><div class="meta-v">${escHtml(node.epoch || t.noEpoch)}</div></div>
+        <div><div class="meta-k">${escHtml(t.chronoLabel)}</div><div class="meta-v">${escHtml(chronology)}</div></div>
+        <div><div class="meta-k">${escHtml(t.territoryLabel)}</div><div class="meta-v">${escHtml(territory)}</div></div>
       </div>
 
       ${
         puzzles.length > 0
-          ? `<div class="pills">${puzzles
-              .map((p) => `<a class="pill-hub" href="${ATLAS_HOST}/puzzles/${encodeURIComponent(p.slug)}">${escHtml(p.titulo)}</a>`)
-              .join('')}</div>`
+          ? `<hr class="rule" />
+            <div class="puzzles-row">
+              <span class="puzzles-label">${escHtml(t.puzzlesLabel)}</span>
+              ${puzzles
+                .map(
+                  (p) =>
+                    `<a class="pill-hub" href="/sala/${encodeURIComponent(p.slug)}"><span class="pill-hub-dot" aria-hidden="true"></span>${escHtml(p.titulo)}</a>`
+                )
+                .join('')}
+            </div>`
           : ''
       }
-
-      <div class="actions">
-        <a class="cta-graph" href="${escHtml(graphExploreUrl)}">${escHtml(t.exploreGraph)}</a>
-      </div>
 
       ${dossierHtml}
     </div>
@@ -689,9 +992,10 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
 
   <footer class="foot">
     <span>${escHtml(t.footerLeft)}</span>
-    <a href="${ATLAS_HOST}/puzzles/">${escHtml(t.footerRight)}</a>
+    <a href="/">${escHtml(t.footerRight)}</a>
   </footer>
 </div>
+${carouselScriptHtml}
 ${audioScriptHtml}
 </body>
 </html>`;
