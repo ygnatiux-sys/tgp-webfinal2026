@@ -19,6 +19,12 @@ export interface PuzzleApiNodeInput {
   epoch?: string | null;
   year_start?: number | null;
   year_end?: number | null;
+  region?: string | null;
+  city_name?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  topics?: string[] | null;
+  topics_json?: string | null;
   rag_books_count?: number | null;
   rag_books_preview?: DissectionRagBookItem[];
 }
@@ -37,20 +43,31 @@ export interface PuzzleApiEdgeInput {
 }
 
 export function adaptPuzzleNodeForDissection(node: PuzzleApiNodeInput): DissectionNode {
+  const img = node.resolved_image_url || node.primary_image_url || null;
+  const topicsJson =
+    node.topics_json ||
+    (Array.isArray(node.topics) && node.topics.length > 0 ? JSON.stringify(node.topics) : '[]');
   return {
     id: node.id,
+    slug: node.slug || node.id,
     label: node.label,
-    type: node.type || undefined,
+    type: node.type || 'concepto',
     subtipo_entidad: node.subtipo_entidad || undefined,
     epoch: node.epoch || undefined,
     year_start: node.year_start ?? null,
     year_end: node.year_end ?? null,
+    region: node.region ?? null,
+    city_name: node.city_name ?? null,
+    lat: node.lat ?? null,
+    lng: node.lng ?? null,
+    topics_json: topicsJson,
+    images_array_json: img ? JSON.stringify([img]) : '[]',
     summary: node.summary || undefined,
     wikidata_qid: node.wikidata_qid || undefined,
-    primary_image_url: node.resolved_image_url || node.primary_image_url || null,
+    primary_image_url: img,
     rag_books_count: node.rag_books_count ?? undefined,
     rag_books_preview: Array.isArray(node.rag_books_preview) ? node.rag_books_preview : undefined
-  };
+  } as DissectionNode;
 }
 
 export function adaptPuzzleEdgeForDissection(edge: PuzzleApiEdgeInput): DissectionEdge {
@@ -61,10 +78,11 @@ export function adaptPuzzleEdgeForDissection(edge: PuzzleApiEdgeInput): Dissecti
     layer: edge.layer || 'analitica',
     relation_type: edge.conector_maestro || edge.sub_arista || undefined,
     relation_label: edge.verbo_llano || edge.relation_label || undefined,
+    weight: 4,
     book_or_source_title: edge.fuente || undefined,
     evidence_book: edge.fuente || undefined,
     evidence_note: edge.nota_breve || undefined
-  };
+  } as DissectionEdge;
 }
 
 export function adaptPuzzleDataForDissection(

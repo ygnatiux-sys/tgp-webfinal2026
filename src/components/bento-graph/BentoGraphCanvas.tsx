@@ -149,7 +149,10 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       g.setSelectedEntity(null);
       setRouteMode('taller');
       setIsGalleryView(false);
-      g.setViewMode('dissection');
+      // Adopta el aspecto nativo por defecto (Mapa Mental) como las demás salas, en lugar de forzar Mesa de Disección
+      if (g.viewMode === 'dissection') {
+        g.setViewMode('mindmap');
+      }
     } catch {}
   };
 
@@ -523,8 +526,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             <div className="h-full shrink-0 mr-2 rounded-2xl overflow-hidden border border-white/[0.08]">
               <BentoNodeDetailPanel
                 selectedEntity={g.selectedEntity}
-                nodes={g.nodes}
-                edges={g.edges}
+                nodes={activePuzzleSlug ? activePuzzleNodes : g.nodes}
+                edges={activePuzzleSlug ? activePuzzleEdges : g.edges}
                 selectedTopics={g.selectedTopics}
                 toggleTopicPill={g.toggleTopicPill}
                 selectedMetrics={g.selectedMetrics}
@@ -533,7 +536,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 selectedPhotos={g.selectedPhotos}
                 activeCarouselIdx={g.activeCarouselIdx}
                 setActiveCarouselIdx={g.setActiveCarouselIdx}
-                currentHubId={g.currentHubId}
+                currentHubId={g.effectiveHubId}
                 ecosystemLinks={detailEcoLinks}
                 initialExpanded={openFullBleedDirectly}
                 onClose={() => {
@@ -541,7 +544,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   g.setSelectedEntity(null);
                 }}
                 onSelectNodeById={(nodeId) => {
-                  const found = g.nodes.find((n) => n.id === nodeId);
+                  const sourceList = activePuzzleSlug ? activePuzzleNodes : g.nodes;
+                  const found = sourceList.find((n) => n.id === nodeId);
                   if (found) selectNodeToDetail(found, openFullBleedDirectly);
                 }}
                 onRunSomaPrompt={handleRunSoma}
@@ -660,8 +664,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     setShowAnaliticaLayer={g.setShowAnaliticaLayer}
                     showAnalogicaLayer={g.showAnalogicaLayer}
                     setShowAnalogicaLayer={g.setShowAnalogicaLayer}
-                    currentHubId={g.currentHubId}
-                    onRefreshGraph={g.reloadGraph}
+                    currentHubId={g.effectiveHubId}
+                    onRefreshGraph={activePuzzleSlug ? () => loadPuzzleInGrafo(activePuzzleSlug) : g.reloadGraph}
                     onSelectNode={selectNodeToDetail}
                   />
                 ) : g.viewMode === 'map' ? (
@@ -669,7 +673,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     hubs={g.filteredHubs}
                     nodes={g.filteredNodes}
                     edges={g.filteredEdges}
-                    currentHubId={g.currentHubId}
+                    currentHubId={g.effectiveHubId}
                     selectedEntity={g.selectedEntity}
                     nodeMetrics={g.networkAnalysis.nodeMetrics}
                     onSelectEntity={(entity) => {

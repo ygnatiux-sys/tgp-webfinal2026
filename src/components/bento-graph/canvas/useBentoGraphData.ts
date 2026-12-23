@@ -279,10 +279,10 @@ export function useBentoGraphData({
   );
 
   const backdropMapNodes = useMemo(() => {
-    if (!currentHubId) return filteredNodes;
-    const inHub = filteredNodes.filter((n) => n.hub_id === currentHubId);
+    if (!effectiveHubId) return filteredNodes;
+    const inHub = filteredNodes.filter((n) => n.hub_id === effectiveHubId);
     return inHub.length > 0 ? inHub : filteredNodes;
-  }, [filteredNodes, currentHubId]);
+  }, [filteredNodes, effectiveHubId]);
 
   const edgeWeightScale = useMemo(
     () => (w: number) => getEdgeStrokeWidth(w),
@@ -310,7 +310,7 @@ export function useBentoGraphData({
       zoom.transform,
       d3.zoomIdentity.translate(80, 125).scale(0.84)
     );
-  }, [viewMode, currentHubId]);
+  }, [viewMode, effectiveHubId]);
 
   const handleZoomIn = () => {
     if (svgRef.current && zoomBehaviorRef.current) {
@@ -419,7 +419,7 @@ export function useBentoGraphData({
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
   } else if (viewMode === 'timeline') {
-    const res = computeTimelineLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    const res = computeTimelineLayout(filteredHubs, filteredNodes, filteredEdges, effectiveHubId);
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
     timelineDecades = res.timelineDecades;
@@ -447,7 +447,7 @@ export function useBentoGraphData({
     if (viewMode === 'map' || viewMode === 'cytoscape' || viewMode === 'orbital' || viewMode === 'sigma') return;
     const t = window.setTimeout(() => handleCenter(400), 60);
     return () => window.clearTimeout(t);
-  }, [viewMode, currentHubId, mindmapSubLayout, collapsedIds, filteredNodes.length]);
+  }, [viewMode, effectiveHubId, mindmapSubLayout, collapsedIds, filteredNodes.length]);
 
   // Atajo de teclado 'F' para centrar vista en vistas SVG
   useEffect(() => {
@@ -570,6 +570,7 @@ export function useBentoGraphData({
     handleZoomOut,
     handleCenter,
     toggleCollapse,
+    effectiveHubId,
     hubScopedNodes,
     availableTopics,
     filteredNodes,
