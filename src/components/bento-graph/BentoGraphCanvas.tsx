@@ -29,6 +29,7 @@ import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
 import { BentoSalasLobby, BentoSalaDetailView, BentoMembersGate } from './canvas/BentoSalasViews';
+import { HubAmbientBackdrop } from '../puzzles/HubAmbientBackdrop';
 import { resolveEffectiveAccessMode, isHubLocked } from '../../lib/grafoAccessConfig';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma' | 'dissection';
@@ -542,12 +543,23 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
           {/* MARCO PROTAGONISTA (GRAFO / JERARQUÍA / CYTOSCAPE / MAPA / GALERÍA) */}
           <main
-            className={`flex-1 relative h-full min-w-0 overflow-hidden bg-[#18191B] ${
+            className={`flex-1 relative h-full min-w-0 overflow-hidden ${
+              !isGalleryView && g.viewMode !== 'map' ? 'bg-[#0b0c10]' : 'bg-[#18191B]'
+            } ${
               protagonistMargin > 0
                 ? 'rounded-2xl border border-white/[0.08] shadow-2xl'
                 : ''
             }`}
           >
+            {!isGalleryView && g.viewMode !== 'map' && (
+              <HubAmbientBackdrop
+                tema={activeHubObj?.title || activeSalaObj?.slug || 'gnosticismo'}
+                blurOnly={g.viewMode === 'timeline'}
+                dimmed={g.viewMode === 'dissection' || g.viewMode === 'sigma'}
+                showAttributionPill={false}
+                className="absolute inset-0 z-0"
+              />
+            )}
             {isGalleryView ? (
               <BentoGalleryEmbedded
                 hubs={g.filteredHubs}

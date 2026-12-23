@@ -2,8 +2,10 @@
 // Fase 2: Vestíbulo de Salas (/), Portada de Sala (/sala/:slug) y navegación bidireccional TGP.
 // Paleta estricta Dark Academia / Warm Obsidian (#141518, #1B1C20, #E6E1D6, acentos arena/dorado #DFBE82).
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { BentoHub, BentoNode, BentoSala, EcosystemLink } from '../../../lib/bentoGraphDb';
+import { HubAmbientBackdrop } from '../../puzzles/HubAmbientBackdrop';
+import { getHubBackdropSet } from '../../../data/puzzleHubsBackdrops';
 
 const LINK_TIPO_LABEL: Record<string, string> = {
   web: 'TGP Web',
@@ -28,12 +30,16 @@ export const BentoSalasLobby: React.FC<LobbyProps> = ({
   onOpenSala,
   onOpenGlobal
 }) => {
+  const [hoveredSalaSlug, setHoveredSalaSlug] = useState<string | null>(null);
   const countNodesInHub = (hubId: string) =>
     nodes.filter((n) => (n.hub_ids || []).includes(hubId) || n.hub_id === hubId).length;
 
+  const activeLobbyTema = hoveredSalaSlug || salas[0]?.slug || 'transmision-y-hermetismo';
+
   return (
-    <div className="w-full h-screen overflow-y-auto bg-[#141518] text-[#E6E1D6] selection:bg-[#DFBE82]/30">
-      <div className="max-w-5xl mx-auto px-6 py-12 md:py-16 space-y-12">
+    <div className="relative w-full h-screen overflow-y-auto bg-[#0b0c10] text-[#E6E1D6] selection:bg-[#DFBE82]/30">
+      <HubAmbientBackdrop tema={activeLobbyTema} />
+      <div className="relative z-10 max-w-5xl mx-auto px-6 py-12 md:py-16 space-y-12">
         {/* Cabecera sobria del Vestíbulo */}
         <header className="space-y-4 border-b border-[#E6E1D6]/10 pb-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -88,13 +94,28 @@ export const BentoSalasLobby: React.FC<LobbyProps> = ({
               });
             });
             const isPublic = sala.acceso !== 'miembros';
+            const cardBackdrop = getHubBackdropSet(sala.slug).images[idx % 5] || getHubBackdropSet(sala.slug).images[0];
 
             return (
               <article
                 key={sala.id}
+                onMouseEnter={() => setHoveredSalaSlug(sala.slug)}
+                onMouseLeave={() => setHoveredSalaSlug(null)}
                 onClick={() => onOpenSala(sala.slug)}
-                className="group cursor-pointer rounded-2xl bg-[#1B1C20] hover:bg-[#212328] border border-[#E6E1D6]/10 hover:border-[#DFBE82]/45 p-6 flex flex-col justify-between gap-6 transition duration-200 shadow-lg"
+                className="group cursor-pointer overflow-hidden rounded-2xl bg-[#1B1C20]/76 backdrop-blur-md hover:bg-[#212328]/86 border border-[#E6E1D6]/12 hover:border-[#DFBE82]/50 flex flex-col justify-between transition duration-300 shadow-xl"
               >
+                {cardBackdrop && (
+                  <div className="relative h-28 w-full overflow-hidden border-b border-[#E6E1D6]/10 bg-[#101116]">
+                    <img
+                      src={cardBackdrop.url}
+                      alt={sala.titulo}
+                      loading="lazy"
+                      className="h-full w-full object-cover object-center opacity-60 saturate-[0.75] transition-all duration-700 ease-out group-hover:opacity-95 group-hover:saturate-[1.15] group-hover:scale-[1.04]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1B1C20] via-[#1B1C20]/30 to-transparent" />
+                  </div>
+                )}
+                <div className="p-6 flex-1 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-wider">
                     <span className="text-[#DFBE82]/85">Sala 0{idx + 1}</span>
@@ -159,6 +180,7 @@ export const BentoSalasLobby: React.FC<LobbyProps> = ({
                     <span className="group-hover:translate-x-1 transition-transform">→</span>
                   </div>
                 </div>
+                </div>
               </article>
             );
           })}
@@ -200,6 +222,7 @@ export const BentoSalaDetailView: React.FC<SalaDetailProps> = ({
   onOpenHub,
   onOpenGlobal
 }) => {
+  const [hoveredHubHint, setHoveredHubHint] = useState<string | null>(null);
   const salaHubs = hubs.filter(
     (h) => (h.sala_slug || 'transmision-y-hermetismo') === sala.slug
   );
@@ -208,8 +231,9 @@ export const BentoSalaDetailView: React.FC<SalaDetailProps> = ({
     : [];
 
   return (
-    <div className="w-full h-screen overflow-y-auto bg-[#141518] text-[#E6E1D6] selection:bg-[#DFBE82]/30">
-      <div className="max-w-5xl mx-auto px-6 py-10 md:py-14 space-y-10">
+    <div className="relative w-full h-screen overflow-y-auto bg-[#0b0c10] text-[#E6E1D6] selection:bg-[#DFBE82]/30">
+      <HubAmbientBackdrop tema={hoveredHubHint || sala.slug} />
+      <div className="relative z-10 max-w-5xl mx-auto px-6 py-10 md:py-14 space-y-10">
         {/* Breadcrumb de navegación */}
         <nav className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[#ABA69B]">
           <div className="flex items-center gap-2">
@@ -233,7 +257,7 @@ export const BentoSalaDetailView: React.FC<SalaDetailProps> = ({
         </nav>
 
         {/* Cabecera Editorial de la Sala */}
-        <header className="rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-7 md:p-9 space-y-3">
+        <header className="rounded-2xl bg-[#1B1C20]/75 backdrop-blur-md border border-[#E6E1D6]/12 p-7 md:p-9 space-y-3 shadow-xl">
           <div className="flex items-center gap-2 text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
             <span>Sala Temática</span>
             <span className="opacity-40">·</span>
@@ -268,8 +292,10 @@ export const BentoSalaDetailView: React.FC<SalaDetailProps> = ({
               return (
                 <article
                   key={hub.id}
+                  onMouseEnter={() => setHoveredHubHint(`${hub.id} ${hub.title}`)}
+                  onMouseLeave={() => setHoveredHubHint(null)}
                   onClick={() => onOpenHub(hub.id)}
-                  className="group cursor-pointer rounded-xl bg-[#1B1C20] hover:bg-[#22242A] border border-[#E6E1D6]/10 hover:border-[#DFBE82]/45 p-5 flex flex-col justify-between gap-4 transition"
+                  className="group cursor-pointer rounded-xl bg-[#1B1C20]/76 backdrop-blur-md hover:bg-[#22242A]/88 border border-[#E6E1D6]/12 hover:border-[#DFBE82]/50 p-5 flex flex-col justify-between gap-4 transition shadow-lg"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono">
@@ -373,8 +399,9 @@ export const BentoMembersGate: React.FC<MembersGateProps> = ({
   ].filter((l, i, arr) => l?.url && arr.findIndex((x) => x.url === l.url) === i);
 
   return (
-    <div className="w-full h-screen overflow-y-auto bg-[#141518] text-[#E6E1D6] flex items-center justify-center p-6">
-      <div className="max-w-xl w-full rounded-2xl bg-[#1B1C20] border border-[#DFBE82]/25 p-8 space-y-6 shadow-2xl">
+    <div className="relative w-full h-screen overflow-y-auto bg-[#0b0c10] text-[#E6E1D6] flex items-center justify-center p-6">
+      <HubAmbientBackdrop tema={hub?.title || sala?.slug || 'gnosticismo'} />
+      <div className="relative z-10 max-w-xl w-full rounded-2xl bg-[#1B1C20]/82 backdrop-blur-xl border border-[#DFBE82]/30 p-8 space-y-6 shadow-2xl">
         <div className="flex items-center justify-between gap-2 text-[10.5px] font-mono uppercase tracking-[0.18em]">
           <span className="text-[#DFBE82]">Acceso para Miembros · TGP Grafo</span>
           <span className="px-2.5 py-0.5 rounded-full bg-[#141518] border border-[#E6E1D6]/15 text-[#ABA69B]">

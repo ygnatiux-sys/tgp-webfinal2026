@@ -338,7 +338,25 @@ export const PUZZLE_HUBS_BACKDROPS: Record<string, HubBackdropSet> = {
   }
 };
 
+const SALA_OR_HINT_MAP: Array<[RegExp, string]> = [
+  [/transmision|hermet|gnost|ocult|barroc|alquim|toledo/, 'gnosticismo'],
+  [/civilizac|territor|arqueo|megalit|cantera|gobekli|baalbek|inca|tiwanaku/, 'arqueosemiotica-material'],
+  [/genealog|heterodox|pie|ling|indoeurop|atlant|difusion|mito/, 'pie-linguistica-global'],
+  [/argentin|1880|1910|generacion|prensa|buenos-aires/, 'historia-argentina-1880-1910'],
+  [/erotic|oriente|deseo|tantra/, 'erotica-oriente-occidente'],
+  [/tango|piazzolla|gardel|milonga/, 'tango']
+];
+
+export function resolveBackdropKey(slugOrHint?: string | null): string {
+  const clean = String(slugOrHint || '').trim().toLowerCase();
+  if (clean && PUZZLE_HUBS_BACKDROPS[clean]) return clean;
+  for (const [re, target] of SALA_OR_HINT_MAP) {
+    if (re.test(clean)) return target;
+  }
+  return 'arqueosemiotica-material';
+}
+
 export function getHubBackdropSet(slug: string): HubBackdropSet {
-  const clean = String(slug || 'tango').trim().toLowerCase();
-  return PUZZLE_HUBS_BACKDROPS[clean] || PUZZLE_HUBS_BACKDROPS.tango;
+  const key = resolveBackdropKey(slug);
+  return PUZZLE_HUBS_BACKDROPS[key] || PUZZLE_HUBS_BACKDROPS.tango;
 }
