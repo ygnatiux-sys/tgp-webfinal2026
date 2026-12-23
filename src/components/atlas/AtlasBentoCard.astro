@@ -13,6 +13,8 @@ const { sala } = Astro.props;
 const isFeatured = Boolean(sala.destacada);
 const isInteractive = sala.estado === 'interactiva' && Boolean(sala.href);
 const WrapperTag = isInteractive ? 'a' : 'div';
+const hasGallery = Array.isArray(sala.imagenesGaleria) && sala.imagenesGaleria.length > 1;
+const hasBrief = Boolean(sala.briefCuratorial);
 ---
 
 <article
@@ -46,18 +48,30 @@ const WrapperTag = isInteractive ? 'a' : 'div';
           : 'w-full aspect-[16/10] border-b border-[var(--atlas-border)]',
       ]}
     >
-      <img
-        src={sala.imagenUrl}
-        alt={sala.imagenAlt}
-        loading={isFeatured ? 'eager' : 'lazy'}
-        decoding="async"
-        class:list={[
-          'w-full h-full object-cover object-center transition-all duration-500 ease-out',
-          isInteractive
-            ? 'brightness-[0.96] contrast-[1.03] group-hover:brightness-[1.03] group-hover:scale-[1.03]'
-            : 'brightness-[0.85] contrast-[1.02]',
-        ]}
-      />
+      {hasGallery ? (
+        sala.imagenesGaleria!.slice(0, 3).map((img, idx) => (
+          <img
+            src={img.url}
+            alt={img.alt}
+            loading={isFeatured && idx === 0 ? 'eager' : 'lazy'}
+            decoding="async"
+            class="atlas-kb-slide brightness-[0.95] contrast-[1.04]"
+          />
+        ))
+      ) : (
+        <img
+          src={sala.imagenUrl}
+          alt={sala.imagenAlt}
+          loading={isFeatured ? 'eager' : 'lazy'}
+          decoding="async"
+          class:list={[
+            'w-full h-full object-cover object-center transition-all duration-500 ease-out',
+            isInteractive
+              ? 'brightness-[0.96] contrast-[1.03] group-hover:brightness-[1.03] group-hover:scale-[1.03]'
+              : 'brightness-[0.85] contrast-[1.02]',
+          ]}
+        />
+      )}
 
       <div
         class="pointer-events-none absolute inset-0"
@@ -67,6 +81,12 @@ const WrapperTag = isInteractive ? 'a' : 'div';
       <span class="pointer-events-none absolute bottom-3 left-3.5 px-2.5 py-1 rounded-full bg-[#131314]/75 backdrop-blur-md border border-white/[0.1] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] tracking-wide text-white/80">
         {sala.imagenCredito}
       </span>
+
+      {hasGallery && (
+        <span class="pointer-events-none absolute top-3.5 right-3.5 px-2.5 py-1 rounded-full bg-[#131314]/70 backdrop-blur-md border border-white/[0.12] font-['Inter',sans-serif] text-[9.5px] uppercase tracking-[0.14em] text-white/75">
+          {sala.imagenesGaleria!.length} láminas · Wiki
+        </span>
+      )}
 
       {isInteractive ? (
         <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--atlas-surface-glass)] backdrop-blur-md border border-[var(--atlas-accent-border)] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--atlas-accent)]">
@@ -131,10 +151,23 @@ const WrapperTag = isInteractive ? 'a' : 'div';
           </div>
         </dl>
 
-        <div class="flex items-center justify-between gap-3 pt-1">
+        <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
           {isInteractive ? (
             <>
-              <span class="text-[11px] text-[var(--atlas-muted)] tracking-wide">Sala interactiva disponible</span>
+              <div class="flex items-center gap-2.5">
+                {hasBrief ? (
+                  <button
+                    type="button"
+                    data-open-atlas-brief={sala.slug}
+                    class="relative z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121316] hover:bg-[#1E2024] border border-white/[0.14] hover:border-[var(--atlas-accent-border)] text-[11.5px] font-medium text-white/85 hover:text-[var(--atlas-accent)] cursor-pointer transition-all duration-300 opacity-85 group-hover:opacity-100"
+                  >
+                    <span>Brief curatorial</span>
+                    <span aria-hidden="true">↗</span>
+                  </button>
+                ) : (
+                  <span class="text-[11px] text-[var(--atlas-muted)] tracking-wide">Sala interactiva disponible</span>
+                )}
+              </div>
               <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] group-hover:bg-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] group-hover:border-[var(--atlas-accent)] text-xs font-semibold text-[var(--atlas-accent)] group-hover:text-[var(--atlas-accent-ink)] transition-all duration-300 ease-out">
                 <span>Explorar sala</span>
                 <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>

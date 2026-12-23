@@ -6,12 +6,14 @@
  */
 import type { AtlasSalaItem } from '../../data/atlas/atlas-salas-catalog';
 import AtlasBentoCard from './AtlasBentoCard.astro';
+import AtlasBriefSheet from './AtlasBriefSheet.astro';
 
 interface Props {
   salas: AtlasSalaItem[];
 }
 
 const { salas } = Astro.props;
+const salasWithBriefs = salas.filter((s) => Boolean(s.briefCuratorial));
 ---
 
 <section
@@ -57,6 +59,13 @@ const { salas } = Astro.props;
       Ver todas las salas
     </button>
   </div>
+
+  <script
+    type="application/json"
+    id="atlas-briefs-data"
+    set:html={JSON.stringify(salasWithBriefs).replace(/</g, '\\u003c')}
+  />
+  <AtlasBriefSheet />
 </section>
 
 <script>
