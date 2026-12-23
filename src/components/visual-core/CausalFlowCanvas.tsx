@@ -55,9 +55,15 @@ export interface AtlasCausalEdge {
 export type AtlasPerspective = string;
 
 const TRACK_META: Record<string, { label: string; accent: string; bg: string }> = {
-  europa: { label: 'Carril Europa / Afro-Eurasia', accent: 'var(--atlas-accent)', bg: 'var(--atlas-accent-soft)' },
+  europa: { label: 'Carril Europa / Afro-Eurasia', accent: 'var(--atlas-accent)', bg: 'var(--atlas-pastel-blue)' },
   america: { label: 'Carril América (Autónomo)', accent: 'var(--atlas-sage)', bg: 'var(--atlas-sage-soft)' },
   atlantico: { label: 'Convergencia', accent: 'var(--atlas-sand)', bg: 'var(--atlas-sand-soft)' }
+};
+
+const PHASE_BAND: Record<string, { bg: string; color: string }> = {
+  causa: { bg: 'var(--atlas-pastel-blue)', color: 'var(--atlas-accent)' },
+  hito: { bg: 'var(--atlas-sand-soft)', color: 'var(--atlas-sand)' },
+  consecuencia: { bg: 'var(--atlas-sage-soft)', color: 'var(--atlas-sage)' }
 };
 
 const PHASE_BADGE: Record<string, string> = {
@@ -90,19 +96,20 @@ interface CustomNodeData extends Record<string, unknown> {
 const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => {
   const { card, zoomLevel, isDimmed, isSelected, isLight } = data;
   const track = TRACK_META[card.track] || TRACK_META.atlantico;
+  const phaseBand = PHASE_BAND[card.phase] || PHASE_BAND.hito;
   const stageBadge = getNodeStageBadge(card);
   const yearLabel = card.year && card.year !== 0 ? String(card.year) : '';
 
   return (
     <div
-      className={`rounded-2xl border transition-all duration-200 select-none font-['Plus_Jakarta_Sans',sans-serif] ${
+      className={`rounded-2xl border transition-all duration-200 select-none overflow-hidden font-['Plus_Jakarta_Sans',sans-serif] ${
         isSelected
           ? 'bg-[var(--atlas-surface-hover)] border-[var(--atlas-accent)] ring-2 ring-[var(--atlas-accent-soft)]'
           : 'bg-[var(--atlas-surface)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
       }`}
       style={{
         width: zoomLevel === 'near' ? 276 : 236,
-        opacity: isDimmed ? (isLight ? 0.38 : 0.24) : 1,
+        opacity: isDimmed ? (isLight ? 0.42 : 0.28) : 1,
         boxShadow: 'var(--atlas-shadow)'
       }}
     >
@@ -113,53 +120,68 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
       />
 
       {zoomLevel === 'far' ? (
-        <div className="p-3.5 space-y-1">
-          <div className="font-inter text-[10.5px] font-medium uppercase tracking-wider" style={{ color: track.accent }}>
+        <div>
+          <div
+            className="px-3.5 py-1.5 font-inter text-[10px] font-semibold uppercase tracking-wider border-b border-[var(--atlas-border)]"
+            style={{ backgroundColor: track.bg, color: track.accent }}
+          >
             {yearLabel ? `${yearLabel} · ` : ''}{card.block}
           </div>
-          <div className="text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">{card.title}</div>
+          <div className="p-3 text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
+            {card.title}
+          </div>
         </div>
       ) : (
-        <div className="p-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2 font-inter text-[10px] uppercase tracking-wider">
-            <span className="font-semibold" style={{ color: track.accent }}>{yearLabel || card.block}</span>
-            <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[var(--atlas-border)] truncate max-w-[140px]">
+        <div>
+          <div
+            className="px-3.5 py-1.5 flex items-center justify-between gap-2 font-inter text-[10px] uppercase tracking-wider border-b border-[var(--atlas-border)]"
+            style={{ backgroundColor: phaseBand.bg }}
+          >
+            <span className="font-semibold" style={{ color: phaseBand.color }}>
+              {yearLabel || card.block}
+            </span>
+            <span
+              className="font-medium truncate max-w-[140px]"
+              style={{ color: phaseBand.color }}
+            >
               {stageBadge}
             </span>
           </div>
 
-          <div className="flex items-start gap-2.5">
-            {zoomLevel === 'near' && card.thumbnail && (
-              <img
-                src={card.thumbnail}
-                alt={card.title}
-                className="w-14 h-14 rounded-xl object-cover border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
-                loading="lazy"
-              />
-            )}
-            <div className="min-w-0">
-              <div className="text-[13.5px] font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
-                {card.title}
-              </div>
-              {card.portName && (
-                <div className="text-[10.5px] text-[var(--atlas-muted)] mt-0.5">{card.portName}</div>
+          <div className="p-3.5 space-y-2">
+            <div className="flex items-start gap-2.5">
+              {zoomLevel === 'near' && card.thumbnail && (
+                <img
+                  src={card.thumbnail}
+                  alt={card.title}
+                  className="w-14 h-14 rounded-xl object-cover object-[50%_18%] border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
+                  loading="lazy"
+                />
               )}
+              <div className="min-w-0">
+                <div className="text-[13.5px] font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
+                  {card.title}
+                </div>
+                {card.portName && (
+                  <div className="font-inter text-[10.5px] text-[var(--atlas-muted)] mt-0.5">{card.portName}</div>
+                )}
+              </div>
             </div>
+
+            {zoomLevel === 'near' && (
+              <p className="text-[11.5px] text-[var(--atlas-muted)] leading-relaxed line-clamp-3">
+                {card.summary}
+              </p>
+            )}
+
+            {card.hingeToMap9 && (
+              <div className="pt-1.5 border-t border-[var(--atlas-border)] flex flex-wrap gap-1.5">
+                <span className="font-inter text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)]">
+                  ↪ {card.hingeToMap9.slice(0, 32)}
+                </span>
+              </div>
+            )}
           </div>
-
-          {zoomLevel === 'near' && (
-            <p className="text-[11.5px] text-[var(--atlas-muted)] leading-relaxed line-clamp-3">
-              {card.summary}
-            </p>
-          )}
-
-          {card.hingeToMap9 && (
-            <div className="pt-1.5 border-t border-[var(--atlas-border)] flex flex-wrap gap-1.5">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)]">
-                ↪ {card.hingeToMap9.slice(0, 32)}
-              </span>
-            </div>
-          )}
         </div>
       )}
 
@@ -369,15 +391,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
         : zoomLevel !== 'far' || isEdgeActive;
 
-      const accentStroke = isLight ? '#3B6FD8' : '#A8C7FA';
-      const defaultStroke = isLight ? 'rgba(59,111,216,0.52)' : 'rgba(168,199,250,0.52)';
-      const dimStroke = isLight ? 'rgba(31,35,40,0.14)' : 'rgba(227,227,227,0.12)';
-      const labelBg = isLight ? '#FFFFFF' : '#1E1F20';
+      const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
+      const defaultStroke = isLight ? 'rgba(74,111,165,0.54)' : 'rgba(139,180,224,0.52)';
+      const dimStroke = isLight ? 'rgba(68,60,48,0.16)' : 'rgba(230,228,222,0.14)';
+      const labelBg = isLight ? '#FAF7F0' : '#24262C';
       const labelFill = isEdgeActive || (isFlowsint && focusTouches)
         ? accentStroke
         : isDimmed
-          ? (isLight ? '#9CA3AF' : '#5F6368')
-          : (isLight ? '#2B3036' : '#E3E3E3');
+          ? (isLight ? '#999184' : '#6C707A')
+          : (isLight ? '#2F2C27' : '#E6E4DE');
 
       return {
         id: edgeId,
@@ -587,8 +609,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         proOptions={{ hideAttribution: true }}
       >
         <Background
-          bgColor={isLight ? '#F6F7F9' : '#131314'}
-          color={isLight ? '#CBD5E1' : '#2C2F36'}
+          bgColor={isLight ? '#EFEAE0' : '#1B1C20'}
+          color={isLight ? '#D5CEC0' : '#2D3038'}
           gap={24}
           size={1}
         />
@@ -599,15 +621,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
             zoomable
             nodeColor={(n) => {
               const c = (n.data as CustomNodeData)?.card;
-              if (!c) return isLight ? '#3B6FD8' : '#A8C7FA';
-              if (c.track === 'america') return isLight ? '#2E7D5B' : '#81C995';
-              if (c.track === 'europa') return isLight ? '#3B6FD8' : '#A8C7FA';
-              return isLight ? '#9A6B2F' : '#E6C79C';
+              if (!c) return isLight ? '#4A6FA5' : '#8BB4E0';
+              if (c.track === 'america') return isLight ? '#2C6248' : '#8BC9A3';
+              if (c.track === 'europa') return isLight ? '#4A6FA5' : '#8BB4E0';
+              return isLight ? '#764F25' : '#E3C49A';
             }}
-            maskColor={isLight ? 'rgba(246,247,249,0.72)' : 'rgba(19,19,20,0.74)'}
+            maskColor={isLight ? 'rgba(239,234,224,0.72)' : 'rgba(27,28,32,0.74)'}
             style={{
-              background: isLight ? '#FFFFFF' : '#1E1F20',
-              border: isLight ? '1px solid rgba(31,35,40,0.1)' : '1px solid rgba(255,255,255,0.08)',
+              background: isLight ? '#FAF7F0' : '#24262C',
+              border: isLight ? '1px solid rgba(68,60,48,0.13)' : '1px solid rgba(255,255,255,0.1)',
               borderRadius: 16,
               marginBottom: 42
             }}

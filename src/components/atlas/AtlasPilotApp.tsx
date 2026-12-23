@@ -18,6 +18,7 @@ import {
   type AtlasEntityNode
 } from '../../lib/atlasGraphAdapter';
 import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
+import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -103,6 +104,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [lensesOpen, setLensesOpen] = useState<boolean>(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
+  const [localPlateNode, setLocalPlateNode] = useState<AtlasEntityNode | null>(null);
 
   // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -234,10 +236,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     };
   }, [activeSlug, isLocalMapa08, salaTitle, catalogMeta?.titulo]);
 
-  // Cerrar cajón derecho o popover de lentes con tecla Esc
+  // Cerrar cajón derecho, ficha local o popover de lentes con tecla Esc
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setLocalPlateNode(null);
         setRightDrawer('none');
         setLensesOpen(false);
       }
@@ -836,7 +839,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                       <img
                         src={selectedCard.thumbnail}
                         alt={selectedCard.title}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover object-[50%_18%]"
                       />
                       <div
                         className="pointer-events-none absolute inset-0"
@@ -888,16 +891,25 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   </p>
 
                   <div className="pt-4 border-t border-[var(--atlas-border)] flex flex-col gap-2.5">
-                    {(selectedCard.entityHref || selectedCard.wikiUrl) && (
-                      <a
-                        href={selectedCard.entityHref || selectedCard.wikiUrl}
-                        target={graphData.sourceKind === 'mapa08-json' ? '_blank' : undefined}
-                        rel={graphData.sourceKind === 'mapa08-json' ? 'noopener noreferrer' : undefined}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
+                    {graphData.sourceKind === 'mapa08-json' ? (
+                      <button
+                        type="button"
+                        onClick={() => setLocalPlateNode(selectedCard)}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <span>Abrir ficha completa</span>
                         <span aria-hidden="true">→</span>
-                      </a>
+                      </button>
+                    ) : (
+                      selectedCard.entityHref && (
+                        <a
+                          href={selectedCard.entityHref}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
+                        >
+                          <span>Abrir ficha completa</span>
+                          <span aria-hidden="true">→</span>
+                        </a>
+                      )
                     )}
                     {capabilities.hasGeo && (
                       <button
@@ -918,6 +930,20 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             </div>
           )}
         </aside>
+      )}
+      {/* FICHA EDITORIAL PROPIA PARA NODOS LOCALES (Mapa #8 · sin saltar a Wikipedia) */}
+      {localPlateNode && graphData && (
+        <AtlasLocalEntityPlate
+          node={localPlateNode}
+          allNodes={cards}
+          allEdges={edges}
+          salaTitle={displayTitle}
+          onClose={() => setLocalPlateNode(null)}
+          onSelectNode={(next) => {
+            setSelectedCard(next);
+            setLocalPlateNode(next);
+          }}
+        />
       )}
     </div>
   );

@@ -13,12 +13,12 @@ export interface FlowsintNodeData extends Record<string, unknown> {
 }
 
 const ENTITY_THEME: Record<string, { color: string; bg: string; label: string }> = {
-  Persona: { color: 'var(--atlas-accent)', bg: 'var(--atlas-accent-soft)', label: 'Persona' },
+  Persona: { color: 'var(--atlas-accent)', bg: 'var(--atlas-pastel-blue)', label: 'Persona' },
   Lugar: { color: 'var(--atlas-sage)', bg: 'var(--atlas-sage-soft)', label: 'Lugar' },
   Obra: { color: 'var(--atlas-lavender)', bg: 'var(--atlas-lavender-soft)', label: 'Obra' },
   Institución: { color: 'var(--atlas-sand)', bg: 'var(--atlas-sand-soft)', label: 'Institución' },
-  Hito: { color: 'var(--atlas-accent)', bg: 'var(--atlas-accent-soft)', label: 'Hito' },
-  Causa: { color: 'var(--atlas-accent)', bg: 'var(--atlas-accent-soft)', label: 'Causa' },
+  Hito: { color: 'var(--atlas-sand)', bg: 'var(--atlas-sand-soft)', label: 'Hito' },
+  Causa: { color: 'var(--atlas-accent)', bg: 'var(--atlas-pastel-blue)', label: 'Causa' },
   Consecuencia: { color: 'var(--atlas-sage)', bg: 'var(--atlas-sage-soft)', label: 'Consecuencia' },
   Concepto: { color: 'var(--atlas-lavender)', bg: 'var(--atlas-lavender-soft)', label: 'Concepto' }
 };
@@ -126,7 +126,7 @@ export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data
               src={card.thumbnail}
               alt={card.title}
               loading="lazy"
-              className="w-11 h-11 rounded-xl object-cover border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
+              className="w-11 h-11 rounded-xl object-cover object-[50%_18%] border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
             />
           )}
           <div className="min-w-0 flex-1">

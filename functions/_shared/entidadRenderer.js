@@ -9,7 +9,7 @@ import { SUB_ARISTA_VERBOS, resolveNodeImageUrl, safeJsonParse } from '../api/v1
 
 const R2_BASE = 'https://storage.thegreatpuzzleproject.com';
 const ATLAS_HOST = 'https://atlas.thegreatpuzzleproject.com';
-const TGP_LOGO_PNG = 'https://thegreatpuzzleproject.com/favicon-puzzle.png';
+const TGP_LOGO_PNG = 'https://atlas.thegreatpuzzleproject.com/favicon-puzzle.png';
 
 const I18N = {
   es: {
@@ -21,7 +21,7 @@ const I18N = {
     notFoundTitle: 'Entidad no encontrada',
     notFoundBody: 'No encontramos una entidad publicada con el identificador',
     exploreAtlas: 'Explorar Salas del Atlas →',
-    exploreGraph: 'Ver en la sala del Atlas →',
+    exploreGraph: 'Explorar en la sala del Atlas →',
     connectionsTitle: 'Conexiones verificadas',
     outgoingTitle: 'Relaciones salientes',
     outgoingSub: 'Vínculos, obras y proyecciones que parten desde esta ficha',
@@ -911,7 +911,7 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
     <div class="top-left">
       <a class="back-btn" href="/">${escHtml(t.backToAtlas)}</a>
       <a class="brand" href="/">
-        <img src="${TGP_LOGO_PNG}" alt="Logo The Great Puzzle Project" width="22" height="22" />
+        <img src="/favicon-puzzle.png" alt="Logo The Great Puzzle Project" width="22" height="22" />
         <span>Atlas TGP</span>
       </a>
     </div>
@@ -980,6 +980,7 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
                     `<a class="pill-hub" href="/sala/${encodeURIComponent(p.slug)}"><span class="pill-hub-dot" aria-hidden="true"></span>${escHtml(p.titulo)}</a>`
                 )
                 .join('')}
+              <a class="pill-hub" style="border-color:rgba(139,180,224,.42);background:rgba(139,180,224,.14);color:#8bb4e0" href="/sala/${encodeURIComponent(puzzles[0].slug)}">${escHtml(t.exploreGraph)}</a>
             </div>`
           : ''
       }

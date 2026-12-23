@@ -1,81 +1,83 @@
 /*
  * src/styles/atlas-theme.css
- * Sistema de color Material You (Modo Noche calmado + Modo Día pastel) exclusivo de atlas.*
+ * Sistema de color Material You (Modo Noche grafito editorial + Modo Día pasteles minerales) exclusivo de atlas.*
  * Cero impacto sobre grafo.* ni sobre el resto del sitio.
  */
 
 :root,
 [data-atlas-theme="dark"] {
-  --atlas-bg: #131314;
-  --atlas-bg-elevated: #141519;
-  --atlas-surface: #18181c;
-  --atlas-surface-hover: #222329;
-  --atlas-surface-glass: rgba(24, 24, 28, 0.94);
-  --atlas-border: rgba(255, 255, 255, 0.09);
-  --atlas-border-strong: rgba(255, 255, 255, 0.16);
-  --atlas-text: #e3e3e3;
-  --atlas-text-strong: #f5f5f7;
-  --atlas-muted: #9aa0a6;
+  --atlas-bg: #1b1c20;
+  --atlas-bg-elevated: #202227;
+  --atlas-surface: #24262c;
+  --atlas-surface-hover: #2a2d35;
+  --atlas-surface-glass: rgba(36, 38, 44, 0.94);
+  --atlas-border: rgba(255, 255, 255, 0.1);
+  --atlas-border-strong: rgba(255, 255, 255, 0.17);
+  --atlas-text: #e6e4de;
+  --atlas-text-strong: #f5f3ee;
+  --atlas-muted: #9fa4ae;
   --atlas-accent: #8bb4e0;
   --atlas-accent-strong: #a8c7fa;
-  --atlas-accent-soft: rgba(139, 180, 224, 0.14);
-  --atlas-accent-border: rgba(139, 180, 224, 0.38);
-  --atlas-accent-ink: #0b192c;
+  --atlas-accent-soft: rgba(139, 180, 224, 0.16);
+  --atlas-accent-border: rgba(139, 180, 224, 0.42);
+  --atlas-accent-ink: #11161f;
 
-  /* Etiquetas secundarias pastel (Noche) */
-  --atlas-sage: #81c995;
-  --atlas-sage-soft: rgba(129, 201, 149, 0.14);
-  --atlas-lavender: #c58af9;
-  --atlas-lavender-soft: rgba(197, 138, 249, 0.14);
-  --atlas-sand: #e6c79c;
-  --atlas-sand-soft: rgba(230, 199, 156, 0.14);
+  /* Pasteles minerales (Noche grafito) */
+  --atlas-pastel-blue: rgba(139, 180, 224, 0.17);
+  --atlas-sage: #8bc9a3;
+  --atlas-sage-soft: rgba(139, 201, 163, 0.17);
+  --atlas-lavender: #c2a4eb;
+  --atlas-lavender-soft: rgba(194, 164, 235, 0.17);
+  --atlas-sand: #e3c49a;
+  --atlas-sand-soft: rgba(227, 196, 154, 0.17);
 
-  --atlas-shadow: 0 18px 45px rgba(0, 0, 0, 0.46);
+  --atlas-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
   --atlas-hero-halo: radial-gradient(
     ellipse 65% 70% at 50% 0%,
-    rgba(168, 199, 250, 0.11) 0%,
-    rgba(19, 19, 20, 0) 72%
+    rgba(139, 180, 224, 0.11) 0%,
+    rgba(27, 28, 32, 0) 72%
   );
-  --atlas-dot: rgba(227, 227, 227, 0.13);
-  --atlas-edge-stroke: rgba(168, 199, 250, 0.56);
-  --atlas-edge-dim: rgba(227, 227, 227, 0.12);
+  --atlas-dot: #2d3038;
+  --atlas-edge-stroke: rgba(139, 180, 224, 0.56);
+  --atlas-edge-dim: rgba(230, 228, 222, 0.14);
   color-scheme: dark;
 }
 
 [data-atlas-theme="light"] {
-  --atlas-bg: #f6f7f9;
-  --atlas-bg-elevated: #eef1f5;
-  --atlas-surface: #ffffff;
-  --atlas-surface-hover: #f0f4fa;
-  --atlas-surface-glass: rgba(255, 255, 255, 0.94);
-  --atlas-border: rgba(31, 35, 40, 0.1);
-  --atlas-border-strong: rgba(31, 35, 40, 0.18);
-  --atlas-text: #2b3036;
-  --atlas-text-strong: #1b1f23;
-  --atlas-muted: #5f6670;
-  --atlas-accent: #3b6fd8;
-  --atlas-accent-strong: #2c5bc0;
-  --atlas-accent-soft: rgba(59, 111, 216, 0.11);
-  --atlas-accent-border: rgba(59, 111, 216, 0.36);
-  --atlas-accent-ink: #ffffff;
+  --atlas-bg: #efeae0;
+  --atlas-bg-elevated: #e7e1d5;
+  --atlas-surface: #faf7f0;
+  --atlas-surface-hover: #f3ede2;
+  --atlas-surface-glass: rgba(250, 247, 240, 0.95);
+  --atlas-border: rgba(68, 60, 48, 0.13);
+  --atlas-border-strong: rgba(68, 60, 48, 0.22);
+  --atlas-text: #2f2c27;
+  --atlas-text-strong: #1e1c18;
+  --atlas-muted: #655e53;
+  --atlas-accent: #4a6fa5;
+  --atlas-accent-strong: #3b5c8e;
+  --atlas-accent-soft: #d9e5f5;
+  --atlas-accent-border: rgba(74, 111, 165, 0.36);
+  --atlas-accent-ink: #faf7f0;
 
-  /* Etiquetas secundarias pastel (Día) */
-  --atlas-sage: #2e7d5b;
-  --atlas-sage-soft: rgba(46, 125, 91, 0.11);
-  --atlas-lavender: #7a4db8;
-  --atlas-lavender-soft: rgba(122, 77, 184, 0.11);
-  --atlas-sand: #9a6b2f;
-  --atlas-sand-soft: rgba(154, 107, 47, 0.12);
+  /* Pasteles minerales reales (Día pergamino) */
+  --atlas-pastel-blue: #d9e5f5;
+  --atlas-sage: #2c6248;
+  --atlas-sage-soft: #d9eae0;
+  --atlas-lavender: #573e7c;
+  --atlas-lavender-soft: #e7dff2;
+  --atlas-sand: #764f25;
+  --atlas-sand-soft: #f2e3d0;
 
-  --atlas-shadow: 0 14px 34px rgba(27, 31, 35, 0.08);
+  --atlas-shadow: 0 12px 30px rgba(48, 40, 28, 0.08);
   --atlas-hero-halo: radial-gradient(
     ellipse 65% 70% at 50% 0%,
-    rgba(59, 111, 216, 0.09) 0%,
-    rgba(246, 247, 249, 0) 72%
+    rgba(74, 111, 165, 0.09) 0%,
+    rgba(239, 234, 224, 0) 72%
   );
-  --atlas-dot: rgba(31, 35, 40, 0.16);
-  --atlas-edge-stroke: rgba(59, 111, 216, 0.54);
-  --atlas-edge-dim: rgba(31, 35, 40, 0.13);
+  --atlas-dot: #d5cec0;
+  --atlas-edge-stroke: rgba(74, 111, 165, 0.54);
+  --atlas-edge-dim: rgba(68, 60, 48, 0.16);
   color-scheme: light;
 }
 
