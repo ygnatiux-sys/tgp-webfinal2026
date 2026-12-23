@@ -73,21 +73,38 @@ const outputPath = outArg
 
 fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 
-try {
-  execFileSync('ffmpeg', ['-version'], { stdio: 'pipe' });
-} catch {
-  console.error('❌ FFmpeg no está instalado o no está en el PATH.');
+const REMOTION_BIN_DIR =
+  'C:/Users/ygnat/Desktop/PROYECTOS TGP 2026/tgp-REMOTION/node_modules/@remotion/compositor-win32-x64-msvc';
+
+function resolveBinary(name) {
+  const envKey = name === 'ffmpeg' ? process.env.FFMPEG_PATH : process.env.FFPROBE_PATH;
+  if (envKey && fs.existsSync(envKey)) return envKey;
+  try {
+    execFileSync(name, ['-version'], { stdio: 'pipe' });
+    return name;
+  } catch {}
+  const candidate = path.join(REMOTION_BIN_DIR, `${name}.exe`);
+  if (fs.existsSync(candidate)) return candidate;
+  return null;
+}
+
+const ffmpegBin = resolveBinary('ffmpeg');
+const ffprobeBin = resolveBinary('ffprobe');
+
+if (!ffmpegBin) {
+  console.error('❌ FFmpeg no está instalado o no está en el PATH (ni FFMPEG_PATH).');
   process.exit(1);
 }
 
 console.log(`🎙️  Normalizando audio para Alexa (${slug})...`);
+console.log(`   FFmpeg  : ${ffmpegBin}`);
 console.log(`   Entrada : ${resolvedInput}`);
 console.log(`   Salida  : ${outputPath}`);
 console.log(`   Perfil  : MP3 CBR ${bitrate} · 44100 Hz · -14 LUFS / -2 dBTP`);
 
 try {
   execFileSync(
-    'ffmpeg',
+    ffmpegBin,
     [
       '-y',
       '-i',
@@ -115,26 +132,28 @@ try {
 }
 
 let durationSec = null;
-try {
-  const probeOut = execFileSync(
-    'ffprobe',
-    [
-      '-v',
-      'error',
-      '-show_entries',
-      'format=duration',
-      '-of',
-      'default=noprint_wrappers=1:nokey=1',
-      outputPath
-    ],
-    { encoding: 'utf8' }
-  ).trim();
-  const parsed = Number(probeOut);
-  if (Number.isFinite(parsed) && parsed > 0) {
-    durationSec = Math.round(parsed);
+if (ffprobeBin) {
+  try {
+    const probeOut = execFileSync(
+      ffprobeBin,
+      [
+        '-v',
+        'error',
+        '-show_entries',
+        'format=duration',
+        '-of',
+        'default=noprint_wrappers=1:nokey=1',
+        outputPath
+      ],
+      { encoding: 'utf8' }
+    ).trim();
+    const parsed = Number(probeOut);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      durationSec = Math.round(parsed);
+    }
+  } catch {
+    console.warn('⚠️  No se pudo ejecutar ffprobe para leer la duración exacta.');
   }
-} catch {
-  console.warn('⚠️  No se pudo ejecutar ffprobe para leer la duración exacta.');
 }
 
 const stats = fs.statSync(outputPath);

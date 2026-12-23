@@ -269,7 +269,7 @@ export async function onRequestGet({ params, request, env }) {
       ? `https://grafo.thegreatpuzzleproject.com/puzzles/${encodeURIComponent(primaryPuzzle.slug)}?nodo=${encodeURIComponent(node.slug)}`
       : `https://grafo.thegreatpuzzleproject.com/tgp-app/bento-hubs/?nodo=${encodeURIComponent(node.slug)}`;
 
-    // JSON-LD (Schema.org Person/Thing + sameAs + AudioObject condicional)
+    // JSON-LD (Schema.org Person/Thing + sameAs + SpeakableSpecification + AudioObject condicional)
     const entityLd = {
       '@type': resolveSchemaType(node),
       '@id': `${canonicalUrl}#entity`,
@@ -281,7 +281,19 @@ export async function onRequestGet({ params, request, env }) {
     if (wikidataUrl) entityLd.sameAs = [wikidataUrl];
     if (Array.isArray(aliases) && aliases.length > 0) entityLd.alternateName = aliases;
 
-    let jsonLdPayload;
+    const webPageLd = {
+      '@type': 'WebPage',
+      '@id': `${canonicalUrl}#webpage`,
+      url: canonicalUrl,
+      name: `${node.label} · The Great Puzzle Project`,
+      about: { '@id': `${canonicalUrl}#entity` },
+      speakable: {
+        '@type': 'SpeakableSpecification',
+        cssSelector: ['h1', '.script-box']
+      }
+    };
+
+    const graphNodes = [entityLd, webPageLd];
     if (hasReadyAudio) {
       const audioLd = {
         '@type': 'AudioObject',
@@ -301,16 +313,13 @@ export async function onRequestGet({ params, request, env }) {
         audioLd.duration = `PT${Math.round(node.audio_duration_sec)}S`;
       }
       entityLd.associatedMedia = { '@id': `${canonicalUrl}#audio` };
-      jsonLdPayload = {
-        '@context': 'https://schema.org',
-        '@graph': [entityLd, audioLd]
-      };
-    } else {
-      jsonLdPayload = {
-        '@context': 'https://schema.org',
-        ...entityLd
-      };
+      graphNodes.push(audioLd);
     }
+
+    const jsonLdPayload = {
+      '@context': 'https://schema.org',
+      '@graph': graphNodes
+    };
 
     const audioBlockHtml = hasReadyAudio
       ? `

@@ -159,6 +159,7 @@ interface CausalFlowCanvasProps {
   perspective: AtlasPerspective;
   selectedId: string | null;
   onSelectCard: (card: AtlasCardNode) => void;
+  cleanCanvas?: boolean;
 }
 
 export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
@@ -166,9 +167,11 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   edges,
   perspective,
   selectedId,
-  onSelectCard
+  onSelectCard,
+  cleanCanvas = false
 }) => {
   const [zoom, setZoom] = useState<number>(0.78);
+  const [miniMapOpen, setMiniMapOpen] = useState<boolean>(false);
 
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
@@ -245,18 +248,35 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[#0D0E10] font-['Plus_Jakarta_Sans',sans-serif]">
-      {/* Indicador discreto de Zoom Semántico */}
-      <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16171A]/92 border border-white/[0.08] text-[11px] text-[#A5A39D] backdrop-blur-md">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
-        <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
-        <span>
-          {zoomLevel === 'far'
-            ? 'Nivel 1 · Bloques de fuerzas'
-            : zoomLevel === 'mid'
-              ? 'Nivel 2 · Hitos y vínculos causales'
-              : 'Nivel 3 · Fichas detalladas'}
-        </span>
-      </div>
+      {/* Indicador discreto de Zoom Semántico (ocultable en modo Lienzo limpio) */}
+      {!cleanCanvas && (
+        <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16171A]/92 border border-white/[0.08] text-[11px] text-[#A5A39D] backdrop-blur-md">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+          <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
+          <span>
+            {zoomLevel === 'far'
+              ? 'Nivel 1 · Bloques de fuerzas'
+              : zoomLevel === 'mid'
+                ? 'Nivel 2 · Hitos y vínculos causales'
+                : 'Nivel 3 · Fichas detalladas'}
+          </span>
+        </div>
+      )}
+
+      {/* Control discreto para desplegar/plegar el minimapa (plegado por defecto) */}
+      {!cleanCanvas && (
+        <button
+          type="button"
+          onClick={() => setMiniMapOpen((v) => !v)}
+          className={`absolute bottom-3 right-3 z-10 px-3 py-1.5 rounded-full text-[11px] border backdrop-blur-md cursor-pointer transition-colors ${
+            miniMapOpen
+              ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/45'
+              : 'bg-[#16171A]/90 text-white/60 border-white/[0.08] hover:text-white hover:bg-[#1E2024]'
+          }`}
+        >
+          {miniMapOpen ? 'Ocultar vista general' : 'Vista general'}
+        </button>
+      )}
 
       <ReactFlow
         nodes={flowNodes}
@@ -271,18 +291,27 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         proOptions={{ hideAttribution: true }}
       >
         <Background color="#24262C" gap={24} size={1} />
-        <Controls className="!bg-[#16171A] !border-white/[0.08] !rounded-2xl overflow-hidden" />
-        <MiniMap
-          pannable
-          zoomable
-          nodeColor={(n) => {
-            const c = (n.data as CustomNodeData)?.card;
-            if (!c) return '#D4A359';
-            return c.track === 'america' ? '#58B99D' : c.track === 'europa' ? '#A8C7FA' : '#D4A359';
-          }}
-          maskColor="rgba(13,14,16,0.74)"
-          style={{ background: '#16171A', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16 }}
-        />
+        {!cleanCanvas && (
+          <Controls className="!bg-[#16171A] !border-white/[0.08] !rounded-2xl overflow-hidden" />
+        )}
+        {!cleanCanvas && miniMapOpen && (
+          <MiniMap
+            pannable
+            zoomable
+            nodeColor={(n) => {
+              const c = (n.data as CustomNodeData)?.card;
+              if (!c) return '#D4A359';
+              return c.track === 'america' ? '#58B99D' : c.track === 'europa' ? '#A8C7FA' : '#D4A359';
+            }}
+            maskColor="rgba(13,14,16,0.74)"
+            style={{
+              background: '#16171A',
+              border: '1px solid rgba(255,255,255,0.08)',
+              borderRadius: 16,
+              marginBottom: 42
+            }}
+          />
+        )}
       </ReactFlow>
     </div>
   );

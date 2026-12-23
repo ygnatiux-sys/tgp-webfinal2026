@@ -7,6 +7,7 @@ import {
 import { BentoSmartAssistantDrawer } from '../bento-graph/canvas/BentoSmartAssistantDrawer';
 import { HubAmbientBackdrop } from './HubAmbientBackdrop';
 import { adaptPuzzleDataForDissection } from '../../lib/puzzleDissectionAdapter';
+import { getAtlasHomeHref, shouldShowAtlasReturn } from '../../lib/atlasNavigation';
 import type { DissectionEdge, DissectionNode } from '../../lib/dissectionMath';
 import type { BentoEdge, BentoNode } from '../../lib/bentoGraphDb';
 
@@ -646,8 +647,17 @@ export const PuzzleViewApp: React.FC = () => {
       <div className="relative z-10 mx-auto max-w-7xl space-y-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2 font-inter text-[11px] font-medium uppercase tracking-[0.18em] text-[#d4af37]/90">
-              <a href="/atlas/" className="hover:underline">Atlas TGP</a>
+            <div className="flex flex-wrap items-center gap-2.5 font-['Plus_Jakarta_Sans',sans-serif] text-[11px] font-medium uppercase tracking-[0.18em] text-[#D4A359]/90">
+              {shouldShowAtlasReturn() && (
+                <a
+                  href={getAtlasHomeHref()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#16171A] hover:bg-[#1E2024] hover:border-[#D4A359]/45 px-3 py-1 text-[11px] normal-case tracking-normal font-medium text-[#ECE8DF] hover:text-[#E0B066] transition-colors no-underline"
+                >
+                  <span aria-hidden="true">←</span>
+                  <span>Volver al Atlas</span>
+                </a>
+              )}
+              <a href={getAtlasHomeHref()} className="hover:underline no-underline text-[#D4A359] font-semibold">Atlas TGP</a>
               <span>/</span>
               <span>Puzzle Temático</span>
             </div>
@@ -678,10 +688,10 @@ export const PuzzleViewApp: React.FC = () => {
               </select>
             )}
             <a
-              href="/atlas/"
-              className="rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-[#d4af37]/60 hover:text-white"
+              href={getAtlasHomeHref()}
+              className="rounded-md border border-white/15 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-[#D4A359]/60 hover:text-white no-underline"
             >
-              Ver Mapas Causales
+              Todas las salas
             </a>
             {!loading && !error && data && (
               <>

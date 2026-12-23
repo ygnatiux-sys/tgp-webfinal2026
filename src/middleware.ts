@@ -20,6 +20,7 @@ export const onRequest = defineMiddleware((context, next) => {
     host.startsWith('atlas.') &&
     !pathname.startsWith('/atlas') &&
     !pathname.startsWith('/entidad') &&
+    !pathname.startsWith('/puzzles') &&
     !pathname.startsWith('/api/') &&
     !pathname.startsWith('/_astro/') &&
     !pathname.startsWith('/fonts/')
