@@ -8,7 +8,7 @@
 
 <div
   id="atlas-brief-backdrop"
-  class="fixed inset-0 z-[90] hidden items-end justify-center bg-black/72 backdrop-blur-sm transition-opacity duration-300 opacity-0"
+  class="atlas-brief-backdrop"
   aria-hidden="true"
 >
   <div
@@ -16,10 +16,10 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="atlas-brief-title"
-    class="w-full max-w-[1220px] max-h-[76vh] flex flex-col rounded-t-[26px] bg-[#16171A] border-t border-x border-white/[0.11] text-[#F2F3F5] shadow-[0_-24px_70px_rgba(0,0,0,0.72)] translate-y-10 transition-transform duration-300 ease-out overflow-hidden"
+    class="atlas-brief-panel"
   >
     <!-- Manija superior + Cabecera compacta -->
-    <div class="shrink-0 px-6 sm:px-8 pt-3 pb-4 bg-[#121316] border-b border-white/[0.08]">
+    <div class="shrink-0 px-6 sm:px-8 pt-3 pb-4 border-b border-white/[0.08]" style="background:#121316;">
       <div class="w-12 h-1 rounded-full bg-white/15 mx-auto mb-3.5"></div>
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1.5 min-w-0 flex-1">
@@ -40,7 +40,7 @@
             id="atlas-brief-close"
             type="button"
             aria-label="Cerrar brief curatorial"
-            class="w-9 h-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.12] text-white/80 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+            class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-white/85 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
           >
             ✕
           </button>
@@ -49,13 +49,13 @@
     </div>
 
     <!-- Cuerpo en 2 columnas: Ken Burns visual a la izquierda + Brief íntegro scrolleable a la derecha -->
-    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+    <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden" style="background:#16171A;">
       <!-- Columna visual Ken Burns (hasta 3 imágenes Wikimedia en R2) -->
-      <div class="lg:col-span-4 bg-[#121316] border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between gap-4 overflow-y-auto">
-        <div id="atlas-brief-gallery" class="relative w-full aspect-[4/3] lg:aspect-[4/5] rounded-[18px] overflow-hidden border border-white/[0.08] bg-[#18191D]"></div>
+      <div class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-white/[0.08] p-5 sm:p-6 flex flex-col justify-between gap-4 overflow-y-auto" style="background:#121316;">
+        <div id="atlas-brief-gallery" class="relative w-full aspect-[4/3] lg:aspect-[4/5] rounded-[18px] overflow-hidden border border-white/[0.08]" style="background:#18191D;"></div>
         <div class="space-y-3">
           <div id="atlas-brief-credits" class="font-['Inter',sans-serif] text-[11px] text-[#8C919A] leading-relaxed"></div>
-          <div id="atlas-brief-aristas-box" class="hidden rounded-xl bg-[#16171A] border border-white/[0.07] p-3.5 space-y-2">
+          <div id="atlas-brief-aristas-box" class="hidden rounded-xl border border-white/[0.07] p-3.5 space-y-2" style="background:#16171A;">
             <div class="font-['Inter',sans-serif] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#D4A359]">
               Aristas dirigidas de la sala
             </div>
@@ -65,12 +65,48 @@
       </div>
 
       <!-- Columna de contenido completo sin recortes -->
-      <div id="atlas-brief-content" class="lg:col-span-8 p-6 sm:p-8 overflow-y-auto space-y-7 font-['Plus_Jakarta_Sans',sans-serif]"></div>
+      <div id="atlas-brief-content" class="lg:col-span-8 p-6 sm:p-8 overflow-y-auto space-y-7 font-['Plus_Jakarta_Sans',sans-serif]" style="background:#16171A;"></div>
     </div>
   </div>
 </div>
 
 <style is:global>
+  .atlas-brief-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(6, 7, 9, 0.84);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .atlas-brief-backdrop.is-open {
+    display: flex;
+    opacity: 1;
+  }
+  .atlas-brief-panel {
+    width: 100%;
+    max-width: 1220px;
+    max-height: 78vh;
+    display: flex;
+    flex-direction: column;
+    border-radius: 26px 26px 0 0;
+    background: #16171A;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+    color: #F2F3F5;
+    box-shadow: 0 -24px 70px rgba(0, 0, 0, 0.78);
+    overflow: hidden;
+    transform: translateY(24px);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .atlas-brief-backdrop.is-open .atlas-brief-panel {
+    transform: translateY(0);
+  }
   @keyframes atlasKenBurnsSlide {
     0% {
       opacity: 0;
@@ -138,6 +174,11 @@
     const dataEl = document.getElementById('atlas-briefs-data');
     if (!backdrop || !panel || !dataEl || backdrop.dataset.ready === 'true') return;
     backdrop.dataset.ready = 'true';
+
+    // Montar directamente en document.body para evitar cualquier stacking context o filtro padre
+    if (backdrop.parentElement !== document.body) {
+      document.body.appendChild(backdrop);
+    }
 
     let catalogMap: Record<string, any> = {};
     try {
@@ -296,25 +337,15 @@
         contentEl.scrollTop = 0;
       }
 
-      backdrop.classList.remove('hidden');
-      backdrop.classList.add('flex');
+      backdrop.classList.add('is-open');
       backdrop.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
-      requestAnimationFrame(() => {
-        backdrop.classList.remove('opacity-0');
-        panel.classList.remove('translate-y-10');
-      });
     }
 
     function closeBrief() {
-      backdrop.classList.add('opacity-0');
-      panel.classList.add('translate-y-10');
+      backdrop.classList.remove('is-open');
       backdrop.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = '';
-      setTimeout(() => {
-        backdrop.classList.add('hidden');
-        backdrop.classList.remove('flex');
-      }, 260);
     }
 
     document.addEventListener('click', (ev) => {
@@ -332,7 +363,7 @@
 
     closeBtn?.addEventListener('click', closeBrief);
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !backdrop.classList.contains('hidden')) closeBrief();
+      if (ev.key === 'Escape' && backdrop.classList.contains('is-open')) closeBrief();
     });
   }
 

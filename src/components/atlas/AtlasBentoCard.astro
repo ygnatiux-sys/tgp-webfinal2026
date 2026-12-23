@@ -154,20 +154,9 @@ const hasBrief = Boolean(sala.briefCuratorial);
         <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
           {isInteractive ? (
             <>
-              <div class="flex items-center gap-2.5">
-                {hasBrief ? (
-                  <button
-                    type="button"
-                    data-open-atlas-brief={sala.slug}
-                    class="relative z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121316] hover:bg-[#1E2024] border border-white/[0.14] hover:border-[var(--atlas-accent-border)] text-[11.5px] font-medium text-white/85 hover:text-[var(--atlas-accent)] cursor-pointer transition-all duration-300 opacity-85 group-hover:opacity-100"
-                  >
-                    <span>Brief curatorial</span>
-                    <span aria-hidden="true">↗</span>
-                  </button>
-                ) : (
-                  <span class="text-[11px] text-[var(--atlas-muted)] tracking-wide">Sala interactiva disponible</span>
-                )}
-              </div>
+              <span class:list={['text-[11px] text-[var(--atlas-muted)] tracking-wide', hasBrief && 'invisible select-none']}>
+                Sala interactiva disponible
+              </span>
               <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] group-hover:bg-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] group-hover:border-[var(--atlas-accent)] text-xs font-semibold text-[var(--atlas-accent)] group-hover:text-[var(--atlas-accent-ink)] transition-all duration-300 ease-out">
                 <span>Explorar sala</span>
                 <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
@@ -185,4 +174,18 @@ const hasBrief = Boolean(sala.briefCuratorial);
       </div>
     </div>
   </WrapperTag>
+
+  {hasBrief && (
+    <button
+      type="button"
+      data-open-atlas-brief={sala.slug}
+      class:list={[
+        'absolute z-30 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#121316] hover:bg-[#1E2024] border border-white/[0.16] hover:border-[var(--atlas-accent-border)] text-[11.5px] font-medium text-white/90 hover:text-[var(--atlas-accent)] cursor-pointer transition-all duration-300 shadow-lg',
+        isFeatured ? 'bottom-6 sm:bottom-8 lg:bottom-9 left-6 md:left-[calc(41.666%+2rem)]' : 'bottom-6 sm:bottom-7 left-6 sm:left-7',
+      ]}
+    >
+      <span>Brief curatorial</span>
+      <span aria-hidden="true">↗</span>
+    </button>
+  )}
 </article>
