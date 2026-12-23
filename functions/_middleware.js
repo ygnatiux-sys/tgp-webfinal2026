@@ -11,7 +11,12 @@
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
-  // 0A. Rutas dinámicas públicas de Puzzles y Entidades (/puzzles/:tema, /entidad/:slug)
+  // 0A. Rutas dinámicas SSR de Entidades (/entidad/:slug) pasan directo a functions/entidad/[slug].js en TODOS los hosts
+  if (/^\/entidad\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
+    return context.next();
+  }
+
+  // 0B. Rutas dinámicas públicas de Puzzles (/puzzles/:tema)
   // Sirve el cascarón Dark Academia de Astro sin recompilar al sumar nuevos Puzzles en D1.
   if (
     !url.hostname.startsWith('grafo.') &&
@@ -22,7 +27,7 @@ export async function onRequest(context) {
     let shellAsset = null;
     if (url.pathname === '/puzzles' || url.pathname.startsWith('/puzzles/')) {
       shellAsset = '/puzzles/';
-    } else if (url.pathname === '/entidad' || url.pathname.startsWith('/entidad/')) {
+    } else if (url.pathname === '/entidad' || url.pathname === '/entidad/') {
       shellAsset = '/entidad/';
     }
 
