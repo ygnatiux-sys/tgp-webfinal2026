@@ -65,17 +65,23 @@ export async function onRequest(context) {
     }
 
     // Mapeo limpio de salas: /sala/[slug] (con o sin barra final)
-    // Intenta primero el HTML pre-compilado de la sala y, si es un slug dinámico de D1,
-    // cae al cascarón compartido /atlas/sala/index.html sin necesidad de recompilar.
+    // IMPORTANTE: Cloudflare Pages ASSETS redirige con 308 las rutas terminadas en /index.html;
+    // se deben pedir con barra final (/atlas/sala/[slug]/) para obtener HTTP 200 directo.
     const salaMatch = url.pathname.match(/^\/sala\/([a-z0-9-]+)\/?$/i);
     const candidateAssets = salaMatch
-      ? [`/atlas/sala/${salaMatch[1].toLowerCase()}/index.html`, '/atlas/sala/index.html']
-      : ['/atlas/index.html'];
+      ? [`/atlas/sala/${salaMatch[1].toLowerCase()}/`, '/atlas/sala/']
+      : ['/atlas/'];
 
     for (const targetAtlasAsset of candidateAssets) {
       try {
         const atlasUrl = new URL(targetAtlasAsset, url.origin);
-        const res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString(), context.request));
+        let res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString()));
+        if (res && res.status >= 300 && res.status < 400) {
+          const loc = res.headers.get('location');
+          if (loc) {
+            res = await context.env.ASSETS.fetch(new Request(new URL(loc, url.origin).toString()));
+          }
+        }
         if (res && res.status === 200) {
           return new Response(res.body, {
             status: 200,
