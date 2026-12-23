@@ -1,9 +1,9 @@
 ---
 /**
  * src/components/atlas/AtlasBentoCard.astro
- * Tarjeta Bento curatorial inspirada en nuestras fichas de entidad (ej. Osvaldo Pugliese).
- * - Variante `featured`: doble ancho (lg:col-span-2), layout dividido imagen B&N izq. + ficha der.
- * - Variante `standard`: tarjeta mediana vertical con los mismos tokens Material oscuro.
+ * Tarjeta Bento curatorial a color por defecto (FASE 0.5).
+ * - Salas interactivas: enlace activo hacia /sala/[slug] (en atlas.*) o /atlas/sala/[slug] (en local) con píldora `Explorar sala →`.
+ * - Salas en preparación: bloque no cliqueable con etiqueta `Próximamente en el Atlas` (cero fugas a grafo.* y cero enlaces rotos).
  */
 import type { AtlasSalaItem } from '../../data/atlas/atlas-salas-catalog';
 
@@ -13,23 +13,29 @@ interface Props {
 
 const { sala } = Astro.props;
 const isFeatured = Boolean(sala.destacada);
+const isInteractive = sala.estado === 'interactiva' && Boolean(sala.href);
+const WrapperTag = isInteractive ? 'a' : 'div';
 ---
 
 <article
   class:list={[
-    'atlas-bento-card group relative rounded-[22px] bg-[#16171A] hover:bg-[#1E2024] border border-white/[0.08] hover:border-[#D4A359]/35 transition-all duration-300 overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)]',
+    'atlas-bento-card group relative rounded-[22px] bg-[#16171A] border border-white/[0.08] transition-all duration-300 overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)]',
+    isInteractive
+      ? 'hover:bg-[#1E2024] hover:border-[#D4A359]/45'
+      : 'opacity-90 hover:border-white/[0.14]',
     isFeatured ? 'lg:col-span-2' : 'lg:col-span-1',
   ]}
   data-eje={sala.eje}
   data-epoca={sala.epoca}
 >
-  <a
-    href={sala.href}
-    target={sala.esExterna ? '_blank' : undefined}
-    rel={sala.esExterna ? 'noopener noreferrer' : undefined}
+  <WrapperTag
+    href={isInteractive ? sala.href : undefined}
+    data-atlas-sala-slug={isInteractive ? sala.slug : undefined}
+    aria-disabled={!isInteractive ? 'true' : undefined}
     class:list={[
       'block w-full h-full no-underline text-inherit',
       isFeatured ? 'grid grid-cols-1 md:grid-cols-12' : 'flex flex-col',
+      !isInteractive && 'cursor-default',
     ]}
   >
     <!-- BLOQUE VISUAL: Fotografía / grabado a color por defecto + sombra inferior sutil + crédito Wikimedia -->
@@ -47,7 +53,12 @@ const isFeatured = Boolean(sala.destacada);
         alt={sala.imagenAlt}
         loading={isFeatured ? 'eager' : 'lazy'}
         decoding="async"
-        class="w-full h-full object-cover object-center brightness-[0.94] contrast-[1.04] group-hover:brightness-[1.03] group-hover:contrast-[1.08] group-hover:scale-[1.03] transition-all duration-500 ease-out"
+        class:list={[
+          'w-full h-full object-cover object-center transition-all duration-500 ease-out',
+          isInteractive
+            ? 'brightness-[0.94] contrast-[1.04] group-hover:brightness-[1.03] group-hover:contrast-[1.08] group-hover:scale-[1.03]'
+            : 'brightness-[0.82] contrast-[1.02]',
+        ]}
       />
 
       <!-- Degradado inferior muy sutil para mantener legibles los créditos Wikimedia sin apagar el color -->
@@ -61,10 +72,14 @@ const isFeatured = Boolean(sala.destacada);
         {sala.imagenCredito}
       </span>
 
-      {sala.estado === 'interactiva' && (
+      {isInteractive ? (
         <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/80 backdrop-blur-md border border-[#D4A359]/45 font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[#E0B066]">
           <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
           Mapa Interactivo
+        </span>
+      ) : (
+        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/80 backdrop-blur-md border border-white/[0.12] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-white/55">
+          Próximamente
         </span>
       )}
     </div>
@@ -94,7 +109,8 @@ const isFeatured = Boolean(sala.destacada);
         <!-- Título en Gloock -->
         <h2
           class:list={[
-            'font-["Gloock",serif] font-normal text-[#F5F2EB] group-hover:text-white leading-[1.12] tracking-[-0.01em] transition-colors',
+            'font-["Gloock",serif] font-normal text-[#F5F2EB] leading-[1.12] tracking-[-0.01em] transition-colors',
+            isInteractive && 'group-hover:text-white',
             isFeatured ? 'text-2xl sm:text-3xl lg:text-[2.1rem]' : 'text-xl sm:text-2xl',
           ]}
         >
@@ -125,17 +141,24 @@ const isFeatured = Boolean(sala.destacada);
         </dl>
 
         <div class="flex items-center justify-between gap-3 pt-1">
-          {sala.esExterna ? (
-            <span class="text-[11px] text-white/40 tracking-wide">Abre en Grafo TGP</span>
+          {isInteractive ? (
+            <>
+              <span class="text-[11px] text-white/45 tracking-wide">Sala interactiva disponible</span>
+              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D4A359]/14 group-hover:bg-[#D4A359] border border-[#D4A359]/45 group-hover:border-[#D4A359] text-xs font-semibold text-[#E0B066] group-hover:text-[#0D0E10] transition-all duration-500 ease-out shadow-sm">
+                <span>Explorar sala</span>
+                <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
+              </span>
+            </>
           ) : (
-            <span class="text-[11px] text-white/40 tracking-wide">Mapa interactivo</span>
+            <>
+              <span class="text-[11px] text-white/35 tracking-wide">En preparación curatorial</span>
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11.5px] font-medium text-white/45">
+                Próximamente en el Atlas
+              </span>
+            </>
           )}
-          <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D4A359]/14 group-hover:bg-[#D4A359] border border-[#D4A359]/45 group-hover:border-[#D4A359] text-xs font-semibold text-[#E0B066] group-hover:text-[#0D0E10] transition-all duration-500 ease-out shadow-sm">
-            <span>Explorar sala</span>
-            <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
-          </span>
         </div>
       </div>
     </div>
-  </a>
+  </WrapperTag>
 </article>

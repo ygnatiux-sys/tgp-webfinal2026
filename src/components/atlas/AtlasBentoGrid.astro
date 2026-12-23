@@ -70,6 +70,14 @@ const { salas } = Astro.props;
     if (!grid || grid.dataset.atlasReady === 'true') return;
     grid.dataset.atlasReady = 'true';
 
+    // En subdominio atlas.* usar URL limpia /sala/[slug] (en local/preview conserva /atlas/sala/[slug])
+    if (typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('atlas.')) {
+      grid.querySelectorAll<HTMLAnchorElement>('a[data-atlas-sala-slug]').forEach((a) => {
+        const slug = a.dataset.atlasSalaSlug;
+        if (slug) a.href = `/sala/${slug}`;
+      });
+    }
+
     const cards = Array.from(grid.querySelectorAll<HTMLElement>('.atlas-bento-card'));
     const ejeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-atlas-filter-eje]'));
     const epocaButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-atlas-filter-epoca]'));

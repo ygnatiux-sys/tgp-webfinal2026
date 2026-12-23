@@ -267,6 +267,9 @@ async function main() {
     if (opts.lang === 'es') {
       const upd = `UPDATE bento_nodes SET alexa_script = ${escapeSql(item.alexa_script)}, audio_r2_key = ${escapeSql(r2Key)}, audio_duration_sec = ${durationSec ?? 'NULL'}, audio_status = 'ready', actualizado_en = datetime('now') WHERE slug = ${escapeSql(item.slug)};`;
       queryD1Remote(upd);
+    } else {
+      const upd = `INSERT INTO bento_node_translations (node_id, lang, title, alexa_script, audio_r2_key, audio_duration_sec, audio_status, updated_at) SELECT id, ${escapeSql(opts.lang)}, label, ${escapeSql(item.alexa_script)}, ${escapeSql(r2Key)}, ${durationSec ?? 'NULL'}, 'ready', datetime('now') FROM bento_nodes WHERE slug = ${escapeSql(item.slug)} ON CONFLICT(node_id, lang) DO UPDATE SET alexa_script = excluded.alexa_script, audio_r2_key = excluded.audio_r2_key, audio_duration_sec = excluded.audio_duration_sec, audio_status = 'ready', updated_at = datetime('now');`;
+      queryD1Remote(upd);
     }
 
     console.log(`   ✅ [${item.slug}] ${durationSec}s · ${mp3Path} -> ${publicUrl}`);

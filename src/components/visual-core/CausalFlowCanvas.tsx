@@ -123,24 +123,11 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
             </p>
           )}
 
-          {(card.hingeToMap9 || card.hingeToGrafo) && (
+          {card.hingeToMap9 && (
             <div className="pt-1.5 border-t border-white/[0.08] flex flex-wrap gap-1.5">
-              {card.hingeToMap9 && (
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35">
-                  ↪ {card.hingeToMap9.slice(0, 32)}
-                </span>
-              )}
-              {card.hingeToGrafo && (
-                <a
-                  href={card.hingeToGrafo.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-[10px] px-2 py-0.5 rounded-full bg-[#A8C7FA]/12 text-[#A8C7FA] border border-[#A8C7FA]/30 hover:underline"
-                >
-                  ↗ Grafo TGP
-                </a>
-              )}
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35">
+                ↪ {card.hingeToMap9.slice(0, 32)}
+              </span>
             </div>
           )}
         </div>

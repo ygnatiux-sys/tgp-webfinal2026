@@ -105,16 +105,16 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Árbol institucional colonial */}
         <div className="lg:col-span-2 rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-5 flex flex-col gap-3">
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
-            Vista 4A · Cytoscape.js · Desdoblamiento Institucional Colonial
+          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+            Desdoblamiento institucional
           </div>
           <div ref={treeRef} className="w-full h-[460px] rounded-xl bg-[#141518] border border-white/6" />
         </div>
 
         {/* Auditoría de ruta causal más corta */}
         <div className="rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-5 space-y-4">
-          <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
-            Vista 4B · Ruta Causal Más Corta (Dijkstra)
+          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+            Cadena causal más corta
           </div>
           <p className="text-xs text-[#ABA69B] leading-relaxed">
             Calculá la cadena causal mínima entre dos hitos reales del Mapa #8 y Mapa #9.

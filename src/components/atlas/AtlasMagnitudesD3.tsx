@@ -64,8 +64,8 @@ export const AtlasMagnitudesD3: React.FC = () => {
         <div className="rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-6 space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <div className="text-[10.5px] font-mono uppercase tracking-[0.16em] text-[#DFBE82]">
-                Vista 3 · D3 Sankey · Flujo Material del Siglo XVI
+              <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+                Flujo material del siglo XVI
               </div>
               <h2 className="text-xl font-serif text-[#F2EDE4] mt-1">
                 Remesas de Plata Americana y Redistribución Atlántica (1541–1600)

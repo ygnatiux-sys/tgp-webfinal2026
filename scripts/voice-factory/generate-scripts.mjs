@@ -78,15 +78,24 @@ async function generateWithGemini(apiKey, node, lang, previousErrors = []) {
       ? `\n\nCORRECCIÓN OBLIGATORIA DEL INTENTO ANTERIOR (falló validación):\n- ${previousErrors.join('\n- ')}\nReescribí cumpliendo TODOS los límites estrictamente.`
       : '';
 
+  const langInstruction =
+    lang === 'en'
+      ? 'Write STRICTLY in natural, fluent English (zero Spanish words).'
+      : lang === 'pt'
+      ? 'Escreva ESTRITAMENTE em português brasileiro natural (PROIBIDO usar palavras em espanhol ou portunhol, como "vivió", "nació", "fue", "el", "año", "siglo").'
+      : 'Redactá estrictamente en español rioplatense/neutro sobrio.';
+
   const prompt = `Sos un editor de radio cultural sobrio y riguroso para The Great Puzzle Project.
 Redactá una ficha hablada en ${langName} usando ÚNICAMENTE los datos verificados provistos abajo.
+${langInstruction}
 
 REGLAS ESTRICTAS:
 1. Longitud exacta: entre 48 y 58 palabras en total (incluyendo el cierre de marca).
 2. Estructura radial: 3 a 5 oraciones cortas, en voz activa, máximo 16 palabras por oración, una sola idea por oración.
 3. Tono 100 % neutral, verificable y didáctico (sin adjetivos grandilocuentes ni teorías personales).
-4. Higiene TTS absoluta: texto plano puro, CERO Markdown, CERO HTML, CERO paréntesis, CERO corchetes, CERO comillas innecesarias, CERO abreviaturas (escribí siglos y fechas en palabras claras si hace falta, ej. "siglo diecisiete"), CERO lenguaje visual ("mirá", "hacé clic") y NUNCA escribas URLs.
-5. La última oración DEBE ser exactamente literal: ${closing}
+4. BLINDAJE E-E-A-T (Historia Alternativa): si la entidad pertenece a historia alternativa, teorías marginales o paleocontacto (ej. Tellinger, Hancock, Collins, von Däniken, etc.), redactá estrictamente con verbos de atribución verificable ("autor que propone...", "sostiene la hipótesis no académica de..."), jamás presentando teorías especulativas como hecho histórico comprobado.
+5. Higiene TTS absoluta: texto plano puro, CERO Markdown, CERO HTML, CERO paréntesis, CERO corchetes, CERO comillas innecesarias, CERO abreviaturas (escribí siglos y fechas en palabras claras, ej. "siglo diecisiete" / "seventeenth century" / "século dezessete"), CERO lenguaje visual ("mirá", "hacé clic") y NUNCA escribas URLs.
+6. La última oración DEBE ser exactamente literal: ${closing}
 
 DATOS VERIFICADOS DEL NODO:
 - Nombre: ${node.label}
@@ -193,9 +202,14 @@ async function main() {
       alexa_script: valid.cleanText
     });
 
-    if (opts.apply && opts.lang === 'es') {
-      const upd = `UPDATE bento_nodes SET alexa_script = ${escapeSql(valid.cleanText)}, audio_status = CASE WHEN audio_status = 'ready' THEN 'ready' ELSE 'script_ready' END, actualizado_en = datetime('now') WHERE id = ${escapeSql(node.id)};`;
-      queryD1Remote(upd);
+    if (opts.apply) {
+      if (opts.lang === 'es') {
+        const upd = `UPDATE bento_nodes SET alexa_script = ${escapeSql(valid.cleanText)}, audio_status = CASE WHEN audio_status = 'ready' THEN 'ready' ELSE 'script_ready' END, actualizado_en = datetime('now') WHERE id = ${escapeSql(node.id)};`;
+        queryD1Remote(upd);
+      } else {
+        const upd = `INSERT INTO bento_node_translations (node_id, lang, title, summary, alexa_script, audio_status, updated_at) VALUES (${escapeSql(node.id)}, ${escapeSql(opts.lang)}, ${escapeSql(node.label)}, ${escapeSql(node.summary || '')}, ${escapeSql(valid.cleanText)}, 'script_ready', datetime('now')) ON CONFLICT(node_id, lang) DO UPDATE SET title = excluded.title, alexa_script = excluded.alexa_script, audio_status = CASE WHEN bento_node_translations.audio_status = 'ready' THEN 'ready' ELSE 'script_ready' END, updated_at = datetime('now');`;
+        queryD1Remote(upd);
+      }
     }
   }
 

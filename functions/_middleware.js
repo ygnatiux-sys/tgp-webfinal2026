@@ -11,8 +11,9 @@
 export async function onRequest(context) {
   const url = new URL(context.request.url);
 
-  // 0A. Rutas dinámicas SSR de Entidades (/entidad/:slug) pasan directo a functions/entidad/[slug].js en TODOS los hosts
-  if (/^\/entidad\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
+  // 0A. Rutas dinámicas SSR de Entidades (/entidad/:slug, /en/entidad/:slug, /pt/entidad/:slug)
+  // pasan directo a sus Pages Functions en TODOS los hosts
+  if (/^(\/(en|pt))?\/entidad\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
     return context.next();
   }
 
@@ -51,14 +52,26 @@ export async function onRequest(context) {
 
   // 0. Enrutamiento exclusivo para el subdominio hermano atlas.*
   if (url.hostname.startsWith('atlas.')) {
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_astro/') || url.pathname.includes('.')) {
+    if (
+      url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/_astro/') ||
+      url.pathname.startsWith('/fonts/') ||
+      url.pathname.includes('.')
+    ) {
       return context.next();
     }
     if (url.pathname.startsWith('/atlas')) {
       return context.next();
     }
+
+    // Mapeo limpio de salas: /sala/[slug] (con o sin barra final) -> /atlas/sala/[slug]/index.html
+    const salaMatch = url.pathname.match(/^\/sala\/([a-z0-9-]+)\/?$/i);
+    const targetAtlasAsset = salaMatch
+      ? `/atlas/sala/${salaMatch[1].toLowerCase()}/index.html`
+      : '/atlas/index.html';
+
     try {
-      const atlasUrl = new URL('/atlas/index.html', url.origin);
+      const atlasUrl = new URL(targetAtlasAsset, url.origin);
       const res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString(), context.request));
       if (res && res.status === 200) {
         return new Response(res.body, {

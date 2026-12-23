@@ -168,6 +168,30 @@ export const AlexaIndexPanel: React.FC = () => {
     if (!file || !selectedRow) return;
     setUploading(true);
     setFeedback(null);
+
+    // Detectar duración real en el navegador sin tipearla a mano
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const probe = new Audio();
+      probe.preload = 'metadata';
+      const detectedSec = await new Promise<number | null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), 4000);
+        probe.onloadedmetadata = () => {
+          clearTimeout(timer);
+          resolve(Number.isFinite(probe.duration) ? Math.round(probe.duration) : null);
+        };
+        probe.onerror = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+        probe.src = objectUrl;
+      });
+      URL.revokeObjectURL(objectUrl);
+      if (detectedSec !== null && detectedSec > 0) {
+        setDurVal(String(detectedSec));
+      }
+    } catch {}
+
     try {
       const fd = new FormData();
       fd.append('slug', selectedRow.slug);
@@ -441,6 +465,24 @@ export const AlexaIndexPanel: React.FC = () => {
                         </label>
                       )}
                     </div>
+
+                    {r2KeyVal.trim() && (
+                      <div className="rounded-xl border border-white/10 bg-[#0d0e13] p-2.5 space-y-1">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                          Vista previa de audio (R2)
+                        </div>
+                        <audio
+                          controls
+                          preload="none"
+                          src={
+                            /^https?:\/\//i.test(r2KeyVal.trim())
+                              ? r2KeyVal.trim()
+                              : `https://storage.thegreatpuzzleproject.com/${r2KeyVal.trim().replace(/^\/+/, '')}`
+                          }
+                          className="w-full h-8"
+                        />
+                      </div>
+                    )}
 
                     {feedback && (
                       <div
