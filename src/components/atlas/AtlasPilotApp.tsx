@@ -1,15 +1,21 @@
 // src/components/atlas/AtlasPilotApp.tsx
-// Cabina limpia de sala del Atlas TGP (FASE 0):
-// - Lienzo principal al 100% del área útil (sin división fija 50/50)
-// - Riel vertical izquierdo fijo (~52px) con tooltips: Inicio, Lentes, Territorio, Filtros, Expediente, Lienzo limpio
-// - Cajón derecho superpuesto (position: absolute, sin redimensionar el grafo ni provocar saltos de cámara; cerrable con Esc)
-// - Lenguaje 100% editorial (cero nombres técnicos de librerías en la interfaz)
+// Cabina unificada de salas del Atlas TGP (FASE 0.8):
+// - Soporta salas locales (Mapa #8 JSON) y salas dinámicas desde Cloudflare D1 (/api/v1/puzzles/:slug)
+//   mediante el modelo unificado AtlasGraphData.
+// - Lienzo principal al 100%, riel vertical izquierdo fijo (~52px), cajón derecho superpuesto (Esc para cerrar).
+// - Cierra automáticamente el popover Lentes al cambiar fuera de "Mapa causal" y oculta pestañas no aplicables en salas D1.
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy, useMemo } from 'react';
 import mapa08Data from '../../data/atlas/mapa-08-cards.json';
 import mapa08Geo from '../../data/atlas/mapa-08-geo.geojson?raw';
 import { getAtlasHomeHref } from '../../lib/atlasNavigation';
-import type { AtlasCardNode, AtlasCausalEdge, AtlasPerspective } from '../visual-core/CausalFlowCanvas';
+import { getAtlasSalaBySlug } from '../../data/atlas/atlas-salas-catalog';
+import {
+  fromMapa08Json,
+  fromD1PuzzlePayload,
+  type AtlasGraphData,
+  type AtlasEntityNode
+} from '../../lib/atlasGraphAdapter';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -49,33 +55,45 @@ const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready:
   { id: 'bookgram', label: 'Lecturas y fuentes', desc: 'Constelación bibliográfica (Fase 6)', ready: false },
 ];
 
-const PERSPECTIVES: { id: AtlasPerspective; label: string }[] = [
-  { id: 'todos', label: 'Todos' },
-  { id: 'castilla', label: 'Castilla' },
-  { id: 'portugal', label: 'Portugal' },
-  { id: 'otomano', label: 'Mundo otomano' },
-  { id: 'america', label: 'América' },
-  { id: 'rivales', label: 'Rivales y corsarios (s. XVI)' }
-];
+const MAPA08_GRAPH_DATA: AtlasGraphData = fromMapa08Json(mapa08Data, mapa08Geo);
 
-const parsedGeo = JSON.parse(mapa08Geo) as GeoJSON.FeatureCollection;
-const cards = mapa08Data.nodes as AtlasCardNode[];
-const edges = mapa08Data.edges as AtlasCausalEdge[];
+function resolveSlugFromLocation(propSlug?: string): string {
+  if (propSlug) return propSlug.toLowerCase();
+  if (typeof window === 'undefined') return 'la-expansion-ultramarina';
+  const match = window.location.pathname.match(/\/sala\/([a-z0-9-]+)/i);
+  if (match?.[1]) return match[1].toLowerCase();
+  return 'la-expansion-ultramarina';
+}
 
 interface AtlasPilotAppProps {
   backHref?: string;
+  salaSlug?: string;
   salaTitle?: string;
 }
 
 export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   backHref,
+  salaSlug,
   salaTitle,
 }) => {
+  const activeSlug = useMemo(() => resolveSlugFromLocation(salaSlug), [salaSlug]);
+  const isLocalMapa08 =
+    activeSlug === 'la-expansion-ultramarina' || activeSlug === 'mapa-08-expansion-ultramarina';
+  const catalogMeta = useMemo(() => getAtlasSalaBySlug(activeSlug), [activeSlug]);
+
   const [homeHref, setHomeHref] = useState<string>(backHref || '/atlas/');
+  const [graphData, setGraphData] = useState<AtlasGraphData | null>(() =>
+    isLocalMapa08 ? MAPA08_GRAPH_DATA : null
+  );
+  const [loading, setLoading] = useState<boolean>(!isLocalMapa08);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const [activeTab, setActiveTab] = useState<AtlasTab>('causal-geo');
   const [lensId, setLensId] = useState<AtlasLensId>('causal');
-  const [perspective, setPerspective] = useState<AtlasPerspective>('todos');
-  const [selectedCard, setSelectedCard] = useState<AtlasCardNode | null>(cards[8] || cards[0] || null);
+  const [perspective, setPerspective] = useState<string>('todos');
+  const [selectedCard, setSelectedCard] = useState<AtlasEntityNode | null>(() =>
+    isLocalMapa08 ? MAPA08_GRAPH_DATA.nodes[8] || MAPA08_GRAPH_DATA.nodes[0] || null : null
+  );
   const [rightDrawer, setRightDrawer] = useState<RightDrawerMode>('none');
   const [lensesOpen, setLensesOpen] = useState<boolean>(false);
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
@@ -84,6 +102,55 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   useEffect(() => {
     setHomeHref(getAtlasHomeHref());
   }, []);
+
+  // Carga dinámica desde Cloudflare D1 para salas que no son el Mapa #8 local
+  useEffect(() => {
+    if (isLocalMapa08) {
+      setGraphData(MAPA08_GRAPH_DATA);
+      setSelectedCard(MAPA08_GRAPH_DATA.nodes[8] || MAPA08_GRAPH_DATA.nodes[0] || null);
+      setLoading(false);
+      setErrorMsg(null);
+      return;
+    }
+
+    let alive = true;
+    setLoading(true);
+    setErrorMsg(null);
+    setActiveTab('causal-geo');
+    setPerspective('todos');
+    setRightDrawer('none');
+    setLensesOpen(false);
+
+    fetch(`/api/v1/puzzles/${encodeURIComponent(activeSlug)}`)
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) {
+          throw new Error(json?.error || `No se pudo cargar la sala "${activeSlug}".`);
+        }
+        return json;
+      })
+      .then((payload) => {
+        if (!alive) return;
+        const adapted = fromD1PuzzlePayload(payload, salaTitle || catalogMeta?.titulo);
+        setGraphData(adapted);
+        setSelectedCard(adapted.nodes[0] || null);
+        if (typeof document !== 'undefined') {
+          document.title = `${adapted.titulo} · TGP Atlas`;
+        }
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setErrorMsg(err?.message || 'Error consultando los datos de esta sala.');
+        setGraphData(null);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [activeSlug, isLocalMapa08, salaTitle, catalogMeta?.titulo]);
 
   // Cerrar cajón derecho o popover de lentes con tecla Esc
   useEffect(() => {
@@ -97,10 +164,54 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Si salimos de "Mapa causal", cerrar automáticamente el menú de Lentes
+  useEffect(() => {
+    if (activeTab !== 'causal-geo' && lensesOpen) {
+      setLensesOpen(false);
+    }
+  }, [activeTab, lensesOpen]);
+
+  const capabilities = graphData?.capabilities || {
+    hasGeo: false,
+    hasFlows: false,
+    hasInstitutional: false
+  };
+
+  const visibleTabs = useMemo(() => {
+    const tabs: Array<{ id: AtlasTab; label: string }> = [
+      { id: 'causal-geo', label: 'Mapa causal' }
+    ];
+    if (capabilities.hasGeo) {
+      tabs.push({ id: 'geo-full', label: 'Territorio' });
+    }
+    if (capabilities.hasFlows) {
+      tabs.push({ id: 'd3-sankey', label: 'Flujos' });
+    }
+    if (capabilities.hasInstitutional) {
+      tabs.push({ id: 'cytoscape', label: 'Institucional' });
+    }
+    tabs.push({ id: 'sigma', label: 'Red de vínculos' });
+    return tabs;
+  }, [capabilities.hasGeo, capabilities.hasFlows, capabilities.hasInstitutional]);
+
   const toggleDrawer = (mode: Exclude<RightDrawerMode, 'none'>) => {
     setLensesOpen(false);
     setRightDrawer((prev) => (prev === mode ? 'none' : mode));
   };
+
+  const handleSelectTab = (nextTab: AtlasTab) => {
+    setActiveTab(nextTab);
+    setLensesOpen(false);
+    if (nextTab !== 'causal-geo') {
+      setRightDrawer('none');
+    }
+  };
+
+  const isLensesAvailable = activeTab === 'causal-geo';
+  const cards = graphData?.nodes || [];
+  const edges = graphData?.edges || [];
+  const perspectives = graphData?.perspectives || [{ id: 'todos', label: 'Todos' }];
+  const displayTitle = graphData?.titulo || salaTitle || catalogMeta?.titulo || activeSlug.replace(/-/g, ' ');
 
   return (
     <div className="w-screen h-screen flex flex-col bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
@@ -127,26 +238,17 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             <span className="text-white/15 hidden md:inline">|</span>
 
             <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[#F5F2EB] truncate">
-              {salaTitle || mapa08Data.titulo}
+              {displayTitle}
             </h1>
           </div>
 
-          {/* Selector de vistas en lenguaje editorial (cero nombres de librerías técnicas) */}
+          {/* Selector de vistas en lenguaje editorial (solo pestañas aplicables a esta sala) */}
           <nav className="flex items-center gap-1.5 flex-wrap" aria-label="Vistas de la sala">
-            {[
-              { id: 'causal-geo', label: 'Mapa causal' },
-              { id: 'geo-full', label: 'Territorio' },
-              { id: 'd3-sankey', label: 'Flujos' },
-              { id: 'cytoscape', label: 'Institucional' },
-              { id: 'sigma', label: 'Red de vínculos' }
-            ].map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => {
-                  setActiveTab(tab.id as AtlasTab);
-                  if (tab.id !== 'causal-geo') setRightDrawer('none');
-                }}
+                onClick={() => handleSelectTab(tab.id)}
                 className={`px-3 py-1.5 rounded-full text-xs cursor-pointer transition border ${
                   activeTab === tab.id
                     ? 'bg-[#D4A359] text-[#0D0E10] border-[#D4A359] font-semibold'
@@ -160,14 +262,14 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         </header>
       )}
 
-      {/* Barra plegable de Filtros de perspectiva (se abre desde el icono Filtros del riel izquierdo) */}
+      {/* Barra plegable de Filtros de perspectiva */}
       {!cleanCanvas && filtersOpen && (activeTab === 'causal-geo' || activeTab === 'geo-full') && (
         <div className="shrink-0 px-4 sm:px-5 py-2 bg-[#111215] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 z-20">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[11px] uppercase tracking-[0.14em] text-white/40 mr-1 font-medium">
-              Lente de época / actor:
+              Filtro:
             </span>
-            {PERSPECTIVES.map((p) => (
+            {perspectives.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -215,17 +317,23 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
 
           <div className="w-6 h-px bg-white/[0.08] my-0.5" />
 
-          {/* 2. Lentes (Selector de los 6 estilos visuales) */}
+          {/* 2. Lentes (solo activo en vista Mapa causal) */}
           <button
             type="button"
-            onClick={() => setLensesOpen((v) => !v)}
-            title="Lentes visuales"
+            disabled={!isLensesAvailable}
+            onClick={() => {
+              if (!isLensesAvailable) return;
+              setLensesOpen((v) => !v);
+            }}
+            title={isLensesAvailable ? 'Lentes visuales' : 'Lentes disponibles en Mapa causal'}
             aria-label="Selector de lentes visuales"
-            aria-expanded={lensesOpen}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-              lensesOpen
-                ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
-                : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
+            aria-expanded={lensesOpen && isLensesAvailable}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors ${
+              !isLensesAvailable
+                ? 'text-white/20 border-transparent cursor-not-allowed'
+                : lensesOpen
+                  ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50 cursor-pointer'
+                  : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08] cursor-pointer'
             }`}
           >
             <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -235,34 +343,36 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             </svg>
           </button>
 
-          {/* 3. Territorio (Abre/cierra cajón derecho superpuesto de 35%) */}
-          <button
-            type="button"
-            onClick={() => toggleDrawer('territorio')}
-            title="Territorio (Mapa geográfico)"
-            aria-label="Abrir o cerrar mapa de territorio"
-            aria-pressed={rightDrawer === 'territorio'}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-              rightDrawer === 'territorio'
-                ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
-                : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
-            }`}
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-              <line x1="9" y1="3" x2="9" y2="18" />
-              <line x1="15" y1="6" x2="15" y2="21" />
-            </svg>
-          </button>
+          {/* 3. Territorio (solo si la sala tiene coordenadas geográficas) */}
+          {capabilities.hasGeo && (
+            <button
+              type="button"
+              onClick={() => toggleDrawer('territorio')}
+              title="Territorio (Mapa geográfico)"
+              aria-label="Abrir o cerrar mapa de territorio"
+              aria-pressed={rightDrawer === 'territorio'}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+                rightDrawer === 'territorio'
+                  ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
+                  : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
+              }`}
+            >
+              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+                <line x1="9" y1="3" x2="9" y2="18" />
+                <line x1="15" y1="6" x2="15" y2="21" />
+              </svg>
+            </button>
+          )}
 
-          {/* 4. Filtros (Ejes / perspectivas) */}
+          {/* 4. Filtros */}
           <button
             type="button"
             onClick={() => {
               setCleanCanvas(false);
               setFiltersOpen((v) => !v);
             }}
-            title="Filtros por actor y época"
+            title="Filtros de la sala"
             aria-label="Abrir o cerrar filtros"
             aria-pressed={filtersOpen}
             className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
@@ -278,7 +388,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             </svg>
           </button>
 
-          {/* 5. Expediente (Panel rápido del nodo seleccionado) */}
+          {/* 5. Expediente */}
           <button
             type="button"
             onClick={() => toggleDrawer('expediente')}
@@ -301,7 +411,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
 
           <div className="flex-1" />
 
-          {/* 6. Lienzo limpio (Lectura pura sin controles flotantes) */}
+          {/* 6. Lienzo limpio */}
           <button
             type="button"
             onClick={() => {
@@ -326,8 +436,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           </button>
         </aside>
 
-        {/* POPOVER FLOTANTE DE LENTES (anclado junto al riel izquierdo) */}
-        {lensesOpen && (
+        {/* POPOVER FLOTANTE DE LENTES (solo en Mapa causal) */}
+        {lensesOpen && isLensesAvailable && (
           <div
             role="dialog"
             aria-label="Selector de lentes del Atlas"
@@ -381,53 +491,95 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           </div>
         )}
 
-        {/* ÁREA PROTAGONISTA AL 100% (nunca se achica ni empuja al abrir cajones) */}
+        {/* ÁREA PROTAGONISTA AL 100% */}
         <main className="flex-1 min-w-0 h-full relative">
-          <Suspense
-            fallback={
-              <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
-                Cargando sala interactiva…
+          {loading ? (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-[#A5A39D]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#D4A359] animate-pulse" />
+              <span>Cargando sala «{displayTitle}»…</span>
+            </div>
+          ) : errorMsg || !graphData ? (
+            <div className="w-full h-full flex items-center justify-center p-6">
+              <div className="max-w-md w-full rounded-[22px] bg-[#16171A] border border-white/[0.08] p-7 text-center space-y-4">
+                <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB]">
+                  Sala no disponible todavía
+                </h2>
+                <p className="text-sm text-[#A5A39D] leading-relaxed">
+                  {errorMsg || 'Esta sala aún no tiene nodos aprobados para mostrar en el Atlas.'}
+                </p>
+                <a
+                  href={homeHref}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
+                >
+                  ← Volver a todas las salas
+                </a>
               </div>
-            }
-          >
-            {activeTab === 'causal-geo' && (
-              <div className="w-full h-full">
-                <CausalFlowCanvas
-                  cards={cards}
-                  edges={edges}
-                  perspective={perspective}
-                  selectedId={selectedCard?.id || null}
-                  cleanCanvas={cleanCanvas}
-                  onSelectCard={(card) => {
-                    setSelectedCard(card);
-                    if (!cleanCanvas && rightDrawer === 'none') {
-                      setRightDrawer('expediente');
-                    }
+            </div>
+          ) : cards.length === 0 ? (
+            <div className="w-full h-full flex items-center justify-center p-6">
+              <div className="max-w-md w-full rounded-[22px] bg-[#16171A] border border-white/[0.08] p-7 text-center space-y-4">
+                <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB]">{displayTitle}</h2>
+                <p className="text-sm text-[#A5A39D]">
+                  Esta sala existe en D1 pero todavía no tiene vínculos aprobados para graficar.
+                </p>
+                <a
+                  href={homeHref}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
+                >
+                  ← Volver al Atlas
+                </a>
+              </div>
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
+                  Cargando sala interactiva…
+                </div>
+              }
+            >
+              {activeTab === 'causal-geo' && (
+                <div className="w-full h-full">
+                  <CausalFlowCanvas
+                    cards={cards}
+                    edges={edges}
+                    perspective={perspective}
+                    selectedId={selectedCard?.id || null}
+                    cleanCanvas={cleanCanvas}
+                    onSelectCard={(card) => {
+                      const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
+                      setSelectedCard(enriched);
+                      if (!cleanCanvas && rightDrawer === 'none') {
+                        setRightDrawer('expediente');
+                      }
+                    }}
+                  />
+                </div>
+              )}
+
+              {activeTab === 'geo-full' && graphData.geojson && (
+                <CleanGeoMap
+                  geojson={graphData.geojson}
+                  perspective={perspective as any}
+                  focusCoords={selectedCard?.coords || null}
+                  focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
+                  onSelectNodeId={(nid) => {
+                    const found = cards.find((c) => c.id === nid);
+                    if (found) setSelectedCard(found);
                   }}
                 />
-              </div>
-            )}
+              )}
 
-            {activeTab === 'geo-full' && (
-              <CleanGeoMap
-                geojson={parsedGeo}
-                perspective={perspective}
-                focusCoords={selectedCard?.coords || null}
-                focusLabel={selectedCard ? `${selectedCard.portName} (${selectedCard.year})` : undefined}
-                onSelectNodeId={(nid) => {
-                  const found = cards.find((c) => c.id === nid);
-                  if (found) setSelectedCard(found);
-                }}
-              />
-            )}
-
-            {activeTab === 'd3-sankey' && <AtlasMagnitudesD3 />}
-            {activeTab === 'cytoscape' && <AtlasInstitucionalCytoscape cards={cards} edges={edges} />}
-            {activeTab === 'sigma' && <AtlasRadiografiaSigma cards={cards} edges={edges} />}
-          </Suspense>
+              {activeTab === 'd3-sankey' && capabilities.hasFlows && <AtlasMagnitudesD3 />}
+              {activeTab === 'cytoscape' && capabilities.hasInstitutional && (
+                <AtlasInstitucionalCytoscape cards={cards} edges={edges} />
+              )}
+              {activeTab === 'sigma' && <AtlasRadiografiaSigma cards={cards} edges={edges} />}
+            </Suspense>
+          )}
 
           {/* CAJÓN DERECHO SUPERPUESTO (Territorio o Expediente · flotante sin empujar el grafo · cerrable con Esc) */}
-          {rightDrawer !== 'none' && (
+          {rightDrawer !== 'none' && graphData && (
             <aside
               role="complementary"
               aria-label={rightDrawer === 'territorio' ? 'Mapa de territorio' : 'Expediente del hito'}
@@ -455,7 +607,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               </div>
 
               {/* Contenido: TERRITORIO */}
-              {rightDrawer === 'territorio' && (
+              {rightDrawer === 'territorio' && graphData.geojson && (
                 <div className="flex-1 min-h-0 flex flex-col">
                   <div className="flex-1 min-h-0">
                     <Suspense
@@ -466,10 +618,10 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                       }
                     >
                       <CleanGeoMap
-                        geojson={parsedGeo}
-                        perspective={perspective}
+                        geojson={graphData.geojson}
+                        perspective={perspective as any}
                         focusCoords={selectedCard?.coords || null}
-                        focusLabel={selectedCard ? `${selectedCard.portName} (${selectedCard.year})` : undefined}
+                        focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
                         onSelectNodeId={(nid) => {
                           const found = cards.find((c) => c.id === nid);
                           if (found) setSelectedCard(found);
@@ -481,7 +633,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                     <div className="shrink-0 p-4 border-t border-white/[0.08] bg-[#131417] flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="text-[11px] text-[#D4A359] font-medium">
-                          {selectedCard.year} · {selectedCard.portName}
+                          {selectedCard.year ? `${selectedCard.year} · ` : ''}{selectedCard.portName}
                         </div>
                         <div className="text-sm font-['Gloock',serif] text-[#F5F2EB] truncate">
                           {selectedCard.title}
@@ -519,26 +671,41 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                             }}
                           />
                           <span className="absolute bottom-2.5 left-3 text-[10px] text-white/65 bg-[#0D0E10]/75 px-2 py-0.5 rounded-full border border-white/[0.08]">
-                            Public domain / Wikimedia
+                            {selectedCard.imageLicense || 'Public domain / Wikimedia'}
                           </span>
                         </div>
                       )}
 
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35 font-medium">
-                            {selectedCard.year}
-                          </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-white/70 border border-white/[0.08]">
-                            {selectedCard.portName}
-                          </span>
+                          {selectedCard.year ? (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35 font-medium">
+                              {selectedCard.year}
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35 font-medium">
+                              {selectedCard.entityType}
+                            </span>
+                          )}
+                          {selectedCard.portName && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-white/70 border border-white/[0.08]">
+                              {selectedCard.portName}
+                            </span>
+                          )}
+                          {selectedCard.wikidataQid && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] text-white/45 border border-white/[0.08]">
+                              {selectedCard.wikidataQid}
+                            </span>
+                          )}
                         </div>
 
                         <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB] leading-snug">
                           {selectedCard.title}
                         </h2>
 
-                        <p className="text-xs text-white/45">{selectedCard.block}</p>
+                        <p className="text-xs text-white/45">
+                          {selectedCard.block} · {selectedCard.degree} {selectedCard.degree === 1 ? 'vínculo' : 'vínculos'}
+                        </p>
                       </div>
 
                       <p className="text-sm text-[#B8B4AC] leading-relaxed">
@@ -546,22 +713,26 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                       </p>
 
                       <div className="pt-4 border-t border-white/[0.08] flex flex-col gap-2.5">
-                        <a
-                          href={selectedCard.wikiUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
-                        >
-                          <span>Abrir ficha completa</span>
-                          <span aria-hidden="true">→</span>
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setRightDrawer('territorio')}
-                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] text-white/80 hover:text-white text-xs font-medium cursor-pointer transition-colors"
-                        >
-                          Ubicar en territorio
-                        </button>
+                        {(selectedCard.entityHref || selectedCard.wikiUrl) && (
+                          <a
+                            href={selectedCard.entityHref || selectedCard.wikiUrl}
+                            target={graphData.sourceKind === 'mapa08-json' ? '_blank' : undefined}
+                            rel={graphData.sourceKind === 'mapa08-json' ? 'noopener noreferrer' : undefined}
+                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
+                          >
+                            <span>Abrir ficha completa</span>
+                            <span aria-hidden="true">→</span>
+                          </a>
+                        )}
+                        {capabilities.hasGeo && (
+                          <button
+                            type="button"
+                            onClick={() => setRightDrawer('territorio')}
+                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] text-white/80 hover:text-white text-xs font-medium cursor-pointer transition-colors"
+                          >
+                            Ubicar en territorio
+                          </button>
+                        )}
                       </div>
                     </>
                   ) : (

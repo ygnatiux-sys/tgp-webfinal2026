@@ -1,10 +1,9 @@
 // src/components/atlas/AtlasRadiografiaSigma.tsx
-// Red panorámica de vínculos y centralidad histórica de la sala.
-// Aislada en atlas.* (sin nodos puente externos hacia grafo.*), paleta Material oscuro + ámbar.
+// Red panorámica de vínculos y centralidad histórica en SVG puro + Graphology (cero WebGL).
+// Paleta Material oscuro (#0D0E10 / #16171A) + acento ámbar (#D4A359).
 
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Graph from 'graphology';
-import Sigma from 'sigma';
 import type { AtlasCardNode, AtlasCausalEdge } from '../visual-core/CausalFlowCanvas';
 
 interface Props {
@@ -12,112 +11,319 @@ interface Props {
   edges: AtlasCausalEdge[];
 }
 
+interface PositionedNode {
+  id: string;
+  label: string;
+  shortLabel: string;
+  yearLabel: string;
+  degree: number;
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  isHub: boolean;
+}
+
+const SVG_W = 640;
+const SVG_H = 460;
+const CX = SVG_W / 2;
+const CY = SVG_H / 2;
+
 export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const ranking = useMemo(() => {
-    const g = new Graph();
-    cards.forEach((c) => g.addNode(c.id, { label: `${c.year} · ${c.title}` }));
-    edges.forEach((e) => {
-      if (g.hasNode(e.source) && g.hasNode(e.target) && !g.hasEdge(e.source, e.target)) {
-        g.addEdge(e.source, e.target);
-      }
-    });
-    return g
-      .nodes()
-      .map((id) => ({ id, label: String(g.getNodeAttribute(id, 'label')), degree: g.degree(id) }))
-      .sort((a, b) => b.degree - a.degree)
-      .slice(0, 6);
-  }, [cards, edges]);
+  const activeId = hoveredId || selectedId;
 
-  useEffect(() => {
-    const container = hostRef.current;
-    if (!container) return;
-
-    // Limpiar contenedor antes de inicializar (evita capas duplicadas en React StrictMode)
-    container.innerHTML = '';
-
+  const { nodes, links, ranking, neighborMap } = useMemo(() => {
     const g = new Graph({ multi: false, allowSelfLoops: false });
-    const total = Math.max(cards.length, 1);
-
-    cards.forEach((c, idx) => {
-      const angle = (idx / total) * Math.PI * 2 - Math.PI / 2;
-      const radius = c.phase === 'hito' ? 1.1 : 2.3;
-      g.addNode(c.id, {
-        label: `${c.year} · ${c.title}`,
-        x: Math.cos(angle) * radius,
-        y: Math.sin(angle) * radius,
-        size: 8,
-        color: c.phase === 'hito' ? '#D4A359' : c.track === 'america' ? '#58B99D' : '#8AB4F8'
-      });
+    cards.forEach((c) => {
+      if (!g.hasNode(c.id)) {
+        g.addNode(c.id, { card: c });
+      }
     });
-
     edges.forEach((e) => {
-      if (g.hasNode(e.source) && g.hasNode(e.target) && !g.hasEdge(e.source, e.target)) {
-        g.addEdge(e.source, e.target, { color: '#4A4336', size: 1.5 });
+      if (g.hasNode(e.source) && g.hasNode(e.target) && e.source !== e.target && !g.hasEdge(e.source, e.target)) {
+        g.addEdge(e.source, e.target, { label: e.label });
       }
     });
 
-    // Escalar tamaño visual por centralidad de grado real
+    const nMap = new Map<string, Set<string>>();
     g.forEachNode((id) => {
-      const deg = g.degree(id);
-      g.setNodeAttribute(id, 'size', Math.min(20, 7 + deg * 2.4));
+      nMap.set(id, new Set(g.neighbors(id)));
     });
 
-    const renderer = new Sigma(g, container, {
-      renderLabels: true,
-      labelColor: { color: '#ECE8DF' },
-      labelSize: 12,
-      labelFont: 'Plus Jakarta Sans, system-ui, sans-serif',
-      defaultEdgeColor: '#4A4336',
-      stagePadding: 42
-    });
+    const scored = cards
+      .map((c) => ({
+        card: c,
+        degree: g.hasNode(c.id) ? g.degree(c.id) : 0
+      }))
+      .sort((a, b) => b.degree - a.degree);
 
-    const rafId = window.requestAnimationFrame(() => {
-      renderer.refresh();
-    });
+    const maxDeg = Math.max(1, ...scored.map((s) => s.degree));
+    const innerCount = Math.min(Math.max(3, Math.ceil(scored.length * 0.28)), 8, scored.length);
+    const innerGroup = scored.slice(0, innerCount);
+    const outerGroup = scored.slice(innerCount);
 
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      renderer.kill();
+    const posMap = new Map<string, PositionedNode>();
+
+    const placeRing = (group: typeof scored, radiusX: number, radiusY: number, isHubRing: boolean) => {
+      const len = Math.max(group.length, 1);
+      group.forEach(({ card, degree }, idx) => {
+        const angle = (idx / len) * Math.PI * 2 - Math.PI / 2;
+        const x = CX + Math.cos(angle) * radiusX;
+        const y = CY + Math.sin(angle) * radiusY;
+        const r = 6 + (degree / maxDeg) * 11;
+        const color = isHubRing
+          ? '#D4A359'
+          : card.track === 'america'
+            ? '#58B99D'
+            : '#8AB4F8';
+        const yearLabel = card.year && card.year !== 0 ? String(card.year) : '';
+        const cleanTitle = card.title.length > 26 ? `${card.title.slice(0, 24)}…` : card.title;
+        posMap.set(card.id, {
+          id: card.id,
+          label: yearLabel ? `${yearLabel} · ${card.title}` : card.title,
+          shortLabel: cleanTitle,
+          yearLabel,
+          degree,
+          x,
+          y,
+          r,
+          color,
+          isHub: isHubRing
+        });
+      });
+    };
+
+    placeRing(innerGroup, outerGroup.length > 0 ? 115 : 155, outerGroup.length > 0 ? 88 : 125, true);
+    if (outerGroup.length > 0) {
+      placeRing(outerGroup, 245, 185, false);
+    }
+
+    const validLinks = edges
+      .map((e, idx) => {
+        const s = posMap.get(e.source);
+        const t = posMap.get(e.target);
+        if (!s || !t) return null;
+        return { id: `svg-e-${idx}`, source: s, target: t, label: e.label };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    const topRanking = scored.slice(0, 6).map(({ card, degree }) => ({
+      id: card.id,
+      label: card.year && card.year !== 0 ? `${card.year} · ${card.title}` : card.title,
+      degree
+    }));
+
+    return {
+      nodes: Array.from(posMap.values()),
+      links: validLinks,
+      ranking: topRanking,
+      neighborMap: nMap
     };
   }, [cards, edges]);
 
+  const activeNode = useMemo(
+    () => nodes.find((n) => n.id === activeId) || null,
+    [nodes, activeId]
+  );
+
+  const isHighlightedNode = (id: string) => {
+    if (!activeId) return true;
+    if (id === activeId) return true;
+    return neighborMap.get(activeId)?.has(id) || false;
+  };
+
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] p-6">
+    <div className="w-full h-full overflow-y-auto bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] p-5 sm:p-6">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 rounded-[22px] bg-[#16171A] border border-white/[0.08] p-5 space-y-3">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
-            Red panorámica de vínculos
+        {/* Lienzo SVG puro (cero WebGL, cero bloque sólido) */}
+        <div className="lg:col-span-2 rounded-[22px] bg-[#16171A] border border-white/[0.08] p-5 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+              Red panorámica de vínculos
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-white/50">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#D4A359]" />
+                Nodos bisagra
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#8AB4F8]" />
+                Actores / Eje A
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#58B99D]" />
+                Obras / Eje B
+              </span>
+            </div>
           </div>
+
           <div
-            ref={hostRef}
-            className="relative w-full h-[460px] rounded-2xl bg-[#0D0E10] border border-white/[0.08] overflow-hidden"
-          />
+            className="relative w-full h-[460px] rounded-2xl bg-[#0D0E10] border border-white/[0.08] overflow-hidden select-none"
+            onClick={() => setSelectedId(null)}
+          >
+            {nodes.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
+                Esta sala aún no tiene vínculos cargados para graficar.
+              </div>
+            ) : (
+              <svg
+                viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+                className="w-full h-full"
+                role="img"
+                aria-label="Red panorámica de vínculos históricos"
+              >
+                {/* Guías orbitales muy sutiles */}
+                <ellipse
+                  cx={CX}
+                  cy={CY}
+                  rx={115}
+                  ry={88}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.04)"
+                  strokeDasharray="3 5"
+                />
+                <ellipse
+                  cx={CX}
+                  cy={CY}
+                  rx={245}
+                  ry={185}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.035)"
+                  strokeDasharray="3 6"
+                />
+
+                {/* Aristas */}
+                <g>
+                  {links.map((lnk) => {
+                    const touchesActive =
+                      !activeId || lnk.source.id === activeId || lnk.target.id === activeId;
+                    const mx = (lnk.source.x + lnk.target.x) / 2;
+                    const my = (lnk.source.y + lnk.target.y) / 2;
+                    const qx = mx + (CX - mx) * 0.14;
+                    const qy = my + (CY - my) * 0.14;
+                    return (
+                      <path
+                        key={lnk.id}
+                        d={`M ${lnk.source.x} ${lnk.source.y} Q ${qx} ${qy} ${lnk.target.x} ${lnk.target.y}`}
+                        fill="none"
+                        stroke={activeId && touchesActive ? '#D4A359' : '#6A655C'}
+                        strokeOpacity={!activeId ? 0.32 : touchesActive ? 0.8 : 0.08}
+                        strokeWidth={activeId && touchesActive ? 1.8 : 1.1}
+                        className="transition-all duration-200"
+                      />
+                    );
+                  })}
+                </g>
+
+                {/* Nodos */}
+                <g>
+                  {nodes.map((node) => {
+                    const lit = isHighlightedNode(node.id);
+                    const isFocused = activeId === node.id;
+                    const showStaticLabel = node.isHub || isFocused || (activeId && lit);
+                    return (
+                      <g
+                        key={node.id}
+                        transform={`translate(${node.x}, ${node.y})`}
+                        className="cursor-pointer transition-opacity duration-200"
+                        style={{ opacity: lit ? 1 : 0.2 }}
+                        onMouseEnter={() => setHoveredId(node.id)}
+                        onMouseLeave={() => setHoveredId(null)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId((prev) => (prev === node.id ? null : node.id));
+                        }}
+                      >
+                        {isFocused && (
+                          <circle
+                            r={node.r + 6}
+                            fill="none"
+                            stroke="#D4A359"
+                            strokeOpacity={0.55}
+                            strokeWidth={1.5}
+                          />
+                        )}
+                        <circle
+                          r={node.r}
+                          fill={node.color}
+                          fillOpacity={isFocused ? 1 : 0.88}
+                          stroke="#0D0E10"
+                          strokeWidth={1.8}
+                        />
+                        {showStaticLabel && (
+                          <text
+                            y={node.r + 13}
+                            textAnchor="middle"
+                            fill={isFocused ? '#F5F2EB' : '#CFCAC0'}
+                            fontSize={isFocused ? '11.5' : '10'}
+                            fontWeight={isFocused ? '600' : '500'}
+                            style={{ pointerEvents: 'none' }}
+                          >
+                            {node.shortLabel}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                </g>
+              </svg>
+            )}
+
+            {/* Etiqueta flotante del nodo activo */}
+            {activeNode && (
+              <div className="pointer-events-none absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md px-3.5 py-2 rounded-xl bg-[#16171A]/95 border border-[#D4A359]/45 backdrop-blur-md shadow-xl flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-['Gloock',serif] text-[#F5F2EB] truncate">
+                    {activeNode.label}
+                  </div>
+                  <div className="text-[11px] text-[#A5A39D]">
+                    {activeNode.degree} {activeNode.degree === 1 ? 'vínculo directo' : 'vínculos directos'} en esta sala
+                  </div>
+                </div>
+                <span className="shrink-0 w-2.5 h-2.5 rounded-full" style={{ backgroundColor: activeNode.color }} />
+              </div>
+            )}
+          </div>
         </div>
 
+        {/* Ranking lateral de centralidad */}
         <div className="rounded-[22px] bg-[#16171A] border border-white/[0.08] p-5 space-y-4">
           <div className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
             Nodos bisagra por centralidad
           </div>
           <p className="text-xs text-[#A5A39D] leading-relaxed">
-            Cuanto mayor el número de vínculos directos, más decisivo es ese hito como punto de articulación de la sala.
+            Cuanto mayor el número de vínculos directos, más decisivo es ese hito como punto de articulación de la sala. Pasá el cursor o hacé clic para resaltarlo.
           </p>
           <ol className="space-y-2">
-            {ranking.map((item, idx) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0D0E10] border border-white/[0.08] text-xs"
-              >
-                <span className="truncate text-[#F5F2EB]">
-                  <span className="text-[#D4A359] font-semibold mr-1.5">#{idx + 1}</span>
-                  {item.label}
-                </span>
-                <span className="text-[11px] text-[#E0B066] font-medium shrink-0">
-                  {item.degree} vínculos
-                </span>
-              </li>
-            ))}
+            {ranking.map((item, idx) => {
+              const isSelected = activeId === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => setHoveredId(item.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => setSelectedId((prev) => (prev === item.id ? null : item.id))}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs text-left cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'bg-[#1E2024] border-[#D4A359]/60 text-white'
+                        : 'bg-[#0D0E10] border-white/[0.08] text-[#F5F2EB] hover:border-white/20'
+                    }`}
+                  >
+                    <span className="truncate">
+                      <span className="text-[#D4A359] font-semibold mr-1.5">#{idx + 1}</span>
+                      {item.label}
+                    </span>
+                    <span className="text-[11px] text-[#E0B066] font-medium shrink-0">
+                      {item.degree} vínculos
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </div>

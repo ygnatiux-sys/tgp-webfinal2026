@@ -31,5 +31,5 @@ const sala = getAtlasSalaBySlug(slug || 'la-expansion-ultramarina') || ATLAS_SAL
   bodyClass="bg-[#0D0E10] text-[#ECE8DF] overflow-hidden"
   bodyStyle="background-color: #0D0E10;"
 >
-  <AtlasPilotApp client:only="react" backHref="/atlas/" salaTitle={sala.titulo} />
+  <AtlasPilotApp client:only="react" backHref="/atlas/" salaSlug={sala.slug} salaTitle={sala.titulo} />
 </Layout>

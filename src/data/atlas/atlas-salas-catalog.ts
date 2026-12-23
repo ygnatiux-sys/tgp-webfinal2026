@@ -34,7 +34,7 @@ export interface AtlasSalaItem {
   imagenUrl: string;
   imagenAlt: string;
   imagenCredito: string;
-  href?: string;
+  href: string;
   estado: 'interactiva' | 'proximamente';
 }
 
@@ -91,7 +91,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/tango/02-bandoneon-curved.webp',
     imagenAlt: 'Bandoneón curvo de concierto, instrumento eje del tango rioplatense',
     imagenCredito: 'CC BY-SA / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/tango',
+    estado: 'interactiva',
   },
   {
     slug: 'arqueosemiotica-material',
@@ -109,7 +110,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/arqueosemiotica-material/01-gobekli-tepe-urfa.webp',
     imagenAlt: 'Pilares tallados en T del recinto megalítico de Göbekli Tepe',
     imagenCredito: 'Public domain / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/arqueosemiotica-material',
+    estado: 'interactiva',
   },
   {
     slug: 'historia-argentina-1880-1910',
@@ -127,7 +129,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/historia-argentina-1880-1910/01-teatro-colon-buenos-aires-01.webp',
     imagenAlt: 'Fachada histórica del Teatro Colón en Buenos Aires',
     imagenCredito: 'CC BY-SA / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/historia-argentina-1880-1910',
+    estado: 'interactiva',
   },
   {
     slug: 'gnosticismo',
@@ -145,7 +148,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/gnosticismo/01-manuscrito-copto-ezequiel.webp',
     imagenAlt: 'Folio de manuscrito copto antiguo',
     imagenCredito: 'Public domain / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/gnosticismo',
+    estado: 'interactiva',
   },
   {
     slug: 'pie-linguistica-global',
@@ -163,7 +167,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/pie-linguistica-global/02-proto-cuneiform-tablet-oim-a12259.webp',
     imagenAlt: 'Tablilla proto-cuneiforme antigua',
     imagenCredito: 'Public domain / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/pie-linguistica-global',
+    estado: 'interactiva',
   },
   {
     slug: 'erotica-oriente-occidente',
@@ -181,7 +186,8 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
       'https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/erotica-oriente-occidente/02-khajuraho-india-chitragupta-temple-sculpture-01.webp',
     imagenAlt: 'Escultura en relieve del templo Chitragupta en Khajuraho',
     imagenCredito: 'CC BY-SA / Wikimedia',
-    estado: 'proximamente',
+    href: '/atlas/sala/erotica-oriente-occidente',
+    estado: 'interactiva',
   },
 ];
 

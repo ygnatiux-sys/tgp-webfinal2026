@@ -37,7 +37,7 @@ export function isAuthorizedGrafoRequest(request, env) {
     }
   } catch {}
 
-  if (hostname === 'grafo.thegreatpuzzleproject.com') {
+  if (hostname === 'grafo.thegreatpuzzleproject.com' || hostname === 'atlas.thegreatpuzzleproject.com') {
     const cfAccessJwt = (request.headers.get('cf-access-jwt-assertion') || '').trim();
     if (cfAccessJwt.length > 20) {
       return true;

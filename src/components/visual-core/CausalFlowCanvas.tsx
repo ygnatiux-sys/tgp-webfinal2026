@@ -45,7 +45,7 @@ export interface AtlasCausalEdge {
   perspectives: string[];
 }
 
-export type AtlasPerspective = 'todos' | 'castilla' | 'portugal' | 'otomano' | 'america' | 'rivales';
+export type AtlasPerspective = string;
 
 const TRACK_META: Record<string, { label: string; accent: string; bg: string }> = {
   europa: { label: 'Carril Europa / Afro-Eurasia', accent: '#A8C7FA', bg: 'rgba(168,199,250,0.08)' },

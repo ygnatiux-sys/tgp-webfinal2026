@@ -64,26 +64,30 @@ export async function onRequest(context) {
       return context.next();
     }
 
-    // Mapeo limpio de salas: /sala/[slug] (con o sin barra final) -> /atlas/sala/[slug]/index.html
+    // Mapeo limpio de salas: /sala/[slug] (con o sin barra final)
+    // Intenta primero el HTML pre-compilado de la sala y, si es un slug dinámico de D1,
+    // cae al cascarón compartido /atlas/sala/index.html sin necesidad de recompilar.
     const salaMatch = url.pathname.match(/^\/sala\/([a-z0-9-]+)\/?$/i);
-    const targetAtlasAsset = salaMatch
-      ? `/atlas/sala/${salaMatch[1].toLowerCase()}/index.html`
-      : '/atlas/index.html';
+    const candidateAssets = salaMatch
+      ? [`/atlas/sala/${salaMatch[1].toLowerCase()}/index.html`, '/atlas/sala/index.html']
+      : ['/atlas/index.html'];
 
-    try {
-      const atlasUrl = new URL(targetAtlasAsset, url.origin);
-      const res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString(), context.request));
-      if (res && res.status === 200) {
-        return new Response(res.body, {
-          status: 200,
-          headers: {
-            ...Object.fromEntries(res.headers),
-            'content-type': 'text/html; charset=utf-8',
-            'cache-control': 'public, max-age=0, must-revalidate'
-          }
-        });
-      }
-    } catch {}
+    for (const targetAtlasAsset of candidateAssets) {
+      try {
+        const atlasUrl = new URL(targetAtlasAsset, url.origin);
+        const res = await context.env.ASSETS.fetch(new Request(atlasUrl.toString(), context.request));
+        if (res && res.status === 200) {
+          return new Response(res.body, {
+            status: 200,
+            headers: {
+              ...Object.fromEntries(res.headers),
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'public, max-age=0, must-revalidate'
+            }
+          });
+        }
+      } catch {}
+    }
     return Response.redirect(new URL('/atlas/', url.origin), 302);
   }
 

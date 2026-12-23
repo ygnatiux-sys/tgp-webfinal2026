@@ -206,7 +206,7 @@ function getDurationFromNormalizeOutput(stdout) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = (process.env.GEMINI_VOICE_API_KEY || process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     console.error('❌ Falta GEMINI_API_KEY en .env');
     process.exit(1);

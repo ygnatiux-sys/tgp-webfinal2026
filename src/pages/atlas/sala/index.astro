@@ -1,0 +1,17 @@
+---
+// src/pages/atlas/sala/index.astro
+// Cascarón estático compartido para cualquier sala dinámica de D1 en atlas.thegreatpuzzleproject.com/sala/[slug].
+// AtlasPilotApp lee el slug desde window.location.pathname y carga los datos desde /api/v1/puzzles/[slug] o JSON local.
+import Layout from '../../../layouts/Layout.astro';
+import { AtlasPilotApp } from '../../../components/atlas/AtlasPilotApp';
+---
+
+<Layout
+  title="Sala Interactiva · TGP Atlas"
+  description="Mapa causal interactivo y red verificada de entidades históricas en The Great Puzzle Project."
+  canonicalUrl="https://atlas.thegreatpuzzleproject.com/"
+  bodyClass="bg-[#0D0E10] text-[#ECE8DF] overflow-hidden"
+  bodyStyle="background-color: #0D0E10;"
+>
+  <AtlasPilotApp client:only="react" backHref="/atlas/" />
+</Layout>
