@@ -84,10 +84,11 @@ interface CustomNodeData extends Record<string, unknown> {
   zoomLevel: 'far' | 'mid' | 'near';
   isDimmed: boolean;
   isSelected: boolean;
+  isLight: boolean;
 }
 
 const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => {
-  const { card, zoomLevel, isDimmed, isSelected } = data;
+  const { card, zoomLevel, isDimmed, isSelected, isLight } = data;
   const track = TRACK_META[card.track] || TRACK_META.atlantico;
   const stageBadge = getNodeStageBadge(card);
   const yearLabel = card.year && card.year !== 0 ? String(card.year) : '';
@@ -101,7 +102,7 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
       }`}
       style={{
         width: zoomLevel === 'near' ? 276 : 236,
-        opacity: isDimmed ? 0.22 : 1,
+        opacity: isDimmed ? (isLight ? 0.38 : 0.24) : 1,
         boxShadow: 'var(--atlas-shadow)'
       }}
     >
@@ -113,14 +114,14 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
 
       {zoomLevel === 'far' ? (
         <div className="p-3.5 space-y-1">
-          <div className="text-[10.5px] font-medium uppercase tracking-wider" style={{ color: track.accent }}>
+          <div className="font-inter text-[10.5px] font-medium uppercase tracking-wider" style={{ color: track.accent }}>
             {yearLabel ? `${yearLabel} · ` : ''}{card.block}
           </div>
           <div className="text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">{card.title}</div>
         </div>
       ) : (
         <div className="p-3.5 space-y-2">
-          <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider">
+          <div className="flex items-center justify-between gap-2 font-inter text-[10px] uppercase tracking-wider">
             <span className="font-semibold" style={{ color: track.accent }}>{yearLabel || card.block}</span>
             <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[var(--atlas-border)] truncate max-w-[140px]">
               {stageBadge}
@@ -342,7 +343,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           card: c,
           zoomLevel,
           isDimmed,
-          isSelected: selectedId === c.id
+          isSelected: selectedId === c.id,
+          isLight
         }
       };
     });
@@ -584,7 +586,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         maxZoom={1.6}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color={isLight ? '#CBD5E1' : '#2C2F36'} gap={24} size={1} />
+        <Background
+          bgColor={isLight ? '#F6F7F9' : '#131314'}
+          color={isLight ? '#CBD5E1' : '#2C2F36'}
+          gap={24}
+          size={1}
+        />
         {!cleanCanvas && <Controls className="!rounded-2xl overflow-hidden" />}
         {!cleanCanvas && miniMapOpen && (
           <MiniMap

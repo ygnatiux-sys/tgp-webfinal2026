@@ -187,7 +187,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 28% 46%, rgba(255,255,255,0.075) 0%, rgba(212,175,55,0.045) 32%, transparent 66%)',
+            'radial-gradient(circle at 28% 46%, rgba(255,255,255,0.065) 0%, rgba(139,180,224,0.045) 32%, transparent 66%)',
         }}
       />
 
@@ -199,7 +199,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
             className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 mx-auto h-72 w-72 rounded-full blur-3xl opacity-65"
             style={{
               background:
-                'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(212,175,55,0.07) 45%, transparent 75%)',
+                'radial-gradient(circle, rgba(255,255,255,0.11) 0%, rgba(139,180,224,0.07) 45%, transparent 75%)',
             }}
           />
 
@@ -216,7 +216,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
                 }}
                 className={`h-full w-full ${
                   useCutout ? 'object-contain object-center' : 'object-cover object-center'
-                } grayscale-[15%] contrast-[1.07] brightness-[0.97] transition-transform duration-700 group-hover/bio:scale-[1.025] ${
+                } grayscale contrast-[1.07] brightness-[0.97] transition-transform duration-700 group-hover/bio:scale-[1.025] ${
                   imageReady ? 'opacity-100' : 'opacity-95'
                 }`}
               />
@@ -265,8 +265,8 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
           <div className="space-y-6">
             {/* ACT 1: Kicker Telemetry + Wikidata QID (Inter metadata) */}
             <div className="bio-reveal-act1 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-[11px] font-inter font-medium uppercase tracking-[0.16em] text-white/60">
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              <div className="inline-flex items-center gap-2 text-[11px] font-inter font-medium uppercase tracking-[0.16em] text-[#8bb4e0]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#8bb4e0]" />
                 <span>{kickerParts.join(' · ')}</span>
               </div>
 
@@ -275,7 +275,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
                   href={`https://www.wikidata.org/wiki/${entidad.wikidata_qid}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-inter text-[11px] tracking-wide text-white/60 transition hover:border-amber-400/40 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#8bb4e0]/30 bg-[#8bb4e0]/10 px-3 py-1 font-inter text-[11px] tracking-wide text-[#8bb4e0] transition hover:border-[#52aaff]/60 hover:text-white"
                 >
                   <span>WIKIDATA {entidad.wikidata_qid}</span>
                   <span aria-hidden="true">↗</span>
@@ -338,9 +338,9 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
                   <a
                     key={p}
                     href={`/puzzles/${p}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 font-inter text-xs text-white/80 capitalize transition hover:border-amber-400/50 hover:bg-white/[0.09] hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#8bb4e0]/25 bg-[#8bb4e0]/10 px-3 py-1 font-inter text-xs text-[#8bb4e0] capitalize transition hover:border-[#52aaff]/50 hover:bg-[#8bb4e0]/18 hover:text-white"
                   >
-                    <span className="h-1 w-1 rounded-full bg-amber-400/80" />
+                    <span className="h-1 w-1 rounded-full bg-[#8bb4e0]" />
                     {p.replace(/-/g, ' ')}
                   </a>
                 ))}
@@ -381,7 +381,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
               {dossierOpen && (
                 <div ref={dossierRef} className="mt-5 space-y-5">
                   {extractoWiki && (
-                    <p className="bio-dossier-item font-google-sans text-xs sm:text-sm leading-relaxed text-white/70 border-l-2 border-amber-400/40 pl-4">
+                    <p className="bio-dossier-item font-google-sans text-xs sm:text-sm leading-relaxed text-white/70 border-l-2 border-[#8bb4e0]/50 pl-4">
                       {extractoWiki}
                     </p>
                   )}
@@ -413,7 +413,7 @@ export const EditorialBioPlate: React.FC<EditorialBioPlateProps> = ({
                             href={link.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-inter text-xs text-white/75 transition hover:border-amber-400/50 hover:text-white"
+                            className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 font-inter text-xs text-[#8bb4e0] transition hover:border-[#52aaff]/50 hover:text-white"
                           >
                             {link.label} ↗
                           </a>

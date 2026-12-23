@@ -185,7 +185,7 @@ const RelationCoverflowStage: React.FC<RelationCoverflowStageProps> = ({
               onClick={() => setFilter('outgoing')}
               className={`rounded-full px-3 py-1 transition cursor-pointer ${
                 filter === 'outgoing'
-                  ? 'bg-[#d4af37]/20 text-[#f5d061] font-medium'
+                  ? 'bg-[#8bb4e0]/20 text-[#a8c7fa] font-medium'
                   : 'text-white/50 hover:text-white/80'
               }`}
             >
@@ -463,24 +463,24 @@ export const EntidadViewApp: React.FC = () => {
   const incoming = connections.filter((c) => c.direction === 'incoming');
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-[#ece8df] px-4 py-10 md:px-8">
+    <div className="min-h-screen bg-[#131314] text-[#f5f5f7] px-4 py-10 md:px-8">
       <div className="mx-auto max-w-6xl space-y-10">
         <nav className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 font-['Plus_Jakarta_Sans',sans-serif] text-[11px] uppercase tracking-[0.18em] text-zinc-400">
+          <div className="flex flex-wrap items-center gap-2.5 font-inter text-[11px] uppercase tracking-[0.18em] text-zinc-400">
             {showAtlasReturn && (
               <a
                 href={atlasHomeHref}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#16171A] hover:bg-[#1E2024] hover:border-[#D4A359]/45 px-3 py-1 text-[11px] normal-case tracking-normal font-medium text-[#ECE8DF] hover:text-[#E0B066] transition-colors no-underline"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-[#18181c] hover:bg-[#222329] hover:border-[#8bb4e0]/45 px-3 py-1 text-[11px] normal-case tracking-normal font-medium text-[#f5f5f7] hover:text-[#8bb4e0] transition-colors no-underline"
               >
                 <span aria-hidden="true">←</span>
                 <span>Volver al Atlas</span>
               </a>
             )}
-            <a href={atlasHomeHref} className="text-[#D4A359] transition-opacity duration-300 opacity-85 hover:opacity-100 hover:underline no-underline font-semibold">Atlas TGP</a>
+            <a href={atlasHomeHref} className="text-[#8bb4e0] transition-opacity duration-300 opacity-85 hover:opacity-100 hover:underline no-underline font-semibold">Atlas TGP</a>
             <span>/</span>
             {puzzles[0] && (
               <>
-                <a href={`/puzzles/${puzzles[0]}`} className="text-[#D4A359] transition-opacity duration-300 opacity-80 hover:opacity-100 hover:underline capitalize no-underline">
+                <a href={`/puzzles/${puzzles[0]}`} className="text-[#8bb4e0] transition-opacity duration-300 opacity-80 hover:opacity-100 hover:underline capitalize no-underline">
                   Puzzle {puzzles[0]}
                 </a>
                 <span>/</span>
@@ -492,7 +492,7 @@ export const EntidadViewApp: React.FC = () => {
           <button
             type="button"
             onClick={() => handleGoBack(puzzles[0])}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 font-inter text-[11px] text-white/75 opacity-65 transition-[opacity,border-color,color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#D4A359]/50 hover:bg-white/[0.08] hover:text-white focus-visible:opacity-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 font-inter text-[11px] text-white/75 opacity-65 transition-[opacity,border-color,color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#8bb4e0]/50 hover:bg-white/[0.08] hover:text-white focus-visible:opacity-100 cursor-pointer"
           >
             <span>←</span>
             <span>Atrás</span>

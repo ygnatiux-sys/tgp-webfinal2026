@@ -7,19 +7,19 @@
 :root,
 [data-atlas-theme="dark"] {
   --atlas-bg: #131314;
-  --atlas-bg-elevated: #18191b;
-  --atlas-surface: #1e1f20;
-  --atlas-surface-hover: #282a2c;
-  --atlas-surface-glass: rgba(30, 31, 32, 0.94);
-  --atlas-border: rgba(255, 255, 255, 0.08);
+  --atlas-bg-elevated: #141519;
+  --atlas-surface: #18181c;
+  --atlas-surface-hover: #222329;
+  --atlas-surface-glass: rgba(24, 24, 28, 0.94);
+  --atlas-border: rgba(255, 255, 255, 0.09);
   --atlas-border-strong: rgba(255, 255, 255, 0.16);
   --atlas-text: #e3e3e3;
-  --atlas-text-strong: #f1f3f4;
+  --atlas-text-strong: #f5f5f7;
   --atlas-muted: #9aa0a6;
-  --atlas-accent: #a8c7fa;
-  --atlas-accent-strong: #7cacf8;
-  --atlas-accent-soft: rgba(168, 199, 250, 0.14);
-  --atlas-accent-border: rgba(168, 199, 250, 0.42);
+  --atlas-accent: #8bb4e0;
+  --atlas-accent-strong: #a8c7fa;
+  --atlas-accent-soft: rgba(139, 180, 224, 0.14);
+  --atlas-accent-border: rgba(139, 180, 224, 0.38);
   --atlas-accent-ink: #0b192c;
 
   /* Etiquetas secundarias pastel (Noche) */
@@ -85,7 +85,15 @@
   transition: background-color 220ms ease, color 220ms ease;
 }
 
-/* Adaptación limpia de controles nativos de React Flow en Modo Noche y Modo Día */
+/* Adaptación limpia de React Flow en Modo Noche y Modo Día (sobreescribe light-dark() de @xyflow/react v12) */
+.atlas-root .react-flow,
+.atlas-root .react-flow__background {
+  --xy-background-color: var(--atlas-bg) !important;
+  --xy-background-color-default: var(--atlas-bg) !important;
+  background-color: var(--atlas-bg) !important;
+  transition: background-color 220ms ease;
+}
+
 .atlas-root .react-flow__controls {
   background: var(--atlas-surface-glass);
   border: 1px solid var(--atlas-border);
