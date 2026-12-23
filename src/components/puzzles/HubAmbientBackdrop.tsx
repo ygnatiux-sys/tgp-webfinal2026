@@ -1,6 +1,8 @@
 /**
  * src/components/puzzles/HubAmbientBackdrop.tsx
- * Visor ambiental sutil a color (blur suave + crossfade tranquilo) para cada Hub Temático.
+ * Visor ambiental estilo Studio Stage (Rack Focus):
+ * - Capa base: bokeh suave periférico a color (blur 14px).
+ * - Capa focal: misma imagen nítida en el plano central que se disuelve en bokeh hacia los bordes.
  * Consume las 5 imágenes WebP almacenadas en Cloudflare R2 (src/data/puzzleHubsBackdrops.ts).
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -9,22 +11,22 @@ import { getHubBackdropSet } from '../../data/puzzleHubsBackdrops';
 interface HubAmbientBackdropProps {
   tema: string;
   intervalMs?: number;
+  dimmed?: boolean;
 }
 
 export const HubAmbientBackdrop: React.FC<HubAmbientBackdropProps> = ({
   tema,
-  intervalMs = 9500
+  intervalMs = 9500,
+  dimmed = false
 }) => {
   const backdropSet = useMemo(() => getHubBackdropSet(tema), [tema]);
   const images = backdropSet.images;
   const [activeIndex, setActiveIndex] = useState(0);
 
-  // Reiniciar al cambiar de hub temático
   useEffect(() => {
     setActiveIndex(0);
   }, [tema]);
 
-  // Rotación tranquila respetando prefers-reduced-motion
   useEffect(() => {
     if (images.length <= 1) return;
     if (
@@ -48,50 +50,74 @@ export const HubAmbientBackdrop: React.FC<HubAmbientBackdropProps> = ({
 
   return (
     <>
-      {/* Fondo ambiental a color con desenfoque sutil y crossfade lento */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0b0c10]"
+        className={`pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#0b0c10] transition-opacity duration-700 ${
+          dimmed ? 'opacity-20' : 'opacity-100'
+        }`}
       >
+        {/* 1. CAPA BASE BOKEH (profundidad periférica a color) */}
         {images.map((img, idx) => {
           const isActive = idx === activeIndex;
           return (
             <img
-              key={img.id}
+              key={`bokeh-${img.id}`}
               src={img.url}
               alt=""
               loading={idx === 0 ? 'eager' : 'lazy'}
               decoding="async"
-              className={`absolute inset-0 h-full w-full object-cover object-center transition-all duration-[2600ms] ease-in-out will-change-[opacity,transform] ${
-                isActive
-                  ? 'opacity-[0.34] scale-[1.05]'
-                  : 'opacity-0 scale-[1.09]'
+              className={`absolute inset-0 h-full w-full object-cover object-center transition-all duration-[2400ms] ease-in-out will-change-[opacity,transform] ${
+                isActive ? 'opacity-[0.42] scale-[1.08]' : 'opacity-0 scale-[1.12]'
               }`}
               style={{
-                filter: 'blur(8px) saturate(1.12) contrast(1.03)'
+                filter: 'blur(14px) saturate(1.18) brightness(0.75)'
               }}
             />
           );
         })}
 
-        {/* Velo Dark Academia translúcido para legibilidad impecable del grafo y tipografía */}
+        {/* 2. CAPA FOCAL NÍTIDA (se aprecia clara en el plano del visor y se funde en bokeh hacia atrás) */}
+        {images.map((img, idx) => {
+          const isActive = idx === activeIndex;
+          return (
+            <img
+              key={`sharp-${img.id}`}
+              src={img.url}
+              alt=""
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              className={`absolute inset-0 h-full w-full object-cover object-center transition-all duration-[2400ms] ease-in-out will-change-[opacity,transform] ${
+                isActive ? 'opacity-[0.44] scale-[1.02]' : 'opacity-0 scale-[1.05]'
+              }`}
+              style={{
+                filter: 'saturate(1.12) contrast(1.04)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 66% 58% at 44% 50%, rgba(0,0,0,0.98) 12%, rgba(0,0,0,0.48) 50%, transparent 82%)',
+                maskImage:
+                  'radial-gradient(ellipse 66% 58% at 44% 50%, rgba(0,0,0,0.98) 12%, rgba(0,0,0,0.48) 50%, transparent 82%)'
+              }}
+            />
+          );
+        })}
+
+        {/* 3. Velo editorial sutil: respeta la nitidez central y oscurece bordes para legibilidad */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse at 50% 18%, rgba(11,12,16,0.42) 0%, rgba(11,12,16,0.74) 62%, rgba(11,12,16,0.92) 100%)'
+              'radial-gradient(ellipse at 44% 50%, rgba(11,12,16,0.18) 0%, rgba(11,12,16,0.56) 62%, rgba(11,12,16,0.88) 100%)'
           }}
         />
         <div
-          className="absolute inset-0 opacity-20"
+          className="absolute inset-0 opacity-25"
           style={{
-            background: `radial-gradient(circle at 22% 14%, ${backdropSet.acento}33 0%, transparent 52%)`
+            background: `radial-gradient(circle at 24% 18%, ${backdropSet.acento}38 0%, transparent 54%)`
           }}
         />
       </div>
 
       {/* Micro-visor discreto de estado y atribución quirúrgica (esquina inferior izquierda) */}
-      <div className="fixed bottom-3 left-4 z-20 hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-[#0d0e13]/75 px-3 py-1 backdrop-blur-md text-[10px] font-inter text-white/55 transition-opacity duration-300 hover:text-white/90 hover:border-white/20">
+      <div className="fixed bottom-3 left-4 z-20 hidden sm:flex items-center gap-2 rounded-full border border-white/12 bg-[#0d0e13]/75 px-3 py-1 backdrop-blur-md text-[10px] font-inter text-white/60 transition-opacity duration-300 hover:text-white/95 hover:border-white/25">
         <span className="flex items-center gap-1" aria-label="Indicador de fondo ambiental">
           {images.map((img, idx) => (
             <button
