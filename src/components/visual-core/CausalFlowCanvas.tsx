@@ -19,6 +19,12 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import dagre from '@dagrejs/dagre';
+import { FlowsintNode } from '../atlas/lenses/FlowsintNode';
+import {
+  FlowsintTimelineBar,
+  type TimeRangeSelection
+} from '../atlas/lenses/FlowsintTimelineBar';
+import type { AtlasEntityNode, AtlasEntityEdge } from '../../lib/atlasGraphAdapter';
 
 export interface AtlasCardNode {
   id: string;
@@ -138,7 +144,12 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
   );
 };
 
-const NODE_TYPES = { causalCard: CausalCardNode };
+const NODE_TYPES = {
+  causalCard: CausalCardNode,
+  flowsintNode: FlowsintNode
+};
+
+type TraceDepth = 1 | 2 | 'all';
 
 interface CausalFlowCanvasProps {
   cards: AtlasCardNode[];
@@ -146,7 +157,42 @@ interface CausalFlowCanvasProps {
   perspective: AtlasPerspective;
   selectedId: string | null;
   onSelectCard: (card: AtlasCardNode) => void;
+  onClearSelection?: () => void;
+  lensId?: string;
   cleanCanvas?: boolean;
+}
+
+function getNeighborhood(
+  startId: string,
+  adjacency: Map<string, Set<string>>,
+  maxDepth: 1 | 2
+): { focused: Set<string>; direct: Set<string> } {
+  const focused = new Set<string>([startId]);
+  const direct = new Set<string>(adjacency.get(startId) || []);
+  direct.forEach((n) => focused.add(n));
+
+  if (maxDepth === 2) {
+    direct.forEach((n1) => {
+      (adjacency.get(n1) || []).forEach((n2) => focused.add(n2));
+    });
+  }
+  return { focused, direct };
+}
+
+function matchesTimeRange(
+  card: AtlasEntityNode,
+  range: TimeRangeSelection | null,
+  includeUndated: boolean
+): boolean {
+  if (!range) return true;
+  const start = card.yearStart ?? (card.year && card.year !== 0 ? card.year : null);
+  const end = card.yearEnd ?? start;
+  if (start === null && end === null) {
+    return includeUndated;
+  }
+  const s = start ?? (end as number);
+  const e = end ?? s;
+  return s <= range.end && e >= range.start;
 }
 
 export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
@@ -155,36 +201,103 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   perspective,
   selectedId,
   onSelectCard,
+  onClearSelection,
+  lensId = 'causal',
   cleanCanvas = false
 }) => {
   const [zoom, setZoom] = useState<number>(0.78);
   const [miniMapOpen, setMiniMapOpen] = useState<boolean>(false);
+  const [traceDepth, setTraceDepth] = useState<TraceDepth>(1);
+  const [timeRange, setTimeRange] = useState<TimeRangeSelection | null>(null);
+  const [includeUndated, setIncludeUndated] = useState<boolean>(true);
 
+  const isFlowsint = lensId === 'flowsint';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
-  const { flowNodes, flowEdges } = useMemo(() => {
+  // 1. Precalcular posiciones Dagre una sola vez por sala (sin saltos de cámara al cambiar lente o foco)
+  const layoutPositions = useMemo(() => {
     const g = new dagre.graphlib.Graph();
     g.setDefaultEdgeLabel(() => ({}));
-    g.setGraph({ rankdir: 'LR', ranksep: 115, nodesep: 42, marginx: 24, marginy: 24 });
+    g.setGraph({ rankdir: 'LR', ranksep: 120, nodesep: 48, marginx: 24, marginy: 24 });
 
     cards.forEach((c) => {
-      g.setNode(c.id, { width: 255, height: 120 });
+      g.setNode(c.id, { width: 268, height: 136 });
     });
     edges.forEach((e) => {
-      g.setEdge(e.source, e.target);
+      if (g.hasNode(e.source) && g.hasNode(e.target)) {
+        g.setEdge(e.source, e.target);
+      }
     });
     dagre.layout(g);
 
-    // Separación vertical suave por carril paralelo Europa (arriba) / Atlántico (centro) / América (abajo)
     const trackOffset: Record<string, number> = { europa: -40, atlantico: 0, america: 70 };
-
-    const rfNodes: Node<CustomNodeData>[] = cards.map((c) => {
+    const positions = new Map<string, { x: number; y: number }>();
+    cards.forEach((c) => {
       const pos = g.node(c.id) || { x: 0, y: 0 };
-      const isDimmed = perspective !== 'todos' && !c.perspectives.includes(perspective);
+      positions.set(c.id, {
+        x: pos.x - 134,
+        y: pos.y - 68 + (trackOffset[c.track] || 0)
+      });
+    });
+    return positions;
+  }, [cards, edges]);
+
+  // 2. Precalcular mapa de adyacencia una sola vez por sala
+  const adjacencyMap = useMemo(() => {
+    const adj = new Map<string, Set<string>>();
+    cards.forEach((c) => adj.set(c.id, new Set()));
+    edges.forEach((e) => {
+      adj.get(e.source)?.add(e.target);
+      adj.get(e.target)?.add(e.source);
+    });
+    return adj;
+  }, [cards, edges]);
+
+  const { flowNodes, flowEdges } = useMemo(() => {
+    const entityCards = cards as AtlasEntityNode[];
+    const entityEdges = edges as AtlasEntityEdge[];
+
+    const hasFocus = isFlowsint && Boolean(selectedId) && traceDepth !== 'all';
+    const neighborhood =
+      hasFocus && selectedId
+        ? getNeighborhood(selectedId, adjacencyMap, traceDepth === 2 ? 2 : 1)
+        : null;
+
+    const timeVisibleIds = new Set<string>();
+    entityCards.forEach((c) => {
+      if (!isFlowsint || matchesTimeRange(c, timeRange, includeUndated)) {
+        timeVisibleIds.add(c.id);
+      }
+    });
+
+    const rfNodes: Node[] = entityCards.map((c) => {
+      const pos = layoutPositions.get(c.id) || { x: 0, y: 0 };
+      const perspectiveDimmed = perspective !== 'todos' && !c.perspectives.includes(perspective);
+      const timeDimmed = isFlowsint && !timeVisibleIds.has(c.id);
+      const focusDimmed = Boolean(neighborhood && !neighborhood.focused.has(c.id));
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed;
+      const isNeighbor = Boolean(
+        isFlowsint && neighborhood && c.id !== selectedId && neighborhood.focused.has(c.id)
+      );
+
+      if (isFlowsint) {
+        return {
+          id: c.id,
+          type: 'flowsintNode',
+          position: pos,
+          data: {
+            card: c,
+            isDimmed,
+            isSelected: selectedId === c.id,
+            isNeighbor
+          }
+        };
+      }
+
       return {
         id: c.id,
         type: 'causalCard',
-        position: { x: pos.x - 125, y: pos.y - 60 + (trackOffset[c.track] || 0) },
+        position: pos,
         data: {
           card: c,
           zoomLevel,
@@ -194,40 +307,73 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       };
     });
 
-    const rfEdges: Edge[] = edges.map((e, idx) => {
-      const isDimmed = perspective !== 'todos' && !e.perspectives.includes(perspective);
+    const rfEdges: Edge[] = entityEdges.map((e, idx) => {
+      const perspectiveDimmed = perspective !== 'todos' && !e.perspectives.includes(perspective);
+      const timeDimmed = isFlowsint && (!timeVisibleIds.has(e.source) || !timeVisibleIds.has(e.target));
+      const focusTouches = Boolean(
+        neighborhood &&
+          neighborhood.focused.has(e.source) &&
+          neighborhood.focused.has(e.target) &&
+          (traceDepth === 2 || e.source === selectedId || e.target === selectedId)
+      );
+      const focusDimmed = Boolean(neighborhood && !focusTouches);
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed;
+
+      const edgeText = e.relationLabel || e.label;
+      const showLabel = isFlowsint
+        ? Boolean(neighborhood && focusTouches && !isDimmed)
+        : zoomLevel !== 'far';
+
       return {
         id: `e-${idx}-${e.source}-${e.target}`,
         source: e.source,
         target: e.target,
-        label: zoomLevel === 'far' ? undefined : e.label,
-        animated: !isDimmed && perspective !== 'todos',
+        label: showLabel ? edgeText : undefined,
+        animated: !isFlowsint && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: isDimmed ? '#3A3D45' : '#DFBE82',
-          width: 16,
-          height: 16
+          color: isDimmed ? '#2E3138' : isFlowsint && focusTouches ? '#D4A359' : '#DFBE82',
+          width: 15,
+          height: 15
         },
         style: {
-          stroke: isDimmed ? 'rgba(230,225,214,0.12)' : 'rgba(223,190,130,0.68)',
-          strokeWidth: isDimmed ? 1 : 1.75
+          stroke: isDimmed
+            ? 'rgba(230,225,214,0.12)'
+            : isFlowsint && focusTouches
+              ? '#D4A359'
+              : 'rgba(223,190,130,0.62)',
+          strokeWidth: isDimmed ? 1 : isFlowsint && focusTouches ? 2.1 : 1.6,
+          opacity: isDimmed ? 0.16 : 1
         },
         labelStyle: {
-          fill: isDimmed ? '#5A5E66' : '#E6E1D6',
-          fontSize: 10,
-          fontFamily: 'IBM Plex Mono, monospace'
+          fill: isFlowsint && focusTouches ? '#E0B066' : isDimmed ? '#5A5E66' : '#E6E1D6',
+          fontSize: 10.5,
+          fontWeight: isFlowsint && focusTouches ? 600 : 400,
+          fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif'
         },
         labelBgStyle: {
-          fill: '#141518',
-          fillOpacity: isDimmed ? 0.3 : 0.92
+          fill: '#0D0E10',
+          fillOpacity: isDimmed ? 0.25 : 0.94
         },
-        labelBgPadding: [5, 3],
-        labelBgBorderRadius: 4
+        labelBgPadding: [6, 3],
+        labelBgBorderRadius: 6
       };
     });
 
     return { flowNodes: rfNodes, flowEdges: rfEdges };
-  }, [cards, edges, perspective, selectedId, zoomLevel]);
+  }, [
+    cards,
+    edges,
+    layoutPositions,
+    adjacencyMap,
+    perspective,
+    selectedId,
+    zoomLevel,
+    isFlowsint,
+    traceDepth,
+    timeRange,
+    includeUndated
+  ]);
 
   const handleMoveEnd = useCallback((_: unknown, vp: Viewport) => {
     setZoom(vp.zoom);
@@ -235,18 +381,60 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[#0D0E10] font-['Plus_Jakarta_Sans',sans-serif]">
-      {/* Indicador discreto de Zoom Semántico (ocultable en modo Lienzo limpio) */}
+      {/* Indicador discreto de Zoom Semántico o Modo Forense */}
       {!cleanCanvas && (
         <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16171A]/92 border border-white/[0.08] text-[11px] text-[#A5A39D] backdrop-blur-md">
           <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
-          <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
-          <span>
-            {zoomLevel === 'far'
-              ? 'Nivel 1 · Bloques de fuerzas'
-              : zoomLevel === 'mid'
-                ? 'Nivel 2 · Hitos y vínculos causales'
-                : 'Nivel 3 · Fichas detalladas'}
+          {isFlowsint ? (
+            <>
+              <span className="text-[#E0B066] font-medium">Expediente forense:</span>
+              <span>
+                {selectedId
+                  ? 'Tocá el fondo para restaurar la sala'
+                  : 'Seleccioná una entidad para seguir sus vínculos'}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
+              <span>
+                {zoomLevel === 'far'
+                  ? 'Nivel 1 · Bloques de fuerzas'
+                  : zoomLevel === 'mid'
+                    ? 'Nivel 2 · Hitos y vínculos causales'
+                    : 'Nivel 3 · Fichas detalladas'}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Píldora flotante "Seguir el rastro" (profundidad de foco en lente Expediente forense) */}
+      {!cleanCanvas && isFlowsint && selectedId && (
+        <div className="absolute top-3 right-3 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-[#16171A]/95 border border-[#D4A359]/35 shadow-xl backdrop-blur-md">
+          <span className="text-[10.5px] uppercase tracking-[0.14em] text-[#E0B066] font-semibold px-2 hidden sm:inline">
+            Seguir el rastro
           </span>
+          {(
+            [
+              { id: 1, label: '1 grado' },
+              { id: 2, label: '2 grados' },
+              { id: 'all', label: 'Ver todo' }
+            ] as const
+          ).map((opt) => (
+            <button
+              key={String(opt.id)}
+              type="button"
+              onClick={() => setTraceDepth(opt.id)}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                traceDepth === opt.id
+                  ? 'bg-[#D4A359] text-[#0D0E10] font-semibold'
+                  : 'text-white/70 hover:text-white hover:bg-[#1E2024]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -265,11 +453,27 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         </button>
       )}
 
+      {/* Franja de Línea de Tiempo sincronizada (solo en lente Expediente forense) */}
+      {!cleanCanvas && isFlowsint && (
+        <FlowsintTimelineBar
+          cards={cards as AtlasEntityNode[]}
+          range={timeRange}
+          includeUndated={includeUndated}
+          onChangeRange={setTimeRange}
+          onToggleUndated={() => setIncludeUndated((v) => !v)}
+        />
+      )}
+
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
-        onNodeClick={(_, node) => onSelectCard(node.data.card)}
+        onNodeClick={(_, node) => onSelectCard((node.data as { card: AtlasCardNode }).card)}
+        onPaneClick={() => {
+          if (isFlowsint) {
+            onClearSelection?.();
+          }
+        }}
         onMoveEnd={handleMoveEnd}
         fitView
         fitViewOptions={{ padding: 0.16 }}

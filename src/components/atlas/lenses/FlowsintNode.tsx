@@ -1,0 +1,159 @@
+// src/components/atlas/lenses/FlowsintNode.tsx
+// Nodo React Flow para el lente "Expediente forense (Flowsint)".
+// Tarjeta compacta de ancho fijo (264px) en gris Material oscuro (#16171A),
+// con identidad por tipo de entidad, miniatura opcional, rango cronológico, chip Wikidata y contador real de vínculos.
+
+import React from 'react';
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import type { AtlasEntityNode } from '../../../lib/atlasGraphAdapter';
+
+export interface FlowsintNodeData extends Record<string, unknown> {
+  card: AtlasEntityNode;
+  isDimmed: boolean;
+  isSelected: boolean;
+  isNeighbor: boolean;
+}
+
+const ENTITY_THEME: Record<string, { color: string; bg: string; label: string }> = {
+  Persona: { color: '#D4A359', bg: 'rgba(212,163,89,0.14)', label: 'Persona' },
+  Lugar: { color: '#58B99D', bg: 'rgba(88,185,157,0.14)', label: 'Lugar' },
+  Obra: { color: '#8AB4F8', bg: 'rgba(138,180,248,0.14)', label: 'Obra' },
+  Institución: { color: '#C49CDE', bg: 'rgba(196,156,222,0.14)', label: 'Institución' },
+  Hito: { color: '#E0B066', bg: 'rgba(224,176,102,0.16)', label: 'Hito' },
+  Causa: { color: '#8AB4F8', bg: 'rgba(138,180,248,0.14)', label: 'Causa' },
+  Consecuencia: { color: '#58B99D', bg: 'rgba(88,185,157,0.14)', label: 'Consecuencia' },
+  Concepto: { color: '#A5B4FC', bg: 'rgba(165,180,252,0.14)', label: 'Concepto' }
+};
+
+function EntityTypeIcon({ type, color }: { type: string; color: string }) {
+  const t = type.toLowerCase();
+  if (t.includes('persona') || t.includes('autor')) {
+    return (
+      <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M5 20a7 7 0 0 1 14 0" />
+      </svg>
+    );
+  }
+  if (t.includes('lugar') || t.includes('sitio')) {
+    return (
+      <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21s-6-5.5-6-10a6 6 0 1 1 12 0c0 4.5-6 10-6 10z" />
+        <circle cx="12" cy="11" r="2" />
+      </svg>
+    );
+  }
+  if (t.includes('obra')) {
+    return (
+      <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+      </svg>
+    );
+  }
+  if (t.includes('instituc')) {
+    return (
+      <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 3l9 7H3l9-7z" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2" />
+    </svg>
+  );
+}
+
+function formatChronology(card: AtlasEntityNode): string | null {
+  const start = card.yearStart ?? (card.year && card.year !== 0 ? card.year : null);
+  const end = card.yearEnd ?? null;
+  if (start === null && end === null) return null;
+  if (start !== null && end !== null && end !== start) return `${start}–${end}`;
+  return String(start ?? end);
+}
+
+export const FlowsintNode: React.FC<NodeProps<Node<FlowsintNodeData>>> = ({ data }) => {
+  const { card, isDimmed, isSelected, isNeighbor } = data;
+  const entityType = card.entityType || 'Entidad';
+  const theme = ENTITY_THEME[entityType] || {
+    color: '#D4A359',
+    bg: 'rgba(212,163,89,0.12)',
+    label: entityType
+  };
+  const chrono = formatChronology(card);
+  const linksCount = card.degree ?? 0;
+
+  return (
+    <div
+      className={`rounded-2xl border transition-all duration-200 select-none font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden ${
+        isSelected
+          ? 'bg-[#1E2024] border-[#D4A359] shadow-[0_0_0_2px_rgba(212,163,89,0.34),0_16px_38px_rgba(0,0,0,0.6)]'
+          : isNeighbor
+            ? 'bg-[#1A1C20] border-[#D4A359]/65 shadow-[0_10px_28px_rgba(0,0,0,0.5)]'
+            : 'bg-[#16171A] border-white/[0.1] hover:bg-[#1E2024] hover:border-[#D4A359]/45'
+      }`}
+      style={{
+        width: 264,
+        opacity: isDimmed ? 0.16 : 1
+      }}
+    >
+      <Handle type="target" position={Position.Left} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
+
+      {/* Franja superior discreta de tipo de entidad */}
+      <div
+        className="px-3 py-1.5 flex items-center justify-between gap-2 border-b border-white/[0.06]"
+        style={{ backgroundColor: theme.bg }}
+      >
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em]" style={{ color: theme.color }}>
+          <EntityTypeIcon type={entityType} color={theme.color} />
+          <span>{theme.label}</span>
+        </span>
+        {card.city && (
+          <span className="text-[10px] text-white/50 truncate max-w-[115px]">{card.city}</span>
+        )}
+      </div>
+
+      {/* Cuerpo compacto con miniatura a la izquierda + título nítido */}
+      <div className="p-3 space-y-2.5">
+        <div className="flex items-start gap-2.5">
+          {card.thumbnail && (
+            <img
+              src={card.thumbnail}
+              alt={card.title}
+              loading="lazy"
+              className="w-11 h-11 rounded-xl object-cover border border-white/[0.1] shrink-0 bg-[#0D0E10]"
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-semibold text-[#F5F2EB] leading-snug line-clamp-2">
+              {card.title}
+            </div>
+          </div>
+        </div>
+
+        {/* Pie: año/rango + chip Wikidata + contador real de vínculos */}
+        <div className="pt-2 border-t border-white/[0.07] flex items-center justify-between gap-2 text-[10.5px]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {chrono && (
+              <span className="px-2 py-0.5 rounded-full bg-[#0D0E10] border border-white/[0.08] text-[#E0B066] font-medium shrink-0">
+                {chrono}
+              </span>
+            )}
+            {card.wikidataQid && (
+              <span className="px-1.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.07] text-white/45 truncate">
+                {card.wikidataQid}
+              </span>
+            )}
+          </div>
+
+          <span className="text-white/60 font-medium shrink-0">
+            {linksCount} {linksCount === 1 ? 'vínculo' : 'vínculos'}
+          </span>
+        </div>
+      </div>
+
+      <Handle type="source" position={Position.Right} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
+    </div>
+  );
+};

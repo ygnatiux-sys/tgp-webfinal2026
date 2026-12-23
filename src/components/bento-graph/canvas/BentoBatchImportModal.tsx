@@ -40,6 +40,7 @@ export function BentoBatchImportModal({
   const [importTemplateCopied, setImportTemplateCopied] = useState<boolean>(false);
   const [importConverting, setImportConverting] = useState<boolean>(false);
   const [importSubmitting, setImportSubmitting] = useState<boolean>(false);
+  const [submitProgress, setSubmitProgress] = useState<string | null>(null);
   const [importApproving, setImportApproving] = useState<boolean>(false);
   const [approvedSuccess, setApprovedSuccess] = useState<boolean>(false);
   const [importFeedback, setImportFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -139,7 +140,8 @@ export function BentoBatchImportModal({
     const pSlug = String(activePuzzleSlug || parsed?.puzzle_slug || '')
       .trim()
       .toLowerCase();
-    if (!pSlug || !/^[a-z0-9-]+$/.test(pSlug)) {
+    const validSlug = Boolean(pSlug && /^[a-z0-9-]+$/.test(pSlug));
+    if (!validSlug) {
       errs.push('Falta puzzle_slug válido (ej. gnosticismo).');
     }
 
@@ -149,51 +151,60 @@ export function BentoBatchImportModal({
       errs.push('El lote debe incluir al menos 1 nodo o 1 arista.');
     }
 
+    const validNodes: any[] = [];
     batchNodes.forEach((n: any, idx: number) => {
-      if (!String(n?.label || '').trim()) errs.push(`Nodo[${idx}]: falta label.`);
+      const nodeErrs: string[] = [];
+      if (!String(n?.label || '').trim()) nodeErrs.push(`Nodo[${idx}]: falta label.`);
       if (!['autor', 'obra', 'concepto', 'acontecimiento'].includes(String(n?.type || ''))) {
-        errs.push(`Nodo[${idx}] (${n?.label || '?'}): type inválido '${n?.type}'.`);
+        nodeErrs.push(`Nodo[${idx}] (${n?.label || '?'}): type inválido '${n?.type}'.`);
       }
+      if (nodeErrs.length > 0) errs.push(...nodeErrs);
+      else validNodes.push(n);
     });
 
+    const validEdges: any[] = [];
     batchEdges.forEach((e: any, idx: number) => {
+      const edgeErrs: string[] = [];
       const rel = String(e?.relation_type || '').trim();
       const sub = String(e?.sub_arista || '').trim();
       const fuente = String(e?.fuente || e?.book_or_source_title || '').trim();
       const validSubs = MAESTRO_SUB_MAP[rel];
       if (!validSubs) {
-        errs.push(`Arista[${idx}]: relation_type '${rel}' inválido.`);
+        edgeErrs.push(`Arista[${idx}]: relation_type '${rel}' inválido.`);
       } else if (!validSubs.includes(sub)) {
         if (!sub) hasMissingSubArista = true;
-        errs.push(
+        edgeErrs.push(
           `Arista[${idx}]: sub_arista '${sub}' no corresponde a '${rel}'. Válidas: ${validSubs.join(' | ')}`
         );
       }
       if (!String(e?.relation_label || '').trim()) {
-        errs.push(`Arista[${idx}]: falta relation_label.`);
+        edgeErrs.push(`Arista[${idx}]: falta relation_label.`);
       }
       if (!fuente) {
-        errs.push(`Arista[${idx}]: falta fuente bibliográfica obligatoria.`);
+        edgeErrs.push(`Arista[${idx}]: falta fuente bibliográfica obligatoria.`);
       } else if (fuente.includes('[CITAR FUENTE]')) {
         warns.push(`Arista[${idx}]: contiene marcador [CITAR FUENTE]; completá la fuente antes de aprobar.`);
       }
       if (!(e?.source_ref || e?.source_qid || e?.source_slug || e?.source_id)) {
-        errs.push(`Arista[${idx}]: falta source_ref.`);
+        edgeErrs.push(`Arista[${idx}]: falta source_ref.`);
       }
       if (!(e?.target_ref || e?.target_qid || e?.target_slug || e?.target_id)) {
-        errs.push(`Arista[${idx}]: falta target_ref.`);
+        edgeErrs.push(`Arista[${idx}]: falta target_ref.`);
       }
+      if (edgeErrs.length > 0) errs.push(...edgeErrs);
+      else validEdges.push(e);
     });
 
+    const canSubmit = validSlug && (validNodes.length > 0 || validEdges.length > 0);
     setImportPreview({
-      valid: errs.length === 0,
+      valid: canSubmit,
       hasMissingSubArista,
       puzzleSlug: pSlug,
-      nodesCount: batchNodes.length,
-      edgesCount: batchEdges.length,
+      nodesCount: validNodes.length,
+      edgesCount: validEdges.length,
       errors: errs,
       warnings: warns,
-      payload: { ...parsed, puzzle_slug: pSlug }
+      payload: canSubmit ? { ...parsed, puzzle_slug: pSlug, nodes: validNodes, edges: validEdges } : null
     });
   };
 
@@ -257,40 +268,69 @@ export function BentoBatchImportModal({
   const handleSendToAduana = async () => {
     if (!importPreview?.valid || !importPreview.payload) return;
     setImportSubmitting(true);
+    setSubmitProgress(null);
     setImportFeedback(null);
     setApprovedSuccess(false);
     try {
-      const res = await fetch('/api/v1/colab-ingest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(importPreview.payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.status === 401) {
-        throw new Error(
-          'Protegido: iniciá sesión desde grafo.thegreatpuzzleproject.com con Cloudflare Access'
-        );
-      }
-      if (!res.ok && !data?.aduana) {
-        throw new Error(data?.error || `Error HTTP ${res.status}`);
-      }
-      const nodeIds = Array.isArray(data?.aduana?.node_ids) ? data.aduana.node_ids : [];
-      const edgeIds = Array.isArray(data?.aduana?.edge_ids) ? data.aduana.edge_ids : [];
+      const pSlug = importPreview.payload.puzzle_slug;
+      const allNodes: any[] = Array.isArray(importPreview.payload.nodes) ? importPreview.payload.nodes : [];
+      const allEdges: any[] = Array.isArray(importPreview.payload.edges) ? importPreview.payload.edges : [];
+      const CHUNK = 15;
+      const nodeChunks: any[][] = [];
+      for (let i = 0; i < allNodes.length; i += CHUNK) nodeChunks.push(allNodes.slice(i, i + CHUNK));
+      const edgeChunks: any[][] = [];
+      for (let i = 0; i < allEdges.length; i += CHUNK) edgeChunks.push(allEdges.slice(i, i + CHUNK));
+
+      const totalSteps = nodeChunks.length + edgeChunks.length;
+      let step = 0;
+      let nodesUpserted = 0;
+      let edgesUpserted = 0;
+      const accNodeIds = new Set<string>();
+      const accEdgeIds = new Set<string>();
+      const accErrors: string[] = [];
+
+      const postChunk = async (nodesPart: any[], edgesPart: any[]) => {
+        step++;
+        setSubmitProgress(`Bloque ${step}/${totalSteps}...`);
+        const res = await fetch('/api/v1/colab-ingest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ puzzle_slug: pSlug, nodes: nodesPart, edges: edgesPart })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          throw new Error(
+            'Protegido: iniciá sesión desde grafo.thegreatpuzzleproject.com con Cloudflare Access'
+          );
+        }
+        if (!res.ok && !data?.aduana) {
+          accErrors.push(data?.error || `Bloque ${step}: HTTP ${res.status}`);
+          return;
+        }
+        nodesUpserted += Number(data?.aduana?.nodes_upserted || 0);
+        edgesUpserted += Number(data?.aduana?.edges_upserted || 0);
+        for (const id of data?.aduana?.node_ids || []) accNodeIds.add(id);
+        for (const id of data?.aduana?.edge_ids || []) accEdgeIds.add(id);
+        if (Array.isArray(data?.errors)) accErrors.push(...data.errors);
+      };
+
+      for (const nc of nodeChunks) await postChunk(nc, []);
+      for (const ec of edgeChunks) await postChunk([], ec);
+
+      const nodeIds = Array.from(accNodeIds);
+      const edgeIds = Array.from(accEdgeIds);
       setIngestedBatchIds({ nodeIds, edgeIds });
       const errNote =
-        Array.isArray(data?.errors) && data.errors.length > 0
-          ? ` (con ${data.errors.length} avisos: ${data.errors[0]})`
-          : '';
+        accErrors.length > 0 ? ` (con ${accErrors.length} avisos: ${accErrors[0]})` : '';
       setImportFeedback({
         type: 'ok',
-        text: `Enviado a Aduana en pendiente: ${data?.aduana?.nodes_upserted || 0} nodos · ${
-          data?.aduana?.edges_upserted || 0
-        } aristas${errNote}.`
+        text: `Enviado a Aduana en pendiente (${totalSteps} bloques): ${nodesUpserted} nodos · ${edgesUpserted} aristas${errNote}.`
       });
     } catch (err: any) {
       setImportFeedback({ type: 'err', text: err?.message || 'Error enviando lote a Aduana.' });
     } finally {
       setImportSubmitting(false);
+      setSubmitProgress(null);
     }
   };
 
@@ -476,7 +516,7 @@ export function BentoBatchImportModal({
                     onClick={handleSendToAduana}
                     className="px-3.5 py-2 rounded-lg bg-[#DFBE82] hover:bg-[#E7CA94] text-[#121413] text-xs font-mono font-semibold cursor-pointer transition disabled:opacity-50"
                   >
-                    {importSubmitting ? 'Enviando...' : 'Enviar a Aduana (pendiente)'}
+                    {importSubmitting ? (submitProgress || 'Enviando...') : importPreview.errors.length > 0 ? `Enviar válidos (${importPreview.nodesCount}n / ${importPreview.edgesCount}a)` : 'Enviar a Aduana (pendiente)'}
                   </button>
                 )}
 

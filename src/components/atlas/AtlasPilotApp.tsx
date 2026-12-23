@@ -47,7 +47,7 @@ export type AtlasLensId =
 
 const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready: boolean }> = [
   { id: 'causal', label: 'Mapa causal base', desc: 'Carriles paralelos y zoom semántico', ready: true },
-  { id: 'flowsint', label: 'Expediente forense', desc: 'Foco de vecindario y línea temporal (Fase 1)', ready: false },
+  { id: 'flowsint', label: 'Expediente forense', desc: 'Foco de vecindario y línea temporal', ready: true },
   { id: 'brober', label: 'Galería visual', desc: 'Láminas fotográficas de archivo (Fase 2)', ready: false },
   { id: 'chartdb', label: 'Esquema de atributos', desc: 'Nodos tabulados por campos (Fase 3)', ready: false },
   { id: 'doubleloop', label: 'Fuerzas e impacto', desc: 'Árbol causal horizontal (Fase 4)', ready: false },
@@ -545,11 +545,13 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                     edges={edges}
                     perspective={perspective}
                     selectedId={selectedCard?.id || null}
+                    lensId={lensId}
                     cleanCanvas={cleanCanvas}
+                    onClearSelection={() => setSelectedCard(null)}
                     onSelectCard={(card) => {
                       const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
                       setSelectedCard(enriched);
-                      if (!cleanCanvas && rightDrawer === 'none') {
+                      if (lensId !== 'flowsint' && !cleanCanvas && rightDrawer === 'none') {
                         setRightDrawer('expediente');
                       }
                     }}
