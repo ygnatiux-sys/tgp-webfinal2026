@@ -537,11 +537,16 @@ ${audioScriptHtml}
 </body>
 </html>`;
 
+    const reqUrl = new URL(request.url);
+    const noCache = reqUrl.searchParams.get('nocache') === '1';
+
     return new Response(html, {
       status: 200,
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+        'Cache-Control': noCache
+          ? 'no-store'
+          : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
       }
     });
   } catch (err) {

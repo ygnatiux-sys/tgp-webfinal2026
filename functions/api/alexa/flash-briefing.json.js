@@ -29,7 +29,7 @@ function getUtcDateParts(now = new Date()) {
   return {
     dateStr,
     dayOfYear,
-    updateDate: `${dateStr}T06:00:00.0Z`
+    updateDate: `${dateStr}T00:00:00.0Z`
   };
 }
 

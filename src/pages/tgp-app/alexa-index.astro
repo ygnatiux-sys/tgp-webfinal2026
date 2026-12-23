@@ -1,0 +1,14 @@
+---
+// src/pages/tgp-app/alexa-index.astro
+// Panel privado (protegido por Cloudflare Zero Trust en grafo.thegreatpuzzleproject.com)
+// Índice de Audio / Alexa para gestionar entidades evergreen de D1 + R2.
+import Layout from '../../layouts/Layout.astro';
+import { AlexaIndexPanel } from '../../components/bento-graph/AlexaIndexPanel';
+---
+
+<Layout
+  title="Índice de Audio / Alexa · TGP Producción"
+  description="Panel privado de producción de guiones y cápsulas de audio evergreen para el Grafo TGP."
+>
+  <AlexaIndexPanel client:only="react" />
+</Layout>
