@@ -5,6 +5,7 @@
 export const prerender = true;
 
 import Layout from '../../layouts/Layout.astro';
+import '../../styles/atlas-theme.css';
 import AtlasBentoHero from '../../components/atlas/AtlasBentoHero.astro';
 import AtlasBentoGrid from '../../components/atlas/AtlasBentoGrid.astro';
 import { ATLAS_SALAS_CATALOG } from '../../data/atlas/atlas-salas-catalog';
@@ -17,14 +18,23 @@ const totalNodos = ATLAS_SALAS_CATALOG.reduce((acc, s) => acc + s.nodosCount, 0)
   title="TGP Atlas · Salas de Rompecabezas Históricos"
   description="Portada curatorial de salas temáticas del Atlas TGP: mapas causales, territorio mudo, flujos materiales y red de vínculos con fuentes de Wikidata."
   canonicalUrl="https://atlas.thegreatpuzzleproject.com/"
-  bodyClass="bg-[#0D0E10] text-[#ECE8DF] antialiased selection:bg-[#D4A359]/30 selection:text-white"
-  bodyStyle="background-color: #0D0E10;"
+  bodyClass="atlas-root antialiased"
 >
-  <main class="min-h-screen bg-[#0D0E10] text-[#ECE8DF] pb-20">
+  <script is:inline>
+    (function () {
+      try {
+        var t = localStorage.getItem('tgp-atlas-theme');
+        document.documentElement.setAttribute('data-atlas-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {
+        document.documentElement.setAttribute('data-atlas-theme', 'dark');
+      }
+    })();
+  </script>
+  <main class="atlas-root min-h-screen pb-20">
     <AtlasBentoHero totalSalas={totalSalas} totalNodos={totalNodos} />
     <AtlasBentoGrid salas={ATLAS_SALAS_CATALOG} />
 
-    <footer class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-xs text-white/40">
+    <footer class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 border-t border-[var(--atlas-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-xs text-[var(--atlas-muted)]">
       <span>The Great Puzzle Project · Atlas Causal &amp; Salas Curatoriales</span>
       <span>Imágenes de dominio público / Wikimedia Commons cacheadas en R2</span>
     </footer>

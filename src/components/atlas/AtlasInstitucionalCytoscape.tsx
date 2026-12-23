@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import cytoscape from 'cytoscape';
 import type { AtlasCardNode, AtlasCausalEdge } from '../visual-core/CausalFlowCanvas';
+import { ATLAS_THEME_EVENT, getAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 
 const INSTITUTIONAL_ELEMENTS = [
   { data: { id: 'corona', label: 'Corona de Castilla' } },
@@ -35,9 +36,20 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
   const [fromId, setFromId] = useState<string>('constantinopla-1453');
   const [toId, setToId] = useState<string>('corsarios-caribe');
   const [shortestPath, setShortestPath] = useState<string[]>([]);
+  const [theme, setTheme] = useState<AtlasTheme>(() => getAtlasTheme());
+
+  useEffect(() => {
+    const onTheme = (e: Event) => {
+      const next = (e as CustomEvent<AtlasTheme>).detail || getAtlasTheme();
+      setTheme(next);
+    };
+    window.addEventListener(ATLAS_THEME_EVENT, onTheme);
+    return () => window.removeEventListener(ATLAS_THEME_EVENT, onTheme);
+  }, []);
 
   useEffect(() => {
     if (!treeRef.current) return;
+    const isLight = theme === 'light';
     const cy = cytoscape({
       container: treeRef.current,
       elements: INSTITUTIONAL_ELEMENTS,
@@ -45,10 +57,10 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
         {
           selector: 'node',
           style: {
-            'background-color': '#1B1C20',
-            'border-color': '#DFBE82',
+            'background-color': isLight ? '#FFFFFF' : '#1E1F20',
+            'border-color': isLight ? '#3B6FD8' : '#A8C7FA',
             'border-width': 1.5,
-            color: '#F2EDE4',
+            color: isLight ? '#1B1F23' : '#F1F3F4',
             label: 'data(label)',
             'text-valign': 'center',
             'text-halign': 'center',
@@ -64,8 +76,8 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
           selector: 'edge',
           style: {
             width: 1.6,
-            'line-color': 'rgba(223,190,130,0.55)',
-            'target-arrow-color': '#DFBE82',
+            'line-color': isLight ? 'rgba(59,111,216,0.52)' : 'rgba(168,199,250,0.55)',
+            'target-arrow-color': isLight ? '#3B6FD8' : '#A8C7FA',
             'target-arrow-shape': 'triangle',
             'curve-style': 'bezier'
           }
@@ -80,7 +92,7 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
       }
     });
     return () => cy.destroy();
-  }, []);
+  }, [theme]);
 
   const computeShortestPath = () => {
     const cy = cytoscape({
@@ -101,32 +113,32 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
   }, [fromId, toId]);
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#141518] text-[#E6E1D6] p-6">
+    <div className="w-full h-full overflow-y-auto bg-[var(--atlas-bg)] text-[var(--atlas-text)] pt-16 sm:pt-18 px-6 pb-6">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Árbol institucional colonial */}
-        <div className="lg:col-span-2 rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-5 flex flex-col gap-3">
-          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+        <div className="lg:col-span-2 rounded-2xl bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-5 flex flex-col gap-3">
+          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
             Desdoblamiento institucional
           </div>
-          <div ref={treeRef} className="w-full h-[460px] rounded-xl bg-[#141518] border border-white/6" />
+          <div ref={treeRef} className="w-full h-[460px] rounded-xl bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)]" />
         </div>
 
         {/* Auditoría de ruta causal más corta */}
-        <div className="rounded-2xl bg-[#1B1C20] border border-[#E6E1D6]/10 p-5 space-y-4">
-          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+        <div className="rounded-2xl bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-5 space-y-4">
+          <div className="text-[11px] font-['Plus_Jakarta_Sans',sans-serif] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
             Cadena causal más corta
           </div>
-          <p className="text-xs text-[#ABA69B] leading-relaxed">
+          <p className="text-xs text-[var(--atlas-muted)] leading-relaxed">
             Calculá la cadena causal mínima entre dos hitos reales del Mapa #8 y Mapa #9.
           </p>
 
           <div className="space-y-3 text-xs">
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase text-[#8A857B]">Hito origen</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--atlas-muted)]">Hito origen</span>
               <select
                 value={fromId}
                 onChange={(e) => setFromId(e.target.value)}
-                className="w-full rounded-lg bg-[#141518] border border-white/12 px-2.5 py-2 text-[#F2EDE4]"
+                className="w-full rounded-lg bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border-strong)] px-2.5 py-2 text-[var(--atlas-text-strong)]"
               >
                 {cards.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -137,11 +149,11 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
             </label>
 
             <label className="block space-y-1">
-              <span className="font-mono text-[10px] uppercase text-[#8A857B]">Hito destino</span>
+              <span className="font-mono text-[10px] uppercase text-[var(--atlas-muted)]">Hito destino</span>
               <select
                 value={toId}
                 onChange={(e) => setToId(e.target.value)}
-                className="w-full rounded-lg bg-[#141518] border border-white/12 px-2.5 py-2 text-[#F2EDE4]"
+                className="w-full rounded-lg bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border-strong)] px-2.5 py-2 text-[var(--atlas-text-strong)]"
               >
                 {cards.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -152,8 +164,8 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
             </label>
           </div>
 
-          <div className="pt-3 border-t border-white/10 space-y-2">
-            <div className="text-[10px] font-mono uppercase tracking-wider text-[#8A857B]">
+          <div className="pt-3 border-t border-[var(--atlas-border)] space-y-2">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--atlas-muted)]">
               Secuencia encontrada ({shortestPath.length ? `${shortestPath.length - 1} saltos` : 'Sin ruta dirigida'})
             </div>
             {shortestPath.length > 0 ? (
@@ -161,15 +173,15 @@ export const AtlasInstitucionalCytoscape: React.FC<Props> = ({ cards, edges }) =
                 {shortestPath.map((step, idx) => (
                   <li
                     key={`${step}-${idx}`}
-                    className="px-3 py-2 rounded-lg bg-[#141518] border border-[#DFBE82]/25 text-xs text-[#F2EDE4]"
+                    className="px-3 py-2 rounded-lg bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-accent-border)] text-xs text-[var(--atlas-text-strong)]"
                   >
-                    <span className="font-mono text-[#DFBE82] mr-2">0{idx + 1}.</span>
+                    <span className="font-mono text-[var(--atlas-accent)] mr-2">0{idx + 1}.</span>
                     {step}
                   </li>
                 ))}
               </ol>
             ) : (
-              <div className="text-xs text-[#8A857B]">
+              <div className="text-xs text-[var(--atlas-muted)]">
                 No existe un camino causal dirigido en ese sentido (probá invertir origen y destino).
               </div>
             )}

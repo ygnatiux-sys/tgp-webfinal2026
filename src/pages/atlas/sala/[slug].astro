@@ -2,6 +2,7 @@
 // src/pages/atlas/sala/[slug].astro
 // Vista interactiva de sala del Atlas TGP: monta React Flow + MapLibre + Flujos + Red de vínculos bajo demanda.
 import Layout from '../../../layouts/Layout.astro';
+import '../../../styles/atlas-theme.css';
 import { AtlasPilotApp } from '../../../components/atlas/AtlasPilotApp';
 import { ATLAS_SALAS_CATALOG, getAtlasSalaBySlug } from '../../../data/atlas/atlas-salas-catalog';
 
@@ -28,8 +29,17 @@ const sala = getAtlasSalaBySlug(slug || 'la-expansion-ultramarina') || ATLAS_SAL
   title={`${sala.titulo} · TGP Atlas`}
   description={sala.tesis}
   canonicalUrl={`https://atlas.thegreatpuzzleproject.com/sala/${sala.slug}`}
-  bodyClass="bg-[#0D0E10] text-[#ECE8DF] overflow-hidden"
-  bodyStyle="background-color: #0D0E10;"
+  bodyClass="atlas-root overflow-hidden"
 >
+  <script is:inline>
+    (function () {
+      try {
+        var t = localStorage.getItem('tgp-atlas-theme');
+        document.documentElement.setAttribute('data-atlas-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {
+        document.documentElement.setAttribute('data-atlas-theme', 'dark');
+      }
+    })();
+  </script>
   <AtlasPilotApp client:only="react" backHref="/atlas/" salaSlug={sala.slug} salaTitle={sala.titulo} />
 </Layout>

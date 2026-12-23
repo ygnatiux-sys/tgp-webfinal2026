@@ -3,7 +3,7 @@
 // Reutilizable entre atlas.thegreatpuzzleproject.com y grafo.thegreatpuzzleproject.com
 // Incluye: carriles paralelos Europa/América, zoom semántico en 3 niveles, lentes de perspectiva y nodos bisagra.
 
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -25,6 +25,7 @@ import {
   type TimeRangeSelection
 } from '../atlas/lenses/FlowsintTimelineBar';
 import type { AtlasEntityNode, AtlasEntityEdge } from '../../lib/atlasGraphAdapter';
+import { ATLAS_THEME_EVENT, getAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 
 export interface AtlasCardNode {
   id: string;
@@ -54,16 +55,29 @@ export interface AtlasCausalEdge {
 export type AtlasPerspective = string;
 
 const TRACK_META: Record<string, { label: string; accent: string; bg: string }> = {
-  europa: { label: 'Carril Europa / Afro-Eurasia', accent: '#A8C7FA', bg: 'rgba(168,199,250,0.08)' },
-  america: { label: 'Carril América (Autónomo)', accent: '#58B99D', bg: 'rgba(88,185,157,0.08)' },
-  atlantico: { label: 'Convergencia Atlántica', accent: '#DFBE82', bg: 'rgba(223,190,130,0.1)' }
+  europa: { label: 'Carril Europa / Afro-Eurasia', accent: 'var(--atlas-accent)', bg: 'var(--atlas-accent-soft)' },
+  america: { label: 'Carril América (Autónomo)', accent: 'var(--atlas-sage)', bg: 'var(--atlas-sage-soft)' },
+  atlantico: { label: 'Convergencia', accent: 'var(--atlas-sand)', bg: 'var(--atlas-sand-soft)' }
 };
 
 const PHASE_BADGE: Record<string, string> = {
-  causa: 'Antecedente · Causa',
-  hito: 'Hito Bisagra',
-  consecuencia: 'Consecuencia s. XVI'
+  causa: 'Antecedente',
+  hito: 'Hito',
+  consecuencia: 'Consecuencia'
 };
+
+function truncateEdgeLabel(text: string, maxLen = 28): string {
+  const clean = String(text || '').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function getNodeStageBadge(card: AtlasCardNode): string {
+  const entity = card as Partial<AtlasEntityNode>;
+  const epoch = typeof entity.epoch === 'string' ? entity.epoch.trim() : '';
+  if (epoch) return epoch;
+  return PHASE_BADGE[card.phase] || 'Hito';
+}
 
 interface CustomNodeData extends Record<string, unknown> {
   card: AtlasCardNode;
@@ -75,34 +89,41 @@ interface CustomNodeData extends Record<string, unknown> {
 const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => {
   const { card, zoomLevel, isDimmed, isSelected } = data;
   const track = TRACK_META[card.track] || TRACK_META.atlantico;
+  const stageBadge = getNodeStageBadge(card);
+  const yearLabel = card.year && card.year !== 0 ? String(card.year) : '';
 
   return (
     <div
       className={`rounded-2xl border transition-all duration-200 select-none font-['Plus_Jakarta_Sans',sans-serif] ${
         isSelected
-          ? 'bg-[#1E2024] border-[#D4A359] shadow-[0_0_0_2px_rgba(212,163,89,0.28)]'
-          : 'bg-[#16171A] border-white/[0.08] hover:bg-[#1E2024] hover:border-[#D4A359]/45'
+          ? 'bg-[var(--atlas-surface-hover)] border-[var(--atlas-accent)] ring-2 ring-[var(--atlas-accent-soft)]'
+          : 'bg-[var(--atlas-surface)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
       }`}
       style={{
         width: zoomLevel === 'near' ? 276 : 236,
-        opacity: isDimmed ? 0.22 : 1
+        opacity: isDimmed ? 0.22 : 1,
+        boxShadow: 'var(--atlas-shadow)'
       }}
     >
-      <Handle type="target" position={Position.Left} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        style={{ background: 'var(--atlas-accent)', width: 8, height: 8, border: 0 }}
+      />
 
       {zoomLevel === 'far' ? (
         <div className="p-3.5 space-y-1">
           <div className="text-[10.5px] font-medium uppercase tracking-wider" style={{ color: track.accent }}>
-            {card.year} · {card.block}
+            {yearLabel ? `${yearLabel} · ` : ''}{card.block}
           </div>
-          <div className="text-sm font-['Gloock',serif] text-[#F5F2EB] leading-snug">{card.title}</div>
+          <div className="text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">{card.title}</div>
         </div>
       ) : (
         <div className="p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider">
-            <span className="font-semibold" style={{ color: track.accent }}>{card.year}</span>
-            <span className="px-2 py-0.5 rounded-full bg-[#0D0E10] text-[#A5A39D] border border-white/[0.08]">
-              {PHASE_BADGE[card.phase]}
+            <span className="font-semibold" style={{ color: track.accent }}>{yearLabel || card.block}</span>
+            <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[var(--atlas-border)] truncate max-w-[140px]">
+              {stageBadge}
             </span>
           </div>
 
@@ -111,27 +132,29 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
               <img
                 src={card.thumbnail}
                 alt={card.title}
-                className="w-14 h-14 rounded-xl object-cover grayscale contrast-[1.12] border border-white/[0.08] shrink-0 bg-[#0D0E10]"
+                className="w-14 h-14 rounded-xl object-cover border border-[var(--atlas-border)] shrink-0 bg-[var(--atlas-bg-elevated)]"
                 loading="lazy"
               />
             )}
             <div className="min-w-0">
-              <div className="text-[13.5px] font-['Gloock',serif] text-[#F5F2EB] leading-snug">
+              <div className="text-[13.5px] font-['Gloock',serif] text-[var(--atlas-text-strong)] leading-snug">
                 {card.title}
               </div>
-              <div className="text-[10.5px] text-white/45 mt-0.5">{card.portName}</div>
+              {card.portName && (
+                <div className="text-[10.5px] text-[var(--atlas-muted)] mt-0.5">{card.portName}</div>
+              )}
             </div>
           </div>
 
           {zoomLevel === 'near' && (
-            <p className="text-[11.5px] text-[#A5A39D] leading-relaxed line-clamp-3">
+            <p className="text-[11.5px] text-[var(--atlas-muted)] leading-relaxed line-clamp-3">
               {card.summary}
             </p>
           )}
 
           {card.hingeToMap9 && (
-            <div className="pt-1.5 border-t border-white/[0.08] flex flex-wrap gap-1.5">
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35">
+            <div className="pt-1.5 border-t border-[var(--atlas-border)] flex flex-wrap gap-1.5">
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)]">
                 ↪ {card.hingeToMap9.slice(0, 32)}
               </span>
             </div>
@@ -139,7 +162,11 @@ const CausalCardNode: React.FC<NodeProps<Node<CustomNodeData>>> = ({ data }) => 
         </div>
       )}
 
-      <Handle type="source" position={Position.Right} className="!bg-[#D4A359] !w-2 !h-2 !border-0" />
+      <Handle
+        type="source"
+        position={Position.Right}
+        style={{ background: 'var(--atlas-accent)', width: 8, height: 8, border: 0 }}
+      />
     </div>
   );
 };
@@ -210,6 +237,19 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [traceDepth, setTraceDepth] = useState<TraceDepth>(1);
   const [timeRange, setTimeRange] = useState<TimeRangeSelection | null>(null);
   const [includeUndated, setIncludeUndated] = useState<boolean>(true);
+  const [theme, setTheme] = useState<AtlasTheme>(() => getAtlasTheme());
+  const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onTheme = (e: Event) => {
+      setTheme((e as CustomEvent<AtlasTheme>).detail || getAtlasTheme());
+    };
+    window.addEventListener(ATLAS_THEME_EVENT, onTheme);
+    return () => window.removeEventListener(ATLAS_THEME_EVENT, onTheme);
+  }, []);
+
+  const isLight = theme === 'light';
 
   const isFlowsint = lensId === 'flowsint';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
@@ -319,41 +359,56 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       const focusDimmed = Boolean(neighborhood && !focusTouches);
       const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed;
 
-      const edgeText = e.relationLabel || e.label;
+      const edgeId = `e-${idx}-${e.source}-${e.target}`;
+      const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
+      const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
+      const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
       const showLabel = isFlowsint
-        ? Boolean(neighborhood && focusTouches && !isDimmed)
-        : zoomLevel !== 'far';
+        ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+        : zoomLevel !== 'far' || isEdgeActive;
+
+      const accentStroke = isLight ? '#3B6FD8' : '#A8C7FA';
+      const defaultStroke = isLight ? 'rgba(59,111,216,0.52)' : 'rgba(168,199,250,0.52)';
+      const dimStroke = isLight ? 'rgba(31,35,40,0.14)' : 'rgba(227,227,227,0.12)';
+      const labelBg = isLight ? '#FFFFFF' : '#1E1F20';
+      const labelFill = isEdgeActive || (isFlowsint && focusTouches)
+        ? accentStroke
+        : isDimmed
+          ? (isLight ? '#9CA3AF' : '#5F6368')
+          : (isLight ? '#2B3036' : '#E3E3E3');
 
       return {
-        id: `e-${idx}-${e.source}-${e.target}`,
+        id: edgeId,
         source: e.source,
         target: e.target,
-        label: showLabel ? edgeText : undefined,
+        label: showLabel ? shortEdgeText : undefined,
+        data: {
+          fullLabel: fullEdgeText,
+          conector: e.conectorMaestro || '',
+          fuente: e.fuente || '',
+          nota: e.notaBreve || ''
+        },
         animated: !isFlowsint && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: isDimmed ? '#2E3138' : isFlowsint && focusTouches ? '#D4A359' : '#DFBE82',
+          color: isDimmed ? (isLight ? '#CBD5E1' : '#3C4043') : isEdgeActive || (isFlowsint && focusTouches) ? accentStroke : defaultStroke,
           width: 15,
           height: 15
         },
         style: {
-          stroke: isDimmed
-            ? 'rgba(230,225,214,0.12)'
-            : isFlowsint && focusTouches
-              ? '#D4A359'
-              : 'rgba(223,190,130,0.62)',
-          strokeWidth: isDimmed ? 1 : isFlowsint && focusTouches ? 2.1 : 1.6,
-          opacity: isDimmed ? 0.16 : 1
+          stroke: isDimmed ? dimStroke : isEdgeActive || (isFlowsint && focusTouches) ? accentStroke : defaultStroke,
+          strokeWidth: isDimmed ? 1 : isEdgeActive ? 2.4 : isFlowsint && focusTouches ? 2.1 : 1.6,
+          opacity: isDimmed ? 0.2 : 1
         },
         labelStyle: {
-          fill: isFlowsint && focusTouches ? '#E0B066' : isDimmed ? '#5A5E66' : '#E6E1D6',
+          fill: labelFill,
           fontSize: 10.5,
-          fontWeight: isFlowsint && focusTouches ? 600 : 400,
+          fontWeight: isEdgeActive || (isFlowsint && focusTouches) ? 600 : 400,
           fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif'
         },
         labelBgStyle: {
-          fill: '#0D0E10',
-          fillOpacity: isDimmed ? 0.25 : 0.94
+          fill: labelBg,
+          fillOpacity: isDimmed ? 0.35 : 0.94
         },
         labelBgPadding: [6, 3],
         labelBgBorderRadius: 6
@@ -372,22 +427,37 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     isFlowsint,
     traceDepth,
     timeRange,
-    includeUndated
+    includeUndated,
+    isLight,
+    hoveredEdgeId,
+    selectedEdgeId
   ]);
+
+  const activeEdgeDetail = useMemo(() => {
+    const targetId = hoveredEdgeId || selectedEdgeId;
+    if (!targetId) return null;
+    const found = flowEdges.find((e) => e.id === targetId);
+    if (!found) return null;
+    const d = (found.data || {}) as { fullLabel?: string; conector?: string; fuente?: string; nota?: string };
+    return d.fullLabel || d.nota || d.fuente ? d : null;
+  }, [flowEdges, hoveredEdgeId, selectedEdgeId]);
 
   const handleMoveEnd = useCallback((_: unknown, vp: Viewport) => {
     setZoom(vp.zoom);
   }, []);
 
   return (
-    <div className="relative w-full h-full bg-[#0D0E10] font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       {/* Indicador discreto de Zoom Semántico o Modo Forense */}
       {!cleanCanvas && (
-        <div className="absolute top-3 left-3 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#16171A]/92 border border-white/[0.08] text-[11px] text-[#A5A39D] backdrop-blur-md">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+        <div
+          className="absolute top-16 left-16 z-10 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
           {isFlowsint ? (
             <>
-              <span className="text-[#E0B066] font-medium">Expediente forense:</span>
+              <span className="text-[var(--atlas-accent)] font-medium">Expediente forense:</span>
               <span>
                 {selectedId
                   ? 'Tocá el fondo para restaurar la sala'
@@ -396,7 +466,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
             </>
           ) : (
             <>
-              <span className="text-[#E0B066] font-medium">Zoom semántico:</span>
+              <span className="text-[var(--atlas-accent)] font-medium">Zoom semántico:</span>
               <span>
                 {zoomLevel === 'far'
                   ? 'Nivel 1 · Bloques de fuerzas'
@@ -409,10 +479,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         </div>
       )}
 
-      {/* Píldora flotante "Seguir el rastro" (profundidad de foco en lente Expediente forense) */}
+      {/* Píldora flotante "Seguir el rastro" */}
       {!cleanCanvas && isFlowsint && selectedId && (
-        <div className="absolute top-3 right-3 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-[#16171A]/95 border border-[#D4A359]/35 shadow-xl backdrop-blur-md">
-          <span className="text-[10.5px] uppercase tracking-[0.14em] text-[#E0B066] font-semibold px-2 hidden sm:inline">
+        <div
+          className="absolute top-16 right-4 z-20 flex items-center gap-1 px-2 py-1 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] backdrop-blur-md"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          <span className="text-[10.5px] uppercase tracking-[0.14em] text-[var(--atlas-accent)] font-semibold px-2 hidden sm:inline">
             Seguir el rastro
           </span>
           {(
@@ -428,8 +501,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               onClick={() => setTraceDepth(opt.id)}
               className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
                 traceDepth === opt.id
-                  ? 'bg-[#D4A359] text-[#0D0E10] font-semibold'
-                  : 'text-white/70 hover:text-white hover:bg-[#1E2024]'
+                  ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                  : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
               }`}
             >
               {opt.label}
@@ -438,22 +511,45 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         </div>
       )}
 
-      {/* Control discreto para desplegar/plegar el minimapa (plegado por defecto) */}
+      {/* Tarjeta discreta con el texto completo de la arista en hover / selección */}
+      {activeEdgeDetail && (
+        <div
+          className="pointer-events-none absolute bottom-14 left-1/2 -translate-x-1/2 z-20 max-w-lg px-4 py-2.5 rounded-2xl bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] backdrop-blur-xl text-xs space-y-1"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          <div className="flex items-center gap-2">
+            {activeEdgeDetail.conector && (
+              <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] text-[10px] font-semibold uppercase tracking-wider">
+                {activeEdgeDetail.conector.replace(/_/g, ' ')}
+              </span>
+            )}
+            <span className="font-medium text-[var(--atlas-text-strong)]">{activeEdgeDetail.fullLabel}</span>
+          </div>
+          {activeEdgeDetail.nota && (
+            <p className="text-[11px] text-[var(--atlas-muted)] leading-snug">{activeEdgeDetail.nota}</p>
+          )}
+          {activeEdgeDetail.fuente && (
+            <p className="text-[10.5px] text-[var(--atlas-accent)]/85 truncate">Fuente: {activeEdgeDetail.fuente}</p>
+          )}
+        </div>
+      )}
+
+      {/* Control discreto para desplegar/plegar el minimapa */}
       {!cleanCanvas && (
         <button
           type="button"
           onClick={() => setMiniMapOpen((v) => !v)}
           className={`absolute bottom-3 right-3 z-10 px-3 py-1.5 rounded-full text-[11px] border backdrop-blur-md cursor-pointer transition-colors ${
             miniMapOpen
-              ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/45'
-              : 'bg-[#16171A]/90 text-white/60 border-white/[0.08] hover:text-white hover:bg-[#1E2024]'
+              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
+              : 'bg-[var(--atlas-surface-glass)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
           }`}
         >
           {miniMapOpen ? 'Ocultar vista general' : 'Vista general'}
         </button>
       )}
 
-      {/* Franja de Línea de Tiempo sincronizada (solo en lente Expediente forense) */}
+      {/* Franja de Línea de Tiempo sincronizada */}
       {!cleanCanvas && isFlowsint && (
         <FlowsintTimelineBar
           cards={cards as AtlasEntityNode[]}
@@ -468,8 +564,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         nodes={flowNodes}
         edges={flowEdges}
         nodeTypes={NODE_TYPES}
-        onNodeClick={(_, node) => onSelectCard((node.data as { card: AtlasCardNode }).card)}
+        onNodeClick={(_, node) => {
+          setSelectedEdgeId(null);
+          onSelectCard((node.data as { card: AtlasCardNode }).card);
+        }}
+        onEdgeMouseEnter={(_, edge) => setHoveredEdgeId(edge.id)}
+        onEdgeMouseLeave={() => setHoveredEdgeId(null)}
+        onEdgeClick={(_, edge) => setSelectedEdgeId((prev) => (prev === edge.id ? null : edge.id))}
         onPaneClick={() => {
+          setSelectedEdgeId(null);
           if (isFlowsint) {
             onClearSelection?.();
           }
@@ -481,23 +584,23 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         maxZoom={1.6}
         proOptions={{ hideAttribution: true }}
       >
-        <Background color="#24262C" gap={24} size={1} />
-        {!cleanCanvas && (
-          <Controls className="!bg-[#16171A] !border-white/[0.08] !rounded-2xl overflow-hidden" />
-        )}
+        <Background color={isLight ? '#CBD5E1' : '#2C2F36'} gap={24} size={1} />
+        {!cleanCanvas && <Controls className="!rounded-2xl overflow-hidden" />}
         {!cleanCanvas && miniMapOpen && (
           <MiniMap
             pannable
             zoomable
             nodeColor={(n) => {
               const c = (n.data as CustomNodeData)?.card;
-              if (!c) return '#D4A359';
-              return c.track === 'america' ? '#58B99D' : c.track === 'europa' ? '#A8C7FA' : '#D4A359';
+              if (!c) return isLight ? '#3B6FD8' : '#A8C7FA';
+              if (c.track === 'america') return isLight ? '#2E7D5B' : '#81C995';
+              if (c.track === 'europa') return isLight ? '#3B6FD8' : '#A8C7FA';
+              return isLight ? '#9A6B2F' : '#E6C79C';
             }}
-            maskColor="rgba(13,14,16,0.74)"
+            maskColor={isLight ? 'rgba(246,247,249,0.72)' : 'rgba(19,19,20,0.74)'}
             style={{
-              background: '#16171A',
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: isLight ? '#FFFFFF' : '#1E1F20',
+              border: isLight ? '1px solid rgba(31,35,40,0.1)' : '1px solid rgba(255,255,255,0.08)',
               borderRadius: 16,
               marginBottom: 42
             }}

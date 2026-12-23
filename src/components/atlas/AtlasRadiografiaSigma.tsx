@@ -75,10 +75,10 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
         const y = CY + Math.sin(angle) * radiusY;
         const r = 6 + (degree / maxDeg) * 11;
         const color = isHubRing
-          ? '#D4A359'
+          ? 'var(--atlas-accent)'
           : card.track === 'america'
-            ? '#58B99D'
-            : '#8AB4F8';
+            ? 'var(--atlas-sage)'
+            : 'var(--atlas-lavender)';
         const yearLabel = card.year && card.year !== 0 ? String(card.year) : '';
         const cleanTitle = card.title.length > 26 ? `${card.title.slice(0, 24)}…` : card.title;
         posMap.set(card.id, {
@@ -136,36 +136,36 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
   };
 
   return (
-    <div className="w-full h-full overflow-y-auto bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] p-5 sm:p-6">
+    <div className="w-full h-full overflow-y-auto bg-[var(--atlas-bg)] text-[var(--atlas-text)] font-['Plus_Jakarta_Sans',sans-serif] pt-16 sm:pt-18 px-5 sm:px-6 pb-6">
       <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Lienzo SVG puro (cero WebGL, cero bloque sólido) */}
-        <div className="lg:col-span-2 rounded-[22px] bg-[#16171A] border border-white/[0.08] p-5 flex flex-col gap-3">
+        <div className="lg:col-span-2 rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-5 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+            <div className="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
               Red panorámica de vínculos
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-white/50">
+            <div className="flex items-center gap-3 text-[11px] text-[var(--atlas-muted)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#D4A359]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--atlas-accent)]" />
                 Nodos bisagra
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#8AB4F8]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--atlas-lavender)]" />
                 Actores / Eje A
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#58B99D]" />
+                <span className="w-2 h-2 rounded-full bg-[var(--atlas-sage)]" />
                 Obras / Eje B
               </span>
             </div>
           </div>
 
           <div
-            className="relative w-full h-[460px] rounded-2xl bg-[#0D0E10] border border-white/[0.08] overflow-hidden select-none"
+            className="relative w-full h-[460px] rounded-2xl bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)] overflow-hidden select-none"
             onClick={() => setSelectedId(null)}
           >
             {nodes.length === 0 ? (
-              <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
+              <div className="w-full h-full flex items-center justify-center text-xs text-[var(--atlas-muted)]">
                 Esta sala aún no tiene vínculos cargados para graficar.
               </div>
             ) : (
@@ -175,14 +175,13 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                 role="img"
                 aria-label="Red panorámica de vínculos históricos"
               >
-                {/* Guías orbitales muy sutiles */}
                 <ellipse
                   cx={CX}
                   cy={CY}
                   rx={115}
                   ry={88}
                   fill="none"
-                  stroke="rgba(255,255,255,0.04)"
+                  stroke="var(--atlas-border)"
                   strokeDasharray="3 5"
                 />
                 <ellipse
@@ -191,11 +190,10 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                   rx={245}
                   ry={185}
                   fill="none"
-                  stroke="rgba(255,255,255,0.035)"
+                  stroke="var(--atlas-border)"
                   strokeDasharray="3 6"
                 />
 
-                {/* Aristas */}
                 <g>
                   {links.map((lnk) => {
                     const touchesActive =
@@ -209,8 +207,8 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                         key={lnk.id}
                         d={`M ${lnk.source.x} ${lnk.source.y} Q ${qx} ${qy} ${lnk.target.x} ${lnk.target.y}`}
                         fill="none"
-                        stroke={activeId && touchesActive ? '#D4A359' : '#6A655C'}
-                        strokeOpacity={!activeId ? 0.32 : touchesActive ? 0.8 : 0.08}
+                        stroke={activeId && touchesActive ? 'var(--atlas-accent)' : 'var(--atlas-muted)'}
+                        strokeOpacity={!activeId ? 0.3 : touchesActive ? 0.85 : 0.1}
                         strokeWidth={activeId && touchesActive ? 1.8 : 1.1}
                         className="transition-all duration-200"
                       />
@@ -218,7 +216,6 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                   })}
                 </g>
 
-                {/* Nodos */}
                 <g>
                   {nodes.map((node) => {
                     const lit = isHighlightedNode(node.id);
@@ -241,23 +238,23 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                           <circle
                             r={node.r + 6}
                             fill="none"
-                            stroke="#D4A359"
-                            strokeOpacity={0.55}
+                            stroke="var(--atlas-accent)"
+                            strokeOpacity={0.6}
                             strokeWidth={1.5}
                           />
                         )}
                         <circle
                           r={node.r}
                           fill={node.color}
-                          fillOpacity={isFocused ? 1 : 0.88}
-                          stroke="#0D0E10"
+                          fillOpacity={isFocused ? 1 : 0.9}
+                          stroke="var(--atlas-bg-elevated)"
                           strokeWidth={1.8}
                         />
                         {showStaticLabel && (
                           <text
                             y={node.r + 13}
                             textAnchor="middle"
-                            fill={isFocused ? '#F5F2EB' : '#CFCAC0'}
+                            fill={isFocused ? 'var(--atlas-text-strong)' : 'var(--atlas-text)'}
                             fontSize={isFocused ? '11.5' : '10'}
                             fontWeight={isFocused ? '600' : '500'}
                             style={{ pointerEvents: 'none' }}
@@ -272,14 +269,16 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
               </svg>
             )}
 
-            {/* Etiqueta flotante del nodo activo */}
             {activeNode && (
-              <div className="pointer-events-none absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md px-3.5 py-2 rounded-xl bg-[#16171A]/95 border border-[#D4A359]/45 backdrop-blur-md shadow-xl flex items-center justify-between gap-3">
+              <div
+                className="pointer-events-none absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-md px-3.5 py-2 rounded-xl bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] backdrop-blur-md flex items-center justify-between gap-3"
+                style={{ boxShadow: 'var(--atlas-shadow)' }}
+              >
                 <div className="min-w-0">
-                  <div className="text-xs font-['Gloock',serif] text-[#F5F2EB] truncate">
+                  <div className="text-xs font-['Gloock',serif] text-[var(--atlas-text-strong)] truncate">
                     {activeNode.label}
                   </div>
-                  <div className="text-[11px] text-[#A5A39D]">
+                  <div className="text-[11px] text-[var(--atlas-muted)]">
                     {activeNode.degree} {activeNode.degree === 1 ? 'vínculo directo' : 'vínculos directos'} en esta sala
                   </div>
                 </div>
@@ -290,11 +289,11 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
         </div>
 
         {/* Ranking lateral de centralidad */}
-        <div className="rounded-[22px] bg-[#16171A] border border-white/[0.08] p-5 space-y-4">
-          <div className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
+        <div className="rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-5 space-y-4">
+          <div className="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
             Nodos bisagra por centralidad
           </div>
-          <p className="text-xs text-[#A5A39D] leading-relaxed">
+          <p className="text-xs text-[var(--atlas-muted)] leading-relaxed">
             Cuanto mayor el número de vínculos directos, más decisivo es ese hito como punto de articulación de la sala. Pasá el cursor o hacé clic para resaltarlo.
           </p>
           <ol className="space-y-2">
@@ -309,15 +308,15 @@ export const AtlasRadiografiaSigma: React.FC<Props> = ({ cards, edges }) => {
                     onClick={() => setSelectedId((prev) => (prev === item.id ? null : item.id))}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs text-left cursor-pointer transition-colors ${
                       isSelected
-                        ? 'bg-[#1E2024] border-[#D4A359]/60 text-white'
-                        : 'bg-[#0D0E10] border-white/[0.08] text-[#F5F2EB] hover:border-white/20'
+                        ? 'bg-[var(--atlas-accent-soft)] border-[var(--atlas-accent-border)] text-[var(--atlas-text-strong)]'
+                        : 'bg-[var(--atlas-bg-elevated)] border-[var(--atlas-border)] text-[var(--atlas-text)] hover:border-[var(--atlas-border-strong)]'
                     }`}
                   >
                     <span className="truncate">
-                      <span className="text-[#D4A359] font-semibold mr-1.5">#{idx + 1}</span>
+                      <span className="text-[var(--atlas-accent)] font-semibold mr-1.5">#{idx + 1}</span>
                       {item.label}
                     </span>
-                    <span className="text-[11px] text-[#E0B066] font-medium shrink-0">
+                    <span className="text-[11px] text-[var(--atlas-accent)] font-medium shrink-0">
                       {item.degree} vínculos
                     </span>
                   </button>

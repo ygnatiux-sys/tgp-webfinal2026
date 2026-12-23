@@ -1,11 +1,12 @@
 // src/components/atlas/AtlasPilotApp.tsx
-// Cabina unificada de salas del Atlas TGP (FASE 0.8):
-// - Soporta salas locales (Mapa #8 JSON) y salas dinámicas desde Cloudflare D1 (/api/v1/puzzles/:slug)
-//   mediante el modelo unificado AtlasGraphData.
-// - Lienzo principal al 100%, riel vertical izquierdo fijo (~52px), cajón derecho superpuesto (Esc para cerrar).
-// - Cierra automáticamente el popover Lentes al cambiar fuera de "Mapa causal" y oculta pestañas no aplicables en salas D1.
+// Cabina unificada de salas del Atlas TGP (FASE 1.5):
+// - Sistema Material You (Modo Noche calmado + Modo Día pastel) con interruptor Sol / Luna.
+// - Lienzo 100% full-bleed fijo detrás (cero saltos de cámara); barra superior y riel izquierdo flotan
+//   por encima con ocultamiento progresivo tras 3,5 s y reaparición con retardo intencional de 280 ms.
+// - Salvaguardas: nunca ocultar con popovers/cajones abiertos, desactivado en táctiles, botón Fijar/Soltar.
+// - Fetch a /api/v1/puzzles/:slug con credentials: 'include' (sin puertas traseras).
 
-import React, { useState, useEffect, Suspense, lazy, useMemo } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy, useMemo, useCallback } from 'react';
 import mapa08Data from '../../data/atlas/mapa-08-cards.json';
 import mapa08Geo from '../../data/atlas/mapa-08-geo.geojson?raw';
 import { getAtlasHomeHref } from '../../lib/atlasNavigation';
@@ -16,6 +17,7 @@ import {
   type AtlasGraphData,
   type AtlasEntityNode
 } from '../../lib/atlasGraphAdapter';
+import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -56,6 +58,8 @@ const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready:
 ];
 
 const MAPA08_GRAPH_DATA: AtlasGraphData = fromMapa08Json(mapa08Data, mapa08Geo);
+const AUTO_HIDE_MS = 3500;
+const EDGE_REVEAL_DELAY_MS = 280;
 
 function resolveSlugFromLocation(propSlug?: string): string {
   if (propSlug) return propSlug.toLowerCase();
@@ -82,6 +86,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const catalogMeta = useMemo(() => getAtlasSalaBySlug(activeSlug), [activeSlug]);
 
   const [homeHref, setHomeHref] = useState<string>(backHref || '/atlas/');
+  const [theme, setTheme] = useState<AtlasTheme>(() => getAtlasTheme());
   const [graphData, setGraphData] = useState<AtlasGraphData | null>(() =>
     isLocalMapa08 ? MAPA08_GRAPH_DATA : null
   );
@@ -99,11 +104,88 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
 
+  // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
+  const [chromePinned, setChromePinned] = useState<boolean>(false);
+  const [chromeVisible, setChromeVisible] = useState<boolean>(true);
+  const chromeHoveredRef = useRef<boolean>(false);
+  const hideTimerRef = useRef<number | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+
+  const hasOpenOverlay = lensesOpen || filtersOpen || rightDrawer !== 'none';
+
   useEffect(() => {
     setHomeHref(getAtlasHomeHref());
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      setIsTouchDevice(window.matchMedia('(pointer: coarse)').matches);
+    }
   }, []);
 
-  // Carga dinámica desde Cloudflare D1 para salas que no son el Mapa #8 local
+  const clearTimers = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAutoHide = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    if (isTouchDevice || chromePinned || hasOpenOverlay || cleanCanvas || chromeHoveredRef.current) {
+      return;
+    }
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!chromeHoveredRef.current) {
+        setChromeVisible(false);
+      }
+    }, AUTO_HIDE_MS);
+  }, [isTouchDevice, chromePinned, hasOpenOverlay, cleanCanvas]);
+
+  useEffect(() => {
+    if (isTouchDevice || chromePinned || hasOpenOverlay) {
+      clearTimers();
+      setChromeVisible(true);
+      return;
+    }
+    if (!cleanCanvas) {
+      scheduleAutoHide();
+    }
+    return clearTimers;
+  }, [isTouchDevice, chromePinned, hasOpenOverlay, cleanCanvas, scheduleAutoHide, clearTimers]);
+
+  const handleChromeMouseEnter = () => {
+    chromeHoveredRef.current = true;
+    clearTimers();
+    setChromeVisible(true);
+  };
+
+  const handleChromeMouseLeave = () => {
+    chromeHoveredRef.current = false;
+    scheduleAutoHide();
+  };
+
+  const handleEdgeSensorEnter = () => {
+    if (cleanCanvas || chromeVisible) return;
+    if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => {
+      setChromeVisible(true);
+    }, EDGE_REVEAL_DELAY_MS);
+  };
+
+  const handleEdgeSensorLeave = () => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  };
+
+  // Carga dinámica desde Cloudflare D1 con credentials: 'include' (compatible con Zero Trust Access)
   useEffect(() => {
     if (isLocalMapa08) {
       setGraphData(MAPA08_GRAPH_DATA);
@@ -121,7 +203,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     setRightDrawer('none');
     setLensesOpen(false);
 
-    fetch(`/api/v1/puzzles/${encodeURIComponent(activeSlug)}`)
+    fetch(`/api/v1/puzzles/${encodeURIComponent(activeSlug)}`, { credentials: 'include' })
       .then(async (res) => {
         const json = await res.json().catch(() => null);
         if (!res.ok || !json?.ok) {
@@ -164,7 +246,6 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Si salimos de "Mapa causal", cerrar automáticamente el menú de Lentes
   useEffect(() => {
     if (activeTab !== 'causal-geo' && lensesOpen) {
       setLensesOpen(false);
@@ -181,15 +262,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     const tabs: Array<{ id: AtlasTab; label: string }> = [
       { id: 'causal-geo', label: 'Mapa causal' }
     ];
-    if (capabilities.hasGeo) {
-      tabs.push({ id: 'geo-full', label: 'Territorio' });
-    }
-    if (capabilities.hasFlows) {
-      tabs.push({ id: 'd3-sankey', label: 'Flujos' });
-    }
-    if (capabilities.hasInstitutional) {
-      tabs.push({ id: 'cytoscape', label: 'Institucional' });
-    }
+    if (capabilities.hasGeo) tabs.push({ id: 'geo-full', label: 'Territorio' });
+    if (capabilities.hasFlows) tabs.push({ id: 'd3-sankey', label: 'Flujos' });
+    if (capabilities.hasInstitutional) tabs.push({ id: 'cytoscape', label: 'Institucional' });
     tabs.push({ id: 'sigma', label: 'Red de vínculos' });
     return tabs;
   }, [capabilities.hasGeo, capabilities.hasFlows, capabilities.hasInstitutional]);
@@ -207,21 +282,146 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     }
   };
 
+  const handleToggleTheme = () => {
+    setTheme(toggleAtlasTheme());
+  };
+
   const isLensesAvailable = activeTab === 'causal-geo';
   const cards = graphData?.nodes || [];
   const edges = graphData?.edges || [];
   const perspectives = graphData?.perspectives || [{ id: 'todos', label: 'Todos' }];
   const displayTitle = graphData?.titulo || salaTitle || catalogMeta?.titulo || activeSlug.replace(/-/g, ' ');
+  const showChrome = !cleanCanvas && (chromeVisible || chromePinned || hasOpenOverlay || isTouchDevice);
 
   return (
-    <div className="w-screen h-screen flex flex-col bg-[#0D0E10] text-[#ECE8DF] font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
-      {/* Cabecera editorial sobria (oculta en modo Lienzo limpio) */}
+    <div className="atlas-root relative w-screen h-screen bg-[var(--atlas-bg)] text-[var(--atlas-text)] font-['Plus_Jakarta_Sans',sans-serif] overflow-hidden">
+      {/* LIENZO FULL-BLEED FIJO AL 100% DEL VIEWPORT (CERO SALTOS DE CÁMARA) */}
+      <main className="absolute inset-0 w-full h-full">
+        {loading ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-[var(--atlas-muted)]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--atlas-accent)] animate-pulse" />
+            <span>Cargando sala «{displayTitle}»…</span>
+          </div>
+        ) : errorMsg || !graphData ? (
+          <div className="w-full h-full flex items-center justify-center p-6">
+            <div
+              className="max-w-md w-full rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-7 text-center space-y-4"
+              style={{ boxShadow: 'var(--atlas-shadow)' }}
+            >
+              <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)]">
+                Sala no disponible todavía
+              </h2>
+              <p className="text-sm text-[var(--atlas-muted)] leading-relaxed">
+                {errorMsg || 'Esta sala aún no tiene nodos aprobados para mostrar en el Atlas.'}
+              </p>
+              <a
+                href={homeHref}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
+              >
+                ← Volver a todas las salas
+              </a>
+            </div>
+          </div>
+        ) : cards.length === 0 ? (
+          <div className="w-full h-full flex items-center justify-center p-6">
+            <div
+              className="max-w-md w-full rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-7 text-center space-y-4"
+              style={{ boxShadow: 'var(--atlas-shadow)' }}
+            >
+              <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)]">{displayTitle}</h2>
+              <p className="text-sm text-[var(--atlas-muted)]">
+                Esta sala existe en D1 pero todavía no tiene vínculos aprobados para graficar.
+              </p>
+              <a
+                href={homeHref}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
+              >
+                ← Volver al Atlas
+              </a>
+            </div>
+          </div>
+        ) : (
+          <Suspense
+            fallback={
+              <div className="w-full h-full flex items-center justify-center text-xs text-[var(--atlas-muted)]">
+                Cargando sala interactiva…
+              </div>
+            }
+          >
+            {activeTab === 'causal-geo' && (
+              <div className="w-full h-full">
+                <CausalFlowCanvas
+                  cards={cards}
+                  edges={edges}
+                  perspective={perspective}
+                  selectedId={selectedCard?.id || null}
+                  lensId={lensId}
+                  cleanCanvas={cleanCanvas}
+                  onClearSelection={() => setSelectedCard(null)}
+                  onSelectCard={(card) => {
+                    const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
+                    setSelectedCard(enriched);
+                    if (lensId !== 'flowsint' && !cleanCanvas && rightDrawer === 'none') {
+                      setRightDrawer('expediente');
+                    }
+                  }}
+                />
+              </div>
+            )}
+
+            {activeTab === 'geo-full' && graphData.geojson && (
+              <CleanGeoMap
+                geojson={graphData.geojson}
+                perspective={perspective as any}
+                focusCoords={selectedCard?.coords || null}
+                focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
+                onSelectNodeId={(nid) => {
+                  const found = cards.find((c) => c.id === nid);
+                  if (found) setSelectedCard(found);
+                }}
+              />
+            )}
+
+            {activeTab === 'd3-sankey' && capabilities.hasFlows && <AtlasMagnitudesD3 />}
+            {activeTab === 'cytoscape' && capabilities.hasInstitutional && (
+              <AtlasInstitucionalCytoscape cards={cards} edges={edges} />
+            )}
+            {activeTab === 'sigma' && <AtlasRadiografiaSigma cards={cards} edges={edges} />}
+          </Suspense>
+        )}
+      </main>
+
+      {/* SENSORES INVISIBLES DE BORDE (retardo intencional 280 ms para reaparición sin disparos accidentales) */}
+      {!showChrome && !cleanCanvas && !isTouchDevice && (
+        <>
+          <div
+            onMouseEnter={handleEdgeSensorEnter}
+            onMouseLeave={handleEdgeSensorLeave}
+            className="fixed top-0 inset-x-0 h-5 z-30"
+            aria-hidden="true"
+          />
+          <div
+            onMouseEnter={handleEdgeSensorEnter}
+            onMouseLeave={handleEdgeSensorLeave}
+            className="fixed inset-y-0 left-0 w-5 z-30"
+            aria-hidden="true"
+          />
+        </>
+      )}
+
+      {/* CABECERA FLOTANTE SUPERPUESTA (opacity + pointer-events sin mover el lienzo) */}
       {!cleanCanvas && (
-        <header className="shrink-0 px-3.5 sm:px-5 py-2.5 bg-[#16171A] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-30">
+        <header
+          onMouseEnter={handleChromeMouseEnter}
+          onMouseLeave={handleChromeMouseLeave}
+          className={`absolute top-0 inset-x-0 z-30 px-3.5 sm:px-5 py-2.5 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[var(--atlas-border)] flex flex-wrap items-center justify-between gap-3 transition-opacity duration-500 ${
+            showChrome ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        >
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <a
               href={homeHref}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] hover:border-[#D4A359]/45 text-xs font-medium text-[#ECE8DF] hover:text-[#E0B066] transition-colors shrink-0 no-underline"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] hover:border-[var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-text-strong)] hover:text-[var(--atlas-accent)] transition-colors shrink-0 no-underline"
             >
               <span aria-hidden="true">←</span>
               <span>Volver al Atlas</span>
@@ -229,44 +429,63 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
 
             <a
               href={homeHref}
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-[#D4A359] hover:text-[#E0B066] font-semibold shrink-0 no-underline"
+              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-[var(--atlas-accent)] font-semibold shrink-0 no-underline"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
               <span>Atlas TGP</span>
             </a>
 
-            <span className="text-white/15 hidden md:inline">|</span>
+            <span className="text-[var(--atlas-border-strong)] hidden md:inline">|</span>
 
-            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[#F5F2EB] truncate">
+            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[var(--atlas-text-strong)] truncate">
               {displayTitle}
             </h1>
           </div>
 
-          {/* Selector de vistas en lenguaje editorial (solo pestañas aplicables a esta sala) */}
-          <nav className="flex items-center gap-1.5 flex-wrap" aria-label="Vistas de la sala">
-            {visibleTabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSelectTab(tab.id)}
-                className={`px-3 py-1.5 rounded-full text-xs cursor-pointer transition border ${
-                  activeTab === tab.id
-                    ? 'bg-[#D4A359] text-[#0D0E10] border-[#D4A359] font-semibold'
-                    : 'bg-[#1E2024]/70 text-[#A5A39D] border-white/[0.08] hover:text-[#F5F2EB] hover:bg-[#1E2024] hover:border-[#D4A359]/40'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </nav>
+          <div className="flex items-center gap-2 flex-wrap">
+            <nav className="flex items-center gap-1.5 flex-wrap" aria-label="Vistas de la sala">
+              {visibleTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs cursor-pointer transition border ${
+                    activeTab === tab.id
+                      ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] border-[var(--atlas-accent)] font-semibold'
+                      : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Interruptor Sol / Luna */}
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label="Cambiar entre modo noche y modo día"
+              title={theme === 'light' ? 'Cambiar a modo noche' : 'Cambiar a modo día pastel'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] text-xs text-[var(--atlas-text-strong)] transition-colors cursor-pointer"
+            >
+              <span aria-hidden="true">{theme === 'light' ? '☀' : '☾'}</span>
+              <span className="hidden md:inline text-[11px] font-medium">
+                {theme === 'light' ? 'Día' : 'Noche'}
+              </span>
+            </button>
+          </div>
         </header>
       )}
 
-      {/* Barra plegable de Filtros de perspectiva */}
+      {/* BARRA PLEGABLE DE FILTROS (flotante debajo de la cabecera) */}
       {!cleanCanvas && filtersOpen && (activeTab === 'causal-geo' || activeTab === 'geo-full') && (
-        <div className="shrink-0 px-4 sm:px-5 py-2 bg-[#111215] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 z-20">
+        <div
+          onMouseEnter={handleChromeMouseEnter}
+          onMouseLeave={handleChromeMouseLeave}
+          className="absolute top-[52px] left-[52px] right-0 z-30 px-4 sm:px-5 py-2 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[var(--atlas-border)] flex flex-wrap items-center justify-between gap-2"
+        >
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] uppercase tracking-[0.14em] text-white/40 mr-1 font-medium">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mr-1 font-medium">
               Filtro:
             </span>
             {perspectives.map((p) => (
@@ -276,8 +495,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 onClick={() => setPerspective(p.id)}
                 className={`px-3 py-1 rounded-full text-[11.5px] cursor-pointer transition border ${
                   perspective === p.id
-                    ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50 font-medium'
-                    : 'bg-transparent text-[#A5A39D] border-white/[0.08] hover:text-[#F5F2EB] hover:bg-[#16171A]'
+                    ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)] font-medium'
+                    : 'bg-transparent text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
                 }`}
               >
                 {p.label}
@@ -288,466 +507,418 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           <button
             type="button"
             onClick={() => setFiltersOpen(false)}
-            className="text-[11px] text-white/45 hover:text-white px-2 py-1 cursor-pointer"
+            className="text-[11px] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] px-2 py-1 cursor-pointer"
           >
             Ocultar ✕
           </button>
         </div>
       )}
 
-      {/* Cabina principal: Riel vertical izquierdo fijo (~52px) + Lienzo al 100% + Cajón derecho superpuesto */}
-      <div className="flex-1 min-h-0 flex relative overflow-hidden">
-        {/* RIEL VERTICAL IZQUIERDO FIJO (~52px) */}
-        <aside
-          aria-label="Herramientas de sala"
-          className="shrink-0 w-[52px] bg-[#131417] border-r border-white/[0.08] flex flex-col items-center py-3 gap-2 z-40"
+      {/* RIEL VERTICAL IZQUIERDO FLOTANTE (~52px) */}
+      <aside
+        aria-label="Herramientas de sala"
+        onMouseEnter={handleChromeMouseEnter}
+        onMouseLeave={handleChromeMouseLeave}
+        className={`absolute left-0 top-[52px] bottom-0 w-[52px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-r border-[var(--atlas-border)] flex flex-col items-center py-3 gap-2 z-40 transition-opacity duration-500 ${
+          cleanCanvas
+            ? 'opacity-0 pointer-events-none'
+            : showChrome
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        {/* 1. Inicio */}
+        <a
+          href={homeHref}
+          title="Inicio · Volver al Atlas"
+          aria-label="Volver al Atlas"
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--atlas-muted)] hover:text-[var(--atlas-accent)] hover:bg-[var(--atlas-surface-hover)] border border-transparent hover:border-[var(--atlas-border)] transition-colors no-underline"
         >
-          {/* 1. Inicio */}
-          <a
-            href={homeHref}
-            title="Inicio · Volver al Atlas"
-            aria-label="Volver al Atlas"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-white/65 hover:text-[#E0B066] hover:bg-[#1E2024] border border-transparent hover:border-white/[0.08] transition-colors no-underline"
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 10.5 12 3l9 7.5" />
-              <path d="M5 9.5V20h14V9.5" />
-            </svg>
-          </a>
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 10.5 12 3l9 7.5" />
+            <path d="M5 9.5V20h14V9.5" />
+          </svg>
+        </a>
 
-          <div className="w-6 h-px bg-white/[0.08] my-0.5" />
+        <div className="w-6 h-px bg-[var(--atlas-border)] my-0.5" />
 
-          {/* 2. Lentes (solo activo en vista Mapa causal) */}
+        {/* 2. Lentes */}
+        <button
+          type="button"
+          disabled={!isLensesAvailable}
+          onClick={() => {
+            if (!isLensesAvailable) return;
+            setLensesOpen((v) => !v);
+          }}
+          title={isLensesAvailable ? 'Lentes visuales' : 'Lentes disponibles en Mapa causal'}
+          aria-label="Selector de lentes visuales"
+          aria-expanded={lensesOpen && isLensesAvailable}
+          className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors ${
+            !isLensesAvailable
+              ? 'opacity-30 border-transparent cursor-not-allowed'
+              : lensesOpen
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)] cursor-pointer'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[var(--atlas-border)] cursor-pointer'
+          }`}
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 4v2M12 18v2M4 12h2M18 12h2" />
+          </svg>
+        </button>
+
+        {/* 3. Territorio */}
+        {capabilities.hasGeo && (
           <button
             type="button"
-            disabled={!isLensesAvailable}
-            onClick={() => {
-              if (!isLensesAvailable) return;
-              setLensesOpen((v) => !v);
-            }}
-            title={isLensesAvailable ? 'Lentes visuales' : 'Lentes disponibles en Mapa causal'}
-            aria-label="Selector de lentes visuales"
-            aria-expanded={lensesOpen && isLensesAvailable}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors ${
-              !isLensesAvailable
-                ? 'text-white/20 border-transparent cursor-not-allowed'
-                : lensesOpen
-                  ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50 cursor-pointer'
-                  : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08] cursor-pointer'
+            onClick={() => toggleDrawer('territorio')}
+            title="Territorio (Mapa geográfico)"
+            aria-label="Abrir o cerrar mapa de territorio"
+            aria-pressed={rightDrawer === 'territorio'}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+              rightDrawer === 'territorio'
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[var(--atlas-border)]'
             }`}
           >
             <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="8" />
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 4v2M12 18v2M4 12h2M18 12h2" />
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+              <line x1="9" y1="3" x2="9" y2="18" />
+              <line x1="15" y1="6" x2="15" y2="21" />
             </svg>
           </button>
+        )}
 
-          {/* 3. Territorio (solo si la sala tiene coordenadas geográficas) */}
-          {capabilities.hasGeo && (
+        {/* 4. Filtros */}
+        <button
+          type="button"
+          onClick={() => {
+            setCleanCanvas(false);
+            setFiltersOpen((v) => !v);
+          }}
+          title="Filtros de la sala"
+          aria-label="Abrir o cerrar filtros"
+          aria-pressed={filtersOpen}
+          className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+            filtersOpen || perspective !== 'todos'
+              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
+              : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[var(--atlas-border)]'
+          }`}
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="7" y1="12" x2="17" y2="12" />
+            <line x1="10" y1="18" x2="14" y2="18" />
+          </svg>
+        </button>
+
+        {/* 5. Expediente */}
+        <button
+          type="button"
+          onClick={() => toggleDrawer('expediente')}
+          title="Expediente del hito seleccionado"
+          aria-label="Abrir o cerrar expediente del hito"
+          aria-pressed={rightDrawer === 'expediente'}
+          className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+            rightDrawer === 'expediente'
+              ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
+              : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[var(--atlas-border)]'
+          }`}
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+        </button>
+
+        <div className="flex-1" />
+
+        {/* 6. Fijar / Soltar barras (modo inmersivo automático) */}
+        {!isTouchDevice && (
+          <button
+            type="button"
+            onClick={() => {
+              setChromePinned((prev) => {
+                const next = !prev;
+                if (next) setChromeVisible(true);
+                return next;
+              });
+            }}
+            title={chromePinned ? 'Soltar barras (ocultamiento automático)' : 'Fijar barras visibles'}
+            aria-label="Fijar o soltar barras de navegación"
+            aria-pressed={chromePinned}
+            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+              chromePinned
+                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)]'
+                : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[var(--atlas-border)]'
+            }`}
+          >
+            <svg className="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4H7v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z" />
+            </svg>
+          </button>
+        )}
+
+        {/* 7. Lienzo limpio */}
+        <button
+          type="button"
+          onClick={() => {
+            setLensesOpen(false);
+            setCleanCanvas((v) => !v);
+          }}
+          title={cleanCanvas ? 'Restaurar interfaz' : 'Lienzo limpio (ocultar controles)'}
+          aria-label="Alternar lienzo limpio"
+          aria-pressed={cleanCanvas}
+          className="w-9 h-9 rounded-xl flex items-center justify-center border border-transparent text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-border)] transition-colors cursor-pointer"
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+            <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </button>
+      </aside>
+
+      {/* Botón flotante para restaurar cuando se activó Lienzo limpio */}
+      {cleanCanvas && (
+        <button
+          type="button"
+          onClick={() => {
+            setCleanCanvas(false);
+            setChromeVisible(true);
+          }}
+          className="fixed bottom-4 left-4 z-50 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-accent)] backdrop-blur-md cursor-pointer"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          Mostrar interfaz
+        </button>
+      )}
+
+      {/* POPOVER FLOTANTE DE LENTES */}
+      {lensesOpen && isLensesAvailable && (
+        <div
+          role="dialog"
+          aria-label="Selector de lentes del Atlas"
+          className="absolute top-[64px] left-[64px] z-40 w-[290px] rounded-2xl bg-[var(--atlas-surface-glass)] backdrop-blur-xl border border-[var(--atlas-border)] p-3.5 space-y-2"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          <div className="flex items-center justify-between px-1 pb-1.5 border-b border-[var(--atlas-border)]">
+            <span className="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
+              Lentes de lectura
+            </span>
             <button
               type="button"
-              onClick={() => toggleDrawer('territorio')}
-              title="Territorio (Mapa geográfico)"
-              aria-label="Abrir o cerrar mapa de territorio"
-              aria-pressed={rightDrawer === 'territorio'}
-              className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-                rightDrawer === 'territorio'
-                  ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
-                  : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
-              }`}
+              onClick={() => setLensesOpen(false)}
+              className="text-xs text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] cursor-pointer"
+              aria-label="Cerrar selector de lentes"
             >
-              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
-                <line x1="9" y1="3" x2="9" y2="18" />
-                <line x1="15" y1="6" x2="15" y2="21" />
-              </svg>
+              ✕
             </button>
-          )}
+          </div>
+          <div className="space-y-1">
+            {ATLAS_LENSES.map((lens) => (
+              <button
+                key={lens.id}
+                type="button"
+                disabled={!lens.ready}
+                onClick={() => {
+                  if (!lens.ready) return;
+                  setLensId(lens.id);
+                  setActiveTab('causal-geo');
+                  setLensesOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl border transition-colors ${
+                  lensId === lens.id
+                    ? 'bg-[var(--atlas-accent-soft)] border-[var(--atlas-accent-border)] text-[var(--atlas-text-strong)]'
+                    : lens.ready
+                      ? 'bg-[var(--atlas-bg-elevated)] border-transparent hover:border-[var(--atlas-border)] text-[var(--atlas-text)] cursor-pointer'
+                      : 'bg-transparent border-transparent text-[var(--atlas-muted)] opacity-55 cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs font-medium">
+                  <span>{lens.label}</span>
+                  {!lens.ready && (
+                    <span className="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)]">
+                      Próximo
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-[var(--atlas-muted)] mt-0.5">{lens.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-          {/* 4. Filtros */}
-          <button
-            type="button"
-            onClick={() => {
-              setCleanCanvas(false);
-              setFiltersOpen((v) => !v);
-            }}
-            title="Filtros de la sala"
-            aria-label="Abrir o cerrar filtros"
-            aria-pressed={filtersOpen}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-              filtersOpen || perspective !== 'todos'
-                ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
-                : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
-            }`}
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="4" y1="6" x2="20" y2="6" />
-              <line x1="7" y1="12" x2="17" y2="12" />
-              <line x1="10" y1="18" x2="14" y2="18" />
-            </svg>
-          </button>
-
-          {/* 5. Expediente */}
-          <button
-            type="button"
-            onClick={() => toggleDrawer('expediente')}
-            title="Expediente del hito seleccionado"
-            aria-label="Abrir o cerrar expediente del hito"
-            aria-pressed={rightDrawer === 'expediente'}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-              rightDrawer === 'expediente'
-                ? 'bg-[#D4A359]/18 text-[#E0B066] border-[#D4A359]/50'
-                : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
-            }`}
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="8" y1="13" x2="16" y2="13" />
-              <line x1="8" y1="17" x2="13" y2="17" />
-            </svg>
-          </button>
-
-          <div className="flex-1" />
-
-          {/* 6. Lienzo limpio */}
-          <button
-            type="button"
-            onClick={() => {
-              setLensesOpen(false);
-              setCleanCanvas((v) => !v);
-            }}
-            title={cleanCanvas ? 'Restaurar interfaz' : 'Lienzo limpio (ocultar controles)'}
-            aria-label="Alternar lienzo limpio"
-            aria-pressed={cleanCanvas}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-              cleanCanvas
-                ? 'bg-[#D4A359] text-[#0D0E10] border-[#D4A359]'
-                : 'text-white/65 hover:text-white hover:bg-[#1E2024] border-transparent hover:border-white/[0.08]'
-            }`}
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
-              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
-              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-            </svg>
-          </button>
-        </aside>
-
-        {/* POPOVER FLOTANTE DE LENTES (solo en Mapa causal) */}
-        {lensesOpen && isLensesAvailable && (
-          <div
-            role="dialog"
-            aria-label="Selector de lentes del Atlas"
-            className="absolute top-3 left-[64px] z-40 w-[290px] rounded-2xl bg-[#16171A]/96 backdrop-blur-xl border border-white/[0.08] shadow-[0_24px_60px_rgba(0,0,0,0.75)] p-3.5 space-y-2"
-          >
-            <div className="flex items-center justify-between px-1 pb-1.5 border-b border-white/[0.08]">
-              <span className="text-[11px] uppercase tracking-[0.18em] text-[#D4A359] font-semibold">
-                Lentes de lectura
+      {/* CAJÓN DERECHO SUPERPUESTO (Territorio o Expediente · flotante sin empujar el grafo) */}
+      {rightDrawer !== 'none' && graphData && (
+        <aside
+          role="complementary"
+          aria-label={rightDrawer === 'territorio' ? 'Mapa de territorio' : 'Expediente del hito'}
+          className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[var(--atlas-border)] flex flex-col"
+          style={{ boxShadow: 'var(--atlas-shadow)' }}
+        >
+          <div className="shrink-0 px-5 py-3.5 border-b border-[var(--atlas-border)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
+              <span className="text-xs uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
+                {rightDrawer === 'territorio' ? 'Territorio' : 'Expediente'}
               </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-[var(--atlas-muted)] hidden sm:inline">Esc para cerrar</span>
               <button
                 type="button"
-                onClick={() => setLensesOpen(false)}
-                className="text-xs text-white/45 hover:text-white cursor-pointer"
-                aria-label="Cerrar selector de lentes"
+                onClick={() => setRightDrawer('none')}
+                aria-label="Cerrar panel lateral"
+                className="w-7 h-7 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] text-xs flex items-center justify-center cursor-pointer transition-colors"
               >
                 ✕
               </button>
             </div>
-            <div className="space-y-1">
-              {ATLAS_LENSES.map((lens) => (
-                <button
-                  key={lens.id}
-                  type="button"
-                  disabled={!lens.ready}
-                  onClick={() => {
-                    if (!lens.ready) return;
-                    setLensId(lens.id);
-                    setActiveTab('causal-geo');
-                    setLensesOpen(false);
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-xl border transition-colors ${
-                    lensId === lens.id
-                      ? 'bg-[#D4A359]/14 border-[#D4A359]/50 text-[#F5F2EB]'
-                      : lens.ready
-                        ? 'bg-[#1E2024]/50 border-transparent hover:border-white/[0.08] text-white/80 cursor-pointer'
-                        : 'bg-transparent border-transparent text-white/35 cursor-not-allowed'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 text-xs font-medium">
-                    <span>{lens.label}</span>
-                    {!lens.ready && (
-                      <span className="text-[9.5px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.05] text-white/40">
-                        Próximo
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-white/45 mt-0.5">{lens.desc}</div>
-                </button>
-              ))}
-            </div>
           </div>
-        )}
 
-        {/* ÁREA PROTAGONISTA AL 100% */}
-        <main className="flex-1 min-w-0 h-full relative">
-          {loading ? (
-            <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-xs text-[#A5A39D]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#D4A359] animate-pulse" />
-              <span>Cargando sala «{displayTitle}»…</span>
-            </div>
-          ) : errorMsg || !graphData ? (
-            <div className="w-full h-full flex items-center justify-center p-6">
-              <div className="max-w-md w-full rounded-[22px] bg-[#16171A] border border-white/[0.08] p-7 text-center space-y-4">
-                <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB]">
-                  Sala no disponible todavía
-                </h2>
-                <p className="text-sm text-[#A5A39D] leading-relaxed">
-                  {errorMsg || 'Esta sala aún no tiene nodos aprobados para mostrar en el Atlas.'}
-                </p>
-                <a
-                  href={homeHref}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
+          {rightDrawer === 'territorio' && graphData.geojson && (
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="flex-1 min-h-0">
+                <Suspense
+                  fallback={
+                    <div className="w-full h-full flex items-center justify-center text-xs text-[var(--atlas-muted)]">
+                      Cargando territorio…
+                    </div>
+                  }
                 >
-                  ← Volver a todas las salas
-                </a>
-              </div>
-            </div>
-          ) : cards.length === 0 ? (
-            <div className="w-full h-full flex items-center justify-center p-6">
-              <div className="max-w-md w-full rounded-[22px] bg-[#16171A] border border-white/[0.08] p-7 text-center space-y-4">
-                <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB]">{displayTitle}</h2>
-                <p className="text-sm text-[#A5A39D]">
-                  Esta sala existe en D1 pero todavía no tiene vínculos aprobados para graficar.
-                </p>
-                <a
-                  href={homeHref}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
-                >
-                  ← Volver al Atlas
-                </a>
-              </div>
-            </div>
-          ) : (
-            <Suspense
-              fallback={
-                <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
-                  Cargando sala interactiva…
-                </div>
-              }
-            >
-              {activeTab === 'causal-geo' && (
-                <div className="w-full h-full">
-                  <CausalFlowCanvas
-                    cards={cards}
-                    edges={edges}
-                    perspective={perspective}
-                    selectedId={selectedCard?.id || null}
-                    lensId={lensId}
-                    cleanCanvas={cleanCanvas}
-                    onClearSelection={() => setSelectedCard(null)}
-                    onSelectCard={(card) => {
-                      const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
-                      setSelectedCard(enriched);
-                      if (lensId !== 'flowsint' && !cleanCanvas && rightDrawer === 'none') {
-                        setRightDrawer('expediente');
-                      }
+                  <CleanGeoMap
+                    geojson={graphData.geojson}
+                    perspective={perspective as any}
+                    focusCoords={selectedCard?.coords || null}
+                    focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
+                    onSelectNodeId={(nid) => {
+                      const found = cards.find((c) => c.id === nid);
+                      if (found) setSelectedCard(found);
                     }}
                   />
-                </div>
-              )}
-
-              {activeTab === 'geo-full' && graphData.geojson && (
-                <CleanGeoMap
-                  geojson={graphData.geojson}
-                  perspective={perspective as any}
-                  focusCoords={selectedCard?.coords || null}
-                  focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
-                  onSelectNodeId={(nid) => {
-                    const found = cards.find((c) => c.id === nid);
-                    if (found) setSelectedCard(found);
-                  }}
-                />
-              )}
-
-              {activeTab === 'd3-sankey' && capabilities.hasFlows && <AtlasMagnitudesD3 />}
-              {activeTab === 'cytoscape' && capabilities.hasInstitutional && (
-                <AtlasInstitucionalCytoscape cards={cards} edges={edges} />
-              )}
-              {activeTab === 'sigma' && <AtlasRadiografiaSigma cards={cards} edges={edges} />}
-            </Suspense>
-          )}
-
-          {/* CAJÓN DERECHO SUPERPUESTO (Territorio o Expediente · flotante sin empujar el grafo · cerrable con Esc) */}
-          {rightDrawer !== 'none' && graphData && (
-            <aside
-              role="complementary"
-              aria-label={rightDrawer === 'territorio' ? 'Mapa de territorio' : 'Expediente del hito'}
-              className="absolute inset-y-0 right-0 z-30 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[#16171A]/96 backdrop-blur-xl border-l border-white/[0.08] shadow-[-24px_0_60px_rgba(0,0,0,0.68)] flex flex-col"
-            >
-              {/* Cabecera del cajón */}
-              <div className="shrink-0 px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D4A359]" />
-                  <span className="text-xs uppercase tracking-[0.18em] text-[#E0B066] font-semibold">
-                    {rightDrawer === 'territorio' ? 'Territorio' : 'Expediente'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-white/35 hidden sm:inline">Esc para cerrar</span>
+                </Suspense>
+              </div>
+              {selectedCard && (
+                <div className="shrink-0 p-4 border-t border-[var(--atlas-border)] bg-[var(--atlas-surface)] flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-[var(--atlas-accent)] font-medium">
+                      {selectedCard.year ? `${selectedCard.year} · ` : ''}{selectedCard.portName}
+                    </div>
+                    <div className="text-sm font-['Gloock',serif] text-[var(--atlas-text-strong)] truncate">
+                      {selectedCard.title}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setRightDrawer('none')}
-                    aria-label="Cerrar panel lateral"
-                    className="w-7 h-7 rounded-full bg-[#1E2024] hover:bg-[#2A2D34] border border-white/[0.08] text-white/70 hover:text-white text-xs flex items-center justify-center cursor-pointer transition-colors"
+                    onClick={() => setRightDrawer('expediente')}
+                    className="shrink-0 px-3 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] hover:bg-[var(--atlas-accent)] text-[var(--atlas-accent)] hover:text-[var(--atlas-accent-ink)] border border-[var(--atlas-accent-border)] text-xs font-medium cursor-pointer transition-colors"
                   >
-                    ✕
+                    Ver expediente
                   </button>
                 </div>
-              </div>
+              )}
+            </div>
+          )}
 
-              {/* Contenido: TERRITORIO */}
-              {rightDrawer === 'territorio' && graphData.geojson && (
-                <div className="flex-1 min-h-0 flex flex-col">
-                  <div className="flex-1 min-h-0">
-                    <Suspense
-                      fallback={
-                        <div className="w-full h-full flex items-center justify-center text-xs text-[#A5A39D]">
-                          Cargando territorio…
-                        </div>
-                      }
-                    >
-                      <CleanGeoMap
-                        geojson={graphData.geojson}
-                        perspective={perspective as any}
-                        focusCoords={selectedCard?.coords || null}
-                        focusLabel={selectedCard ? `${selectedCard.portName}${selectedCard.year ? ` (${selectedCard.year})` : ''}` : undefined}
-                        onSelectNodeId={(nid) => {
-                          const found = cards.find((c) => c.id === nid);
-                          if (found) setSelectedCard(found);
+          {rightDrawer === 'expediente' && (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {selectedCard ? (
+                <>
+                  {selectedCard.thumbnail && (
+                    <div className="relative rounded-2xl overflow-hidden border border-[var(--atlas-border)] bg-[var(--atlas-bg-elevated)] aspect-[16/10]">
+                      <img
+                        src={selectedCard.thumbnail}
+                        alt={selectedCard.title}
+                        className="w-full h-full object-cover"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, transparent 55%, rgba(19,19,20,0.68) 100%)'
                         }}
                       />
-                    </Suspense>
+                      <span className="absolute bottom-2.5 left-3 text-[10px] text-white/80 bg-[#131314]/75 px-2 py-0.5 rounded-full border border-white/[0.1]">
+                        {selectedCard.imageLicense || 'Public domain / Wikimedia'}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      {selectedCard.year ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] font-medium">
+                          {selectedCard.year}
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] font-medium">
+                          {selectedCard.entityType}
+                        </span>
+                      )}
+                      {selectedCard.portName && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-text)] border border-[var(--atlas-border)]">
+                          {selectedCard.portName}
+                        </span>
+                      )}
+                      {selectedCard.wikidataQid && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[var(--atlas-border)]">
+                          {selectedCard.wikidataQid}
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)] leading-snug">
+                      {selectedCard.title}
+                    </h2>
+
+                    <p className="text-xs text-[var(--atlas-muted)]">
+                      {selectedCard.block} · {selectedCard.degree} {selectedCard.degree === 1 ? 'vínculo' : 'vínculos'}
+                    </p>
                   </div>
-                  {selectedCard && (
-                    <div className="shrink-0 p-4 border-t border-white/[0.08] bg-[#131417] flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[11px] text-[#D4A359] font-medium">
-                          {selectedCard.year ? `${selectedCard.year} · ` : ''}{selectedCard.portName}
-                        </div>
-                        <div className="text-sm font-['Gloock',serif] text-[#F5F2EB] truncate">
-                          {selectedCard.title}
-                        </div>
-                      </div>
+
+                  <p className="text-sm text-[var(--atlas-text)] leading-relaxed">
+                    {selectedCard.summary}
+                  </p>
+
+                  <div className="pt-4 border-t border-[var(--atlas-border)] flex flex-col gap-2.5">
+                    {(selectedCard.entityHref || selectedCard.wikiUrl) && (
+                      <a
+                        href={selectedCard.entityHref || selectedCard.wikiUrl}
+                        target={graphData.sourceKind === 'mapa08-json' ? '_blank' : undefined}
+                        rel={graphData.sourceKind === 'mapa08-json' ? 'noopener noreferrer' : undefined}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[var(--atlas-accent)] hover:bg-[var(--atlas-accent-strong)] text-[var(--atlas-accent-ink)] text-xs font-semibold transition-colors no-underline"
+                      >
+                        <span>Abrir ficha completa</span>
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    )}
+                    {capabilities.hasGeo && (
                       <button
                         type="button"
-                        onClick={() => setRightDrawer('expediente')}
-                        className="shrink-0 px-3 py-1.5 rounded-full bg-[#1E2024] hover:bg-[#D4A359] text-[#E0B066] hover:text-[#0D0E10] border border-[#D4A359]/40 text-xs font-medium cursor-pointer transition-colors"
+                        onClick={() => setRightDrawer('territorio')}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] text-[var(--atlas-text-strong)] text-xs font-medium cursor-pointer transition-colors"
                       >
-                        Ver expediente
+                        Ubicar en territorio
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="text-sm text-[var(--atlas-muted)]">
+                  Seleccioná cualquier hito en el mapa para inspeccionar su expediente.
                 </div>
               )}
-
-              {/* Contenido: EXPEDIENTE */}
-              {rightDrawer === 'expediente' && (
-                <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                  {selectedCard ? (
-                    <>
-                      {selectedCard.thumbnail && (
-                        <div className="relative rounded-2xl overflow-hidden border border-white/[0.08] bg-[#0D0E10] aspect-[16/10]">
-                          <img
-                            src={selectedCard.thumbnail}
-                            alt={selectedCard.title}
-                            className="w-full h-full object-cover"
-                          />
-                          <div
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              background:
-                                'linear-gradient(180deg, transparent 55%, rgba(13,14,16,0.72) 100%)'
-                            }}
-                          />
-                          <span className="absolute bottom-2.5 left-3 text-[10px] text-white/65 bg-[#0D0E10]/75 px-2 py-0.5 rounded-full border border-white/[0.08]">
-                            {selectedCard.imageLicense || 'Public domain / Wikimedia'}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          {selectedCard.year ? (
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35 font-medium">
-                              {selectedCard.year}
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#D4A359]/14 text-[#E0B066] border border-[#D4A359]/35 font-medium">
-                              {selectedCard.entityType}
-                            </span>
-                          )}
-                          {selectedCard.portName && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-white/70 border border-white/[0.08]">
-                              {selectedCard.portName}
-                            </span>
-                          )}
-                          {selectedCard.wikidataQid && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-white/[0.04] text-white/45 border border-white/[0.08]">
-                              {selectedCard.wikidataQid}
-                            </span>
-                          )}
-                        </div>
-
-                        <h2 className="font-['Gloock',serif] text-2xl text-[#F5F2EB] leading-snug">
-                          {selectedCard.title}
-                        </h2>
-
-                        <p className="text-xs text-white/45">
-                          {selectedCard.block} · {selectedCard.degree} {selectedCard.degree === 1 ? 'vínculo' : 'vínculos'}
-                        </p>
-                      </div>
-
-                      <p className="text-sm text-[#B8B4AC] leading-relaxed">
-                        {selectedCard.summary}
-                      </p>
-
-                      <div className="pt-4 border-t border-white/[0.08] flex flex-col gap-2.5">
-                        {(selectedCard.entityHref || selectedCard.wikiUrl) && (
-                          <a
-                            href={selectedCard.entityHref || selectedCard.wikiUrl}
-                            target={graphData.sourceKind === 'mapa08-json' ? '_blank' : undefined}
-                            rel={graphData.sourceKind === 'mapa08-json' ? 'noopener noreferrer' : undefined}
-                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#D4A359] hover:bg-[#E0B066] text-[#0D0E10] text-xs font-semibold transition-colors no-underline"
-                          >
-                            <span>Abrir ficha completa</span>
-                            <span aria-hidden="true">→</span>
-                          </a>
-                        )}
-                        {capabilities.hasGeo && (
-                          <button
-                            type="button"
-                            onClick={() => setRightDrawer('territorio')}
-                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-[#1E2024] hover:bg-[#262930] border border-white/[0.08] text-white/80 hover:text-white text-xs font-medium cursor-pointer transition-colors"
-                          >
-                            Ubicar en territorio
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-sm text-[#A5A39D]">
-                      Seleccioná cualquier hito en el mapa para inspeccionar su expediente.
-                    </div>
-                  )}
-                </div>
-              )}
-            </aside>
+            </div>
           )}
-        </main>
-      </div>
+        </aside>
+      )}
     </div>
   );
 };

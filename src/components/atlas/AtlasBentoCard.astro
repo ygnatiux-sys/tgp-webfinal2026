@@ -1,9 +1,7 @@
 ---
 /**
  * src/components/atlas/AtlasBentoCard.astro
- * Tarjeta Bento curatorial a color por defecto (FASE 0.5).
- * - Salas interactivas: enlace activo hacia /sala/[slug] (en atlas.*) o /atlas/sala/[slug] (en local) con píldora `Explorar sala →`.
- * - Salas en preparación: bloque no cliqueable con etiqueta `Próximamente en el Atlas` (cero fugas a grafo.* y cero enlaces rotos).
+ * Tarjeta Bento curatorial a color por defecto con paleta Material You (Noche calmado / Día pastel).
  */
 import type { AtlasSalaItem } from '../../data/atlas/atlas-salas-catalog';
 
@@ -19,12 +17,13 @@ const WrapperTag = isInteractive ? 'a' : 'div';
 
 <article
   class:list={[
-    'atlas-bento-card group relative rounded-[22px] bg-[#16171A] border border-white/[0.08] transition-all duration-300 overflow-hidden shadow-[0_18px_45px_rgba(0,0,0,0.45)]',
+    'atlas-bento-card group relative rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] transition-all duration-300 overflow-hidden',
     isInteractive
-      ? 'hover:bg-[#1E2024] hover:border-[#D4A359]/45'
-      : 'opacity-90 hover:border-white/[0.14]',
+      ? 'hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)]'
+      : 'opacity-90 hover:border-[var(--atlas-border-strong)]',
     isFeatured ? 'lg:col-span-2' : 'lg:col-span-1',
   ]}
+  style="box-shadow: var(--atlas-shadow);"
   data-eje={sala.eje}
   data-epoca={sala.epoca}
 >
@@ -38,16 +37,15 @@ const WrapperTag = isInteractive ? 'a' : 'div';
       !isInteractive && 'cursor-default',
     ]}
   >
-    <!-- BLOQUE VISUAL: Fotografía / grabado a color por defecto + sombra inferior sutil + crédito Wikimedia -->
+    <!-- BLOQUE VISUAL -->
     <div
       class:list={[
-        'relative overflow-hidden bg-[#101113]',
+        'relative overflow-hidden bg-[var(--atlas-bg-elevated)]',
         isFeatured
-          ? 'md:col-span-5 min-h-[240px] sm:min-h-[280px] md:min-h-[340px] border-b md:border-b-0 md:border-r border-white/[0.08]'
-          : 'w-full aspect-[16/10] border-b border-white/[0.08]',
+          ? 'md:col-span-5 min-h-[240px] sm:min-h-[280px] md:min-h-[340px] border-b md:border-b-0 md:border-r border-[var(--atlas-border)]'
+          : 'w-full aspect-[16/10] border-b border-[var(--atlas-border)]',
       ]}
     >
-      {/* Variante opcional: agregar `group-hover:grayscale` abajo si se desea probar viraje a B&N en hover */}
       <img
         src={sala.imagenUrl}
         alt={sala.imagenAlt}
@@ -56,35 +54,33 @@ const WrapperTag = isInteractive ? 'a' : 'div';
         class:list={[
           'w-full h-full object-cover object-center transition-all duration-500 ease-out',
           isInteractive
-            ? 'brightness-[0.94] contrast-[1.04] group-hover:brightness-[1.03] group-hover:contrast-[1.08] group-hover:scale-[1.03]'
-            : 'brightness-[0.82] contrast-[1.02]',
+            ? 'brightness-[0.96] contrast-[1.03] group-hover:brightness-[1.03] group-hover:scale-[1.03]'
+            : 'brightness-[0.85] contrast-[1.02]',
         ]}
       />
 
-      <!-- Degradado inferior muy sutil para mantener legibles los créditos Wikimedia sin apagar el color -->
       <div
         class="pointer-events-none absolute inset-0"
-        style="background: linear-gradient(180deg, rgba(13,14,16,0.04) 0%, rgba(13,14,16,0.08) 58%, rgba(13,14,16,0.74) 100%);"
+        style="background: linear-gradient(180deg, rgba(19,19,20,0.03) 0%, rgba(19,19,20,0.08) 58%, rgba(19,19,20,0.70) 100%);"
       ></div>
 
-      <!-- Crédito discreto abajo a la izquierda -->
-      <span class="pointer-events-none absolute bottom-3 left-3.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/75 backdrop-blur-md border border-white/[0.08] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] tracking-wide text-white/60">
+      <span class="pointer-events-none absolute bottom-3 left-3.5 px-2.5 py-1 rounded-full bg-[#131314]/75 backdrop-blur-md border border-white/[0.1] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] tracking-wide text-white/80">
         {sala.imagenCredito}
       </span>
 
       {isInteractive ? (
-        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/80 backdrop-blur-md border border-[#D4A359]/45 font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[#E0B066]">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--atlas-surface-glass)] backdrop-blur-md border border-[var(--atlas-accent-border)] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--atlas-accent)]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
           Mapa Interactivo
         </span>
       ) : (
-        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D0E10]/80 backdrop-blur-md border border-white/[0.12] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-white/55">
+        <span class="pointer-events-none absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--atlas-surface-glass)] backdrop-blur-md border border-[var(--atlas-border)] font-['Plus_Jakarta_Sans',sans-serif] text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--atlas-muted)]">
           Próximamente
         </span>
       )}
     </div>
 
-    <!-- BLOQUE EDITORIAL: Ficha limpia derecha / inferior -->
+    <!-- BLOQUE EDITORIAL -->
     <div
       class:list={[
         'flex flex-col justify-between gap-5 font-["Plus_Jakarta_Sans",sans-serif]',
@@ -92,67 +88,62 @@ const WrapperTag = isInteractive ? 'a' : 'div';
       ]}
     >
       <div class="space-y-3.5">
-        <!-- Píldoras superiores: Eje + Cronología + Chip Wikidata/fuente -->
         <div class="flex flex-wrap items-center gap-2 text-[11px]">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#D4A359]/12 border border-[#D4A359]/30 text-[#E0B066] font-medium">
-            <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] border border-[var(--atlas-accent-border)] text-[var(--atlas-accent)] font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
             {sala.eje}
           </span>
-          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-white/65">
+          <span class="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)] text-[var(--atlas-text)]">
             {sala.rangoCronologico}
           </span>
-          <span class="px-2.5 py-0.5 rounded-full bg-white/[0.03] border border-white/[0.07] text-white/45">
+          <span class="px-2.5 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)] text-[var(--atlas-muted)]">
             {sala.fuenteChip}
           </span>
         </div>
 
-        <!-- Título en Gloock -->
         <h2
           class:list={[
-            'font-["Gloock",serif] font-normal text-[#F5F2EB] leading-[1.12] tracking-[-0.01em] transition-colors',
-            isInteractive && 'group-hover:text-white',
+            'font-["Gloock",serif] font-normal text-[var(--atlas-text-strong)] leading-[1.12] tracking-[-0.01em] transition-colors',
             isFeatured ? 'text-2xl sm:text-3xl lg:text-[2.1rem]' : 'text-xl sm:text-2xl',
           ]}
         >
           {sala.titulo}
         </h2>
 
-        <!-- Tesis breve en 2 líneas -->
-        <p class="text-sm text-[#A5A39D] leading-relaxed line-clamp-2">
+        <p class="text-sm text-[var(--atlas-muted)] leading-relaxed line-clamp-2">
           {sala.tesis}
         </p>
       </div>
 
-      <!-- Metadatos breves + CTA -->
-      <div class="pt-4 border-t border-white/[0.08] flex flex-col gap-4">
+      <div class="pt-4 border-t border-[var(--atlas-border)] flex flex-col gap-4">
         <dl class="grid grid-cols-3 gap-3 text-xs">
           <div>
-            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Época</dt>
-            <dd class="text-white/85 font-medium truncate">{sala.epoca}</dd>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mb-0.5">Época</dt>
+            <dd class="text-[var(--atlas-text-strong)] font-medium truncate">{sala.epoca}</dd>
           </div>
           <div>
-            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Territorio</dt>
-            <dd class="text-white/85 font-medium truncate" title={sala.territorio}>{sala.territorio}</dd>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mb-0.5">Territorio</dt>
+            <dd class="text-[var(--atlas-text-strong)] font-medium truncate" title={sala.territorio}>{sala.territorio}</dd>
           </div>
           <div>
-            <dt class="text-[10px] uppercase tracking-[0.14em] text-white/40 mb-0.5">Nodos</dt>
-            <dd class="text-[#E0B066] font-semibold">{sala.nodosCount} hitos</dd>
+            <dt class="text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mb-0.5">Nodos</dt>
+            <dd class="text-[var(--atlas-accent)] font-semibold">{sala.nodosCount} hitos</dd>
           </div>
         </dl>
 
         <div class="flex items-center justify-between gap-3 pt-1">
           {isInteractive ? (
             <>
-              <span class="text-[11px] text-white/45 tracking-wide">Sala interactiva disponible</span>
-              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D4A359]/14 group-hover:bg-[#D4A359] border border-[#D4A359]/45 group-hover:border-[#D4A359] text-xs font-semibold text-[#E0B066] group-hover:text-[#0D0E10] transition-all duration-500 ease-out shadow-sm">
+              <span class="text-[11px] text-[var(--atlas-muted)] tracking-wide">Sala interactiva disponible</span>
+              <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] group-hover:bg-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] group-hover:border-[var(--atlas-accent)] text-xs font-semibold text-[var(--atlas-accent)] group-hover:text-[var(--atlas-accent-ink)] transition-all duration-300 ease-out">
                 <span>Explorar sala</span>
                 <span class="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span>
               </span>
             </>
           ) : (
             <>
-              <span class="text-[11px] text-white/35 tracking-wide">En preparación curatorial</span>
-              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11.5px] font-medium text-white/45">
+              <span class="text-[11px] text-[var(--atlas-muted)] tracking-wide">En preparación curatorial</span>
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] border border-[var(--atlas-border)] text-[11.5px] font-medium text-[var(--atlas-muted)]">
                 Próximamente en el Atlas
               </span>
             </>

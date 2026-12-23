@@ -21,12 +21,12 @@ const { salas } = Astro.props;
 >
   <div class="flex items-center justify-between gap-4 mb-7 font-['Plus_Jakarta_Sans',sans-serif]">
     <div class="flex items-center gap-2.5">
-      <span class="w-1.5 h-1.5 rounded-full bg-[#D4A359]"></span>
-      <span class="text-xs uppercase tracking-[0.2em] text-white/55 font-medium">
+      <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
+      <span class="text-xs uppercase tracking-[0.2em] text-[var(--atlas-muted)] font-medium">
         Salas disponibles
       </span>
     </div>
-    <span id="atlas-salas-count" class="text-xs text-white/45">
+    <span id="atlas-salas-count" class="text-xs text-[var(--atlas-muted)]">
       Mostrando {salas.length} de {salas.length} salas
     </span>
   </div>
@@ -41,18 +41,18 @@ const { salas } = Astro.props;
   <!-- Estado vacío si la combinación de filtros no devuelve resultados -->
   <div
     id="atlas-empty-state"
-    class="hidden mt-8 rounded-[22px] bg-[#16171A] border border-white/[0.08] p-10 text-center font-['Plus_Jakarta_Sans',sans-serif]"
+    class="hidden mt-8 rounded-[22px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] p-10 text-center font-['Plus_Jakarta_Sans',sans-serif]"
   >
-    <p class="font-['Gloock',serif] text-2xl text-[#F5F2EB] mb-2">
+    <p class="font-['Gloock',serif] text-2xl text-[var(--atlas-text-strong)] mb-2">
       Sin salas para esa combinación
     </p>
-    <p class="text-sm text-[#A5A39D] mb-5">
+    <p class="text-sm text-[var(--atlas-muted)] mb-5">
       Probá ampliar el eje temático o restablecer el filtro de época.
     </p>
     <button
       id="atlas-reset-filters"
       type="button"
-      class="px-4 py-2 rounded-full bg-[#D4A359] text-[#0D0E10] text-xs font-semibold cursor-pointer hover:bg-[#E0B066] transition-colors"
+      class="px-4 py-2 rounded-full bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] text-xs font-semibold cursor-pointer hover:bg-[var(--atlas-accent-strong)] transition-colors"
     >
       Ver todas las salas
     </button>
@@ -157,8 +157,8 @@ const { salas } = Astro.props;
         const active = btn.dataset.atlasFilterEje === selectedEje;
         btn.setAttribute('aria-pressed', String(active));
         btn.className = active
-          ? 'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border bg-[#1E2024] text-[#F5F2EB] border-[#D4A359]/60 font-medium'
-          : 'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border bg-[#16171A] text-white/60 border-white/[0.08] hover:bg-[#1E2024] hover:text-white/90';
+          ? 'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border bg-[var(--atlas-accent-soft)] text-[var(--atlas-text-strong)] border-[var(--atlas-accent-border)] font-medium'
+          : 'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border bg-[var(--atlas-surface)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:text-[var(--atlas-text-strong)]';
         const dot = btn.querySelector('.filter-dot');
         if (dot) {
           dot.classList.toggle('opacity-100', active);
@@ -172,8 +172,8 @@ const { salas } = Astro.props;
         const active = btn.dataset.atlasFilterEpoca === selectedEpoca;
         btn.setAttribute('aria-pressed', String(active));
         btn.className = active
-          ? 'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border bg-[#D4A359]/15 text-[#E0B066] border-[#D4A359]/45 font-medium'
-          : 'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border bg-transparent text-white/50 border-white/[0.08] hover:text-white/85 hover:bg-[#16171A]';
+          ? 'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)] font-medium'
+          : 'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border bg-transparent text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface)]';
       });
     }
 

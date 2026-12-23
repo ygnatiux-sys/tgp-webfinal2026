@@ -166,10 +166,10 @@ export const CleanGeoMap: React.FC<CleanGeoMapProps> = ({
   }, [focusCoords]);
 
   return (
-    <div className="relative w-full h-full bg-[#121317]">
+    <div className="relative w-full h-full bg-[var(--atlas-bg-elevated)]">
       <div ref={containerRef} className="w-full h-full" />
-      <div className="absolute top-3 left-3 z-10 pointer-events-none px-3 py-1 rounded-full bg-[#1B1C20]/90 border border-[#E6E1D6]/12 text-[10.5px] font-mono text-[#ABA69B]">
-        <span className="text-[#DFBE82]">Territorio mudo ·</span>{' '}
+      <div className="absolute top-3 left-3 z-10 pointer-events-none px-3 py-1 rounded-full bg-[var(--atlas-surface-glass)] border border-[var(--atlas-border)] text-[10.5px] font-mono text-[var(--atlas-muted)] backdrop-blur-md">
+        <span className="text-[var(--atlas-accent)] font-medium">Territorio mudo ·</span>{' '}
         {focusLabel || 'Sin fronteras ni nombres modernos'}
       </div>
     </div>
