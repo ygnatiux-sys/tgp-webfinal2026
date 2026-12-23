@@ -79,12 +79,28 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   activeHubId,
   onRunSomaPrompt
 }) => {
+  // Fase 2A-Bis: Gestión de Puzzles Temáticos (con candadito 🔒 borrador / 🌐 publicado) dentro de grafo.*
+  const [puzzlesList, setPuzzlesList] = useState<TopDockPuzzleItem[]>([]);
+  const [activePuzzleSlug, setActivePuzzleSlug] = useState<string | null>(null);
+  const [activePuzzleMeta, setActivePuzzleMeta] = useState<TopDockPuzzleItem | null>(null);
+  const [activePuzzleNodes, setActivePuzzleNodes] = useState<BentoNode[]>([]);
+  const [activePuzzleEdges, setActivePuzzleEdges] = useState<BentoEdge[]>([]);
+  const [togglingPuzzleState, setTogglingPuzzleState] = useState<boolean>(false);
+
   const g = useBentoGraphData({
     initialHubs,
     initialNodes,
     initialEdges,
     initialReports,
-    activeHubId
+    activeHubId,
+    puzzleScope: activePuzzleSlug
+      ? {
+          slug: activePuzzleSlug,
+          title: activePuzzleMeta?.titulo || activePuzzleSlug,
+          nodes: activePuzzleNodes,
+          edges: activePuzzleEdges
+        }
+      : null
   });
 
   const [isGalleryView, setIsGalleryView] = useState(false);
@@ -101,14 +117,6 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     nodes: [],
     edges: []
   });
-
-  // Fase 2A-Bis: Gestión de Puzzles Temáticos (con candadito 🔒 borrador / 🌐 publicado) dentro de grafo.*
-  const [puzzlesList, setPuzzlesList] = useState<TopDockPuzzleItem[]>([]);
-  const [activePuzzleSlug, setActivePuzzleSlug] = useState<string | null>(null);
-  const [activePuzzleMeta, setActivePuzzleMeta] = useState<TopDockPuzzleItem | null>(null);
-  const [activePuzzleNodes, setActivePuzzleNodes] = useState<BentoNode[]>([]);
-  const [activePuzzleEdges, setActivePuzzleEdges] = useState<BentoEdge[]>([]);
-  const [togglingPuzzleState, setTogglingPuzzleState] = useState<boolean>(false);
 
   const refreshPuzzlesList = async () => {
     try {
@@ -553,7 +561,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           >
             {!isGalleryView && g.viewMode !== 'map' && (
               <HubAmbientBackdrop
-                tema={activeHubObj?.title || activeSalaObj?.slug || 'gnosticismo'}
+                tema={activePuzzleSlug || activeHubObj?.title || activeSalaObj?.slug || 'gnosticismo'}
                 blurOnly={g.viewMode === 'timeline'}
                 dimmed={g.viewMode === 'dissection' || g.viewMode === 'sigma'}
                 showAttributionPill={false}

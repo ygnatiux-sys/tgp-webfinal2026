@@ -34,12 +34,20 @@ import {
 } from '../../../lib/graphAnalyzer';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 
+export interface PuzzleScopeOverride {
+  slug: string;
+  title: string;
+  nodes: BentoNode[];
+  edges: BentoEdge[];
+}
+
 interface UseBentoGraphDataProps {
   initialHubs?: BentoHub[];
   initialNodes?: BentoNode[];
   initialEdges?: BentoEdge[];
   initialReports?: BentoReport[];
   activeHubId?: string;
+  puzzleScope?: PuzzleScopeOverride | null;
 }
 
 export function useBentoGraphData({
@@ -47,7 +55,8 @@ export function useBentoGraphData({
   initialNodes = [],
   initialEdges = [],
   initialReports = [],
-  activeHubId
+  activeHubId,
+  puzzleScope = null
 }: UseBentoGraphDataProps) {
   const [salas, setSalas] = useState<BentoSala[]>([
     {
@@ -193,10 +202,20 @@ export function useBentoGraphData({
     );
   };
 
+  const puzzleVirtualHubId = puzzleScope ? `hub-puzzle-${puzzleScope.slug}` : undefined;
+  const effectiveHubId = puzzleVirtualHubId || currentHubId;
+
   const hubScopedNodes = useMemo(() => {
+    if (puzzleScope && puzzleVirtualHubId) {
+      return puzzleScope.nodes.map((n) => ({
+        ...n,
+        hub_id: puzzleVirtualHubId,
+        hub_ids: [puzzleVirtualHubId]
+      }));
+    }
     if (!currentHubId) return nodes;
     return nodes.filter((n) => n.hub_id === currentHubId || (Array.isArray(n.hub_ids) && n.hub_ids.includes(currentHubId)));
-  }, [nodes, currentHubId]);
+  }, [puzzleScope, puzzleVirtualHubId, nodes, currentHubId]);
 
   const availableTopics = useMemo(() => {
     const counts = new Map<string, number>();
@@ -224,9 +243,10 @@ export function useBentoGraphData({
 
   const filteredNodeIds = useMemo(() => new Set(filteredNodes.map((n) => n.id)), [filteredNodes]);
 
+  const baseEdges = puzzleScope ? puzzleScope.edges : edges;
   const filteredEdges = useMemo(
     () =>
-      edges.filter((e) => {
+      baseEdges.filter((e) => {
         if (!filteredNodeIds.has(e.source_id) || !filteredNodeIds.has(e.target_id)) return false;
         const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
         const edgeLayer = e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica';
@@ -234,14 +254,24 @@ export function useBentoGraphData({
         if (edgeLayer === 'analogica' && !showAnalogicaLayer) return false;
         return true;
       }),
-    [edges, filteredNodeIds, showAnaliticaLayer, showAnalogicaLayer]
+    [baseEdges, filteredNodeIds, showAnaliticaLayer, showAnalogicaLayer]
   );
 
   const filteredHubs = useMemo(() => {
+    if (puzzleScope && puzzleVirtualHubId) {
+      return [
+        {
+          id: puzzleVirtualHubId,
+          slug: puzzleScope.slug,
+          title: puzzleScope.title,
+          type: 'hub'
+        } as unknown as BentoHub
+      ];
+    }
     if (!currentHubId) return hubs;
     const single = hubs.find((h) => h.id === currentHubId);
     return single ? [single] : hubs;
-  }, [hubs, currentHubId]);
+  }, [puzzleScope, puzzleVirtualHubId, hubs, currentHubId]);
 
   const networkAnalysis = useMemo(
     () => analyzeIntellectualNetwork(filteredNodes, filteredEdges),
@@ -374,18 +404,18 @@ export function useBentoGraphData({
       filteredNodes,
       filteredEdges,
       collapsedIds,
-      currentHubId,
+      effectiveHubId,
       mindmapSubLayout
     );
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
     clusterContainers = res.clusterContainers;
   } else if (viewMode === 'orbital') {
-    const res = computeOrbitalLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    const res = computeOrbitalLayout(filteredHubs, filteredNodes, filteredEdges, effectiveHubId);
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
   } else if (viewMode === 'lineage') {
-    const res = computeLineageLayout(filteredHubs, filteredNodes, filteredEdges, currentHubId);
+    const res = computeLineageLayout(filteredHubs, filteredNodes, filteredEdges, effectiveHubId);
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
   } else if (viewMode === 'timeline') {
