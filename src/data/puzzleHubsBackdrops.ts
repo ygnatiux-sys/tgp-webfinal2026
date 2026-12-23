@@ -159,6 +159,24 @@ export const PUZZLE_HUBS_BACKDROPS: Record<string, HubBackdropSet> = {
         "autor": "Dudva",
         "licencia": "CC0",
         "source_page_url": "https://commons.wikimedia.org/wiki/File%3ASculptures_in_the_Ellora_Caves_2.jpg"
+      },
+      {
+        "id": "erotica-oriente-occidente-bg-04",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/erotica-oriente-occidente/04-paint-loss-on-a-mural-in-the-ajanta-caves.webp",
+        "r2_key": "vault-media/hubs-bg/erotica-oriente-occidente/04-paint-loss-on-a-mural-in-the-ajanta-caves.webp",
+        "titulo": "Paint loss on a mural in the Ajanta Caves",
+        "autor": "Waterkeeper India",
+        "licencia": "CC BY 2.0",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3APaint_loss_on_a_mural_in_the_Ajanta_Caves.jpg"
+      },
+      {
+        "id": "erotica-oriente-occidente-bg-05",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/erotica-oriente-occidente/05-khajuraho-dulhadeo-2010.webp",
+        "r2_key": "vault-media/hubs-bg/erotica-oriente-occidente/05-khajuraho-dulhadeo-2010.webp",
+        "titulo": "Khajuraho Dulhadeo 2010",
+        "autor": "Marcin Białek",
+        "licencia": "CC BY-SA 4.0",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AKhajuraho_Dulhadeo_2010.jpg"
       }
     ]
   },
@@ -184,6 +202,33 @@ export const PUZZLE_HUBS_BACKDROPS: Record<string, HubBackdropSet> = {
         "autor": "Username.Ruge",
         "licencia": "CC BY-SA 4.0",
         "source_page_url": "https://commons.wikimedia.org/wiki/File%3AGold_Tint_-_Ravenna_Basilica_of_Sant'Apollinare_Nuovo_mosaic.png"
+      },
+      {
+        "id": "gnosticismo-bg-03",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/gnosticismo/03-medieval-corpus-christi-procession-from-a-ma.webp",
+        "r2_key": "vault-media/hubs-bg/gnosticismo/03-medieval-corpus-christi-procession-from-a-ma.webp",
+        "titulo": "Medieval Corpus Christi Procession from a manuscript in the Bibliothèque Municipale of Besançon",
+        "autor": "Master of the Rouen Echevinage",
+        "licencia": "Public domain",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AMedieval_Corpus_Christi_Procession_from_a_manuscript_in_the_Biblioth%C3%A8que_Municipale_of_Besan%C3%A7on.jpg"
+      },
+      {
+        "id": "gnosticismo-bg-04",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/gnosticismo/04-edwin-smith-papyrus-v2.webp",
+        "r2_key": "vault-media/hubs-bg/gnosticismo/04-edwin-smith-papyrus-v2.webp",
+        "titulo": "Edwin Smith Papyrus v2",
+        "autor": "Jeff Dahl",
+        "licencia": "Public domain",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AEdwin_Smith_Papyrus_v2.jpg"
+      },
+      {
+        "id": "gnosticismo-bg-05",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/gnosticismo/05-medieval-and-early-printed-books-at-kb-2.webp",
+        "r2_key": "vault-media/hubs-bg/gnosticismo/05-medieval-and-early-printed-books-at-kb-2.webp",
+        "titulo": "Medieval and early printed books at KB 2",
+        "autor": "AtrociousWalnut",
+        "licencia": "CC BY-SA 4.0",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AMedieval_and_early_printed_books_at_KB_2.jpg"
       }
     ]
   },
@@ -218,6 +263,24 @@ export const PUZZLE_HUBS_BACKDROPS: Record<string, HubBackdropSet> = {
         "autor": "Galio 01:58, 4 December 2007 (UTC)",
         "licencia": "CC BY-SA 4.0",
         "source_page_url": "https://commons.wikimedia.org/wiki/File%3ABuenos_Aires_-_Subte_-_Retiro_3.jpg"
+      },
+      {
+        "id": "historia-argentina-1880-1910-bg-04",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/historia-argentina-1880-1910/04-plaza-de-mayo-y-avenida-hipolito-yrigoyen.webp",
+        "r2_key": "vault-media/hubs-bg/historia-argentina-1880-1910/04-plaza-de-mayo-y-avenida-hipolito-yrigoyen.webp",
+        "titulo": "Plaza de Mayo y Avenida Hipólito Yrigoyen",
+        "autor": "The Cosmonaut",
+        "licencia": "CC BY-SA 2.5 ca",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3APlaza_de_Mayo_y_Avenida_Hip%C3%B3lito_Yrigoyen.jpg"
+      },
+      {
+        "id": "historia-argentina-1880-1910-bg-05",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/historia-argentina-1880-1910/05-cabildo-de-buenos-aires-back1.webp",
+        "r2_key": "vault-media/hubs-bg/historia-argentina-1880-1910/05-cabildo-de-buenos-aires-back1.webp",
+        "titulo": "Cabildo de Buenos Aires - back1",
+        "autor": "The Cosmonaut",
+        "licencia": "CC BY-SA 2.5 ca",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3ACabildo_de_Buenos_Aires_-_back1.jpg"
       }
     ]
   },
@@ -252,6 +315,24 @@ export const PUZZLE_HUBS_BACKDROPS: Record<string, HubBackdropSet> = {
         "autor": "Vmenkov",
         "licencia": "CC BY-SA 3.0",
         "source_page_url": "https://commons.wikimedia.org/wiki/File%3AAstana-steppe-7748.jpg"
+      },
+      {
+        "id": "pie-linguistica-global-bg-04",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/pie-linguistica-global/04-a-palm-leaf-sanskrit-manuscript-in-brahmi-sc.webp",
+        "r2_key": "vault-media/hubs-bg/pie-linguistica-global/04-a-palm-leaf-sanskrit-manuscript-in-brahmi-sc.webp",
+        "titulo": "A palm leaf Sanskrit manuscript in Brahmi script from Miran China",
+        "autor": "Unknown",
+        "licencia": "Public domain",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AA_palm_leaf_Sanskrit_manuscript_in_Brahmi_script_from_Miran_China.jpg"
+      },
+      {
+        "id": "pie-linguistica-global-bg-05",
+        "url": "https://storage.thegreatpuzzleproject.com/vault-media/hubs-bg/pie-linguistica-global/05-mongolian-steppes-6228096139.webp",
+        "r2_key": "vault-media/hubs-bg/pie-linguistica-global/05-mongolian-steppes-6228096139.webp",
+        "titulo": "Mongolian Steppes (6228096139)",
+        "autor": "Francisco Anzola",
+        "licencia": "CC BY 2.0",
+        "source_page_url": "https://commons.wikimedia.org/wiki/File%3AMongolian_Steppes_(6228096139).jpg"
       }
     ]
   }

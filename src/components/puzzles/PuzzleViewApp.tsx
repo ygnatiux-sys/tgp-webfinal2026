@@ -5,6 +5,7 @@ import {
   type DissectionSelectionSummary
 } from '../bento-graph/canvas/BentoDissectionView';
 import { BentoSmartAssistantDrawer } from '../bento-graph/canvas/BentoSmartAssistantDrawer';
+import { HubAmbientBackdrop } from './HubAmbientBackdrop';
 import { adaptPuzzleDataForDissection } from '../../lib/puzzleDissectionAdapter';
 import type { DissectionEdge, DissectionNode } from '../../lib/dissectionMath';
 import type { BentoEdge, BentoNode } from '../../lib/bentoGraphDb';
@@ -640,8 +641,9 @@ export const PuzzleViewApp: React.FC = () => {
   }, [selectedNode, data, filteredEdges]);
 
   return (
-    <div className="min-h-screen bg-[#0b0c10] text-[#ece8df] px-4 py-8 md:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <div className="relative min-h-screen bg-[#0b0c10] text-[#ece8df] px-4 py-8 md:px-8">
+      <HubAmbientBackdrop tema={tema} />
+      <div className="relative z-10 mx-auto max-w-7xl space-y-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end md:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 font-inter text-[11px] font-medium uppercase tracking-[0.18em] text-[#d4af37]/90">
@@ -762,7 +764,7 @@ export const PuzzleViewApp: React.FC = () => {
             {/* PROTAGONISTA: GRAFO FULL-BLEED / EXPANDIBLE CON SIDEBAR FINITO (?) POPOVER */}
             <div
               ref={stageWrapperRef}
-              className={`relative overflow-hidden rounded-[24px] border border-white/10 bg-[#0d0e13] shadow-[0_28px_75px_rgba(0,0,0,0.75)] ${
+              className={`relative overflow-hidden rounded-[24px] border border-white/12 bg-[#0d0e13]/78 backdrop-blur-md shadow-[0_28px_75px_rgba(0,0,0,0.75)] ${
                 isFullBleed ? 'lg:col-span-1' : 'lg:col-span-9'
               }`}
             >
