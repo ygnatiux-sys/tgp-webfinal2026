@@ -8,8 +8,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getHubBackdropSet } from '../../data/puzzleHubsBackdrops';
 
+export interface AmbientCollectionImage {
+  id: string;
+  url: string;
+  titulo: string;
+  autor?: string;
+  licencia?: string;
+  source_page_url?: string;
+}
+
 interface HubAmbientBackdropProps {
   tema: string;
+  collectionImages?: AmbientCollectionImage[];
   intervalMs?: number;
   dimmed?: boolean;
   blurOnly?: boolean;
@@ -19,6 +29,7 @@ interface HubAmbientBackdropProps {
 
 export const HubAmbientBackdrop: React.FC<HubAmbientBackdropProps> = ({
   tema,
+  collectionImages,
   intervalMs = 9500,
   dimmed = false,
   blurOnly = false,
@@ -26,12 +37,24 @@ export const HubAmbientBackdrop: React.FC<HubAmbientBackdropProps> = ({
   className = 'fixed inset-0 z-0'
 }) => {
   const backdropSet = useMemo(() => getHubBackdropSet(tema), [tema]);
-  const images = backdropSet.images;
+  const images = useMemo(() => {
+    if (collectionImages && collectionImages.length >= 2) {
+      return collectionImages.slice(0, 10).map((item) => ({
+        id: item.id,
+        url: item.url,
+        titulo: item.titulo,
+        autor: item.autor || 'Archivo TGP',
+        licencia: item.licencia || 'Wikimedia / R2',
+        source_page_url: item.source_page_url || '#'
+      }));
+    }
+    return backdropSet.images;
+  }, [collectionImages, backdropSet.images]);
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [tema]);
+  }, [tema, images.length]);
 
   useEffect(() => {
     if (images.length <= 1) return;
