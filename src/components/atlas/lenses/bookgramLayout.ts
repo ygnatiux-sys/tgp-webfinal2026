@@ -121,6 +121,40 @@ export function extractRoomBibliography(
   return { entries, nodeMeta, primaryWorkCount, citedNodeCount };
 }
 
+export interface PrimaryReadingItem {
+  card: AtlasEntityNode;
+  yearSort: number;
+  yearLabel: string;
+  subtitle: string;
+  citationCount: number;
+}
+
+export function extractPrimaryReadingOrder(
+  cards: AtlasEntityNode[],
+  nodeMeta: Map<string, BookgramNodeMeta>
+): PrimaryReadingItem[] {
+  return cards
+    .filter((c) => nodeMeta.get(c.id)?.isPrimaryWork || isPrimaryWorkNode(c))
+    .map((c) => {
+      const y =
+        typeof c.yearStart === 'number' && !Number.isNaN(c.yearStart)
+          ? c.yearStart
+          : c.year && c.year !== 0
+            ? c.year
+            : null;
+      const yearLabel = y === null ? '' : y < 0 ? `${Math.abs(y)} a. C.` : String(y);
+      const subtitle = (c.city || c.region || c.epoch || '').trim();
+      return {
+        card: c,
+        yearSort: y === null ? 99999 : y,
+        yearLabel,
+        subtitle,
+        citationCount: nodeMeta.get(c.id)?.citationCount || 0
+      };
+    })
+    .sort((a, b) => a.yearSort - b.yearSort || a.card.title.localeCompare(b.card.title, 'es'));
+}
+
 export function computeBookgramLayout(
   cards: AtlasEntityNode[],
   edges: AtlasEntityEdge[]

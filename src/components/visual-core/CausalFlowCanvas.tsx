@@ -23,7 +23,11 @@ import dagre from '@dagrejs/dagre';
 import { FlowsintNode } from '../atlas/lenses/FlowsintNode';
 import { GalleryNode } from '../atlas/lenses/GalleryNode';
 import { SchemaTableNode } from '../atlas/lenses/SchemaTableNode';
-import { computeInOutDegrees, computeSchemaLayout } from '../atlas/lenses/schemaLayout';
+import {
+  buildSchemaMarkdownTable,
+  computeInOutDegrees,
+  computeSchemaLayout
+} from '../atlas/lenses/schemaLayout';
 import { ImpactNode, type ImpactChainRole } from '../atlas/lenses/ImpactNode';
 import {
   computeCausalChain,
@@ -295,9 +299,12 @@ interface CausalFlowCanvasProps {
   onClearSelection?: () => void;
   lensId?: string;
   cleanCanvas?: boolean;
+  salaTitle?: string;
   activeSourceFilter?: string | null;
   onClearSourceFilter?: () => void;
   onOpenBibliography?: () => void;
+  onOpenContrast?: () => void;
+  focusNodeRequest?: { id: string; seq: number } | null;
 }
 
 function getNeighborhood(
@@ -342,9 +349,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   onClearSelection,
   lensId = 'causal',
   cleanCanvas = false,
+  salaTitle,
   activeSourceFilter = null,
   onClearSourceFilter,
-  onOpenBibliography
+  onOpenBibliography,
+  onOpenContrast,
+  focusNodeRequest = null
 }) => {
   const [zoom, setZoom] = useState<number>(0.78);
   const [miniMapOpen, setMiniMapOpen] = useState<boolean>(false);
@@ -365,6 +375,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [hingesOnly, setHingesOnly] = useState<boolean>(false);
   const [tensionFilter, setTensionFilter] = useState<TensionFilterMode>('all');
   const [worksAndSourcesOnly, setWorksAndSourcesOnly] = useState<boolean>(false);
+  const [schemaCopied, setSchemaCopied] = useState<boolean>(false);
+  const schemaCopyTimerRef = useRef<number | null>(null);
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
   const isMovingRef = useRef<boolean>(false);
   const programmaticMoveRef = useRef<boolean>(false);
@@ -398,8 +410,25 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       if (programmaticTimerRef.current) {
         window.clearTimeout(programmaticTimerRef.current);
       }
+      if (schemaCopyTimerRef.current) {
+        window.clearTimeout(schemaCopyTimerRef.current);
+      }
     };
   }, []);
+
+  // Centrado suave de cámara al saltar a un nodo desde Contraste o Ruta de lectura
+  useEffect(() => {
+    if (!focusNodeRequest?.id) return;
+    const id = window.setTimeout(() => {
+      triggerProgrammaticFit({
+        nodes: [{ id: focusNodeRequest.id }],
+        padding: 0.65,
+        duration: 380,
+        maxZoom: 1.15
+      });
+    }, 30);
+    return () => window.clearTimeout(id);
+  }, [focusNodeRequest, triggerProgrammaticFit]);
 
   useEffect(() => {
     const onTheme = (e: Event) => {
@@ -891,6 +920,43 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     () => computeInOutDegrees(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
     [cards, edges]
   );
+
+  const handleCopySchemaMarkdown = useCallback(async () => {
+    const md = buildSchemaMarkdownTable(cards as AtlasEntityNode[], schemaDegrees, salaTitle);
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(md);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = md;
+        ta.setAttribute('readonly', 'true');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setSchemaCopied(true);
+      if (schemaCopyTimerRef.current) window.clearTimeout(schemaCopyTimerRef.current);
+      schemaCopyTimerRef.current = window.setTimeout(() => {
+        setSchemaCopied(false);
+        schemaCopyTimerRef.current = null;
+      }, 2200);
+    }
+  }, [cards, schemaDegrees, salaTitle]);
 
   const schemaLayoutPositions = useMemo(
     () => computeSchemaLayout(cards as AtlasEntityNode[], edges as AtlasEntityEdge[], schemaCompact),
@@ -1599,6 +1665,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
                 <span className="text-[var(--atlas-accent)] font-semibold">— Continuidad</span>
                 <span className="text-[var(--atlas-lavender)] font-semibold">··· Resonancia</span>
               </span>
+              {selectedId && (
+                <button
+                  type="button"
+                  onClick={() => onOpenContrast?.()}
+                  className="ml-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--atlas-terracotta-soft)] text-[var(--atlas-terracotta)] border border-[color:var(--atlas-border)] hover:opacity-90 cursor-pointer transition-opacity"
+                >
+                  Ver contraste
+                </button>
+              )}
             </>
           ) : isImpact ? (
             <>
@@ -1645,6 +1720,18 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
                 className="ml-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity"
               >
                 {schemaCompact ? 'Expandir filas' : 'Compactar tablas'}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopySchemaMarkdown}
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border cursor-pointer transition-colors ${
+                  schemaCopied
+                    ? 'bg-[var(--atlas-sage-soft)] text-[var(--atlas-sage)] border-[color:var(--atlas-sage)] font-semibold'
+                    : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                }`}
+                title="Copiar tabla de atributos en formato Markdown"
+              >
+                {schemaCopied ? 'Copiado ✓' : 'Copiar esquema'}
               </button>
             </>
           ) : isGallery ? (

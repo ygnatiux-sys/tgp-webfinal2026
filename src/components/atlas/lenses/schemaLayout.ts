@@ -115,6 +115,55 @@ export function extractPrimaryKeyFact(card: AtlasEntityNode): KeyFact | null {
   return null;
 }
 
+function escapeMdCell(text: string): string {
+  return String(text || '')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildSchemaMarkdownTable(
+  cards: AtlasEntityNode[],
+  degrees: Map<string, InOutDegree>,
+  salaTitle?: string
+): string {
+  const sorted = [...cards].sort((a, b) => {
+    const ya =
+      typeof a.yearStart === 'number' && !Number.isNaN(a.yearStart)
+        ? a.yearStart
+        : a.year && a.year !== 0
+          ? a.year
+          : 99999;
+    const yb =
+      typeof b.yearStart === 'number' && !Number.isNaN(b.yearStart)
+        ? b.yearStart
+        : b.year && b.year !== 0
+          ? b.year
+          : 99999;
+    if (ya !== yb) return ya - yb;
+    return a.title.localeCompare(b.title, 'es');
+  });
+
+  const heading = `# ${escapeMdCell(salaTitle || 'Atlas TGP — Esquema de atributos')}`;
+  const header = '| Entidad | Tipo | Cronología | Época | Territorio | Vínculos | Wikidata |';
+  const sep = '| --- | --- | --- | --- | --- | --- | --- |';
+
+  const rows = sorted.map((c) => {
+    const deg = degrees.get(c.id) || { inCount: 0, outCount: 0 };
+    const title = escapeMdCell(c.title);
+    const tipo = escapeMdCell(c.entityType || 'Entidad');
+    const cron = escapeMdCell(formatSchemaYears(c) || '—');
+    const epoca = escapeMdCell(formatSchemaEpoch(c) || '—');
+    const terr = escapeMdCell(formatSchemaTerritory(c) || '—');
+    const vinc = `← ${deg.inCount} · ${deg.outCount} →`;
+    const qid = escapeMdCell(c.wikidataQid || '—');
+    return `| ${title} | ${tipo} | ${cron} | ${epoca} | ${terr} | ${vinc} | ${qid} |`;
+  });
+
+  return [heading, '', header, sep, ...rows].join('\n');
+}
+
 export function computeSchemaLayout(
   cards: AtlasEntityNode[],
   edges: AtlasEntityEdge[],

@@ -19,7 +19,8 @@ import {
 } from '../../lib/atlasGraphAdapter';
 import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
-import { extractRoomBibliography } from './lenses/bookgramLayout';
+import { extractPrimaryReadingOrder, extractRoomBibliography } from './lenses/bookgramLayout';
+import { buildNodeContrast } from './lenses/tensionLayout';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -38,7 +39,7 @@ const AtlasRadiografiaSigma = lazy(() =>
 );
 
 type AtlasTab = 'causal-geo' | 'geo-full' | 'd3-sankey' | 'cytoscape' | 'sigma';
-type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia';
+type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia' | 'contraste';
 
 export type AtlasLensId =
   | 'causal'
@@ -107,6 +108,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
   const [localPlateNode, setLocalPlateNode] = useState<AtlasEntityNode | null>(null);
   const [activeSourceFilter, setActiveSourceFilter] = useState<string | null>(null);
+  const [bibliographyTab, setBibliographyTab] = useState<'frecuencia' | 'ruta'>('frecuencia');
+  const [focusNodeRequest, setFocusNodeRequest] = useState<{ id: string; seq: number } | null>(null);
 
   // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -292,22 +295,45 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   };
 
   const isLensesAvailable = activeTab === 'causal-geo';
-  // Limpieza automática al cambiar de lente o de sala (evitar filtros o cajón Bibliografía huérfanos)
+  // Limpieza automática al cambiar de lente o de sala (evitar filtros o cajones huérfanos)
   useEffect(() => {
     if (lensId !== 'bookgram') {
       setActiveSourceFilter(null);
       setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : prev));
     }
+    if (lensId !== 'ameliorate') {
+      setRightDrawer((prev) => (prev === 'contraste' ? 'none' : prev));
+    }
   }, [lensId]);
 
   useEffect(() => {
     setActiveSourceFilter(null);
-    setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : prev));
+    setBibliographyTab('frecuencia');
+    setRightDrawer((prev) => (prev === 'bibliografia' || prev === 'contraste' ? 'none' : prev));
   }, [activeSlug]);
+
+  useEffect(() => {
+    if (!selectedCard && rightDrawer === 'contraste') {
+      setRightDrawer('none');
+    }
+  }, [selectedCard, rightDrawer]);
+
+  const jumpToNode = useCallback((node: AtlasEntityNode) => {
+    setSelectedCard(node);
+    setFocusNodeRequest({ id: node.id, seq: Date.now() });
+  }, []);
 
   const cards = graphData?.nodes || [];
   const edges = graphData?.edges || [];
   const bibliographyData = useMemo(() => extractRoomBibliography(cards, edges), [cards, edges]);
+  const primaryReadingOrder = useMemo(
+    () => extractPrimaryReadingOrder(cards, bibliographyData.nodeMeta),
+    [cards, bibliographyData.nodeMeta]
+  );
+  const nodeContrast = useMemo(
+    () => (selectedCard ? buildNodeContrast(selectedCard.id, cards, edges) : null),
+    [selectedCard, cards, edges]
+  );
   const perspectives = graphData?.perspectives || [{ id: 'todos', label: 'Todos' }];
   const displayTitle = graphData?.titulo || salaTitle || catalogMeta?.titulo || activeSlug.replace(/-/g, ' ');
   const showChrome = !cleanCanvas && (chromeVisible || chromePinned || hasOpenOverlay || isTouchDevice);
@@ -376,10 +402,15 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   selectedId={selectedCard?.id || null}
                   lensId={lensId}
                   cleanCanvas={cleanCanvas}
+                  salaTitle={displayTitle}
                   activeSourceFilter={activeSourceFilter}
+                  focusNodeRequest={focusNodeRequest}
                   onClearSourceFilter={() => setActiveSourceFilter(null)}
                   onOpenBibliography={() =>
                     setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : 'bibliografia'))
+                  }
+                  onOpenContrast={() =>
+                    setRightDrawer((prev) => (prev === 'contraste' ? 'none' : 'contraste'))
                   }
                   onClearSelection={() => setSelectedCard(null)}
                   onSelectCard={(card) => {
@@ -788,7 +819,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               ? 'Mapa de territorio'
               : rightDrawer === 'bibliografia'
                 ? 'Bibliografía de la sala'
-                : 'Expediente del hito'
+                : rightDrawer === 'contraste'
+                  ? 'Contraste de posturas'
+                  : 'Expediente del hito'
           }
           className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
@@ -801,7 +834,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   ? 'Territorio'
                   : rightDrawer === 'bibliografia'
                     ? `Bibliografía (${bibliographyData.entries.length})`
-                    : 'Expediente'}
+                    : rightDrawer === 'contraste'
+                      ? 'Contraste de posturas'
+                      : 'Expediente'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -962,13 +997,33 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           )}
           {rightDrawer === 'bibliografia' && (
             <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
-              <div className="flex items-center justify-between gap-2 text-xs text-[var(--atlas-muted)]">
-                <span>
-                  {bibliographyData.entries.length}{' '}
-                  {bibliographyData.entries.length === 1 ? 'fuente verificada' : 'fuentes verificadas'} ·{' '}
-                  {bibliographyData.primaryWorkCount}{' '}
-                  {bibliographyData.primaryWorkCount === 1 ? 'obra primaria' : 'obras primarias'}
-                </span>
+              {/* Pestañas: Por frecuencia vs Ruta de lectura */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)]">
+                  <button
+                    type="button"
+                    onClick={() => setBibliographyTab('frecuencia')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                      bibliographyTab === 'frecuencia'
+                        ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                        : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)]'
+                    }`}
+                  >
+                    Por frecuencia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBibliographyTab('ruta')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
+                      bibliographyTab === 'ruta'
+                        ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                        : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)]'
+                    }`}
+                  >
+                    Ruta de lectura
+                  </button>
+                </div>
+
                 {activeSourceFilter && (
                   <button
                     type="button"
@@ -979,6 +1034,58 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   </button>
                 )}
               </div>
+
+              <div className="text-xs text-[var(--atlas-muted)]">
+                {bibliographyData.entries.length}{' '}
+                {bibliographyData.entries.length === 1 ? 'fuente verificada' : 'fuentes verificadas'} ·{' '}
+                {bibliographyData.primaryWorkCount}{' '}
+                {bibliographyData.primaryWorkCount === 1 ? 'obra primaria' : 'obras primarias'}
+              </div>
+
+              {bibliographyTab === 'ruta' && (
+                <div className="space-y-2.5 pb-2 border-b border-[color:var(--atlas-border)]">
+                  <div className="font-inter text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-sand)] font-semibold">
+                    1. Obras primarias (orden cronológico)
+                  </div>
+                  {primaryReadingOrder.length === 0 ? (
+                    <p className="text-[11.5px] text-[var(--atlas-muted)] italic">
+                      Esta sala no registra nodos catalogados como obra primaria; comenzá por la bibliografía crítica de respaldo.
+                    </p>
+                  ) : (
+                    <ol className="space-y-1.5">
+                      {primaryReadingOrder.map((item, idx) => (
+                        <li key={item.card.id}>
+                          <button
+                            type="button"
+                            onClick={() => jumpToNode(item.card)}
+                            className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                              selectedCard?.id === item.card.id
+                                ? 'bg-[var(--atlas-sand-soft)] border-[color:var(--atlas-sand)] text-[var(--atlas-text-strong)]'
+                                : 'bg-[var(--atlas-bg-elevated)] border-[color:var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[color:var(--atlas-sand)] text-[var(--atlas-text)]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-['Gloock',serif] text-[13.5px] text-[var(--atlas-text-strong)] leading-snug">
+                                {idx + 1}. {item.card.title}
+                              </span>
+                              {item.yearLabel && (
+                                <span className="font-inter text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--atlas-sand-soft)] text-[var(--atlas-sand)] shrink-0">
+                                  {item.yearLabel}
+                                </span>
+                              )}
+                            </div>
+                            {item.subtitle && (
+                              <div className="font-inter text-[10px] text-[var(--atlas-muted)] mt-0.5 truncate">
+                                {item.subtitle}
+                              </div>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
 
               {bibliographyData.entries.length === 0 ? (
                 <div className="p-4 rounded-2xl bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)] space-y-1.5">
@@ -991,6 +1098,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2">
+                  {bibliographyTab === 'ruta' && (
+                    <div className="font-inter text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-accent)] font-semibold">
+                      2. Bibliografía crítica de respaldo
+                    </div>
+                  )}
                   <p className="text-[11px] text-[var(--atlas-muted)]">
                     Tocá una obra o autor de referencia para iluminar en el grafo únicamente los vínculos y entidades que respalda.
                   </p>
@@ -1030,6 +1142,127 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   </ul>
                 </div>
               )}
+            </div>
+          )}
+
+          {rightDrawer === 'contraste' && selectedCard && nodeContrast && (
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5">
+              <div className="pb-3 border-b border-[color:var(--atlas-border)] space-y-1">
+                <div className="font-inter text-[10px] uppercase tracking-[0.14em] text-[var(--atlas-muted)]">
+                  Entidad en foco
+                </div>
+                <h2 className="font-['Gloock',serif] text-lg text-[var(--atlas-text-strong)] leading-snug">
+                  {selectedCard.title}
+                </h2>
+                <p className="text-[11px] text-[var(--atlas-muted)]">
+                  Tocá cualquier entidad relacionada para centrar la cámara y comparar sus posturas.
+                </p>
+              </div>
+
+              {/* Bloque 1: Quién lo desmonta / tensiona */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-inter text-[10.5px] uppercase tracking-[0.12em] font-semibold text-[var(--atlas-terracotta)]">
+                    Quién lo desmonta / tensiona
+                  </span>
+                  <span className="font-inter text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-terracotta-soft)] text-[var(--atlas-terracotta)] font-semibold">
+                    {nodeContrast.ruptures.length}
+                  </span>
+                </div>
+
+                {nodeContrast.ruptures.length === 0 ? (
+                  <p className="text-[11.5px] text-[var(--atlas-muted)] italic px-3 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)]">
+                    Sin rupturas registradas en esta sala.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {nodeContrast.ruptures.map((item) => (
+                      <li key={item.edgeId}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToNode(item.otherNode)}
+                          className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-terracotta)] transition-colors cursor-pointer space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-['Gloock',serif] text-[13.5px] text-[var(--atlas-text-strong)]">
+                              {item.otherNode.title}
+                            </span>
+                            <span className="font-inter text-[9.5px] uppercase tracking-wider text-[var(--atlas-terracotta)] shrink-0">
+                              {item.direction === 'incoming' ? '← entrante' : 'saliente →'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--atlas-terracotta)] font-medium">
+                            {item.relationLabel}
+                          </div>
+                          {item.fuente && (
+                            <div className="font-inter text-[10px] text-[var(--atlas-muted)] truncate">
+                              Fuente: {item.fuente}
+                            </div>
+                          )}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              {/* Bloque 2: Quién lo continúa / resuena */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-inter text-[10.5px] uppercase tracking-[0.12em] font-semibold text-[var(--atlas-accent)]">
+                    Quién lo continúa / resuena
+                  </span>
+                  <span className="font-inter text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-pastel-blue)] text-[var(--atlas-accent)] font-semibold">
+                    {nodeContrast.supports.length}
+                  </span>
+                </div>
+
+                {nodeContrast.supports.length === 0 ? (
+                  <p className="text-[11.5px] text-[var(--atlas-muted)] italic px-3 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)]">
+                    Sin continuidades ni resonancias registradas en esta sala.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {nodeContrast.supports.map((item) => {
+                      const isRes = item.family === 'resonance';
+                      return (
+                        <li key={item.edgeId}>
+                          <button
+                            type="button"
+                            onClick={() => jumpToNode(item.otherNode)}
+                            className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] transition-colors cursor-pointer space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-['Gloock',serif] text-[13.5px] text-[var(--atlas-text-strong)]">
+                                {item.otherNode.title}
+                              </span>
+                              <span
+                                className={`font-inter text-[9.5px] uppercase tracking-wider shrink-0 ${
+                                  isRes ? 'text-[var(--atlas-lavender)]' : 'text-[var(--atlas-accent)]'
+                                }`}
+                              >
+                                {isRes ? 'resonancia' : 'continuidad'}
+                              </span>
+                            </div>
+                            <div
+                              className={`text-[11px] font-medium ${
+                                isRes ? 'text-[var(--atlas-lavender)]' : 'text-[var(--atlas-accent)]'
+                              }`}
+                            >
+                              {item.relationLabel}
+                            </div>
+                            {item.fuente && (
+                              <div className="font-inter text-[10px] text-[var(--atlas-muted)] truncate">
+                                Fuente: {item.fuente}
+                              </div>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             </div>
           )}
         </aside>

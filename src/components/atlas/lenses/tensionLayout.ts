@@ -111,6 +111,67 @@ export function computeTensionMetrics(
   return { nodeMetrics, edgeFamilies, familyCounts };
 }
 
+export interface ContrastItem {
+  edgeId: string;
+  family: TensionFamily;
+  direction: 'incoming' | 'outgoing';
+  relationLabel: string;
+  fuente: string | null;
+  nota: string | null;
+  otherNode: AtlasEntityNode;
+}
+
+export interface NodeContrastResult {
+  ruptures: ContrastItem[];
+  supports: ContrastItem[];
+}
+
+export function buildNodeContrast(
+  selectedId: string,
+  cards: AtlasEntityNode[],
+  edges: AtlasEntityEdge[]
+): NodeContrastResult {
+  const cardById = new Map<string, AtlasEntityNode>();
+  cards.forEach((c) => cardById.set(c.id, c));
+
+  const ruptures: ContrastItem[] = [];
+  const supports: ContrastItem[] = [];
+
+  edges.forEach((e, idx) => {
+    const isOut = e.source === selectedId;
+    const isIn = e.target === selectedId;
+    if (!isOut && !isIn) return;
+
+    const otherId = isOut ? e.target : e.source;
+    const otherNode = cardById.get(otherId);
+    if (!otherNode) return;
+
+    const family = classifyEdgeTension(e);
+    const fuenteRaw = String(e.fuente || '').trim();
+    const fuente = fuenteRaw && !/\[citar fuente\]/i.test(fuenteRaw) ? fuenteRaw : null;
+    const relationLabel = (e.relationLabel || e.label || e.conectorMaestro || '').trim();
+    const nota = (e.notaBreve || '').trim() || null;
+
+    const item: ContrastItem = {
+      edgeId: e.id || `e-${idx}-${e.source}-${e.target}`,
+      family,
+      direction: isOut ? 'outgoing' : 'incoming',
+      relationLabel: relationLabel || (family === 'rupture' ? 'Desmonta / tensiona' : 'Continúa / resuena'),
+      fuente,
+      nota,
+      otherNode
+    };
+
+    if (family === 'rupture') {
+      ruptures.push(item);
+    } else {
+      supports.push(item);
+    }
+  });
+
+  return { ruptures, supports };
+}
+
 export function computeTensionLayout(
   cards: AtlasEntityNode[],
   edges: AtlasEntityEdge[]
