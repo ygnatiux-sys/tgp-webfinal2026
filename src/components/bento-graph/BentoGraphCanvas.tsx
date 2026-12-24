@@ -7,7 +7,7 @@
  * - Sidebar derecho retráctil estilo Gemini App (cerrado por defecto, Lentes Turso/Abierto/Híbrido + Crear Post HITL)
  */
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import type { BentoHub, BentoNode, BentoEdge, BentoReport } from '../../lib/bentoGraphDb';
 import { BentoLeafletMap } from './BentoLeafletMap';
 import { useBentoGraphData } from './canvas/useBentoGraphData';
@@ -70,6 +70,8 @@ interface Props {
 }
 
 const MARGIN_CYCLE: ProtagonistMargin[] = [16, 28, 0];
+const AUTO_HIDE_MS = 3500;
+const EDGE_REVEAL_DELAY_MS = 280;
 
 export const BentoGraphCanvas: React.FC<Props> = ({
   initialHubs = [],
@@ -117,6 +119,96 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     nodes: [],
     edges: []
   });
+
+  // Progressive reveal estilo Atlas (auto-ocultamiento 3,5 s + retardo de borde 280 ms + pin + lienzo limpio)
+  const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
+  const [chromePinned, setChromePinned] = useState<boolean>(false);
+  const [chromeVisible, setChromeVisible] = useState<boolean>(true);
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
+  const chromeHoveredRef = useRef<boolean>(false);
+  const hideTimerRef = useRef<number | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+
+  const hasOpenChromeOverlay = isAssistantOpen || g.isTopicsMenuOpen || isPresenting || Boolean(g.selectedEntity);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      setIsTouchDevice(window.matchMedia('(pointer: coarse)').matches);
+    }
+  }, []);
+
+  const clearChromeTimers = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleChromeAutoHide = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    if (isTouchDevice || chromePinned || hasOpenChromeOverlay || cleanCanvas || chromeHoveredRef.current) {
+      return;
+    }
+    hideTimerRef.current = window.setTimeout(() => {
+      if (!chromeHoveredRef.current) setChromeVisible(false);
+    }, AUTO_HIDE_MS);
+  }, [isTouchDevice, chromePinned, hasOpenChromeOverlay, cleanCanvas]);
+
+  useEffect(() => {
+    if (isTouchDevice || chromePinned || hasOpenChromeOverlay) {
+      clearChromeTimers();
+      setChromeVisible(true);
+      return;
+    }
+    if (!cleanCanvas) scheduleChromeAutoHide();
+    return clearChromeTimers;
+  }, [isTouchDevice, chromePinned, hasOpenChromeOverlay, cleanCanvas, scheduleChromeAutoHide, clearChromeTimers]);
+
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && cleanCanvas) {
+        setCleanCanvas(false);
+        setChromeVisible(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cleanCanvas]);
+
+  const handleChromeMouseEnter = () => {
+    chromeHoveredRef.current = true;
+    clearChromeTimers();
+    setChromeVisible(true);
+  };
+
+  const handleChromeMouseLeave = () => {
+    chromeHoveredRef.current = false;
+    scheduleChromeAutoHide();
+  };
+
+  const handleEdgeSensorEnter = () => {
+    if (cleanCanvas || chromeVisible) return;
+    if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+    revealTimerRef.current = window.setTimeout(() => {
+      setChromeVisible(true);
+    }, EDGE_REVEAL_DELAY_MS);
+  };
+
+  const handleEdgeSensorLeave = () => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+  };
+
+  const showChrome = !cleanCanvas && (chromeVisible || chromePinned || hasOpenChromeOverlay || isTouchDevice);
 
   const refreshPuzzlesList = async () => {
     try {
@@ -454,20 +546,80 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   })();
 
   return (
-    <div className="relative w-full h-screen flex overflow-hidden bg-[#131314] text-[#E3E3E3] select-none">
-      {/* 1. RAIL FINO IZQUIERDO ESTILO ANTIGRAVITY (54px) */}
-      <BentoViewRail
-        activeMode={activeRailMode}
-        onSelectMode={handleSelectRailMode}
-        protagonistMargin={protagonistMargin}
-        onCycleMargin={handleCycleMargin}
-        isAssistantOpen={isAssistantOpen}
-        onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
-      />
+    <div className="relative w-full h-screen flex overflow-hidden bg-[#1b1c20] text-[#e6e4de] select-none">
+      {/* Sensores de borde para Progressive Reveal cuando las barras están ocultas */}
+      {!showChrome && !cleanCanvas && !isTouchDevice && (
+        <>
+          <div
+            onMouseEnter={handleEdgeSensorEnter}
+            onMouseLeave={handleEdgeSensorLeave}
+            className="fixed inset-x-0 top-0 h-4 z-40"
+            aria-hidden="true"
+          />
+          <div
+            onMouseEnter={handleEdgeSensorEnter}
+            onMouseLeave={handleEdgeSensorLeave}
+            className="fixed inset-y-0 left-0 w-4 z-40"
+            aria-hidden="true"
+          />
+        </>
+      )}
 
-      {/* 2. COLUMNA CENTRAL: BARRA ÚNICA 48PX + MARGEN GENEROSO EDITABLE + PROTAGONISTA */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <BentoTopDock
+      {/* Botón mínimo para restaurar la interfaz cuando está activo Lienzo Limpio */}
+      {cleanCanvas && (
+        <button
+          type="button"
+          onClick={() => {
+            setCleanCanvas(false);
+            setChromeVisible(true);
+          }}
+          className="fixed top-3 left-3 z-50 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#24262c]/90 hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/45 text-[11px] font-medium text-[#e6e4de] backdrop-blur-md shadow-lg transition cursor-pointer"
+          title="Restaurar barras y controles (Esc)"
+        >
+          <span>⤢</span>
+          <span>Mostrar controles</span>
+        </button>
+      )}
+
+      {/* 1. RAIL FINO IZQUIERDO FLOTANTE CON PROGRESSIVE REVEAL */}
+      <div
+        onMouseEnter={handleChromeMouseEnter}
+        onMouseLeave={handleChromeMouseLeave}
+        className={`fixed inset-y-0 left-0 z-40 transition-[transform,opacity] duration-300 ease-out ${
+          showChrome
+            ? 'translate-x-0 opacity-100 pointer-events-auto'
+            : '-translate-x-full opacity-0 pointer-events-none'
+        }`}
+      >
+        <BentoViewRail
+          activeMode={activeRailMode}
+          onSelectMode={handleSelectRailMode}
+          protagonistMargin={protagonistMargin}
+          onCycleMargin={handleCycleMargin}
+          isAssistantOpen={isAssistantOpen}
+          onToggleAssistant={() => setIsAssistantOpen((v) => !v)}
+          chromePinned={chromePinned}
+          onTogglePinChrome={() => setChromePinned((v) => !v)}
+          cleanCanvas={cleanCanvas}
+          onToggleCleanCanvas={() => {
+            setCleanCanvas((v) => !v);
+            setChromeVisible(true);
+          }}
+        />
+      </div>
+
+      {/* 2. COLUMNA CENTRAL: LIENZO AL 100% + BARRA SUPERIOR FLOTANTE */}
+      <div className="relative flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <div
+          onMouseEnter={handleChromeMouseEnter}
+          onMouseLeave={handleChromeMouseLeave}
+          className={`fixed top-0 right-0 z-30 transition-[transform,opacity] duration-300 ease-out ${
+            showChrome
+              ? 'left-[54px] translate-y-0 opacity-100 pointer-events-auto'
+              : 'left-0 -translate-y-full opacity-0 pointer-events-none'
+          }`}
+        >
+          <BentoTopDock
           viewMode={activeRailMode}
           currentHubId={g.currentHubId}
           onSelectHub={(hubId) => navigateRoute('taller', { hubId })}
@@ -515,15 +667,16 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             });
           }}
         />
+        </div>
 
-        {/* ÁREA DE TRABAJO CON MARGEN GENEROSO EDITABLE PARA EL PROTAGONISTA */}
+        {/* ÁREA DE TRABAJO AL 100% (las fichas flotan sin aplastar el grafo) */}
         <div
-          className="flex-1 flex min-h-0 overflow-hidden bg-[#131314] transition-all duration-200"
-          style={{ padding: protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
+          className="relative flex-1 flex min-h-0 overflow-hidden bg-[#1b1c20] transition-all duration-300"
+          style={{ padding: !cleanCanvas && protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
         >
-          {/* PANEL LATERAL DE FICHA DE ENTIDAD (en Mesa de Disección solo abre Full-Bleed a pedido) */}
+          {/* CAJÓN FLOTANTE DERECHO DE FICHA DE ENTIDAD (estilo Expediente de Atlas) */}
           {g.selectedEntity && (isGalleryView || g.viewMode !== 'dissection' || openFullBleedDirectly) && (
-            <div className="h-full shrink-0 mr-2 rounded-2xl overflow-hidden border border-white/[0.08]">
+            <div className="absolute top-0 right-0 bottom-0 z-30 w-full sm:w-[390px] lg:w-[410px] pointer-events-auto">
               <BentoNodeDetailPanel
                 selectedEntity={g.selectedEntity}
                 nodes={activePuzzleSlug ? activePuzzleNodes : g.nodes}

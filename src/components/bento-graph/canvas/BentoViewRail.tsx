@@ -15,6 +15,10 @@ interface BentoViewRailProps {
   onCycleMargin: () => void;
   isAssistantOpen: boolean;
   onToggleAssistant: () => void;
+  chromePinned?: boolean;
+  onTogglePinChrome?: () => void;
+  cleanCanvas?: boolean;
+  onToggleCleanCanvas?: () => void;
 }
 
 interface RailItem {
@@ -157,7 +161,11 @@ export const BentoViewRail: React.FC<BentoViewRailProps> = ({
   protagonistMargin,
   onCycleMargin,
   isAssistantOpen,
-  onToggleAssistant
+  onToggleAssistant,
+  chromePinned = false,
+  onTogglePinChrome,
+  cleanCanvas = false,
+  onToggleCleanCanvas
 }) => {
   const [appsOpen, setAppsOpen] = useState(false);
   const appsRef = useRef<HTMLDivElement | null>(null);
@@ -260,6 +268,50 @@ export const BentoViewRail: React.FC<BentoViewRailProps> = ({
             />
           </svg>
         </button>
+
+        {/* Fijar interfaz (evita el auto-ocultamiento) */}
+        {onTogglePinChrome && (
+          <button
+            type="button"
+            onClick={onTogglePinChrome}
+            title={chromePinned ? 'Interfaz fijada (clic para auto-ocultar)' : 'Fijar barra y rail visibles'}
+            aria-label="Fijar interfaz"
+            aria-pressed={chromePinned}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+              chromePinned
+                ? 'bg-[#8bb4e0]/18 text-[#a8c7fa] border border-[#8bb4e0]/40'
+                : 'text-[#9fa4ae] hover:bg-white/[0.06] hover:text-[#e6e4de] border border-transparent'
+            }`}
+          >
+            <svg className="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 17v5" />
+              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+            </svg>
+          </button>
+        )}
+
+        {/* Lienzo limpio (retira barras para explorar el grafo al 100%) */}
+        {onToggleCleanCanvas && (
+          <button
+            type="button"
+            onClick={onToggleCleanCanvas}
+            title={cleanCanvas ? 'Restaurar interfaz' : 'Lienzo limpio (ocultar controles)'}
+            aria-label="Alternar lienzo limpio"
+            aria-pressed={cleanCanvas}
+            className={`w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+              cleanCanvas
+                ? 'bg-[#8bb4e0]/18 text-[#a8c7fa] border border-[#8bb4e0]/40'
+                : 'text-[#9fa4ae] hover:bg-white/[0.06] hover:text-[#e6e4de] border border-transparent'
+            }`}
+          >
+            <svg className="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+              <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+              <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+              <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+            </svg>
+          </button>
+        )}
 
         {/* Lanzador de 9 puntos estilo Google Apps */}
         <div ref={appsRef} className="relative">

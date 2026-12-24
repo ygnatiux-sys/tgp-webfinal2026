@@ -85,21 +85,13 @@ export const GalleryNode: React.FC<NodeProps<Node<GalleryNodeData>>> = ({ data }
               alt={card.title}
               loading="lazy"
               decoding="async"
-              className={`w-full h-full object-cover object-[50%_18%] contrast-[1.06] transition-all duration-500 ease-out ${
-                forceColor
-                  ? 'grayscale-0 brightness-[1.02] scale-[1.02]'
-                  : 'grayscale brightness-[0.95] group-hover:grayscale-0 group-hover:brightness-[1.02] group-hover:scale-[1.03]'
-              }`}
-            />
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(180deg, rgba(16,17,21,0.06) 0%, transparent 45%, rgba(16,17,21,0.68) 100%)'
-              }}
+              className="w-full h-full object-cover object-[50%_18%] transition-transform duration-500 ease-out group-hover:scale-[1.03]"
             />
             {zoomLevel !== 'far' && (
-              <span className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 truncate font-inter text-[9.5px] tracking-wide text-white/75 opacity-85 group-hover:opacity-0 transition-opacity duration-300">
+              <span
+                className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 truncate font-inter text-[9.5px] tracking-wide text-white/90 opacity-85 group-hover:opacity-0 transition-opacity duration-300"
+                style={{ textShadow: '0 1px 4px rgba(0,0,0,0.85)' }}
+              >
                 {card.imageLicense || 'Archivo visual · Wikimedia'}
               </span>
             )}
