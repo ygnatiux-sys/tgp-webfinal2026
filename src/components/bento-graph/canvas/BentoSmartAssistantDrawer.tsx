@@ -117,8 +117,6 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  if (!isOpen) return null;
-
   const nodeLabelMap = new Map(focusNodes.map((n) => [n.id, n.label]));
 
   const serializedFocusNodes = focusNodes.slice(0, 25).map((n) => ({
@@ -150,6 +148,8 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
     const { ranking } = rankBridgeNodes(focusNodes, focusEdges, degMap, 5);
     return ranking.map((r) => `- ${r.label} (bisagra ${r.flowPct}% · ${r.degree} vínculos)`).join('\n');
   }, [focusNodes, focusEdges]);
+
+  if (!isOpen) return null;
 
   async function runDissectionMode(
     dissectionMode: 'hypotheses' | 'chapter-outline' | 'microchronicle',
