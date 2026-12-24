@@ -25,15 +25,48 @@ export interface CausalChainResult {
 const RETROSPECTIVE_RE =
   /deriva\s+de|influido\s+por|hereda|proviene\s+de|descendiente\s+de|inspirado\s+en/i;
 
+// Caché de años por nodo para la sala activa (poblada por computeImpactMetrics/computeImpactLayout)
+// Permite aplicar el resguardo cronológico en normalizeCausalEdgeDirection sin alterar la firma pública.
+const activeRoomYearMap = new Map<string, number>();
+
+function extractNumericYear(card: AtlasEntityNode): number | null {
+  if (typeof card.yearStart === 'number' && !Number.isNaN(card.yearStart)) return card.yearStart;
+  if (typeof card.year === 'number' && card.year !== 0 && !Number.isNaN(card.year)) return card.year;
+  return null;
+}
+
+function syncRoomYearMap(cards: AtlasEntityNode[]): Map<string, number> {
+  activeRoomYearMap.clear();
+  cards.forEach((c) => {
+    const y = extractNumericYear(c);
+    if (y !== null) activeRoomYearMap.set(c.id, y);
+  });
+  return activeRoomYearMap;
+}
+
 /**
  * Normaliza la dirección causal para flujo cronológico izquierda → derecha:
- * si el conector D1 es retrospectivo (ej. Piazzolla --DERIVA_DE--> Troilo),
- * invierte lógicamente a (Troilo -> Piazzolla) para que el origen sea Antecedente
- * y la derivación sea Efecto.
+ * 1. Resguardo cronológico: si ambos nodos tienen año numérico válido y sourceYear > targetYear,
+ *    invierte (source, target) para que una figura posterior jamás aparezca como "Antecedente" de una anterior.
+ * 2. Si ambos tienen año válido y sourceYear < targetYear, preserva el orden cronológico natural.
+ * 3. Si falta año o coinciden, invierte conectores retrospectivos (DERIVA_DE, influido por, hereda, etc.).
  */
 export function normalizeCausalEdgeDirection(
-  edge: AtlasEntityEdge
+  edge: AtlasEntityEdge,
+  yearMap: Map<string, number> = activeRoomYearMap
 ): { source: string; target: string; inverted: boolean } {
+  const srcYear = yearMap.get(edge.source);
+  const tgtYear = yearMap.get(edge.target);
+
+  if (srcYear !== undefined && tgtYear !== undefined) {
+    if (srcYear > tgtYear) {
+      return { source: edge.target, target: edge.source, inverted: true };
+    }
+    if (srcYear < tgtYear) {
+      return { source: edge.source, target: edge.target, inverted: false };
+    }
+  }
+
   const conector = String(edge.conectorMaestro || '').toUpperCase().trim();
   const text = `${edge.subArista || ''} ${edge.relationLabel || ''} ${edge.label || ''}`;
   if (conector === 'DERIVA_DE' || RETROSPECTIVE_RE.test(text)) {
@@ -46,11 +79,12 @@ export function computeImpactMetrics(
   cards: AtlasEntityNode[],
   edges: AtlasEntityEdge[]
 ): Map<string, ImpactMetric> {
+  const yearMap = syncRoomYearMap(cards);
   const counts = new Map<string, { inDegree: number; outDegree: number }>();
   cards.forEach((c) => counts.set(c.id, { inDegree: 0, outDegree: 0 }));
 
   edges.forEach((e) => {
-    const dir = normalizeCausalEdgeDirection(e);
+    const dir = normalizeCausalEdgeDirection(e, yearMap);
     const src = counts.get(dir.source);
     if (src) src.outDegree += 1;
     const tgt = counts.get(dir.target);
@@ -172,6 +206,7 @@ export function computeImpactLayout(
   edges: AtlasEntityEdge[],
   metrics: Map<string, ImpactMetric>
 ): Map<string, { x: number; y: number }> {
+  const yearMap = syncRoomYearMap(cards);
   const isDense = cards.length > 30;
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
@@ -193,7 +228,7 @@ export function computeImpactLayout(
   });
 
   edges.forEach((e) => {
-    const dir = normalizeCausalEdgeDirection(e);
+    const dir = normalizeCausalEdgeDirection(e, yearMap);
     if (g.hasNode(dir.source) && g.hasNode(dir.target)) {
       g.setEdge(dir.source, dir.target);
     }
