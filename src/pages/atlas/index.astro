@@ -8,6 +8,7 @@ import Layout from '../../layouts/Layout.astro';
 import '../../styles/atlas-theme.css';
 import AtlasBentoHero from '../../components/atlas/AtlasBentoHero.astro';
 import AtlasBentoGrid from '../../components/atlas/AtlasBentoGrid.astro';
+import { AtlasMacroD3 } from '../../components/atlas/AtlasMacroD3';
 import { ATLAS_SALAS_CATALOG } from '../../data/atlas/atlas-salas-catalog';
 
 const totalSalas = ATLAS_SALAS_CATALOG.length;
@@ -32,7 +33,10 @@ const totalNodos = ATLAS_SALAS_CATALOG.reduce((acc, s) => acc + s.nodosCount, 0)
   </script>
   <main class="atlas-root min-h-screen pb-20">
     <AtlasBentoHero totalSalas={totalSalas} totalNodos={totalNodos} />
-    <AtlasBentoGrid salas={ATLAS_SALAS_CATALOG} />
+    <AtlasMacroD3 client:visible />
+    <div id="atlas-bento-grid-wrap">
+      <AtlasBentoGrid salas={ATLAS_SALAS_CATALOG} />
+    </div>
 
     <footer class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-8 border-t border-[var(--atlas-border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-['Plus_Jakarta_Sans',sans-serif] text-xs text-[var(--atlas-muted)]">
       <span>The Great Puzzle Project · Atlas Causal &amp; Salas Curatoriales</span>
