@@ -30,6 +30,12 @@ import {
   computeImpactLayout,
   computeImpactMetrics
 } from '../atlas/lenses/impactLayout';
+import { TensionNode } from '../atlas/lenses/TensionNode';
+import {
+  computeTensionLayout,
+  computeTensionMetrics,
+  type TensionFilterMode
+} from '../atlas/lenses/tensionLayout';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -267,6 +273,7 @@ const NODE_TYPES = {
   galleryNode: GalleryNode,
   schemaTable: SchemaTableNode,
   impactNode: ImpactNode,
+  tensionNode: TensionNode,
   epochGroup: EpochGroupNode
 };
 
@@ -343,6 +350,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [schemaCompact, setSchemaCompact] = useState<boolean>(() => cards.length > 30);
   const [schemaOverrides, setSchemaOverrides] = useState<Record<string, boolean>>({});
   const [hingesOnly, setHingesOnly] = useState<boolean>(false);
+  const [tensionFilter, setTensionFilter] = useState<TensionFilterMode>('all');
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
   const isMovingRef = useRef<boolean>(false);
   const programmaticMoveRef = useRef<boolean>(false);
@@ -350,6 +358,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const prevGalleryRef = useRef<boolean>(lensId === 'brober');
   const prevSchemaRef = useRef<boolean>(lensId === 'chartdb');
   const prevImpactRef = useRef<boolean>(lensId === 'doubleloop');
+  const prevTensionRef = useRef<boolean>(lensId === 'ameliorate');
   const prevSchemaCompactRef = useRef<boolean>(cards.length > 30);
   const prevGroupByEpochRef = useRef<boolean>(false);
 
@@ -391,16 +400,34 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const isGallery = lensId === 'brober';
   const isSchema = lensId === 'chartdb';
   const isImpact = lensId === 'doubleloop';
+  const isTension = lensId === 'ameliorate';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
-  // Resetear modo compacto automático de Esquema de atributos y filtro de hitos al cambiar de sala
+  // Resetear modo compacto automático de Esquema de atributos, filtro de hitos y tensiones al cambiar de sala
   useEffect(() => {
     const autoCompact = cards.length > 30;
     setSchemaCompact(autoCompact);
     setSchemaOverrides({});
     setHingesOnly(false);
+    setTensionFilter('all');
     prevSchemaCompactRef.current = autoCompact;
   }, [cards]);
+
+  // Reencuadre suave al entrar o salir de Tensiones y tesis (nunca al filtrar o seleccionar nodos)
+  useEffect(() => {
+    if (prevTensionRef.current !== isTension) {
+      prevTensionRef.current = isTension;
+      setHoveredNodeId(null);
+      if (!isTension) {
+        setTensionFilter('all');
+      } else {
+        const id = window.setTimeout(() => {
+          triggerProgrammaticFit({ padding: 0.14, duration: 380 });
+        }, 40);
+        return () => window.clearTimeout(id);
+      }
+    }
+  }, [isTension, triggerProgrammaticFit]);
 
   // Reencuadre suave al entrar o salir de Fuerzas e impacto (nunca al seleccionar nodos)
   useEffect(() => {
@@ -423,6 +450,36 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     if (prevSchemaRef.current !== isSchema) {
       prevSchemaRef.current = isSchema;
       setHoveredNodeId(null);
+      if (isTension) {
+        const metric = tensionData.nodeMetrics.get(c.id) || {
+          ruptures: 0,
+          continuities: 0,
+          resonances: 0,
+          sourceCount: 0,
+          dominant: 'neutral' as const
+        };
+        const filterDimmed = Boolean(tensionFilter !== 'all' && !tensionFilteredNodeIds.has(c.id));
+        const neighDimmed = Boolean(tensionNeighborhood && !tensionNeighborhood.focused.has(c.id));
+        const tensionDimmed = perspectiveDimmed || filterDimmed || neighDimmed;
+        const tensionNeighbor = Boolean(
+          tensionNeighborhood && c.id !== tensionActiveId && tensionNeighborhood.focused.has(c.id)
+        );
+        return {
+          id: c.id,
+          type: 'tensionNode',
+          position: pos,
+          zIndex: selectedId === c.id ? 25 : metric.ruptures > 0 ? 12 : 5,
+          data: {
+            card: c,
+            metric,
+            isDimmed: tensionDimmed,
+            isSelected: selectedId === c.id,
+            isNeighbor: tensionNeighbor,
+            isLight
+          }
+        };
+      }
+
       if (isImpact) {
         const metric = impactMetrics.get(c.id) || {
           inDegree: 0,
@@ -790,6 +847,16 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     return computeCausalChain(selectedId, edges as AtlasEntityEdge[]);
   }, [isImpact, selectedId, edges]);
 
+  const tensionData = useMemo(
+    () => computeTensionMetrics(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
+  const tensionLayoutPositions = useMemo(
+    () => computeTensionLayout(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
   const adjacencyMap = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     cards.forEach((c) => adj.set(c.id, new Set()));
@@ -820,6 +887,21 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       ? getNeighborhood(schemaActiveId, adjacencyMap, 1)
       : null;
 
+    const tensionActiveId = isTension ? hoveredNodeId || selectedId : null;
+    const tensionNeighborhood = tensionActiveId
+      ? getNeighborhood(tensionActiveId, adjacencyMap, 1)
+      : null;
+
+    const tensionFilteredNodeIds = new Set<string>();
+    if (isTension && tensionFilter !== 'all') {
+      entityEdges.forEach((e, idx) => {
+        if (tensionData.edgeFamilies[idx] === tensionFilter) {
+          tensionFilteredNodeIds.add(e.source);
+          tensionFilteredNodeIds.add(e.target);
+        }
+      });
+    }
+
     const timeVisibleIds = new Set<string>();
     entityCards.forEach((c) => {
       if (!isFlowsint || matchesTimeRange(c, timeRange, includeUndated)) {
@@ -827,15 +909,17 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       }
     });
 
-    const activePositions = isImpact
-      ? impactLayoutPositions
-      : isSchema
-        ? schemaLayoutPositions
-        : isGallery
-          ? groupByEpoch
-            ? epochGroupedLayout.positions
-            : galleryLayoutPositions
-          : layoutPositions;
+    const activePositions = isTension
+      ? tensionLayoutPositions
+      : isImpact
+        ? impactLayoutPositions
+        : isSchema
+          ? schemaLayoutPositions
+          : isGallery
+            ? groupByEpoch
+              ? epochGroupedLayout.positions
+              : galleryLayoutPositions
+            : layoutPositions;
 
     const groupBgNodes: Node[] =
       isGallery && groupByEpoch
@@ -870,6 +954,36 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id)) ||
           (isSchema && schemaNeighborhood && c.id !== schemaActiveId && schemaNeighborhood.focused.has(c.id))
       );
+
+      if (isTension) {
+        const metric = tensionData.nodeMetrics.get(c.id) || {
+          ruptures: 0,
+          continuities: 0,
+          resonances: 0,
+          sourceCount: 0,
+          dominant: 'neutral' as const
+        };
+        const filterDimmed = Boolean(tensionFilter !== 'all' && !tensionFilteredNodeIds.has(c.id));
+        const neighDimmed = Boolean(tensionNeighborhood && !tensionNeighborhood.focused.has(c.id));
+        const tensionDimmed = perspectiveDimmed || filterDimmed || neighDimmed;
+        const tensionNeighbor = Boolean(
+          tensionNeighborhood && c.id !== tensionActiveId && tensionNeighborhood.focused.has(c.id)
+        );
+        return {
+          id: c.id,
+          type: 'tensionNode',
+          position: pos,
+          zIndex: selectedId === c.id ? 25 : metric.ruptures > 0 ? 12 : 5,
+          data: {
+            card: c,
+            metric,
+            isDimmed: tensionDimmed,
+            isSelected: selectedId === c.id,
+            isNeighbor: tensionNeighbor,
+            isLight
+          }
+        };
+      }
 
       if (isImpact) {
         const metric = impactMetrics.get(c.id) || {
@@ -999,6 +1113,14 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       const isHingeBackbone = Boolean(isImpact && srcIsHinge && tgtIsHinge);
       const impactChainDimmed = Boolean(isImpact && impactChain && !isImpactInChain);
       const impactHingeDimmed = Boolean(isImpact && hingesOnly && !isHingeBackbone && !isImpactInChain);
+      const tensionFamily = tensionData.edgeFamilies[idx] || 'continuity';
+      const tensionFilterDimmed = Boolean(
+        isTension && tensionFilter !== 'all' && tensionFamily !== tensionFilter
+      );
+      const tensionTouches = Boolean(
+        tensionActiveId && (e.source === tensionActiveId || e.target === tensionActiveId)
+      );
+      const tensionFocusDimmed = Boolean(isTension && tensionActiveId && !tensionTouches);
       const isDimmed =
         perspectiveDimmed ||
         timeDimmed ||
@@ -1006,24 +1128,34 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         galleryDimmed ||
         schemaDimmed ||
         impactChainDimmed ||
-        impactHingeDimmed;
+        impactHingeDimmed ||
+        tensionFilterDimmed ||
+        tensionFocusDimmed;
 
       const edgeId = `e-${idx}-${e.source}-${e.target}`;
       const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
       const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
       const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
-      const showLabel = isImpact
-        ? Boolean((isImpactInChain && !perspectiveDimmed) || isEdgeActive)
-        : isSchema
-          ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
-          : isGallery
-            ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
-            : isFlowsint
-              ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
-              : zoomLevel !== 'far' || isEdgeActive;
+      const showLabel = isTension
+        ? Boolean(
+            isEdgeActive ||
+              (tensionTouches && !tensionFilterDimmed) ||
+              (tensionFilter !== 'all' && !tensionFilterDimmed && !tensionActiveId)
+          )
+        : isImpact
+          ? Boolean((isImpactInChain && !perspectiveDimmed) || isEdgeActive)
+          : isSchema
+            ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
+            : isGallery
+              ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
+              : isFlowsint
+                ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+                : zoomLevel !== 'far' || isEdgeActive;
 
       const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
       const sageStroke = isLight ? '#2C6248' : '#8BC9A3';
+      const terracottaStroke = isLight ? '#9E4742' : '#E0918B';
+      const lavenderStroke = isLight ? '#573E7C' : '#C2A4EB';
       const defaultStroke = isLight ? 'rgba(74,111,165,0.54)' : 'rgba(139,180,224,0.52)';
       const galleryIdleStroke = isLight ? 'rgba(74,111,165,0.22)' : 'rgba(139,180,224,0.18)';
       const schemaIdleStroke = isLight ? 'rgba(74,111,165,0.34)' : 'rgba(139,180,224,0.28)';
@@ -1035,39 +1167,68 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         (isFlowsint && focusTouches) ||
         (isGallery && galleryTouches) ||
         (isSchema && schemaTouches) ||
-        isImpactInChain;
+        isImpactInChain ||
+        (isTension && (tensionTouches || (tensionFilter !== 'all' && !tensionFilterDimmed)));
+
+      const tensionFamilyStroke =
+        tensionFamily === 'rupture'
+          ? terracottaStroke
+          : tensionFamily === 'resonance'
+            ? lavenderStroke
+            : accentStroke;
 
       const activeImpactStroke = isImpactDown && !isImpactUp ? sageStroke : accentStroke;
       const resolvedStroke = isDimmed
         ? dimStroke
-        : isImpact && isImpactInChain
-          ? activeImpactStroke
-          : isHighlighted
-            ? accentStroke
-            : isHingeBackbone
-              ? impactHingeStroke
-              : isSchema || isImpact
-                ? schemaIdleStroke
-                : isGallery
-                  ? galleryIdleStroke
-                  : defaultStroke;
+        : isTension
+          ? tensionFamilyStroke
+          : isImpact && isImpactInChain
+            ? activeImpactStroke
+            : isHighlighted
+              ? accentStroke
+              : isHingeBackbone
+                ? impactHingeStroke
+                : isSchema || isImpact
+                  ? schemaIdleStroke
+                  : isGallery
+                    ? galleryIdleStroke
+                    : defaultStroke;
 
       const resolvedStrokeWidth = isDimmed
         ? 0.9
         : isEdgeActive
           ? 2.6
-          : isImpactInChain
-            ? 2.4
-            : isHingeBackbone
-              ? 2.1
+          : isTension
+            ? tensionFamily === 'rupture'
+              ? isHighlighted
+                ? 2.5
+                : 2.0
               : isHighlighted
-                ? 2.0
-                : isGallery || isSchema || isImpact
-                  ? 1.2
-                  : 1.6;
+                ? 2.2
+                : 1.5
+            : isImpactInChain
+              ? 2.4
+              : isHingeBackbone
+                ? 2.1
+                : isHighlighted
+                  ? 2.0
+                  : isGallery || isSchema || isImpact
+                    ? 1.2
+                    : 1.6;
 
-      const labelFill =
-        isImpact && isImpactInChain
+      const resolvedDash = isTension
+        ? tensionFamily === 'rupture'
+          ? '6 4'
+          : tensionFamily === 'resonance'
+            ? '2 4'
+            : undefined
+        : undefined;
+
+      const labelFill = isTension
+        ? isDimmed
+          ? (isLight ? '#999184' : '#6C707A')
+          : tensionFamilyStroke
+        : isImpact && isImpactInChain
           ? activeImpactStroke
           : isHighlighted
             ? accentStroke
@@ -1079,7 +1240,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         id: edgeId,
         source: e.source,
         target: e.target,
-        type: isSchema ? 'smoothstep' : isGallery || isImpact ? 'default' : undefined,
+        type: isSchema ? 'smoothstep' : isGallery || isImpact || isTension ? 'default' : undefined,
         label: showLabel ? shortEdgeText : undefined,
         data: {
           fullLabel: fullEdgeText,
@@ -1087,7 +1248,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           fuente: e.fuente || '',
           nota: e.notaBreve || ''
         },
-        animated: !isFlowsint && !isGallery && !isSchema && !isImpact && !isDimmed && perspective !== 'todos',
+        animated: !isFlowsint && !isGallery && !isSchema && !isImpact && !isTension && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: isDimmed ? (isLight ? '#CBD5E1' : '#3C4043') : resolvedStroke,
@@ -1097,7 +1258,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         style: {
           stroke: resolvedStroke,
           strokeWidth: resolvedStrokeWidth,
-          opacity: isDimmed ? (isGallery || isSchema || isImpact ? 0.14 : 0.2) : 1
+          strokeDasharray: resolvedDash,
+          opacity: isDimmed ? (isGallery || isSchema || isImpact || isTension ? 0.14 : 0.2) : 1
         },
         labelStyle: {
           fill: labelFill,
@@ -1129,6 +1291,9 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     impactMetrics,
     impactChain,
     hingesOnly,
+    tensionLayoutPositions,
+    tensionData,
+    tensionFilter,
     epochGroupedLayout,
     groupByEpoch,
     activeTourNode,
@@ -1141,6 +1306,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     isGallery,
     isSchema,
     isImpact,
+    isTension,
     traceDepth,
     timeRange,
     includeUndated,
@@ -1201,16 +1367,48 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
-      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas e impacto */}
+      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas / Tensiones */}
       {!cleanCanvas && (!isGallery || galleryHintVisible) && (
         <div
           className={`absolute top-16 left-16 z-10 flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
-            isGallery || isSchema || isImpact ? 'pointer-events-auto' : 'pointer-events-none'
+            isGallery || isSchema || isImpact || isTension ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)] shrink-0"></span>
-          {isImpact ? (
+          {isTension ? (
+            <>
+              <span className="text-[var(--atlas-accent)] font-medium">Tensiones y tesis:</span>
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { id: 'all', label: 'Todas' },
+                    { id: 'rupture', label: `Solo rupturas (${tensionData.familyCounts.rupture})` },
+                    { id: 'continuity', label: `Solo continuidades (${tensionData.familyCounts.continuity})` },
+                    { id: 'resonance', label: `Solo resonancias (${tensionData.familyCounts.resonance})` }
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTensionFilter(opt.id)}
+                    className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-colors ${
+                      tensionFilter === opt.id
+                        ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                        : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <span className="hidden lg:inline-flex items-center gap-2 pl-2 border-l border-[color:var(--atlas-border)] font-inter text-[10px]">
+                <span className="text-[var(--atlas-terracotta)] font-semibold">- - Ruptura</span>
+                <span className="text-[var(--atlas-accent)] font-semibold">— Continuidad</span>
+                <span className="text-[var(--atlas-lavender)] font-semibold">··· Resonancia</span>
+              </span>
+            </>
+          ) : isImpact ? (
             <>
               <span className="text-[var(--atlas-accent)] font-medium">Fuerzas e impacto:</span>
               <div className="flex items-center gap-1">
@@ -1488,12 +1686,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         }}
         onNodeMouseEnter={(_, node) => {
           if (node.type === 'epochGroup') return;
-          if ((isGallery || isSchema) && !isMovingRef.current) {
+          if ((isGallery || isSchema || isTension) && !isMovingRef.current) {
             setHoveredNodeId(node.id);
           }
         }}
         onNodeMouseLeave={() => {
-          if ((isGallery || isSchema) && !isMovingRef.current) {
+          if ((isGallery || isSchema || isTension) && !isMovingRef.current) {
             setHoveredNodeId(null);
           }
         }}
@@ -1515,7 +1713,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         onPaneClick={() => {
           setSelectedEdgeId(null);
           setHoveredNodeId(null);
-          if (isFlowsint || isGallery || isSchema || isImpact) {
+          if (isFlowsint || isGallery || isSchema || isImpact || isTension) {
             onClearSelection?.();
           }
         }}

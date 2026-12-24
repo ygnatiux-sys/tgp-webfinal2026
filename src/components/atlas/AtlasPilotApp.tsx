@@ -54,7 +54,7 @@ const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready:
   { id: 'brober', label: 'Galería visual', desc: 'Láminas fotográficas de archivo', ready: true },
   { id: 'chartdb', label: 'Esquema de atributos', desc: 'Fichas-tabla estructuradas por campos', ready: true },
   { id: 'doubleloop', label: 'Fuerzas e impacto', desc: 'Árbol causal horizontal y nodos bisagra', ready: true },
-  { id: 'ameliorate', label: 'Tensiones y tesis', desc: 'Contraste de hipótesis (Fase 5)', ready: false },
+  { id: 'ameliorate', label: 'Tensiones y tesis', desc: 'Rupturas, críticas, continuidades y evidencia', ready: true },
   { id: 'bookgram', label: 'Lecturas y fuentes', desc: 'Constelación bibliográfica (Fase 6)', ready: false },
 ];
 

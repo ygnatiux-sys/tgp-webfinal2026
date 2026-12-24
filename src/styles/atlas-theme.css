@@ -30,6 +30,8 @@
   --atlas-lavender-soft: rgba(194, 164, 235, 0.17);
   --atlas-sand: #e3c49a;
   --atlas-sand-soft: rgba(227, 196, 154, 0.17);
+  --atlas-terracotta: #e0918b;
+  --atlas-terracotta-soft: rgba(224, 145, 139, 0.17);
 
   --atlas-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
   --atlas-hero-halo: radial-gradient(
@@ -68,6 +70,8 @@
   --atlas-lavender-soft: #e7dff2;
   --atlas-sand: #764f25;
   --atlas-sand-soft: #f2e3d0;
+  --atlas-terracotta: #9e4742;
+  --atlas-terracotta-soft: #f4dfdc;
 
   --atlas-shadow: 0 12px 30px rgba(48, 40, 28, 0.08);
   --atlas-hero-halo: radial-gradient(
