@@ -15,6 +15,11 @@ database_id = "aa01ee43-5c7a-4039-9c44-aa131e240b78"
 binding = "R2_BENTO_MEDIA"
 bucket_name = "tgp-storage"
 
+# Binding R2 privado: Blueprints pendientes y evidencias privadas
+[[r2_buckets]]
+binding = "R2_PRIVATE_VAULT"
+bucket_name = "tgp-private-vault"
+
 # NOTA: Si querés declarar también tgp-vault-db por archivo wrangler, reemplazá el UUID completo
 # (en tu panel de Cloudflare empieza con 362f6770-f9f8-4cd0...):
 # [[d1_databases]]
