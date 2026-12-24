@@ -19,6 +19,7 @@ import {
 } from '../../lib/atlasGraphAdapter';
 import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
+import { EntityGalleryViewer } from '../shared/EntityGalleryViewer';
 import { extractPrimaryReadingOrder, extractRoomBibliography } from './lenses/bookgramLayout';
 import { buildNodeContrast } from './lenses/tensionLayout';
 import { buildTraceSynthesis, type TraceDepthMode } from './lenses/flowsintTrace';
@@ -1105,6 +1106,12 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   <p className="text-sm text-[var(--atlas-text)] leading-relaxed">
                     {selectedCard.summary}
                   </p>
+
+                  <EntityGalleryViewer
+                    galeria={selectedCard.galeria}
+                    textos={selectedCard.textosPrimarios}
+                    entityLabel={selectedCard.title}
+                  />
 
                   <div className="pt-4 border-t border-[color:var(--atlas-border)] flex flex-col gap-2.5">
                     {graphData.sourceKind === 'mapa08-json' ? (

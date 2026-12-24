@@ -402,6 +402,21 @@ details.dossier[open] .lbl-close{display:inline}
 
 .foot{margin-top:52px;padding-top:20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:var(--muted-dim)}
 .foot a:hover{color:var(--ink)}
+.gal-sec{margin-top:38px;padding-top:30px;border-top:1px solid var(--border)}
+.gal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:16px}
+.gal-item{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;padding:0;text-align:left;color:inherit;transition:border-color .2s,transform .2s}
+.gal-item:hover{border-color:var(--amber-border);transform:translateY(-2px)}
+.gal-item img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--surface-stage)}
+.gal-cap{padding:9px 11px;font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gal-lb{position:fixed;inset:0;z-index:999;background:rgba(6,7,9,.88);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+.gal-lb.open{display:flex}
+.gal-lb-box{max-width:920px;width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;overflow:hidden}
+.gal-lb-stage{background:#0D0E10;display:flex;align-items:center;justify-content:center;padding:16px;position:relative}
+.gal-lb-stage img{max-height:70vh;max-width:100%;object-fit:contain;border-radius:8px}
+.gal-lb-bar{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);font-family:'Inter',system-ui,sans-serif;font-size:12px;color:var(--muted)}
+.gal-lb-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:#fff;cursor:pointer}
+.txt-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.txt-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;border:1px solid var(--amber-border);background:var(--amber-soft);font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:#F3CF8E}
 
 @media(max-width:960px){
   .card{grid-template-columns:1fr}
@@ -470,6 +485,7 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
           summary, epoch, year_start, year_end, decade, region, city_name,
           topics_json, alias_json, ecosystem_links_json, enriched_data,
+          galeria_json, textos_primarios_json,
           alexa_script, audio_r2_key, audio_duration_sec, audio_status
         FROM bento_nodes
         WHERE slug = ?1 AND status = 'grounded'
@@ -593,6 +609,8 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
     const enriched = safeJsonParse(node.enriched_data, null);
     const aliases = safeJsonParse(node.alias_json, []);
     const ecoLinks = safeJsonParse(node.ecosystem_links_json, []);
+    const curatedGallery = safeJsonParse(node.galeria_json, []).filter((g) => g?.url_r2);
+    const primaryTexts = safeJsonParse(node.textos_primarios_json, []).filter((tx) => tx?.titulo);
     const subtipoEntry = SUBTIPO_LABELS[String(node.subtipo_entidad || node.type || '').toLowerCase()];
     const subtipoLabel = subtipoEntry ? subtipoEntry[safeLang] || subtipoEntry.es : 'Entity';
     const chronology = formatChronology(node.year_start, node.year_end, safeLang);
@@ -988,6 +1006,79 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
       ${dossierHtml}
     </div>
   </main>
+
+  ${
+    curatedGallery.length > 0 || primaryTexts.length > 0
+      ? `<section class="gal-sec" aria-label="Galería curada y fuentes primarias">
+          ${
+            curatedGallery.length > 0
+              ? `<div class="rel-head" style="margin-bottom:0">
+                  <div>
+                    <h2 class="rel-title out">Galería curada (${curatedGallery.length})</h2>
+                    <p class="rel-sub">Grabados, retratos y documentos resguardados en WebP (R2)</p>
+                  </div>
+                </div>
+                <div class="gal-grid">
+                  ${curatedGallery
+                    .map(
+                      (g, idx) =>
+                        `<button type="button" class="gal-item" data-gal-idx="${idx}" data-gal-url="${escHtml(g.url_r2)}" data-gal-title="${escHtml(g.titulo || displayTitle)}" data-gal-meta="${escHtml([g.fecha, g.fuente, g.credito].filter(Boolean).join(' · '))}" data-gal-orig="${escHtml(g.url_origen || '')}">
+                          <img src="${escHtml(g.url_r2)}" alt="${escHtml(g.titulo || displayTitle)}" loading="lazy" decoding="async" />
+                          <span class="gal-cap">${escHtml(g.titulo || g.fuente || 'Documento')}</span>
+                        </button>`
+                    )
+                    .join('')}
+                </div>
+                <div class="gal-lb" id="tgp-gal-lb" aria-hidden="true">
+                  <div class="gal-lb-box">
+                    <div class="gal-lb-stage">
+                      <img id="tgp-gal-img" src="" alt="" />
+                      <button type="button" class="gal-lb-close" id="tgp-gal-close" aria-label="Cerrar">✕</button>
+                    </div>
+                    <div class="gal-lb-bar">
+                      <div>
+                        <div id="tgp-gal-title" style="color:#fff;font-weight:500;margin-bottom:2px"></div>
+                        <div id="tgp-gal-meta"></div>
+                      </div>
+                      <a id="tgp-gal-orig" href="#" target="_blank" rel="noopener noreferrer" class="ext-chip">Ver origen ↗</a>
+                    </div>
+                  </div>
+                </div>
+                <script>
+                (function(){
+                  const lb=document.getElementById('tgp-gal-lb'),im=document.getElementById('tgp-gal-img'),ti=document.getElementById('tgp-gal-title'),me=document.getElementById('tgp-gal-meta'),or=document.getElementById('tgp-gal-orig'),cl=document.getElementById('tgp-gal-close');
+                  if(!lb) return;
+                  document.querySelectorAll('[data-gal-idx]').forEach(btn=>btn.addEventListener('click',()=>{
+                    im.src=btn.dataset.galUrl||''; im.alt=btn.dataset.galTitle||''; ti.textContent=btn.dataset.galTitle||''; me.textContent=btn.dataset.galMeta||'';
+                    if(btn.dataset.galOrig){ or.href=btn.dataset.galOrig; or.style.display='inline-flex'; } else { or.style.display='none'; }
+                    lb.classList.add('open'); lb.setAttribute('aria-hidden','false');
+                  }));
+                  const close=()=>{ lb.classList.remove('open'); lb.setAttribute('aria-hidden','true'); };
+                  cl?.addEventListener('click',close);
+                  lb.addEventListener('click',e=>{ if(e.target===lb) close(); });
+                  document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+                })();
+                </script>`
+              : ''
+          }
+          ${
+            primaryTexts.length > 0
+              ? `<div style="margin-top:24px">
+                  <div class="ext-refs-title">Fuentes primarias asociadas (${primaryTexts.length})</div>
+                  <div class="txt-list">
+                    ${primaryTexts
+                      .map(
+                        (tx) =>
+                          `<a class="txt-pill" href="${escHtml(tx.url_r2 || tx.url_origen || '#')}" target="_blank" rel="noopener noreferrer">${escHtml(tx.titulo)} (${escHtml((tx.idioma || 'und').toUpperCase())}${tx.peso_kb ? ` · ${tx.peso_kb} KB` : ''}) ↗</a>`
+                      )
+                      .join('')}
+                  </div>
+                </div>`
+              : ''
+          }
+        </section>`
+      : ''
+  }
 
   ${neighborsHtml}
 

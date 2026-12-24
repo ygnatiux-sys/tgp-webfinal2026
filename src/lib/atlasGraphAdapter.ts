@@ -29,6 +29,8 @@ export interface AtlasEntityNode extends AtlasCardNode {
   soporteEvidencia?: string | null;
   datosDuros?: Record<string, string | string[]> | null;
   extracto?: string | null;
+  galeria?: any[];
+  textosPrimarios?: any[];
 }
 
 export interface AtlasEntityEdge extends AtlasCausalEdge {
@@ -258,6 +260,8 @@ export function fromD1PuzzlePayload(
       region: n.region || null,
       city: n.city_name || null,
       degree: deg,
+      galeria: Array.isArray(n.galeria) ? n.galeria : [],
+      textosPrimarios: Array.isArray(n.textos_primarios) ? n.textos_primarios : [],
       dominio: n.dominio || payload.meta?.dominio || null,
       capaEditorial: n.capa_editorial === 'canon_tgp' ? 'canon_tgp' : 'archivo_historico',
       estatutoEpistemico: n.estatuto_epistemico || 'consenso_documentado',

@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import type { BentoNode, BentoEdge, EcosystemLink } from '../../../lib/bentoGraphDb';
 import type { VisualNode } from '../layouts/mindmapLayout';
 import { BentoFullBleedReader } from './BentoFullBleedReader';
+import { EntityGalleryViewer } from '../../shared/EntityGalleryViewer';
 import {
   EDGE_CATEGORY_META,
   normalizeConnectorAndCategory,
@@ -173,6 +174,13 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
             </div>
           )}
         </div>
+
+        {/* Galería curada R2 (hasta 10 imágenes WebP) + Fuentes primarias */}
+        <EntityGalleryViewer
+          galeria={(selectedEntity.rawNode as any)?.galeria || (selectedEntity.rawNode as any)?.galeria_json}
+          textos={(selectedEntity.rawNode as any)?.textos_primarios || (selectedEntity.rawNode as any)?.textos_primarios_json}
+          entityLabel={selectedEntity.label}
+        />
 
         {/* Métricas de Red (Graphology: Comunidad Louvain + Peso + Centralidad) */}
         {selectedMetrics && (

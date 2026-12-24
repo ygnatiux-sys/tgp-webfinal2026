@@ -7,6 +7,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import type { BentoNode, BentoEdge } from '../../../lib/bentoGraphDb';
 import { rankBridgeNodes } from '../../../lib/dissectionMath';
+import { CuracionBentoTray } from '../../shared/CuracionBentoTray';
 
 export type AssistantLens = 'turso' | 'open' | 'hybrid';
 
@@ -94,6 +95,8 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [focusExpanded, setFocusExpanded] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<'chat' | 'curacion'>('chat');
+  const [wideMode, setWideMode] = useState(false);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const plusRef = useRef<HTMLDivElement | null>(null);
@@ -400,10 +403,12 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
   return (
     <aside
       aria-label="Asistente Smart TGP"
-      className="w-full sm:w-[390px] xl:w-[410px] shrink-0 h-full bg-[#131314] border-l border-white/[0.08] flex flex-col z-30 select-text"
+      className={`${
+        wideMode ? 'w-full sm:w-[760px] xl:w-[900px]' : 'w-full sm:w-[390px] xl:w-[410px]'
+      } shrink-0 h-full bg-[#131314] border-l border-white/[0.08] flex flex-col z-30 select-text transition-[width] duration-300`}
     >
       {/* CABECERA LIMPIA ESTILO GEMINI APP */}
-      <div className="h-12 shrink-0 px-4 flex items-center justify-between border-b border-white/[0.06]">
+      <div className="h-12 shrink-0 px-4 flex items-center justify-between border-b border-white/[0.06] gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <svg className="w-4 h-4 text-[#A8C7FA] shrink-0" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2c.4 4.8 3.2 7.6 8 8-4.8.4-7.6 3.2-8 8-.4-4.8-3.2-7.6-8-8 4.8-.4 7.6-3.2 8-8Z" />
@@ -411,9 +416,40 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
           <span className="text-sm font-medium text-[#E3E3E3] truncate">
             Asistente Editorial
           </span>
+          <div className="inline-flex rounded-lg bg-[#0D0E10] border border-white/[0.08] p-0.5 text-[10.5px] ml-1">
+            <button
+              type="button"
+              onClick={() => setDrawerTab('chat')}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                drawerTab === 'chat' ? 'bg-white/[0.12] text-white font-medium' : 'text-[#9AA0A6] hover:text-white'
+              }`}
+            >
+              Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerTab('curacion');
+                setWideMode(true);
+              }}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                drawerTab === 'curacion' ? 'bg-[#D4A359] text-[#111214] font-semibold' : 'text-[#9AA0A6] hover:text-white'
+              }`}
+            >
+              Curaduría
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setWideMode((v) => !v)}
+            title={wideMode ? 'Contraer panel' : 'Ampliar espacio de trabajo'}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#9AA0A6] hover:bg-[#282A2C] hover:text-white transition cursor-pointer text-xs"
+          >
+            {wideMode ? '⇥' : '⤢'}
+          </button>
           {messages.length > 0 && (
             <button
               type="button"
@@ -438,6 +474,11 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
           </button>
         </div>
       </div>
+
+      {drawerTab === 'curacion' ? (
+        <CuracionBentoTray entities={focusNodes as any} />
+      ) : (
+        <>
 
       {/* BARRA RÁPIDA PERMANENTE DE 3 MODOS CUANDO HAY RECORTE ACTIVO Y YA HAY MENSAJES */}
       {isDissectionCrop && focusNodes.length > 0 && messages.length > 0 && (
@@ -870,6 +911,8 @@ export const BentoSmartAssistantDrawer: React.FC<Props> = ({
           </div>
         </div>
       </div>
+      </>
+      )}
     </aside>
   );
 };
