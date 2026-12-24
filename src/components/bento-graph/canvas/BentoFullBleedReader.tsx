@@ -80,7 +80,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   const [gpsVisible, setGpsVisible] = useState<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(false);
-  const [isSiteLandscape, setIsSiteLandscape] = useState<boolean>(false);
+  const [isVerticalPortrait, setIsVerticalPortrait] = useState<boolean>(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
@@ -89,7 +89,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   }, []);
 
   useEffect(() => {
-    setIsSiteLandscape(false);
+    setIsVerticalPortrait(false);
     setGpsVisible(false);
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -97,17 +97,10 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
     setIsScrolled(false);
   }, [selectedEntity.id]);
 
-  const isPlaceNode = useMemo(() => {
-    const rawSub = String((selectedEntity.rawNode as any)?.subtipo_entidad || selectedEntity.type || '').toLowerCase();
-    return /(lugar|sitio|place|region|ciudad|templo|monumento)/.test(rawSub);
-  }, [selectedEntity.rawNode, selectedEntity.type]);
-
   const handleHeroImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth, naturalHeight } = e.currentTarget;
-    if (isPlaceNode && naturalWidth > 0 && naturalHeight > 0 && naturalWidth / naturalHeight > 1.35) {
-      setIsSiteLandscape(true);
-    } else {
-      setIsSiteLandscape(false);
+    if (naturalWidth > 0 && naturalHeight > 0) {
+      setIsVerticalPortrait(naturalHeight >= naturalWidth);
     }
   };
 
@@ -390,196 +383,128 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </div>
       </header>
 
-      {/* CONTENEDOR EDITORIAL CENTRADO (max-width: 1000px, aire lateral, fondo liso sin bandas) */}
-      <article className="max-w-[1000px] mx-auto px-4 sm:px-8 py-8 sm:py-11 pb-28 space-y-10">
-        {/* ENCABEZADO ESTILO NOTION (Split Header 2 columnas por defecto; cover corto si lugar apaisado) */}
-        {isPlaceNode && isSiteLandscape && heroPhoto ? (
-          <header className="space-y-6">
-            <div className="relative w-full h-[220px] sm:h-[240px] rounded-[8px] overflow-hidden bg-[#141519] border border-white/10">
+      {/* CONTENEDOR EDITORIAL CENTRADO (IMAX 16:10 Hero + Cuerpo 72ch + Constelación) */}
+      <article className="max-w-[1160px] mx-auto px-4 sm:px-8 py-6 sm:py-9 pb-28 space-y-12">
+        {/* HERO IMAX ESTILO AppleShowcaseBento (Imagen a la derecha con view-fit + fundido grafito) */}
+        <section className="relative w-full min-h-[440px] md:min-h-[500px] lg:min-h-[540px] rounded-[28px] overflow-hidden bg-[#1b1c20] border border-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)] flex items-center">
+          {/* 1. Capa de imagen derecha (66%) */}
+          {heroPhoto && (
+            <div className="absolute right-0 top-0 bottom-0 w-full md:w-[66%] overflow-hidden bg-[#18191d] flex items-center justify-end">
               <img
                 src={heroPhoto}
                 alt={selectedEntity.label}
                 onLoad={handleHeroImageLoad}
-                className="w-full h-full object-cover object-center"
-              />
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background:
-                    'radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(20,21,25,0.45) 88%, rgba(20,21,25,0.8) 100%)'
-                }}
+                className={
+                  isVerticalPortrait
+                    ? 'h-full w-auto max-w-full object-contain object-right'
+                    : 'w-full h-full object-cover object-center'
+                }
               />
             </div>
-            <div className="space-y-3">
-              <div className="font-inter text-[11px] tracking-[0.1em] text-[#9fa4ae]">
-                Grafo TGP <span className="opacity-45">/</span> {clusterName} <span className="opacity-45">/</span>{' '}
-                <span className="text-[#e6e4de]">{selectedEntity.type}</span>
-              </div>
+          )}
+
+          {/* 2. Máscara de fusión izquierda → derecha (idéntica a AppleShowcaseBento en grafito) */}
+          <div
+            className="pointer-events-none absolute inset-0 z-10 hidden md:block"
+            style={{
+              background:
+                'linear-gradient(90deg, #1b1c20 0%, #1b1c20 32%, rgba(27,28,32,0.82) 44%, rgba(27,28,32,0.40) 56%, rgba(27,28,32,0.12) 68%, rgba(27,28,32,0) 80%)'
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-10 md:hidden"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(27,28,32,0.35) 0%, rgba(27,28,32,0.78) 48%, #1b1c20 82%)'
+            }}
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              background: 'radial-gradient(circle at 0% 0%, rgba(124,179,248,0.14) 0%, transparent 52%)'
+            }}
+          />
+
+          {/* 3. Contenido editorial izquierdo */}
+          <div className="relative z-20 w-full md:w-[56%] lg:w-[52%] p-6 sm:p-10 lg:p-12 flex flex-col justify-center gap-4">
+            <div className="flex flex-wrap items-center gap-2 font-inter text-[11px] tracking-[0.08em] text-[#9fa4ae]">
+              <span className="italic opacity-80" style={{ fontFamily: fontPair.serif }}>
+                Grafo TGP
+              </span>
+              <span className="opacity-35">·</span>
+              <span className="uppercase tracking-[0.14em] text-[#7cb3f8] font-semibold">
+                {selectedEntity.type}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-white/8 border border-white/10 text-[10px] text-[#e6e4de]/85">
+                {clusterName}
+              </span>
+            </div>
+
+            <div className="space-y-2">
               <h1
-                className="text-3xl sm:text-5xl text-[#f5f3ee] leading-[1.06] font-normal"
+                className="text-3xl sm:text-4xl lg:text-[3.2rem] text-[#f5f3ee] leading-[1.03] tracking-tight font-normal drop-shadow-sm"
                 style={{ fontFamily: fontPair.serif, textWrap: 'balance' }}
               >
                 {selectedEntity.label}
               </h1>
-              <h2 className="text-[15px] sm:text-base text-[#9fa4ae] font-normal leading-snug line-clamp-1">
+              <h2 className="text-sm sm:text-[15.5px] text-[#e6e4de]/85 font-normal leading-snug line-clamp-2 max-w-lg">
                 {subtitleLine}
               </h2>
             </div>
-          </header>
-        ) : (
-          <header className="grid grid-cols-1 md:grid-cols-[34%_1fr] gap-7 md:gap-9 items-start">
-            {/* Columna izquierda (~34%, retrato vertical 3:4 intacto con difuminado sutil estilo La Orejona) */}
-            <div className="space-y-2.5 max-w-[320px] md:max-w-none mx-auto w-full">
-              <div className="relative w-full aspect-[3/4] rounded-[8px] overflow-hidden bg-[#141519] border border-white/10 shadow-[0_18px_42px_rgba(0,0,0,0.42)] flex items-center justify-center">
-                {heroPhoto ? (
-                  <>
-                    <img
-                      src={heroPhoto}
-                      alt={selectedEntity.label}
-                      onLoad={handleHeroImageLoad}
-                      className="w-full h-full object-cover object-top"
-                    />
-                    <div
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        background:
-                          'radial-gradient(ellipse at 50% 42%, transparent 56%, rgba(20,21,25,0.42) 86%, rgba(20,21,25,0.78) 100%)'
-                      }}
-                    />
-                  </>
-                ) : (
-                  <span className="text-5xl text-white/15" style={{ fontFamily: fontPair.serif }}>
-                    {selectedEntity.label.slice(0, 2).toUpperCase()}
-                  </span>
-                )}
-              </div>
 
-              <div className="flex items-center justify-between gap-2 font-inter text-[11px] text-[#9fa4ae] leading-snug">
-                <span className="truncate">{imageCreditText}</span>
-                {imageSourceHref && (
-                  <a
-                    href={imageSourceHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#7cb3f8] hover:underline shrink-0"
-                  >
-                    archivo ↗
-                  </a>
-                )}
+            {/* Propiedades compactas + enlaces #7cb3f8 */}
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 pt-3 border-t border-white/10 text-[12.5px] max-w-lg">
+              <div>
+                <dt className="font-inter text-[10px] uppercase tracking-[0.12em] text-[#9fa4ae]">Ubicación</dt>
+                <dd className="text-[#e6e4de] truncate">
+                  {selectedCityInfo?.cityName || [rawNodeAny?.city_name, rawNodeAny?.region].filter(Boolean).join(', ') || 'Transversal'}
+                </dd>
               </div>
-            </div>
-
-            {/* Columna derecha (~66%, estructura Notion tipo Ulaca) */}
-            <div className="min-w-0 space-y-5">
-              <div className="space-y-2.5">
-                <div className="font-inter text-[11px] tracking-[0.08em] text-[#9fa4ae]">
-                  Grafo TGP <span className="opacity-45">/</span> {clusterName} <span className="opacity-45">/</span>{' '}
-                  <span className="text-[#e6e4de]">{selectedEntity.type}</span>
+              <div>
+                <dt className="font-inter text-[10px] uppercase tracking-[0.12em] text-[#9fa4ae]">Cronología</dt>
+                <dd className="text-[#e6e4de] truncate">{cleanEpoch || 'Sin fecha cerrada'}</dd>
+              </div>
+              <div>
+                <dt className="font-inter text-[10px] uppercase tracking-[0.12em] text-[#9fa4ae]">Obra / Eje</dt>
+                <dd className="text-[#e6e4de] truncate">{keyWork || selectedEntity.type}</dd>
+              </div>
+              {selectedMetrics && (
+                <div>
+                  <dt className="font-inter text-[10px] uppercase tracking-[0.12em] text-[#9fa4ae]">Red</dt>
+                  <dd className="text-[#e6e4de] font-mono text-[11.5px] truncate">
+                    {selectedMetrics.degree} vínc. · P {selectedMetrics.weightedDegree} · C {selectedMetrics.betweenness}
+                  </dd>
                 </div>
+              )}
+            </dl>
 
-                <h1
-                  className="text-3xl sm:text-[42px] text-[#f5f3ee] leading-[1.06] font-normal"
-                  style={{ fontFamily: fontPair.serif, textWrap: 'balance' }}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 font-inter text-[11.5px]">
+              {wikidataQid && (
+                <a
+                  href={wikidataUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#7cb3f8] hover:underline font-medium"
                 >
-                  {selectedEntity.label}
-                </h1>
-
-                <h2 className="text-[14.5px] sm:text-[15.5px] text-[#9fa4ae] font-normal leading-snug line-clamp-1">
-                  {subtitleLine}
-                </h2>
-              </div>
-
-              {/* Tabla de Propiedades clave-valor estilo Notion */}
-              <dl className="border-t border-white/[0.08] text-[13px]">
-                <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                  <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                    Ubicación / Origen
-                  </dt>
-                  <dd className="text-[#e6e4de] min-w-0">
-                    {selectedCityInfo?.cityName || [rawNodeAny?.city_name, rawNodeAny?.region].filter(Boolean).join(', ') || 'Transversal'}
-                  </dd>
-                </div>
-
-                <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                  <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                    Cronología / Época
-                  </dt>
-                  <dd className="text-[#e6e4de] min-w-0">
-                    {cleanEpoch || 'Sin fecha cerrada'}
-                  </dd>
-                </div>
-
-                <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                  <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                    Obra clave / Categoría
-                  </dt>
-                  <dd className="text-[#e6e4de] min-w-0">
-                    {keyWork || selectedEntity.type}
-                  </dd>
-                </div>
-
-                <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                  <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                    Clúster Louvain
-                  </dt>
-                  <dd className="text-[#e6e4de] min-w-0">
-                    {clusterName}
-                    {selectedMetrics?.isBridgeThinker ? ' · Pensador Puente' : ''}
-                  </dd>
-                </div>
-
-                {selectedMetrics && (
-                  <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                    <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                      Métricas de red
-                    </dt>
-                    <dd className="text-[#e6e4de] font-mono text-[12px] min-w-0">
-                      {selectedMetrics.degree} vínculos · Peso {selectedMetrics.weightedDegree} · Centralidad {selectedMetrics.betweenness}
-                    </dd>
-                  </div>
-                )}
-
-                <div className="py-2.5 border-b border-white/[0.08] flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-4">
-                  <dt className="w-[160px] shrink-0 font-inter text-[11.5px] text-[#9fa4ae]">
-                    Enlaces / Referencias
-                  </dt>
-                  <dd className="flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-                    {wikidataQid && (
-                      <a
-                        href={wikidataUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#7cb3f8] hover:underline font-medium"
-                      >
-                        Wikidata {wikidataQid} ↗
-                      </a>
-                    )}
-                    {ecosystemLinks.slice(0, 3).map((lnk, idx) => (
-                      <a
-                        key={`${lnk.url}-${idx}`}
-                        href={lnk.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#7cb3f8] hover:underline"
-                      >
-                        {lnk.titulo} ↗
-                      </a>
-                    ))}
-                    {!wikidataQid && ecosystemLinks.length === 0 && (
-                      <span className="text-[#9fa4ae]">Archivo interno TGP</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+                  Wikidata {wikidataQid} ↗
+                </a>
+              )}
+              {imageSourceHref && (
+                <a
+                  href={imageSourceHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#7cb3f8] hover:underline"
+                >
+                  {imageCreditText} ↗
+                </a>
+              )}
             </div>
-          </header>
-        )}
+          </div>
+        </section>
 
-        {/* Divisor horizontal sutil */}
-        <hr className="border-0 border-t border-white/[0.08]" />
-
-        {/* SÍNTESIS Y TESIS CENTRAL (sin duplicar párrafos arriba, max-w-[72ch]) */}
-        <section className="max-w-[72ch] space-y-4">
+        {/* CUERPO DEL INFORME (centrado debajo del Hero, max-w-[72ch]) */}
+        <section className="max-w-[72ch] mx-auto space-y-4">
           <div className="font-inter text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7cb3f8]">
             Síntesis y Tesis Central
           </div>
@@ -606,7 +531,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
         {/* Bloque de Dossier / Cuerpo Extendido */}
         {(extendedExtract || datosDuros.length > 0) && (
-          <section className="max-w-[72ch] space-y-5 border-t border-white/[0.08] pt-8">
+          <section className="max-w-[72ch] mx-auto space-y-5 border-t border-white/[0.08] pt-8">
             <h3 className="font-inter text-[11px] font-semibold uppercase tracking-[0.18em] text-[#7cb3f8]">
               Dossier y Evidencia Documental
             </h3>
