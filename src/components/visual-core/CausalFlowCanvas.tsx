@@ -304,6 +304,8 @@ interface CausalFlowCanvasProps {
   onClearSourceFilter?: () => void;
   onOpenBibliography?: () => void;
   onOpenContrast?: () => void;
+  onOpenTraceSynthesis?: (depth: TraceDepth) => void;
+  onTraceDepthChange?: (depth: TraceDepth) => void;
   focusNodeRequest?: { id: string; seq: number } | null;
 }
 
@@ -354,6 +356,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   onClearSourceFilter,
   onOpenBibliography,
   onOpenContrast,
+  onOpenTraceSynthesis,
+  onTraceDepthChange,
   focusNodeRequest = null
 }) => {
   const [zoom, setZoom] = useState<number>(0.78);
@@ -366,6 +370,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [galleryHintVisible, setGalleryHintVisible] = useState<boolean>(true);
+  const [causalHintVisible, setCausalHintVisible] = useState<boolean>(true);
   const [groupByEpoch, setGroupByEpoch] = useState<boolean>(false);
   const [tourActive, setTourActive] = useState<boolean>(false);
   const [tourPlaying, setTourPlaying] = useState<boolean>(false);
@@ -687,17 +692,30 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     }
   }, [groupByEpoch, isGallery, triggerProgrammaticFit]);
 
+  // Auto-desvanecer la píldora de Zoom semántico en Mapa causal base tras ~4.2 s para no pisar la tarjeta superior izquierda
+  const isCausalBase = !isFlowsint && !isGallery && !isSchema && !isImpact && !isTension && !isBookgram;
+  useEffect(() => {
+    if (!isCausalBase) return;
+    setCausalHintVisible(true);
+    const timer = window.setTimeout(() => {
+      setCausalHintVisible(false);
+    }, 4200);
+    return () => window.clearTimeout(timer);
+  }, [isCausalBase, cards]);
+
   // 1. Precalcular posiciones Dagre una sola vez por sala (layout estándar + modo denso >30 nodos + Galería)
   const layoutPositions = useMemo(() => {
     const isDense = cards.length > 30;
+    const hasParallelTracks =
+      cards.some((c) => c.track === 'america') && cards.some((c) => c.track === 'europa');
     const nodeW = isDense ? 276 : 268;
-    const nodeH = isDense ? 176 : 136;
+    const nodeH = isDense ? 176 : hasParallelTracks ? 148 : 156;
     const g = new dagre.graphlib.Graph();
     g.setDefaultEdgeLabel(() => ({}));
     g.setGraph({
       rankdir: 'LR',
-      ranksep: isDense ? 148 : 120,
-      nodesep: isDense ? 82 : 48,
+      ranksep: isDense ? 148 : 124,
+      nodesep: isDense ? 82 : hasParallelTracks ? 60 : 72,
       marginx: 32,
       marginy: 32
     });
@@ -1571,6 +1589,23 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     setTourPlaying(true);
   }, [galleryTourOrder.length]);
 
+  const handleFrameImpactChain = useCallback(() => {
+    if (!isImpact || !selectedId || !impactChain) return;
+    const chainIds = Array.from(
+      new Set<string>([
+        selectedId,
+        ...Array.from(impactChain.upstreamNodes),
+        ...Array.from(impactChain.downstreamNodes)
+      ])
+    ).map((id) => ({ id }));
+    triggerProgrammaticFit({
+      nodes: chainIds,
+      padding: 0.16,
+      maxZoom: 1.12,
+      duration: 420
+    });
+  }, [isImpact, selectedId, impactChain, triggerProgrammaticFit]);
+
   const handleNodeDoubleClick = useCallback(
     (_: unknown, node: Node) => {
       if (!isGallery || node.type === 'epochGroup') return;
@@ -1594,10 +1629,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   return (
     <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas / Tensiones / Lecturas */}
-      {!cleanCanvas && (!isGallery || galleryHintVisible) && (
+      {!cleanCanvas && (!isGallery || galleryHintVisible) && (!isCausalBase || causalHintVisible) && (
         <div
           className={`absolute top-16 left-16 z-10 flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
-            isGallery || isSchema || isImpact || isTension || isBookgram ? 'pointer-events-auto' : 'pointer-events-none'
+            isGallery || isSchema || isImpact || isTension || isBookgram || isCausalBase
+              ? 'pointer-events-auto'
+              : 'pointer-events-none'
           }`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
@@ -1703,11 +1740,21 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
                 </button>
               </div>
               {selectedId && (
-                <span className="hidden md:inline-flex items-center gap-1.5 pl-2 border-l border-[color:var(--atlas-border)] font-inter text-[10px]">
-                  <span className="text-[var(--atlas-accent)] font-semibold">← Antecedentes</span>
-                  <span>·</span>
-                  <span className="text-[var(--atlas-sage)] font-semibold">Efectos →</span>
-                </span>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleFrameImpactChain}
+                    className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity"
+                    title="Encuadrar únicamente la cadena causal de este nodo"
+                  >
+                    Encuadrar cadena
+                  </button>
+                  <span className="hidden md:inline-flex items-center gap-1.5 pl-2 border-l border-[color:var(--atlas-border)] font-inter text-[10px]">
+                    <span className="text-[var(--atlas-accent)] font-semibold">← Antecedentes</span>
+                    <span>·</span>
+                    <span className="text-[var(--atlas-sage)] font-semibold">Efectos →</span>
+                  </span>
+                </>
               )}
             </>
           ) : isSchema ? (
@@ -1767,6 +1814,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
                     ? 'Nivel 2 · Hitos y vínculos causales'
                     : 'Nivel 3 · Fichas detalladas'}
               </span>
+              <button
+                type="button"
+                onClick={() => setCausalHintVisible(false)}
+                className="ml-1 px-1.5 py-0.5 rounded-full text-[11px] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] cursor-pointer transition-colors"
+                title="Ocultar aviso"
+                aria-label="Ocultar aviso"
+              >
+                ×
+              </button>
             </>
           )}
         </div>
@@ -1791,7 +1847,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
             <button
               key={String(opt.id)}
               type="button"
-              onClick={() => setTraceDepth(opt.id)}
+              onClick={() => {
+                setTraceDepth(opt.id);
+                onTraceDepthChange?.(opt.id);
+              }}
               className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer transition-colors ${
                 traceDepth === opt.id
                   ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
@@ -1801,6 +1860,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               {opt.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => onOpenTraceSynthesis?.(traceDepth)}
+            className="ml-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity"
+          >
+            Ver síntesis
+          </button>
         </div>
       )}
 

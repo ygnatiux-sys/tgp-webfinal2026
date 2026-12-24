@@ -21,6 +21,7 @@ import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atla
 import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
 import { extractPrimaryReadingOrder, extractRoomBibliography } from './lenses/bookgramLayout';
 import { buildNodeContrast } from './lenses/tensionLayout';
+import { buildTraceSynthesis, type TraceDepthMode } from './lenses/flowsintTrace';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -39,7 +40,7 @@ const AtlasRadiografiaSigma = lazy(() =>
 );
 
 type AtlasTab = 'causal-geo' | 'geo-full' | 'd3-sankey' | 'cytoscape' | 'sigma';
-type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia' | 'contraste';
+type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia' | 'contraste' | 'sintesis';
 
 export type AtlasLensId =
   | 'causal'
@@ -110,6 +111,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [activeSourceFilter, setActiveSourceFilter] = useState<string | null>(null);
   const [bibliographyTab, setBibliographyTab] = useState<'frecuencia' | 'ruta'>('frecuencia');
   const [focusNodeRequest, setFocusNodeRequest] = useState<{ id: string; seq: number } | null>(null);
+  const [traceSynthesisDepth, setTraceSynthesisDepth] = useState<TraceDepthMode>(1);
 
   // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -304,16 +306,22 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     if (lensId !== 'ameliorate') {
       setRightDrawer((prev) => (prev === 'contraste' ? 'none' : prev));
     }
+    if (lensId !== 'flowsint') {
+      setRightDrawer((prev) => (prev === 'sintesis' ? 'none' : prev));
+    }
   }, [lensId]);
 
   useEffect(() => {
     setActiveSourceFilter(null);
     setBibliographyTab('frecuencia');
-    setRightDrawer((prev) => (prev === 'bibliografia' || prev === 'contraste' ? 'none' : prev));
+    setTraceSynthesisDepth(1);
+    setRightDrawer((prev) =>
+      prev === 'bibliografia' || prev === 'contraste' || prev === 'sintesis' ? 'none' : prev
+    );
   }, [activeSlug]);
 
   useEffect(() => {
-    if (!selectedCard && rightDrawer === 'contraste') {
+    if (!selectedCard && (rightDrawer === 'contraste' || rightDrawer === 'sintesis')) {
       setRightDrawer('none');
     }
   }, [selectedCard, rightDrawer]);
@@ -333,6 +341,13 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const nodeContrast = useMemo(
     () => (selectedCard ? buildNodeContrast(selectedCard.id, cards, edges) : null),
     [selectedCard, cards, edges]
+  );
+  const traceSynthesis = useMemo(
+    () =>
+      selectedCard
+        ? buildTraceSynthesis(selectedCard.id, cards, edges, traceSynthesisDepth)
+        : null,
+    [selectedCard, cards, edges, traceSynthesisDepth]
   );
   const perspectives = graphData?.perspectives || [{ id: 'todos', label: 'Todos' }];
   const displayTitle = graphData?.titulo || salaTitle || catalogMeta?.titulo || activeSlug.replace(/-/g, ' ');
@@ -412,6 +427,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   onOpenContrast={() =>
                     setRightDrawer((prev) => (prev === 'contraste' ? 'none' : 'contraste'))
                   }
+                  onOpenTraceSynthesis={(depth) => {
+                    setTraceSynthesisDepth(depth);
+                    setRightDrawer((prev) => (prev === 'sintesis' ? 'none' : 'sintesis'));
+                  }}
+                  onTraceDepthChange={(depth) => setTraceSynthesisDepth(depth)}
                   onClearSelection={() => setSelectedCard(null)}
                   onSelectCard={(card) => {
                     const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
@@ -821,7 +841,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 ? 'Bibliografía de la sala'
                 : rightDrawer === 'contraste'
                   ? 'Contraste de posturas'
-                  : 'Expediente del hito'
+                  : rightDrawer === 'sintesis'
+                    ? 'Síntesis del rastro'
+                    : 'Expediente del hito'
           }
           className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
@@ -836,7 +858,9 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                     ? `Bibliografía (${bibliographyData.entries.length})`
                     : rightDrawer === 'contraste'
                       ? 'Contraste de posturas'
-                      : 'Expediente'}
+                      : rightDrawer === 'sintesis'
+                        ? 'Síntesis del rastro'
+                        : 'Expediente'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -1260,6 +1284,77 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                         </li>
                       );
                     })}
+                  </ul>
+                )}
+              </section>
+            </div>
+          )}
+          {rightDrawer === 'sintesis' && selectedCard && traceSynthesis && (
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <div className="pb-3 border-b border-[color:var(--atlas-border)] space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5 font-inter text-[10px] uppercase tracking-[0.12em]">
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] font-semibold">
+                    {traceSynthesis.depthLabel}
+                  </span>
+                  {traceSynthesis.timeSpan && (
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)]">
+                      {traceSynthesis.timeSpan}
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)]">
+                    {traceSynthesis.totalNodes}{' '}
+                    {traceSynthesis.totalNodes === 1 ? 'entidad' : 'entidades'}
+                  </span>
+                </div>
+
+                <h2 className="font-['Gloock',serif] text-lg text-[var(--atlas-text-strong)] leading-snug">
+                  {traceSynthesis.focusNode.title}
+                </h2>
+                <p className="text-[11px] text-[var(--atlas-muted)]">
+                  Tocá cualquier vínculo o entidad alcanzada para centrar la cámara y continuar el rastro.
+                </p>
+              </div>
+
+              {/* Vínculos activos del recorte */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-inter text-[10.5px] uppercase tracking-[0.12em] font-semibold text-[var(--atlas-accent)]">
+                    Vínculos activos del recorte
+                  </span>
+                  <span className="font-inter text-[10px] px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)]">
+                    {traceSynthesis.activeLinks.length}
+                  </span>
+                </div>
+
+                {traceSynthesis.activeLinks.length === 0 ? (
+                  <p className="text-[11.5px] text-[var(--atlas-muted)] italic px-3 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)]">
+                    Esta entidad no registra vínculos activos en el alcance actual.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {traceSynthesis.activeLinks.map((item) => (
+                      <li key={item.edgeId}>
+                        <button
+                          type="button"
+                          onClick={() => jumpToNode(item.jumpTarget)}
+                          className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] transition-colors cursor-pointer space-y-1"
+                        >
+                          <div className="text-[12px] font-medium text-[var(--atlas-text-strong)] leading-snug">
+                            <span>{item.sourceNode.title}</span>
+                            <span className="mx-1.5 text-[var(--atlas-accent)]">→</span>
+                            <span>{item.targetNode.title}</span>
+                          </div>
+                          <div className="text-[11px] text-[var(--atlas-accent)]">
+                            {item.relationLabel}
+                          </div>
+                          {item.fuente && (
+                            <div className="font-inter text-[10px] text-[var(--atlas-muted)] truncate">
+                              Fuente: {item.fuente}
+                            </div>
+                          )}
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 )}
               </section>
