@@ -22,6 +22,8 @@ import '@xyflow/react/dist/style.css';
 import dagre from '@dagrejs/dagre';
 import { FlowsintNode } from '../atlas/lenses/FlowsintNode';
 import { GalleryNode } from '../atlas/lenses/GalleryNode';
+import { SchemaTableNode } from '../atlas/lenses/SchemaTableNode';
+import { computeInOutDegrees, computeSchemaLayout } from '../atlas/lenses/schemaLayout';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -257,6 +259,7 @@ const NODE_TYPES = {
   causalCard: CausalCardNode,
   flowsintNode: FlowsintNode,
   galleryNode: GalleryNode,
+  schemaTable: SchemaTableNode,
   epochGroup: EpochGroupNode
 };
 
@@ -330,11 +333,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [tourActive, setTourActive] = useState<boolean>(false);
   const [tourPlaying, setTourPlaying] = useState<boolean>(false);
   const [tourIndex, setTourIndex] = useState<number>(0);
+  const [schemaCompact, setSchemaCompact] = useState<boolean>(() => cards.length > 30);
+  const [schemaOverrides, setSchemaOverrides] = useState<Record<string, boolean>>({});
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
   const isMovingRef = useRef<boolean>(false);
   const programmaticMoveRef = useRef<boolean>(false);
   const programmaticTimerRef = useRef<number | null>(null);
   const prevGalleryRef = useRef<boolean>(lensId === 'brober');
+  const prevSchemaRef = useRef<boolean>(lensId === 'chartdb');
+  const prevSchemaCompactRef = useRef<boolean>(cards.length > 30);
   const prevGroupByEpochRef = useRef<boolean>(false);
 
   const triggerProgrammaticFit = useCallback(
@@ -373,7 +380,57 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   const isFlowsint = lensId === 'flowsint';
   const isGallery = lensId === 'brober';
+  const isSchema = lensId === 'chartdb';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
+
+  // Resetear modo compacto automático de Esquema de atributos al cambiar de sala (>30 nodos = compacto)
+  useEffect(() => {
+    const autoCompact = cards.length > 30;
+    setSchemaCompact(autoCompact);
+    setSchemaOverrides({});
+    prevSchemaCompactRef.current = autoCompact;
+  }, [cards]);
+
+  // Reencuadre suave al entrar o salir de Esquema de atributos
+  useEffect(() => {
+    if (prevSchemaRef.current !== isSchema) {
+      prevSchemaRef.current = isSchema;
+      setHoveredNodeId(null);
+      if (isSchema) {
+        const id = window.setTimeout(() => {
+          triggerProgrammaticFit({ padding: 0.14, duration: 380 });
+        }, 40);
+        return () => window.clearTimeout(id);
+      }
+    }
+  }, [isSchema, triggerProgrammaticFit]);
+
+  // Reencuadre suave al alternar Compactar tablas / Expandir filas globalmente en Esquema de atributos
+  useEffect(() => {
+    if (!isSchema) return;
+    if (prevSchemaCompactRef.current !== schemaCompact) {
+      prevSchemaCompactRef.current = schemaCompact;
+      const id = window.setTimeout(() => {
+        triggerProgrammaticFit({ padding: 0.14, duration: 380 });
+      }, 45);
+      return () => window.clearTimeout(id);
+    }
+  }, [schemaCompact, isSchema, triggerProgrammaticFit]);
+
+  const handleToggleSchemaNode = useCallback(
+    (nodeId: string) => {
+      setSchemaOverrides((prev) => {
+        const current = prev[nodeId] ?? schemaCompact;
+        return { ...prev, [nodeId]: !current };
+      });
+    },
+    [schemaCompact]
+  );
+
+  const handleToggleSchemaCompactAll = useCallback(() => {
+    setSchemaOverrides({});
+    setSchemaCompact((v) => !v);
+  }, []);
 
   // Reencuadre suave de cámara ÚNICAMENTE al entrar o salir de Galería visual (nunca al seleccionar/hover nodos)
   useEffect(() => {
@@ -645,7 +702,17 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isGallery, tourActive, galleryTourOrder.length]);
 
-  // 2. Precalcular mapa de adyacencia una sola vez por sala
+  // 2. Precalcular mapa de adyacencia + grados y layout dedicado para Esquema de atributos (ChartDB)
+  const schemaDegrees = useMemo(
+    () => computeInOutDegrees(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
+  const schemaLayoutPositions = useMemo(
+    () => computeSchemaLayout(cards as AtlasEntityNode[], edges as AtlasEntityEdge[], schemaCompact),
+    [cards, edges, schemaCompact]
+  );
+
   const adjacencyMap = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     cards.forEach((c) => adj.set(c.id, new Set()));
@@ -671,6 +738,11 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       ? getNeighborhood(galleryActiveId, adjacencyMap, 1)
       : null;
 
+    const schemaActiveId = isSchema ? hoveredNodeId || selectedId : null;
+    const schemaNeighborhood = schemaActiveId
+      ? getNeighborhood(schemaActiveId, adjacencyMap, 1)
+      : null;
+
     const timeVisibleIds = new Set<string>();
     entityCards.forEach((c) => {
       if (!isFlowsint || matchesTimeRange(c, timeRange, includeUndated)) {
@@ -678,11 +750,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       }
     });
 
-    const activePositions = isGallery
-      ? groupByEpoch
-        ? epochGroupedLayout.positions
-        : galleryLayoutPositions
-      : layoutPositions;
+    const activePositions = isSchema
+      ? schemaLayoutPositions
+      : isGallery
+        ? groupByEpoch
+          ? epochGroupedLayout.positions
+          : galleryLayoutPositions
+        : layoutPositions;
 
     const groupBgNodes: Node[] =
       isGallery && groupByEpoch
@@ -710,11 +784,35 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       const timeDimmed = isFlowsint && !timeVisibleIds.has(c.id);
       const focusDimmed = Boolean(neighborhood && !neighborhood.focused.has(c.id));
       const galleryDimmed = Boolean(galleryNeighborhood && !galleryNeighborhood.focused.has(c.id));
-      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed;
+      const schemaDimmed = Boolean(schemaNeighborhood && !schemaNeighborhood.focused.has(c.id));
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed || schemaDimmed;
       const isNeighbor = Boolean(
         (isFlowsint && neighborhood && c.id !== selectedId && neighborhood.focused.has(c.id)) ||
-          (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id))
+          (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id)) ||
+          (isSchema && schemaNeighborhood && c.id !== schemaActiveId && schemaNeighborhood.focused.has(c.id))
       );
+
+      if (isSchema) {
+        const isCollapsed = schemaOverrides[c.id] ?? schemaCompact;
+        const isElevated = schemaCompact && !isCollapsed;
+        return {
+          id: c.id,
+          type: 'schemaTable',
+          position: pos,
+          zIndex: isElevated ? 40 : selectedId === c.id ? 20 : 1,
+          data: {
+            card: c,
+            degreeInfo: schemaDegrees.get(c.id) || { inCount: 0, outCount: 0 },
+            isCollapsed,
+            isElevated,
+            isDimmed,
+            isSelected: selectedId === c.id,
+            isNeighbor,
+            isLight,
+            onToggleCollapse: handleToggleSchemaNode
+          }
+        };
+      }
 
       if (isGallery) {
         return {
@@ -775,24 +873,32 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         galleryActiveId && (e.source === galleryActiveId || e.target === galleryActiveId)
       );
       const galleryDimmed = Boolean(isGallery && galleryActiveId && !galleryTouches);
-      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed;
+      const schemaTouches = Boolean(
+        schemaActiveId && (e.source === schemaActiveId || e.target === schemaActiveId)
+      );
+      const schemaDimmed = Boolean(isSchema && schemaActiveId && !schemaTouches);
+      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed || schemaDimmed;
 
       const edgeId = `e-${idx}-${e.source}-${e.target}`;
       const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
       const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
       const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
-      const showLabel = isGallery
-        ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
-        : isFlowsint
-          ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
-          : zoomLevel !== 'far' || isEdgeActive;
+      const showLabel = isSchema
+        ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
+        : isGallery
+          ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
+          : isFlowsint
+            ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+            : zoomLevel !== 'far' || isEdgeActive;
 
       const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
       const defaultStroke = isLight ? 'rgba(74,111,165,0.54)' : 'rgba(139,180,224,0.52)';
       const galleryIdleStroke = isLight ? 'rgba(74,111,165,0.22)' : 'rgba(139,180,224,0.18)';
+      const schemaIdleStroke = isLight ? 'rgba(74,111,165,0.34)' : 'rgba(139,180,224,0.28)';
       const dimStroke = isLight ? 'rgba(68,60,48,0.16)' : 'rgba(230,228,222,0.14)';
       const labelBg = isLight ? '#FAF7F0' : '#24262C';
-      const isHighlighted = isEdgeActive || (isFlowsint && focusTouches) || (isGallery && galleryTouches);
+      const isHighlighted =
+        isEdgeActive || (isFlowsint && focusTouches) || (isGallery && galleryTouches) || (isSchema && schemaTouches);
       const labelFill = isHighlighted
         ? accentStroke
         : isDimmed
@@ -803,7 +909,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         id: edgeId,
         source: e.source,
         target: e.target,
-        type: isGallery ? 'default' : undefined,
+        type: isSchema ? 'smoothstep' : isGallery ? 'default' : undefined,
         label: showLabel ? shortEdgeText : undefined,
         data: {
           fullLabel: fullEdgeText,
@@ -811,29 +917,33 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           fuente: e.fuente || '',
           nota: e.notaBreve || ''
         },
-        animated: !isFlowsint && !isGallery && !isDimmed && perspective !== 'todos',
+        animated: !isFlowsint && !isGallery && !isSchema && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: isDimmed
             ? (isLight ? '#CBD5E1' : '#3C4043')
             : isHighlighted
               ? accentStroke
-              : isGallery
-                ? galleryIdleStroke
-                : defaultStroke,
-          width: isGallery && !isHighlighted ? 11 : 15,
-          height: isGallery && !isHighlighted ? 11 : 15
+              : isSchema
+                ? schemaIdleStroke
+                : isGallery
+                  ? galleryIdleStroke
+                  : defaultStroke,
+          width: (isGallery || isSchema) && !isHighlighted ? 11 : 15,
+          height: (isGallery || isSchema) && !isHighlighted ? 11 : 15
         },
         style: {
           stroke: isDimmed
             ? dimStroke
             : isHighlighted
               ? accentStroke
-              : isGallery
-                ? galleryIdleStroke
-                : defaultStroke,
-          strokeWidth: isDimmed ? 0.9 : isEdgeActive ? 2.4 : isHighlighted ? 2.0 : isGallery ? 1.15 : 1.6,
-          opacity: isDimmed ? (isGallery ? 0.14 : 0.2) : 1
+              : isSchema
+                ? schemaIdleStroke
+                : isGallery
+                  ? galleryIdleStroke
+                  : defaultStroke,
+          strokeWidth: isDimmed ? 0.9 : isEdgeActive ? 2.4 : isHighlighted ? 2.0 : isGallery || isSchema ? 1.2 : 1.6,
+          opacity: isDimmed ? (isGallery || isSchema ? 0.14 : 0.2) : 1
         },
         labelStyle: {
           fill: labelFill,
@@ -856,6 +966,11 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     edges,
     layoutPositions,
     galleryLayoutPositions,
+    schemaLayoutPositions,
+    schemaDegrees,
+    schemaCompact,
+    schemaOverrides,
+    handleToggleSchemaNode,
     epochGroupedLayout,
     groupByEpoch,
     activeTourNode,
@@ -866,6 +981,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     zoomLevel,
     isFlowsint,
     isGallery,
+    isSchema,
     traceDepth,
     timeRange,
     includeUndated,
@@ -926,16 +1042,28 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
-      {/* Indicador discreto de Zoom Semántico o Modo Forense */}
+      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema */}
       {!cleanCanvas && (!isGallery || galleryHintVisible) && (
         <div
           className={`absolute top-16 left-16 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
-            isGallery ? 'pointer-events-auto' : 'pointer-events-none'
+            isGallery || isSchema ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)] shrink-0"></span>
-          {isGallery ? (
+          {isSchema ? (
+            <>
+              <span className="text-[var(--atlas-accent)] font-medium">Esquema de atributos:</span>
+              <span className="hidden sm:inline">Atributos estructurados y vínculos ortogonales</span>
+              <button
+                type="button"
+                onClick={handleToggleSchemaCompactAll}
+                className="ml-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity"
+              >
+                {schemaCompact ? 'Expandir filas' : 'Compactar tablas'}
+              </button>
+            </>
+          ) : isGallery ? (
             <>
               <span className="text-[var(--atlas-accent)] font-medium">Galería visual:</span>
               <span>Pasá el cursor para ver vínculos · doble clic: mesa de luz</span>
@@ -1166,12 +1294,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         }}
         onNodeMouseEnter={(_, node) => {
           if (node.type === 'epochGroup') return;
-          if (isGallery && !isMovingRef.current) {
+          if ((isGallery || isSchema) && !isMovingRef.current) {
             setHoveredNodeId(node.id);
           }
         }}
         onNodeMouseLeave={() => {
-          if (isGallery && !isMovingRef.current) {
+          if ((isGallery || isSchema) && !isMovingRef.current) {
             setHoveredNodeId(null);
           }
         }}
@@ -1193,7 +1321,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         onPaneClick={() => {
           setSelectedEdgeId(null);
           setHoveredNodeId(null);
-          if (isFlowsint || isGallery) {
+          if (isFlowsint || isGallery || isSchema) {
             onClearSelection?.();
           }
         }}

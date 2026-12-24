@@ -52,7 +52,7 @@ const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready:
   { id: 'causal', label: 'Mapa causal base', desc: 'Carriles paralelos y zoom semántico', ready: true },
   { id: 'flowsint', label: 'Expediente forense', desc: 'Foco de vecindario y línea temporal', ready: true },
   { id: 'brober', label: 'Galería visual', desc: 'Láminas fotográficas de archivo', ready: true },
-  { id: 'chartdb', label: 'Esquema de atributos', desc: 'Nodos tabulados por campos (Fase 3)', ready: false },
+  { id: 'chartdb', label: 'Esquema de atributos', desc: 'Fichas-tabla estructuradas por campos', ready: true },
   { id: 'doubleloop', label: 'Fuerzas e impacto', desc: 'Árbol causal horizontal (Fase 4)', ready: false },
   { id: 'ameliorate', label: 'Tensiones y tesis', desc: 'Contraste de hipótesis (Fase 5)', ready: false },
   { id: 'bookgram', label: 'Lecturas y fuentes', desc: 'Constelación bibliográfica (Fase 6)', ready: false },
