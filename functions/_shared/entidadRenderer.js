@@ -284,7 +284,33 @@ const INLINE_CSS = `
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.58}
 a{color:inherit;text-decoration:none}
-.wrap{max-width:1120px;margin:0 auto;padding:24px 20px 72px}
+.wrap{max-width:1480px;margin:0 auto;padding:24px 20px 72px}
+
+/* 3-Column Post Layout on Desktop (>=1280px) */
+.post-grid{display:grid;grid-template-columns:220px minmax(0,1fr) 240px;gap:22px;align-items:start}
+.post-center{min-width:0}
+.rail-col{position:sticky;top:24px;display:flex;flex-direction:column;gap:12px;opacity:.46;transition:opacity .35s ease .22s}
+.rail-col:hover,.rail-col:focus-within{opacity:1;transition-delay:0s}
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.rail-title{font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.15em;color:var(--blue)}
+.rail-nav{display:inline-flex;gap:4px}
+.rail-btn{width:22px;height:22px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+.rail-btn:hover{background:var(--surface-hover);border-color:var(--blue-border)}
+.rail-stage{transition:opacity .32s ease}
+.rail-stage.fading{opacity:0}
+.rail-stack{display:flex;flex-direction:column;gap:10px}
+.rail-mini{display:flex;flex-direction:column;gap:4px;padding:12px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);transition:border-color .2s,background .2s,transform .2s}
+.rail-mini:hover{border-color:var(--blue-border);background:var(--surface-hover);transform:translateY(-1px)}
+.rail-mini-k{font-family:'Inter',system-ui,sans-serif;font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--blue)}
+.rail-mini-t{font-family:'Gloock',Georgia,serif;font-size:15.5px;line-height:1.22;color:var(--ink)}
+.rail-mini-m{font-family:'Inter',system-ui,sans-serif;font-size:10.5px;color:var(--muted)}
+.rail-bio{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;transition:border-color .2s,background .2s}
+.rail-bio:hover{border-color:var(--blue-border);background:var(--surface-hover)}
+.rail-bio-img{height:150px;background:var(--surface-stage);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rail-bio-img img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.rail-bio-body{padding:12px 14px;display:flex;flex-direction:column;gap:5px}
+.rail-bio-note{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:12px;line-height:1.45;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.rail-hint{font-family:'Inter',system-ui,sans-serif;font-size:10px;color:var(--muted-dim);text-align:center}
 
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-bottom:18px;margin-bottom:28px;border-bottom:1px solid var(--border)}
 .top-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -317,16 +343,26 @@ a{color:inherit;text-decoration:none}
 .monogram{font-family:'Gloock',Georgia,serif;font-size:62px;color:rgba(255,255,255,.14);letter-spacing:.04em}
 .credit{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted-dim);line-height:1.4}
 
-/* Compact Horizontal Filmstrip directly under Hero Portrait */
-.gal-strip-wrap{display:flex;flex-direction:column;gap:7px;padding-top:4px;border-top:1px solid var(--border)}
-.gal-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+/* Compact Horizontal Filmstrip + Dual Mode under Hero Portrait */
+.hero-pass{position:absolute;top:50%;transform:translateY(-50%);z-index:4;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(27,28,32,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s,background .2s;backdrop-filter:blur(6px)}
+.portrait:hover .hero-pass{opacity:1}
+.hero-pass:hover{background:rgba(27,28,32,.92);border-color:var(--blue)}
+.hero-pass.prev{left:10px}
+.hero-pass.next{right:10px}
+.hero-reset{position:absolute;top:10px;right:10px;z-index:4;padding:4px 9px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(27,28,32,.78);color:#e6e4de;font-family:'Inter',system-ui,sans-serif;font-size:10px;cursor:pointer;display:none;backdrop-filter:blur(6px)}
+.hero-reset.show{display:inline-flex;align-items:center;gap:4px}
+.gal-strip-wrap{display:flex;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid var(--border)}
+.gal-strip-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.gal-mode-row{display:inline-flex;align-items:center;gap:4px}
+.gal-mode-btn{padding:3px 8px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--muted);font-family:'Inter',system-ui,sans-serif;font-size:9.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.gal-mode-btn.active,.gal-mode-btn:hover{border-color:var(--blue-border);background:var(--blue-soft);color:var(--blue-hover)}
 .gal-strip-nav{display:inline-flex;gap:4px}
 .gal-strip-btn{width:22px;height:22px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
 .gal-strip-btn:hover{background:var(--surface-hover);border-color:var(--blue-border)}
 .gal-strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-behavior:smooth;padding:2px 0;scrollbar-width:none}
 .gal-strip::-webkit-scrollbar{display:none}
 .gal-thumb{flex:0 0 64px;height:48px;border-radius:9px;overflow:hidden;border:1px solid var(--border-strong);background:#1b1c20;padding:0;cursor:pointer;scroll-snap-align:start;transition:border-color .2s,transform .2s}
-.gal-thumb:hover{border-color:var(--blue);transform:translateY(-1px)}
+.gal-thumb:hover,.gal-thumb.active{border-color:var(--blue);transform:translateY(-1px)}
 .gal-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 
 .info-col{padding:38px 44px 36px;display:flex;flex-direction:column}
@@ -428,21 +464,34 @@ details.dossier[open] .lbl-close{display:inline}
 .gal-cap{padding:9px 11px;font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gal-lb{position:fixed;inset:0;z-index:999;background:rgba(6,7,9,.88);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
 .gal-lb.open{display:flex}
-.gal-lb-box{max-width:920px;width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;overflow:hidden}
-.gal-lb-stage{background:#1b1c20;display:flex;align-items:center;justify-content:center;padding:16px;position:relative}
-.gal-lb-stage img{max-height:70vh;max-width:100%;object-fit:contain;border-radius:8px}
-.gal-lb-bar{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);font-family:'Inter',system-ui,sans-serif;font-size:12px;color:var(--muted)}
-.gal-lb-close{position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:#fff;cursor:pointer}
+.gal-lb-box{max-width:1060px;width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:20px;overflow:hidden}
+.gal-lb-stage{background:#1b1c20;display:flex;align-items:center;justify-content:center;padding:16px;position:relative;min-height:420px;height:72vh}
+.gal-lb-stage img{max-height:100%;max-width:100%;object-fit:contain;border-radius:8px}
+.gal-lb-osd{position:absolute;inset:0;display:none;background:#111316}
+.gal-lb-osd.open{display:block}
+.gal-lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:40px;height:40px;border-radius:50%;border:1px solid var(--border-strong);background:rgba(27,28,32,.84);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.gal-lb-nav:hover{border-color:var(--blue);background:var(--surface-hover)}
+.gal-lb-nav.prev{left:14px}
+.gal-lb-nav.next{right:14px}
+.gal-lb-bar{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;border-top:1px solid var(--border);font-family:'Inter',system-ui,sans-serif;font-size:12px;color:var(--muted)}
+.gal-lb-actions{display:flex;align-items:center;gap:8px}
+.gal-lb-close{position:absolute;top:12px;right:12px;z-index:6;width:34px;height:34px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:#fff;cursor:pointer}
 .txt-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .txt-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-stage);font-family:'Inter',system-ui,sans-serif;font-size:11.5px;color:var(--ink)}
 .txt-pill:hover{border-color:var(--blue-border);color:var(--blue-hover)}
 
+@media(max-width:1279px){
+  .post-grid{grid-template-columns:1fr}
+  .rail-col{position:static;opacity:1}
+  .rail-stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 @media(max-width:960px){
   .card,.card.orient-portrait,.card.orient-landscape,.card.orient-square{grid-template-columns:1fr}
   .media-col{border-right:0;border-bottom:1px solid var(--border);padding:20px 18px 16px}
   .portrait{min-height:300px;max-height:460px}
   .info-col{padding:26px 24px 28px}
   .rel-card{flex:0 0 82%;min-width:260px}
+  .rail-stack{grid-template-columns:1fr}
 }
 @media(max-width:640px){
   .meta-grid{grid-template-columns:1fr 1fr}
@@ -520,7 +569,7 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
       });
     }
 
-    const [linksRes, puzzlesRes, transRes] = await Promise.all([
+    const [linksRes, puzzlesRes, transRes, collectionsRes] = await Promise.all([
       db
         .prepare(
           `SELECT
@@ -564,6 +613,15 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
            WHERE node_id = ?1`
         )
         .bind(node.id)
+        .all()
+        .catch(() => ({ results: [] })),
+      db
+        .prepare(
+          `SELECT slug, titulo, eje_tematico, epoca
+           FROM bento_puzzles_registry
+           ORDER BY COALESCE(orden, 999) ASC, slug ASC
+           LIMIT 18`
+        )
         .all()
         .catch(() => ({ results: [] }))
     ]);
@@ -903,6 +961,17 @@ try {
     };
 
     const neighborsHtml = `${renderRelationSection(outgoing, 'out')}${renderRelationSection(incoming, 'in')}`;
+    const currentPuzzleSlugs = new Set(puzzles.map((p) => p.slug));
+    const otherCollections = (collectionsRes.results || [])
+      .filter((c) => c?.slug && !currentPuzzleSlugs.has(c.slug))
+      .slice(0, 12)
+      .map((c) => ({
+        slug: c.slug,
+        titulo: c.titulo || c.slug,
+        eje: c.eje_tematico || 'Atlas TGP',
+        epoca: c.epoca || ''
+      }));
+    const rotatingBios = [...outgoing, ...incoming].slice(0, 12);
     const carouselScriptHtml =
       outgoing.length > 0 || incoming.length > 0
         ? `
@@ -958,14 +1027,35 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
     </div>
   </header>
 
+  <div class="post-grid">
+    <aside class="rail-col rail-left" id="tgp-rail-left" aria-label="Otras colecciones del Atlas">
+      <div class="rail-head">
+        <span class="rail-title">Otras colecciones</span>
+        <span class="rail-nav">
+          <button type="button" class="rail-btn" id="tgp-col-prev" aria-label="Colecciones anteriores">‹</button>
+          <button type="button" class="rail-btn" id="tgp-col-next" aria-label="Siguientes colecciones">›</button>
+        </span>
+      </div>
+      <div class="rail-stage" id="tgp-col-stage"></div>
+      <div class="rail-hint">Pausa al hover · 3 por turno</div>
+    </aside>
+
+    <div class="post-center">
   <main class="card" id="tgp-hero-card">
     <div class="media-col">
       <div class="portrait-stage">
         <div class="portrait" id="tgp-hero-portrait" data-tone="color">
           ${
             imgUrl
-              ? `<img id="tgp-hero-img" src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" crossorigin="anonymous" />`
+              ? `<img id="tgp-hero-img" src="${escHtml(imgUrl)}" data-default-src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" crossorigin="anonymous" />`
               : `<span class="monogram">${escHtml(String(displayTitle || 'TG').slice(0, 2).toUpperCase())}</span>`
+          }
+          ${
+            curatedGallery.length > 0
+              ? `<button type="button" class="hero-pass prev" id="tgp-hero-prev" aria-label="Foto anterior">‹</button>
+                 <button type="button" class="hero-pass next" id="tgp-hero-next" aria-label="Foto siguiente">›</button>
+                 <button type="button" class="hero-reset" id="tgp-hero-reset">↺ Retrato</button>`
+              : ''
           }
         </div>
       </div>
@@ -974,6 +1064,10 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
           ? `<div class="gal-strip-wrap" aria-label="Galería curada">
               <div class="gal-strip-head">
                 <span>Galería (${curatedGallery.length})</span>
+                <span class="gal-mode-row">
+                  <button type="button" class="gal-mode-btn active" id="tgp-mode-hero" title="Cambiar foto directamente en el Hero">En Hero</button>
+                  <button type="button" class="gal-mode-btn" id="tgp-mode-modal" title="Abrir visor amplio con pasador y OpenSeadragon">⤢ Visor amplio</button>
+                </span>
                 ${
                   curatedGallery.length > 4
                     ? `<span class="gal-strip-nav">
@@ -1074,8 +1168,11 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
     curatedGallery.length > 0
       ? `<div class="gal-lb" id="tgp-gal-lb" aria-hidden="true">
           <div class="gal-lb-box">
-            <div class="gal-lb-stage">
+            <div class="gal-lb-stage" id="tgp-gal-stage">
               <img id="tgp-gal-img" src="" alt="" />
+              <div class="gal-lb-osd" id="tgp-gal-osd"></div>
+              <button type="button" class="gal-lb-nav prev" id="tgp-gal-prev" aria-label="Anterior">‹</button>
+              <button type="button" class="gal-lb-nav next" id="tgp-gal-next" aria-label="Siguiente">›</button>
               <button type="button" class="gal-lb-close" id="tgp-gal-close" aria-label="Cerrar">✕</button>
             </div>
             <div class="gal-lb-bar">
@@ -1083,30 +1180,218 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
                 <div id="tgp-gal-title" style="color:#fff;font-weight:500;margin-bottom:2px"></div>
                 <div id="tgp-gal-meta"></div>
               </div>
-              <a id="tgp-gal-orig" href="#" target="_blank" rel="noopener noreferrer" class="ext-chip">Ver origen ↗</a>
+              <div class="gal-lb-actions">
+                <button type="button" class="ext-chip" id="tgp-gal-zoom-btn">🔍 Zoom OpenSeadragon</button>
+                <a id="tgp-gal-orig" href="#" target="_blank" rel="noopener noreferrer" class="ext-chip">Ver origen ↗</a>
+              </div>
             </div>
           </div>
         </div>
         <script>
         (function(){
-          const lb=document.getElementById('tgp-gal-lb'),im=document.getElementById('tgp-gal-img'),ti=document.getElementById('tgp-gal-title'),me=document.getElementById('tgp-gal-meta'),or=document.getElementById('tgp-gal-orig'),cl=document.getElementById('tgp-gal-close'),strip=document.getElementById('tgp-gal-strip');
+          const lb=document.getElementById('tgp-gal-lb'),im=document.getElementById('tgp-gal-img'),ti=document.getElementById('tgp-gal-title'),me=document.getElementById('tgp-gal-meta'),or=document.getElementById('tgp-gal-orig'),cl=document.getElementById('tgp-gal-close'),strip=document.getElementById('tgp-gal-strip'),stage=document.getElementById('tgp-gal-stage'),osdBox=document.getElementById('tgp-gal-osd'),zoomBtn=document.getElementById('tgp-gal-zoom-btn');
+          const heroImg=document.getElementById('tgp-hero-img'),heroReset=document.getElementById('tgp-hero-reset'),modeHero=document.getElementById('tgp-mode-hero'),modeModal=document.getElementById('tgp-mode-modal');
+          const btns=Array.from(document.querySelectorAll('[data-gal-idx]'));
+          const items=btns.map(b=>({url:b.dataset.galUrl||'',title:b.dataset.galTitle||'',meta:b.dataset.galMeta||'',orig:b.dataset.galOrig||''}));
+          let cur=0, heroMode='hero', osdViewer=null, osdActive=false;
+          function loadOsd(){
+            if(window.OpenSeadragon) return Promise.resolve(window.OpenSeadragon);
+            return new Promise((res,rej)=>{
+              const s=document.createElement('script');
+              s.src='https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/openseadragon.min.js';
+              s.async=true; s.onload=()=>res(window.OpenSeadragon); s.onerror=rej;
+              document.head.appendChild(s);
+            });
+          }
+          function destroyOsd(){
+            if(osdViewer){ try{osdViewer.destroy();}catch(_){} osdViewer=null; }
+            osdActive=false;
+            if(osdBox){ osdBox.classList.remove('open'); osdBox.innerHTML=''; }
+            if(im) im.style.display='block';
+            if(zoomBtn) zoomBtn.textContent='🔍 Zoom OpenSeadragon';
+          }
+          function markThumb(i){
+            btns.forEach((b,idx)=>b.classList.toggle('active',idx===i));
+          }
+          function applyToHero(i){
+            if(!items.length||!heroImg) return;
+            cur=(i+items.length)%items.length;
+            heroImg.src=items[cur].url;
+            heroImg.alt=items[cur].title;
+            markThumb(cur);
+            if(heroReset) heroReset.classList.add('show');
+          }
+          function showModalSlide(i){
+            if(!items.length) return;
+            cur=(i+items.length)%items.length;
+            const it=items[cur];
+            markThumb(cur);
+            im.src=it.url; im.alt=it.title;
+            ti.textContent=it.title+' ('+(cur+1)+'/'+items.length+')';
+            me.textContent=it.meta;
+            if(it.orig){ or.href=it.orig; or.style.display='inline-flex'; } else { or.style.display='none'; }
+            if(osdActive){ destroyOsd(); }
+          }
+          function openModal(i){
+            if(!lb) return;
+            showModalSlide(i);
+            lb.classList.add('open'); lb.setAttribute('aria-hidden','false');
+          }
+          function closeModal(){
+            destroyOsd();
+            lb?.classList.remove('open'); lb?.setAttribute('aria-hidden','true');
+          }
+          modeHero?.addEventListener('click',()=>{ heroMode='hero'; modeHero.classList.add('active'); modeModal?.classList.remove('active'); });
+          modeModal?.addEventListener('click',()=>{ heroMode='modal'; modeModal.classList.add('active'); modeHero?.classList.remove('active'); openModal(cur); });
+          heroReset?.addEventListener('click',()=>{
+            if(!heroImg) return;
+            heroImg.src=heroImg.dataset.defaultSrc||heroImg.src;
+            heroReset.classList.remove('show');
+            markThumb(-1);
+          });
+          document.getElementById('tgp-hero-prev')?.addEventListener('click',()=>applyToHero(cur-1));
+          document.getElementById('tgp-hero-next')?.addEventListener('click',()=>applyToHero(cur+1));
+          document.getElementById('tgp-gal-prev')?.addEventListener('click',()=>showModalSlide(cur-1));
+          document.getElementById('tgp-gal-next')?.addEventListener('click',()=>showModalSlide(cur+1));
+          zoomBtn?.addEventListener('click',async()=>{
+            if(osdActive){ destroyOsd(); return; }
+            const it=items[cur]; if(!it||!osdBox) return;
+            osdBox.classList.add('open'); im.style.display='none'; osdActive=true;
+            zoomBtn.textContent='↺ Vista normal';
+            try{
+              const OSD=await loadOsd();
+              osdBox.innerHTML='';
+              osdViewer=OSD({
+                element:osdBox,
+                prefixUrl:'https://cdn.jsdelivr.net/npm/openseadragon@5.0.1/build/openseadragon/images/',
+                tileSources:{type:'image',url:it.url},
+                showNavigationControl:true,
+                maxZoomPixelRatio:4,
+                visibilityRatio:0.7,
+                constrainDuringPan:true
+              });
+            }catch(_){ destroyOsd(); }
+          });
           document.querySelectorAll('[data-gal-scroll]').forEach(btn=>btn.addEventListener('click',()=>{
             if(strip) strip.scrollBy({left:Number(btn.dataset.galScroll||1)*220,behavior:'smooth'});
           }));
-          if(!lb) return;
-          document.querySelectorAll('[data-gal-idx]').forEach(btn=>btn.addEventListener('click',()=>{
-            im.src=btn.dataset.galUrl||''; im.alt=btn.dataset.galTitle||''; ti.textContent=btn.dataset.galTitle||''; me.textContent=btn.dataset.galMeta||'';
-            if(btn.dataset.galOrig){ or.href=btn.dataset.galOrig; or.style.display='inline-flex'; } else { or.style.display='none'; }
-            lb.classList.add('open'); lb.setAttribute('aria-hidden','false');
+          btns.forEach((btn,idx)=>btn.addEventListener('click',()=>{
+            if(heroMode==='modal') openModal(idx);
+            else applyToHero(idx);
           }));
-          const close=()=>{ lb.classList.remove('open'); lb.setAttribute('aria-hidden','true'); };
-          cl?.addEventListener('click',close);
-          lb.addEventListener('click',e=>{ if(e.target===lb) close(); });
-          document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+          let touchX=0;
+          const bindSwipe=(el,onPrev,onNext)=>{
+            if(!el) return;
+            el.addEventListener('touchstart',e=>{touchX=e.changedTouches[0]?.clientX||0;},{passive:true});
+            el.addEventListener('touchend',e=>{
+              const dx=(e.changedTouches[0]?.clientX||0)-touchX;
+              if(Math.abs(dx)>40){ if(dx>0) onPrev(); else onNext(); }
+            },{passive:true});
+          };
+          bindSwipe(document.getElementById('tgp-hero-portrait'),()=>applyToHero(cur-1),()=>applyToHero(cur+1));
+          bindSwipe(stage,()=>showModalSlide(cur-1),()=>showModalSlide(cur+1));
+          cl?.addEventListener('click',closeModal);
+          lb?.addEventListener('click',e=>{ if(e.target===lb) closeModal(); });
+          document.addEventListener('keydown',e=>{
+            if(lb?.classList.contains('open')){
+              if(e.key==='Escape') closeModal();
+              else if(e.key==='ArrowLeft') showModalSlide(cur-1);
+              else if(e.key==='ArrowRight') showModalSlide(cur+1);
+            }
+          });
         })();
         </script>`
       : ''
   }
+
+    </div><!-- /.post-center -->
+
+    <aside class="rail-col rail-right" id="tgp-rail-right" aria-label="Fichas de esta colección">
+      <div class="rail-head">
+        <span class="rail-title">En esta colección</span>
+        <span class="rail-nav">
+          <button type="button" class="rail-btn" id="tgp-bio-prev" aria-label="Bio anterior">‹</button>
+          <button type="button" class="rail-btn" id="tgp-bio-next" aria-label="Siguiente bio">›</button>
+        </span>
+      </div>
+      <div class="rail-stage" id="tgp-bio-stage"></div>
+      <div class="rail-hint">Pausa al hover · Teclas [ ]</div>
+    </aside>
+  </div><!-- /.post-grid -->
+
+  <script>
+  (function(){
+    const cols=${safeJsonLd(otherCollections)};
+    const bios=${safeJsonLd(rotatingBios)};
+    const pfx=${JSON.stringify(t.prefix)};
+    const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+    const colStage=document.getElementById('tgp-col-stage'),colRail=document.getElementById('tgp-rail-left');
+    let colIdx=0,colPaused=false;
+    function renderCols(){
+      if(!colStage) return;
+      if(!cols.length){ if(colRail) colRail.style.display='none'; return; }
+      colStage.classList.add('fading');
+      setTimeout(()=>{
+        const slice=[];
+        for(let i=0;i<Math.min(3,cols.length);i++) slice.push(cols[(colIdx+i)%cols.length]);
+        colStage.innerHTML='<div class="rail-stack">'+slice.map(c=>
+          '<a class="rail-mini" href="/sala/'+encodeURIComponent(c.slug)+'">'+
+          '<span class="rail-mini-k">'+esc(c.eje)+'</span>'+
+          '<span class="rail-mini-t">'+esc(c.titulo)+'</span>'+
+          (c.epoca?'<span class="rail-mini-m">'+esc(c.epoca)+'</span>':'')+
+          '</a>'
+        ).join('')+'</div>';
+        colStage.classList.remove('fading');
+      },180);
+    }
+    if(cols.length){
+      renderCols();
+      if(cols.length>3){
+        setInterval(()=>{ if(!colPaused){ colIdx=(colIdx+3)%cols.length; renderCols(); } },7500);
+      }
+      colRail?.addEventListener('mouseenter',()=>{colPaused=true;});
+      colRail?.addEventListener('mouseleave',()=>{colPaused=false;});
+      document.getElementById('tgp-col-prev')?.addEventListener('click',()=>{colIdx=(colIdx-3+cols.length)%cols.length;renderCols();});
+      document.getElementById('tgp-col-next')?.addEventListener('click',()=>{colIdx=(colIdx+3)%cols.length;renderCols();});
+    } else if(colRail){ colRail.style.display='none'; }
+
+    const bioStage=document.getElementById('tgp-bio-stage'),bioRail=document.getElementById('tgp-rail-right');
+    let bioIdx=0,bioPaused=false;
+    function renderBio(){
+      if(!bioStage) return;
+      if(!bios.length){ if(bioRail) bioRail.style.display='none'; return; }
+      const b=bios[bioIdx%bios.length];
+      bioStage.classList.add('fading');
+      setTimeout(()=>{
+        bioStage.innerHTML=
+          '<a class="rail-bio" href="'+pfx+'/entidad/'+encodeURIComponent(b.slug)+'">'+
+          (b.imgUrl?'<div class="rail-bio-img"><img src="'+esc(b.imgUrl)+'" alt="'+esc(b.label)+'" loading="lazy" /></div>':'')+
+          '<div class="rail-bio-body">'+
+          '<span class="rail-mini-k">'+esc(b.verbo||b.typeLabel)+'</span>'+
+          '<span class="rail-mini-t">'+esc(b.label)+'</span>'+
+          (b.note?'<p class="rail-bio-note">'+esc(b.note)+'</p>':'')+
+          '</div></a>';
+        bioStage.classList.remove('fading');
+      },180);
+    }
+    if(bios.length){
+      renderBio();
+      if(bios.length>1){
+        setInterval(()=>{ if(!bioPaused){ bioIdx=(bioIdx+1)%bios.length; renderBio(); } },6000);
+      }
+      bioRail?.addEventListener('mouseenter',()=>{bioPaused=true;});
+      bioRail?.addEventListener('mouseleave',()=>{bioPaused=false;});
+      document.getElementById('tgp-bio-prev')?.addEventListener('click',()=>{bioIdx=(bioIdx-1+bios.length)%bios.length;renderBio();});
+      document.getElementById('tgp-bio-next')?.addEventListener('click',()=>{bioIdx=(bioIdx+1)%bios.length;renderBio();});
+      document.addEventListener('keydown',e=>{
+        if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+        if(e.key==='['){bioIdx=(bioIdx-1+bios.length)%bios.length;renderBio();}
+        else if(e.key===']'){bioIdx=(bioIdx+1)%bios.length;renderBio();}
+      });
+    } else if(bioRail){ bioRail.style.display='none'; }
+  })();
+  </script>
 
   <script>
   (function(){

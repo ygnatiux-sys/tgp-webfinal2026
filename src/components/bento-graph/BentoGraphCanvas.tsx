@@ -29,7 +29,7 @@ import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
 import { BentoSalasLobby, BentoSalaDetailView, BentoMembersGate } from './canvas/BentoSalasViews';
-import { HubAmbientBackdrop } from '../puzzles/HubAmbientBackdrop';
+import { HubAmbientBackdrop, type AmbientCollectionImage } from '../puzzles/HubAmbientBackdrop';
 import { resolveEffectiveAccessMode, isHubLocked } from '../../lib/grafoAccessConfig';
 
 export type CanvasViewMode = 'mindmap' | 'orbital' | 'lineage' | 'timeline' | 'map' | 'cytoscape' | 'sigma' | 'dissection';
@@ -545,6 +545,29 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     });
   })();
 
+  const ambientCollectionImages = useMemo<AmbientCollectionImage[]>(() => {
+    const source = activePuzzleSlug ? activePuzzleNodes : g.filteredNodes;
+    const out: AmbientCollectionImage[] = [];
+    const seen = new Set<string>();
+    for (const n of source) {
+      const url =
+        (n.primary_image_url && String(n.primary_image_url).trim()) ||
+        (n.r2_thumb_key ? `https://storage.thegreatpuzzleproject.com/${String(n.r2_thumb_key).replace(/^\/+/, '')}` : '');
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      out.push({
+        id: n.id,
+        url,
+        titulo: n.label,
+        autor: n.img_autor || undefined,
+        licencia: n.img_licencia || undefined,
+        source_page_url: n.wikidata_url || undefined
+      });
+      if (out.length >= 10) break;
+    }
+    return out;
+  }, [activePuzzleSlug, activePuzzleNodes, g.filteredNodes]);
+
   return (
     <div className="relative w-full h-screen flex overflow-hidden bg-[#1b1c20] text-[#e6e4de] select-none">
       {/* Sensores de borde para Progressive Reveal cuando las barras están ocultas */}
@@ -719,6 +742,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             {!isGalleryView && g.viewMode !== 'map' && (
               <HubAmbientBackdrop
                 tema={activePuzzleSlug || activeHubObj?.title || activeSalaObj?.slug || 'gnosticismo'}
+                collectionImages={ambientCollectionImages}
                 blurOnly={g.viewMode === 'timeline'}
                 dimmed={g.viewMode === 'dissection' || g.viewMode === 'sigma'}
                 showAttributionPill={false}
