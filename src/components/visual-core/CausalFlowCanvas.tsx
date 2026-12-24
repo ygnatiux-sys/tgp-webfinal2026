@@ -24,6 +24,12 @@ import { FlowsintNode } from '../atlas/lenses/FlowsintNode';
 import { GalleryNode } from '../atlas/lenses/GalleryNode';
 import { SchemaTableNode } from '../atlas/lenses/SchemaTableNode';
 import { computeInOutDegrees, computeSchemaLayout } from '../atlas/lenses/schemaLayout';
+import { ImpactNode, type ImpactChainRole } from '../atlas/lenses/ImpactNode';
+import {
+  computeCausalChain,
+  computeImpactLayout,
+  computeImpactMetrics
+} from '../atlas/lenses/impactLayout';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -260,6 +266,7 @@ const NODE_TYPES = {
   flowsintNode: FlowsintNode,
   galleryNode: GalleryNode,
   schemaTable: SchemaTableNode,
+  impactNode: ImpactNode,
   epochGroup: EpochGroupNode
 };
 
@@ -335,12 +342,14 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [tourIndex, setTourIndex] = useState<number>(0);
   const [schemaCompact, setSchemaCompact] = useState<boolean>(() => cards.length > 30);
   const [schemaOverrides, setSchemaOverrides] = useState<Record<string, boolean>>({});
+  const [hingesOnly, setHingesOnly] = useState<boolean>(false);
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
   const isMovingRef = useRef<boolean>(false);
   const programmaticMoveRef = useRef<boolean>(false);
   const programmaticTimerRef = useRef<number | null>(null);
   const prevGalleryRef = useRef<boolean>(lensId === 'brober');
   const prevSchemaRef = useRef<boolean>(lensId === 'chartdb');
+  const prevImpactRef = useRef<boolean>(lensId === 'doubleloop');
   const prevSchemaCompactRef = useRef<boolean>(cards.length > 30);
   const prevGroupByEpochRef = useRef<boolean>(false);
 
@@ -381,21 +390,74 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const isFlowsint = lensId === 'flowsint';
   const isGallery = lensId === 'brober';
   const isSchema = lensId === 'chartdb';
+  const isImpact = lensId === 'doubleloop';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
-  // Resetear modo compacto automático de Esquema de atributos al cambiar de sala (>30 nodos = compacto)
+  // Resetear modo compacto automático de Esquema de atributos y filtro de hitos al cambiar de sala
   useEffect(() => {
     const autoCompact = cards.length > 30;
     setSchemaCompact(autoCompact);
     setSchemaOverrides({});
+    setHingesOnly(false);
     prevSchemaCompactRef.current = autoCompact;
   }, [cards]);
+
+  // Reencuadre suave al entrar o salir de Fuerzas e impacto (nunca al seleccionar nodos)
+  useEffect(() => {
+    if (prevImpactRef.current !== isImpact) {
+      prevImpactRef.current = isImpact;
+      setHoveredNodeId(null);
+      if (!isImpact) {
+        setHingesOnly(false);
+      } else {
+        const id = window.setTimeout(() => {
+          triggerProgrammaticFit({ padding: 0.14, duration: 380 });
+        }, 40);
+        return () => window.clearTimeout(id);
+      }
+    }
+  }, [isImpact, triggerProgrammaticFit]);
 
   // Reencuadre suave al entrar o salir de Esquema de atributos
   useEffect(() => {
     if (prevSchemaRef.current !== isSchema) {
       prevSchemaRef.current = isSchema;
       setHoveredNodeId(null);
+      if (isImpact) {
+        const metric = impactMetrics.get(c.id) || {
+          inDegree: 0,
+          outDegree: 0,
+          totalDegree: 0,
+          intensity: 0,
+          tier: 'satellite' as const
+        };
+        let chainRole: ImpactChainRole = 'none';
+        if (selectedId === c.id) {
+          chainRole = 'selected';
+        } else if (impactChain?.upstreamNodes.has(c.id)) {
+          chainRole = 'upstream';
+        } else if (impactChain?.downstreamNodes.has(c.id)) {
+          chainRole = 'downstream';
+        }
+        const chainDimmed = Boolean(impactChain && chainRole === 'none');
+        const hingeFilterDimmed = Boolean(hingesOnly && metric.tier !== 'hinge' && chainRole === 'none');
+        const impactDimmed = perspectiveDimmed || chainDimmed || hingeFilterDimmed;
+
+        return {
+          id: c.id,
+          type: 'impactNode',
+          position: pos,
+          zIndex: chainRole === 'selected' ? 30 : metric.tier === 'hinge' ? 15 : 5,
+          data: {
+            card: c,
+            metric,
+            chainRole,
+            isDimmed: impactDimmed,
+            isLight
+          }
+        };
+      }
+
       if (isSchema) {
         const id = window.setTimeout(() => {
           triggerProgrammaticFit({ padding: 0.14, duration: 380 });
@@ -713,6 +775,21 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     [cards, edges, schemaCompact]
   );
 
+  const impactMetrics = useMemo(
+    () => computeImpactMetrics(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
+  const impactLayoutPositions = useMemo(
+    () => computeImpactLayout(cards as AtlasEntityNode[], edges as AtlasEntityEdge[], impactMetrics),
+    [cards, edges, impactMetrics]
+  );
+
+  const impactChain = useMemo(() => {
+    if (!isImpact || !selectedId) return null;
+    return computeCausalChain(selectedId, edges as AtlasEntityEdge[]);
+  }, [isImpact, selectedId, edges]);
+
   const adjacencyMap = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     cards.forEach((c) => adj.set(c.id, new Set()));
@@ -750,13 +827,15 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       }
     });
 
-    const activePositions = isSchema
-      ? schemaLayoutPositions
-      : isGallery
-        ? groupByEpoch
-          ? epochGroupedLayout.positions
-          : galleryLayoutPositions
-        : layoutPositions;
+    const activePositions = isImpact
+      ? impactLayoutPositions
+      : isSchema
+        ? schemaLayoutPositions
+        : isGallery
+          ? groupByEpoch
+            ? epochGroupedLayout.positions
+            : galleryLayoutPositions
+          : layoutPositions;
 
     const groupBgNodes: Node[] =
       isGallery && groupByEpoch
@@ -791,6 +870,41 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id)) ||
           (isSchema && schemaNeighborhood && c.id !== schemaActiveId && schemaNeighborhood.focused.has(c.id))
       );
+
+      if (isImpact) {
+        const metric = impactMetrics.get(c.id) || {
+          inDegree: 0,
+          outDegree: 0,
+          totalDegree: 0,
+          intensity: 0,
+          tier: 'satellite' as const
+        };
+        let chainRole: ImpactChainRole = 'none';
+        if (selectedId === c.id) {
+          chainRole = 'selected';
+        } else if (impactChain?.upstreamNodes.has(c.id)) {
+          chainRole = 'upstream';
+        } else if (impactChain?.downstreamNodes.has(c.id)) {
+          chainRole = 'downstream';
+        }
+        const chainDimmed = Boolean(impactChain && chainRole === 'none');
+        const hingeFilterDimmed = Boolean(hingesOnly && metric.tier !== 'hinge' && chainRole === 'none');
+        const impactDimmed = perspectiveDimmed || chainDimmed || hingeFilterDimmed;
+
+        return {
+          id: c.id,
+          type: 'impactNode',
+          position: pos,
+          zIndex: chainRole === 'selected' ? 30 : metric.tier === 'hinge' ? 15 : 5,
+          data: {
+            card: c,
+            metric,
+            chainRole,
+            isDimmed: impactDimmed,
+            isLight
+          }
+        };
+      }
 
       if (isSchema) {
         const isCollapsed = schemaOverrides[c.id] ?? schemaCompact;
@@ -877,39 +991,95 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         schemaActiveId && (e.source === schemaActiveId || e.target === schemaActiveId)
       );
       const schemaDimmed = Boolean(isSchema && schemaActiveId && !schemaTouches);
-      const isDimmed = perspectiveDimmed || timeDimmed || focusDimmed || galleryDimmed || schemaDimmed;
+      const isImpactUp = Boolean(isImpact && impactChain?.upstreamEdgeIndices.has(idx));
+      const isImpactDown = Boolean(isImpact && impactChain?.downstreamEdgeIndices.has(idx));
+      const isImpactInChain = isImpactUp || isImpactDown;
+      const srcIsHinge = impactMetrics.get(e.source)?.tier === 'hinge';
+      const tgtIsHinge = impactMetrics.get(e.target)?.tier === 'hinge';
+      const isHingeBackbone = Boolean(isImpact && srcIsHinge && tgtIsHinge);
+      const impactChainDimmed = Boolean(isImpact && impactChain && !isImpactInChain);
+      const impactHingeDimmed = Boolean(isImpact && hingesOnly && !isHingeBackbone && !isImpactInChain);
+      const isDimmed =
+        perspectiveDimmed ||
+        timeDimmed ||
+        focusDimmed ||
+        galleryDimmed ||
+        schemaDimmed ||
+        impactChainDimmed ||
+        impactHingeDimmed;
 
       const edgeId = `e-${idx}-${e.source}-${e.target}`;
       const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
       const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
       const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
-      const showLabel = isSchema
-        ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
-        : isGallery
-          ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
-          : isFlowsint
-            ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
-            : zoomLevel !== 'far' || isEdgeActive;
+      const showLabel = isImpact
+        ? Boolean((isImpactInChain && !perspectiveDimmed) || isEdgeActive)
+        : isSchema
+          ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
+          : isGallery
+            ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
+            : isFlowsint
+              ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+              : zoomLevel !== 'far' || isEdgeActive;
 
       const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
+      const sageStroke = isLight ? '#2C6248' : '#8BC9A3';
       const defaultStroke = isLight ? 'rgba(74,111,165,0.54)' : 'rgba(139,180,224,0.52)';
       const galleryIdleStroke = isLight ? 'rgba(74,111,165,0.22)' : 'rgba(139,180,224,0.18)';
       const schemaIdleStroke = isLight ? 'rgba(74,111,165,0.34)' : 'rgba(139,180,224,0.28)';
+      const impactHingeStroke = isLight ? 'rgba(118,79,37,0.58)' : 'rgba(227,196,154,0.54)';
       const dimStroke = isLight ? 'rgba(68,60,48,0.16)' : 'rgba(230,228,222,0.14)';
       const labelBg = isLight ? '#FAF7F0' : '#24262C';
       const isHighlighted =
-        isEdgeActive || (isFlowsint && focusTouches) || (isGallery && galleryTouches) || (isSchema && schemaTouches);
-      const labelFill = isHighlighted
-        ? accentStroke
-        : isDimmed
-          ? (isLight ? '#999184' : '#6C707A')
-          : (isLight ? '#2F2C27' : '#E6E4DE');
+        isEdgeActive ||
+        (isFlowsint && focusTouches) ||
+        (isGallery && galleryTouches) ||
+        (isSchema && schemaTouches) ||
+        isImpactInChain;
+
+      const activeImpactStroke = isImpactDown && !isImpactUp ? sageStroke : accentStroke;
+      const resolvedStroke = isDimmed
+        ? dimStroke
+        : isImpact && isImpactInChain
+          ? activeImpactStroke
+          : isHighlighted
+            ? accentStroke
+            : isHingeBackbone
+              ? impactHingeStroke
+              : isSchema || isImpact
+                ? schemaIdleStroke
+                : isGallery
+                  ? galleryIdleStroke
+                  : defaultStroke;
+
+      const resolvedStrokeWidth = isDimmed
+        ? 0.9
+        : isEdgeActive
+          ? 2.6
+          : isImpactInChain
+            ? 2.4
+            : isHingeBackbone
+              ? 2.1
+              : isHighlighted
+                ? 2.0
+                : isGallery || isSchema || isImpact
+                  ? 1.2
+                  : 1.6;
+
+      const labelFill =
+        isImpact && isImpactInChain
+          ? activeImpactStroke
+          : isHighlighted
+            ? accentStroke
+            : isDimmed
+              ? (isLight ? '#999184' : '#6C707A')
+              : (isLight ? '#2F2C27' : '#E6E4DE');
 
       return {
         id: edgeId,
         source: e.source,
         target: e.target,
-        type: isSchema ? 'smoothstep' : isGallery ? 'default' : undefined,
+        type: isSchema ? 'smoothstep' : isGallery || isImpact ? 'default' : undefined,
         label: showLabel ? shortEdgeText : undefined,
         data: {
           fullLabel: fullEdgeText,
@@ -917,33 +1087,17 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           fuente: e.fuente || '',
           nota: e.notaBreve || ''
         },
-        animated: !isFlowsint && !isGallery && !isSchema && !isDimmed && perspective !== 'todos',
+        animated: !isFlowsint && !isGallery && !isSchema && !isImpact && !isDimmed && perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
-          color: isDimmed
-            ? (isLight ? '#CBD5E1' : '#3C4043')
-            : isHighlighted
-              ? accentStroke
-              : isSchema
-                ? schemaIdleStroke
-                : isGallery
-                  ? galleryIdleStroke
-                  : defaultStroke,
-          width: (isGallery || isSchema) && !isHighlighted ? 11 : 15,
-          height: (isGallery || isSchema) && !isHighlighted ? 11 : 15
+          color: isDimmed ? (isLight ? '#CBD5E1' : '#3C4043') : resolvedStroke,
+          width: (isGallery || isSchema || isImpact) && !isHighlighted && !isHingeBackbone ? 11 : 15,
+          height: (isGallery || isSchema || isImpact) && !isHighlighted && !isHingeBackbone ? 11 : 15
         },
         style: {
-          stroke: isDimmed
-            ? dimStroke
-            : isHighlighted
-              ? accentStroke
-              : isSchema
-                ? schemaIdleStroke
-                : isGallery
-                  ? galleryIdleStroke
-                  : defaultStroke,
-          strokeWidth: isDimmed ? 0.9 : isEdgeActive ? 2.4 : isHighlighted ? 2.0 : isGallery || isSchema ? 1.2 : 1.6,
-          opacity: isDimmed ? (isGallery || isSchema ? 0.14 : 0.2) : 1
+          stroke: resolvedStroke,
+          strokeWidth: resolvedStrokeWidth,
+          opacity: isDimmed ? (isGallery || isSchema || isImpact ? 0.14 : 0.2) : 1
         },
         labelStyle: {
           fill: labelFill,
@@ -971,6 +1125,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     schemaCompact,
     schemaOverrides,
     handleToggleSchemaNode,
+    impactLayoutPositions,
+    impactMetrics,
+    impactChain,
+    hingesOnly,
     epochGroupedLayout,
     groupByEpoch,
     activeTourNode,
@@ -982,6 +1140,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     isFlowsint,
     isGallery,
     isSchema,
+    isImpact,
     traceDepth,
     timeRange,
     includeUndated,
@@ -1042,16 +1201,51 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
-      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema */}
+      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas e impacto */}
       {!cleanCanvas && (!isGallery || galleryHintVisible) && (
         <div
-          className={`absolute top-16 left-16 z-10 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
-            isGallery || isSchema ? 'pointer-events-auto' : 'pointer-events-none'
+          className={`absolute top-16 left-16 z-10 flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
+            isGallery || isSchema || isImpact ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)] shrink-0"></span>
-          {isSchema ? (
+          {isImpact ? (
+            <>
+              <span className="text-[var(--atlas-accent)] font-medium">Fuerzas e impacto:</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setHingesOnly(false)}
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    !hingesOnly
+                      ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                      : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                  }`}
+                >
+                  Cadena completa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHingesOnly(true)}
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-colors ${
+                    hingesOnly
+                      ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                      : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                  }`}
+                >
+                  Solo hitos bisagra
+                </button>
+              </div>
+              {selectedId && (
+                <span className="hidden md:inline-flex items-center gap-1.5 pl-2 border-l border-[color:var(--atlas-border)] font-inter text-[10px]">
+                  <span className="text-[var(--atlas-accent)] font-semibold">← Antecedentes</span>
+                  <span>·</span>
+                  <span className="text-[var(--atlas-sage)] font-semibold">Efectos →</span>
+                </span>
+              )}
+            </>
+          ) : isSchema ? (
             <>
               <span className="text-[var(--atlas-accent)] font-medium">Esquema de atributos:</span>
               <span className="hidden sm:inline">Atributos estructurados y vínculos ortogonales</span>
@@ -1321,7 +1515,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         onPaneClick={() => {
           setSelectedEdgeId(null);
           setHoveredNodeId(null);
-          if (isFlowsint || isGallery || isSchema) {
+          if (isFlowsint || isGallery || isSchema || isImpact) {
             onClearSelection?.();
           }
         }}

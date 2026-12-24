@@ -1,0 +1,192 @@
+/**
+ * src/components/atlas/lenses/impactLayout.ts
+ * Helpers puros y layout Dagre LR para el Lente "Fuerzas e impacto (DoubleLoop)".
+ */
+import dagre from '@dagrejs/dagre';
+import type { AtlasEntityNode, AtlasEntityEdge } from '../../../lib/atlasGraphAdapter';
+
+export type ImpactTier = 'hinge' | 'bridge' | 'satellite';
+
+export interface ImpactMetric {
+  inDegree: number;
+  outDegree: number;
+  totalDegree: number;
+  intensity: number; // 0..1 relativo al máximo de la sala
+  tier: ImpactTier;
+}
+
+export interface CausalChainResult {
+  upstreamNodes: Set<string>;
+  downstreamNodes: Set<string>;
+  upstreamEdgeIndices: Set<number>;
+  downstreamEdgeIndices: Set<number>;
+}
+
+export function computeImpactMetrics(
+  cards: AtlasEntityNode[],
+  edges: AtlasEntityEdge[]
+): Map<string, ImpactMetric> {
+  const counts = new Map<string, { inDegree: number; outDegree: number }>();
+  cards.forEach((c) => counts.set(c.id, { inDegree: 0, outDegree: 0 }));
+
+  edges.forEach((e) => {
+    const src = counts.get(e.source);
+    if (src) src.outDegree += 1;
+    const tgt = counts.get(e.target);
+    if (tgt) tgt.inDegree += 1;
+  });
+
+  const totals = cards.map((c) => {
+    const d = counts.get(c.id) || { inDegree: 0, outDegree: 0 };
+    return { id: c.id, total: d.inDegree + d.outDegree, ...d };
+  });
+
+  const maxTotal = Math.max(1, ...totals.map((t) => t.total));
+
+  // Top ~25% más conectados (con umbral mínimo totalDegree >= 2)
+  const eligibleForHinge = totals
+    .filter((t) => t.total >= 2)
+    .sort((a, b) => b.total - a.total || a.id.localeCompare(b.id));
+
+  const hingeCount = Math.max(1, Math.ceil(cards.length * 0.25));
+  const hingeIds = new Set<string>();
+
+  if (eligibleForHinge.length > 0) {
+    const cutoffIdx = Math.min(hingeCount - 1, eligibleForHinge.length - 1);
+    const cutoffDegree = eligibleForHinge[cutoffIdx].total;
+    eligibleForHinge.forEach((item, idx) => {
+      if (idx < hingeCount || (item.total === cutoffDegree && hingeIds.size < Math.ceil(cards.length * 0.34))) {
+        hingeIds.add(item.id);
+      }
+    });
+  }
+
+  const metrics = new Map<string, ImpactMetric>();
+  totals.forEach((t) => {
+    let tier: ImpactTier = 'satellite';
+    if (hingeIds.has(t.id)) {
+      tier = 'hinge';
+    } else if (t.total >= 2 || (t.inDegree > 0 && t.outDegree > 0)) {
+      tier = 'bridge';
+    }
+    metrics.set(t.id, {
+      inDegree: t.inDegree,
+      outDegree: t.outDegree,
+      totalDegree: t.total,
+      intensity: Math.min(1, t.total / maxTotal),
+      tier
+    });
+  });
+
+  return metrics;
+}
+
+/**
+ * Doble BFS dirigido protegido contra ciclos:
+ * - upstream: todos los antecedentes (hacia atrás por source <- target)
+ * - downstream: todas las consecuencias (hacia adelante por source -> target)
+ */
+export function computeCausalChain(
+  selectedId: string,
+  edges: AtlasEntityEdge[]
+): CausalChainResult {
+  const incoming = new Map<string, Array<{ nodeId: string; edgeIdx: number }>>();
+  const outgoing = new Map<string, Array<{ nodeId: string; edgeIdx: number }>>();
+
+  edges.forEach((e, idx) => {
+    if (!outgoing.has(e.source)) outgoing.set(e.source, []);
+    outgoing.get(e.source)!.push({ nodeId: e.target, edgeIdx: idx });
+
+    if (!incoming.has(e.target)) incoming.set(e.target, []);
+    incoming.get(e.target)!.push({ nodeId: e.source, edgeIdx: idx });
+  });
+
+  const upstreamNodes = new Set<string>();
+  const upstreamEdgeIndices = new Set<number>();
+  const upVisited = new Set<string>([selectedId]);
+  const upQueue: string[] = [selectedId];
+
+  while (upQueue.length > 0) {
+    const curr = upQueue.shift()!;
+    const preds = incoming.get(curr) || [];
+    for (const { nodeId, edgeIdx } of preds) {
+      upstreamEdgeIndices.add(edgeIdx);
+      if (!upVisited.has(nodeId)) {
+        upVisited.add(nodeId);
+        upstreamNodes.add(nodeId);
+        upQueue.push(nodeId);
+      }
+    }
+  }
+
+  const downstreamNodes = new Set<string>();
+  const downstreamEdgeIndices = new Set<number>();
+  const downVisited = new Set<string>([selectedId]);
+  const downQueue: string[] = [selectedId];
+
+  while (downQueue.length > 0) {
+    const curr = downQueue.shift()!;
+    const succs = outgoing.get(curr) || [];
+    for (const { nodeId, edgeIdx } of succs) {
+      downstreamEdgeIndices.add(edgeIdx);
+      if (!downVisited.has(nodeId)) {
+        downVisited.add(nodeId);
+        downstreamNodes.add(nodeId);
+        downQueue.push(nodeId);
+      }
+    }
+  }
+
+  return {
+    upstreamNodes,
+    downstreamNodes,
+    upstreamEdgeIndices,
+    downstreamEdgeIndices
+  };
+}
+
+export function computeImpactLayout(
+  cards: AtlasEntityNode[],
+  edges: AtlasEntityEdge[],
+  metrics: Map<string, ImpactMetric>
+): Map<string, { x: number; y: number }> {
+  const isDense = cards.length > 30;
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({
+    rankdir: 'LR',
+    ranksep: isDense ? 168 : 152,
+    nodesep: isDense ? 72 : 58,
+    marginx: 36,
+    marginy: 36
+  });
+
+  const dims = new Map<string, { w: number; h: number }>();
+  cards.forEach((c) => {
+    const tier = metrics.get(c.id)?.tier || 'satellite';
+    const w = tier === 'hinge' ? 296 : 228;
+    const h = tier === 'hinge' ? 148 : tier === 'bridge' ? 98 : 88;
+    dims.set(c.id, { w, h });
+    g.setNode(c.id, { width: w, height: h });
+  });
+
+  edges.forEach((e) => {
+    if (g.hasNode(e.source) && g.hasNode(e.target)) {
+      g.setEdge(e.source, e.target);
+    }
+  });
+
+  dagre.layout(g);
+
+  const positions = new Map<string, { x: number; y: number }>();
+  cards.forEach((c) => {
+    const pos = g.node(c.id) || { x: 0, y: 0 };
+    const d = dims.get(c.id) || { w: 228, h: 90 };
+    positions.set(c.id, {
+      x: pos.x - d.w / 2,
+      y: pos.y - d.h / 2
+    });
+  });
+
+  return positions;
+}
