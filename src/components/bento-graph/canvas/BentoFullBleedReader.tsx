@@ -348,16 +348,8 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   src={heroPhoto}
                   alt={selectedEntity.label}
                   onLoad={handleHeroImageLoad}
-                  className="h-full w-full object-cover object-[50%_22%] grayscale-[10%] contrast-[1.06] brightness-[0.97]"
+                  className="h-full w-full object-cover object-[50%_20%]"
                 />
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      'radial-gradient(ellipse at 50% 42%, transparent 42%, rgba(14,14,18,0.42) 78%, rgba(14,14,18,0.84) 100%)'
-                  }}
-                />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#202227]/85 to-transparent" />
               </div>
             </div>
           )}
@@ -436,21 +428,14 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                         src={card.photo}
                         alt={card.label}
                         loading="lazy"
-                        className="w-full h-full object-cover object-[50%_20%] grayscale-[12%] contrast-[1.06] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
+                        className="w-full h-full object-cover object-[50%_20%] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#2a2d35] to-[#202227] text-4xl font-gloock text-white/15">
                         {card.label.slice(0, 2).toUpperCase()}
                       </div>
                     )}
-                    <div
-                      className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
-                      style={{
-                        background:
-                          'radial-gradient(ellipse at 50% 40%, transparent 46%, rgba(27,28,32,0.38) 80%, rgba(27,28,32,0.78) 100%)',
-                      }}
-                    />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#24262c] via-[#24262c]/35 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#24262c]/70 to-transparent" />
                   </div>
 
                   {/* Ubicación estratégica de data debajo de la foto: Badge + Año + Gloock + Jakarta */}

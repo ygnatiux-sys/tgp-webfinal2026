@@ -300,15 +300,34 @@ a{color:inherit;text-decoration:none}
 .top-link{font-family:'Inter',system-ui,sans-serif;font-size:11.5px;font-weight:500;color:var(--muted);padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:transparent;transition:border-color .2s,color .2s}
 .top-link:hover{border-color:var(--border-strong);color:var(--ink)}
 
-/* Main Material You Graphite Card */
-.card{display:grid;grid-template-columns:410px 1fr;background:var(--surface);border:1px solid var(--border);border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.media-col{background:var(--surface-stage);border-right:1px solid var(--border);padding:44px 36px 24px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
-.portrait-stage{flex:1;display:flex;align-items:center;justify-content:center}
-.portrait{position:relative;width:100%;max-width:320px;aspect-ratio:4/5;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#1b1c20;display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.38)}
-.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block;filter:grayscale(100%) contrast(1.06) brightness(.96)}
-.portrait::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 46%,rgba(12,13,16,.38) 82%,rgba(12,13,16,.72) 100%)}
+/* Adaptive Hero Material You Graphite Card */
+.card{display:grid;grid-template-columns:50% 50%;background:var(--surface);border:1px solid var(--border);border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.42);transition:grid-template-columns .25s ease}
+.card.orient-portrait{grid-template-columns:48% 52%}
+.card.orient-landscape{grid-template-columns:58% 42%}
+.card.orient-square{grid-template-columns:50% 50%}
+.media-col{background:var(--surface-stage);border-right:1px solid var(--border);padding:22px 22px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-width:0}
+.portrait-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.portrait{position:relative;width:100%;height:100%;min-height:420px;max-height:600px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#1b1c20;display:flex;align-items:center;justify-content:center;box-shadow:0 16px 36px rgba(0,0,0,.35)}
+.card.orient-landscape .portrait{aspect-ratio:4/3;height:auto;min-height:340px;max-height:480px}
+.card.orient-square .portrait{aspect-ratio:1/1;height:auto;min-height:380px;max-height:520px}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.portrait::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
+.portrait[data-tone="bw"]::after{opacity:1;background:radial-gradient(ellipse at 50% 45%,transparent 56%,rgba(10,11,14,.46) 100%)}
+.portrait[data-tone="sepia"]::after{opacity:1;background:radial-gradient(ellipse at 50% 45%,transparent 56%,rgba(48,32,16,.46) 100%)}
 .monogram{font-family:'Gloock',Georgia,serif;font-size:62px;color:rgba(255,255,255,.14);letter-spacing:.04em}
-.credit{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted-dim);line-height:1.45}
+.credit{font-family:'Inter',system-ui,sans-serif;font-size:11px;color:var(--muted-dim);line-height:1.4}
+
+/* Compact Horizontal Filmstrip directly under Hero Portrait */
+.gal-strip-wrap{display:flex;flex-direction:column;gap:7px;padding-top:4px;border-top:1px solid var(--border)}
+.gal-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:'Inter',system-ui,sans-serif;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+.gal-strip-nav{display:inline-flex;gap:4px}
+.gal-strip-btn{width:22px;height:22px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:var(--ink);font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s}
+.gal-strip-btn:hover{background:var(--surface-hover);border-color:var(--blue-border)}
+.gal-strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scroll-behavior:smooth;padding:2px 0;scrollbar-width:none}
+.gal-strip::-webkit-scrollbar{display:none}
+.gal-thumb{flex:0 0 64px;height:48px;border-radius:9px;overflow:hidden;border:1px solid var(--border-strong);background:#1b1c20;padding:0;cursor:pointer;scroll-snap-align:start;transition:border-color .2s,transform .2s}
+.gal-thumb:hover{border-color:var(--blue);transform:translateY(-1px)}
+.gal-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 
 .info-col{padding:38px 44px 36px;display:flex;flex-direction:column}
 .eyebrow-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
@@ -369,7 +388,7 @@ details.dossier[open] .lbl-close{display:inline}
 .ext-chip:hover{border-color:var(--amber-border);background:var(--surface-hover);color:#fff}
 
 /* Horizontal Sliding Triptych Relations */
-.rel-section{margin-top:46px;padding-top:34px;border-top:1px solid var(--border)}
+.rel-section{margin-top:34px;padding-top:26px;border-top:1px solid var(--border)}
 .rel-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
 .rel-title{margin:0 0 4px;font-family:'Inter',system-ui,sans-serif;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.16em}
 .rel-title.out{color:var(--amber)}
@@ -384,9 +403,9 @@ details.dossier[open] .lbl-close{display:inline}
 .rel-card{flex:0 0 calc((100% - 36px) / 3);min-width:290px;scroll-snap-align:start;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;transition:border-color .25s,transform .25s,background .25s}
 .rel-card:hover{border-color:var(--border-strong);background:var(--surface-hover);transform:translateY(-2px)}
 .rel-media{position:relative;height:176px;background:var(--surface-stage);overflow:hidden;display:flex;align-items:center;justify-content:center}
-.rel-media img{width:100%;height:100%;object-fit:cover;object-position:50% 24%;filter:grayscale(100%) contrast(1.06) brightness(.9);transition:transform .45s ease,filter .35s ease}
-.rel-card:hover .rel-media img{transform:scale(1.03);filter:grayscale(35%) contrast(1.04) brightness(.96)}
-.rel-media::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(27,28,32,.26) 0%,rgba(27,28,32,0) 45%,rgba(36,38,44,.94) 100%)}
+.rel-media img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;transition:transform .45s ease}
+.rel-card:hover .rel-media img{transform:scale(1.03)}
+.rel-media::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(27,28,32,0) 68%,rgba(36,38,44,.62) 100%)}
 .rel-mono{font-family:'Gloock',Georgia,serif;font-size:40px;color:rgba(255,255,255,.14);letter-spacing:.04em}
 .rel-badge{position:absolute;top:12px;left:12px;z-index:2;max-width:calc(100% - 76px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 10px;border-radius:999px;font-family:'Inter',system-ui,sans-serif;font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.1em;backdrop-filter:blur(8px)}
 .rel-badge.out,.rel-badge.in{background:rgba(27,28,32,.84);border:1px solid rgba(255,255,255,.16);color:#e6e4de}
@@ -419,9 +438,9 @@ details.dossier[open] .lbl-close{display:inline}
 .txt-pill:hover{border-color:var(--blue-border);color:var(--blue-hover)}
 
 @media(max-width:960px){
-  .card{grid-template-columns:1fr}
-  .media-col{border-right:0;border-bottom:1px solid var(--border);padding:28px 24px 18px}
-  .portrait{max-width:260px}
+  .card,.card.orient-portrait,.card.orient-landscape,.card.orient-square{grid-template-columns:1fr}
+  .media-col{border-right:0;border-bottom:1px solid var(--border);padding:20px 18px 16px}
+  .portrait{min-height:300px;max-height:460px}
   .info-col{padding:26px 24px 28px}
   .rel-card{flex:0 0 82%;min-width:260px}
 }
@@ -939,17 +958,44 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
     </div>
   </header>
 
-  <main class="card">
+  <main class="card" id="tgp-hero-card">
     <div class="media-col">
       <div class="portrait-stage">
-        <div class="portrait">
+        <div class="portrait" id="tgp-hero-portrait" data-tone="color">
           ${
             imgUrl
-              ? `<img src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" />`
+              ? `<img id="tgp-hero-img" src="${escHtml(imgUrl)}" alt="${escHtml(displayTitle)}" loading="eager" decoding="async" crossorigin="anonymous" />`
               : `<span class="monogram">${escHtml(String(displayTitle || 'TG').slice(0, 2).toUpperCase())}</span>`
           }
         </div>
       </div>
+      ${
+        curatedGallery.length > 0
+          ? `<div class="gal-strip-wrap" aria-label="Galería curada">
+              <div class="gal-strip-head">
+                <span>Galería (${curatedGallery.length})</span>
+                ${
+                  curatedGallery.length > 4
+                    ? `<span class="gal-strip-nav">
+                        <button type="button" class="gal-strip-btn" data-gal-scroll="-1" aria-label="Anterior">‹</button>
+                        <button type="button" class="gal-strip-btn" data-gal-scroll="1" aria-label="Siguiente">›</button>
+                      </span>`
+                    : ''
+                }
+              </div>
+              <div class="gal-strip" id="tgp-gal-strip">
+                ${curatedGallery
+                  .map(
+                    (g, idx) =>
+                      `<button type="button" class="gal-thumb" title="${escHtml(g.titulo || displayTitle)}" data-gal-idx="${idx}" data-gal-url="${escHtml(g.url_r2)}" data-gal-title="${escHtml(g.titulo || displayTitle)}" data-gal-meta="${escHtml([g.fecha, g.fuente, g.credito].filter(Boolean).join(' · '))}" data-gal-orig="${escHtml(g.url_origen || '')}">
+                        <img src="${escHtml(g.url_r2)}" alt="${escHtml(g.titulo || displayTitle)}" loading="lazy" decoding="async" />
+                      </button>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
       ${
         node.img_autor || node.img_licencia
           ? `<div class="credit">${escHtml([node.img_autor, node.img_licencia].filter(Boolean).join(' · '))}</div>`
@@ -1003,82 +1049,102 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
           : ''
       }
 
+      ${
+        primaryTexts.length > 0
+          ? `<hr class="rule" />
+            <div>
+              <div class="ext-refs-title">Fuentes primarias (${primaryTexts.length})</div>
+              <div class="txt-list">
+                ${primaryTexts
+                  .map(
+                    (tx) =>
+                      `<a class="txt-pill" href="${escHtml(tx.url_r2 || tx.url_origen || '#')}" target="_blank" rel="noopener noreferrer">${escHtml(tx.titulo)} (${escHtml((tx.idioma || 'und').toUpperCase())}${tx.peso_kb ? ` · ${tx.peso_kb} KB` : ''}) ↗</a>`
+                  )
+                  .join('')}
+              </div>
+            </div>`
+          : ''
+      }
+
       ${dossierHtml}
     </div>
   </main>
 
   ${
-    curatedGallery.length > 0 || primaryTexts.length > 0
-      ? `<section class="gal-sec" aria-label="Galería curada y fuentes primarias">
-          ${
-            curatedGallery.length > 0
-              ? `<div class="rel-head" style="margin-bottom:0">
-                  <div>
-                    <h2 class="rel-title out">Galería curada (${curatedGallery.length})</h2>
-                    <p class="rel-sub">Grabados, retratos y documentos resguardados en WebP (R2)</p>
-                  </div>
-                </div>
-                <div class="gal-grid">
-                  ${curatedGallery
-                    .map(
-                      (g, idx) =>
-                        `<button type="button" class="gal-item" data-gal-idx="${idx}" data-gal-url="${escHtml(g.url_r2)}" data-gal-title="${escHtml(g.titulo || displayTitle)}" data-gal-meta="${escHtml([g.fecha, g.fuente, g.credito].filter(Boolean).join(' · '))}" data-gal-orig="${escHtml(g.url_origen || '')}">
-                          <img src="${escHtml(g.url_r2)}" alt="${escHtml(g.titulo || displayTitle)}" loading="lazy" decoding="async" />
-                          <span class="gal-cap">${escHtml(g.titulo || g.fuente || 'Documento')}</span>
-                        </button>`
-                    )
-                    .join('')}
-                </div>
-                <div class="gal-lb" id="tgp-gal-lb" aria-hidden="true">
-                  <div class="gal-lb-box">
-                    <div class="gal-lb-stage">
-                      <img id="tgp-gal-img" src="" alt="" />
-                      <button type="button" class="gal-lb-close" id="tgp-gal-close" aria-label="Cerrar">✕</button>
-                    </div>
-                    <div class="gal-lb-bar">
-                      <div>
-                        <div id="tgp-gal-title" style="color:#fff;font-weight:500;margin-bottom:2px"></div>
-                        <div id="tgp-gal-meta"></div>
-                      </div>
-                      <a id="tgp-gal-orig" href="#" target="_blank" rel="noopener noreferrer" class="ext-chip">Ver origen ↗</a>
-                    </div>
-                  </div>
-                </div>
-                <script>
-                (function(){
-                  const lb=document.getElementById('tgp-gal-lb'),im=document.getElementById('tgp-gal-img'),ti=document.getElementById('tgp-gal-title'),me=document.getElementById('tgp-gal-meta'),or=document.getElementById('tgp-gal-orig'),cl=document.getElementById('tgp-gal-close');
-                  if(!lb) return;
-                  document.querySelectorAll('[data-gal-idx]').forEach(btn=>btn.addEventListener('click',()=>{
-                    im.src=btn.dataset.galUrl||''; im.alt=btn.dataset.galTitle||''; ti.textContent=btn.dataset.galTitle||''; me.textContent=btn.dataset.galMeta||'';
-                    if(btn.dataset.galOrig){ or.href=btn.dataset.galOrig; or.style.display='inline-flex'; } else { or.style.display='none'; }
-                    lb.classList.add('open'); lb.setAttribute('aria-hidden','false');
-                  }));
-                  const close=()=>{ lb.classList.remove('open'); lb.setAttribute('aria-hidden','true'); };
-                  cl?.addEventListener('click',close);
-                  lb.addEventListener('click',e=>{ if(e.target===lb) close(); });
-                  document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
-                })();
-                </script>`
-              : ''
-          }
-          ${
-            primaryTexts.length > 0
-              ? `<div style="margin-top:24px">
-                  <div class="ext-refs-title">Fuentes primarias asociadas (${primaryTexts.length})</div>
-                  <div class="txt-list">
-                    ${primaryTexts
-                      .map(
-                        (tx) =>
-                          `<a class="txt-pill" href="${escHtml(tx.url_r2 || tx.url_origen || '#')}" target="_blank" rel="noopener noreferrer">${escHtml(tx.titulo)} (${escHtml((tx.idioma || 'und').toUpperCase())}${tx.peso_kb ? ` · ${tx.peso_kb} KB` : ''}) ↗</a>`
-                      )
-                      .join('')}
-                  </div>
-                </div>`
-              : ''
-          }
-        </section>`
+    curatedGallery.length > 0
+      ? `<div class="gal-lb" id="tgp-gal-lb" aria-hidden="true">
+          <div class="gal-lb-box">
+            <div class="gal-lb-stage">
+              <img id="tgp-gal-img" src="" alt="" />
+              <button type="button" class="gal-lb-close" id="tgp-gal-close" aria-label="Cerrar">✕</button>
+            </div>
+            <div class="gal-lb-bar">
+              <div>
+                <div id="tgp-gal-title" style="color:#fff;font-weight:500;margin-bottom:2px"></div>
+                <div id="tgp-gal-meta"></div>
+              </div>
+              <a id="tgp-gal-orig" href="#" target="_blank" rel="noopener noreferrer" class="ext-chip">Ver origen ↗</a>
+            </div>
+          </div>
+        </div>
+        <script>
+        (function(){
+          const lb=document.getElementById('tgp-gal-lb'),im=document.getElementById('tgp-gal-img'),ti=document.getElementById('tgp-gal-title'),me=document.getElementById('tgp-gal-meta'),or=document.getElementById('tgp-gal-orig'),cl=document.getElementById('tgp-gal-close'),strip=document.getElementById('tgp-gal-strip');
+          document.querySelectorAll('[data-gal-scroll]').forEach(btn=>btn.addEventListener('click',()=>{
+            if(strip) strip.scrollBy({left:Number(btn.dataset.galScroll||1)*220,behavior:'smooth'});
+          }));
+          if(!lb) return;
+          document.querySelectorAll('[data-gal-idx]').forEach(btn=>btn.addEventListener('click',()=>{
+            im.src=btn.dataset.galUrl||''; im.alt=btn.dataset.galTitle||''; ti.textContent=btn.dataset.galTitle||''; me.textContent=btn.dataset.galMeta||'';
+            if(btn.dataset.galOrig){ or.href=btn.dataset.galOrig; or.style.display='inline-flex'; } else { or.style.display='none'; }
+            lb.classList.add('open'); lb.setAttribute('aria-hidden','false');
+          }));
+          const close=()=>{ lb.classList.remove('open'); lb.setAttribute('aria-hidden','true'); };
+          cl?.addEventListener('click',close);
+          lb.addEventListener('click',e=>{ if(e.target===lb) close(); });
+          document.addEventListener('keydown',e=>{ if(e.key==='Escape') close(); });
+        })();
+        </script>`
       : ''
   }
+
+  <script>
+  (function(){
+    const card=document.getElementById('tgp-hero-card'),box=document.getElementById('tgp-hero-portrait'),img=document.getElementById('tgp-hero-img');
+    if(!card||!box||!img) return;
+    function applyAdaptiveHero(){
+      const w=img.naturalWidth||0,h=img.naturalHeight||0;
+      if(w>0&&h>0){
+        const r=w/h;
+        card.classList.remove('orient-portrait','orient-landscape','orient-square');
+        if(r>1.18) card.classList.add('orient-landscape');
+        else if(r<0.9) card.classList.add('orient-portrait');
+        else card.classList.add('orient-square');
+      }
+      try{
+        const c=document.createElement('canvas'); c.width=24; c.height=24;
+        const ctx=c.getContext('2d',{willReadFrequently:true});
+        if(!ctx) return;
+        ctx.drawImage(img,0,0,24,24);
+        const d=ctx.getImageData(0,0,24,24).data;
+        let satSum=0,warmSum=0,n=0;
+        for(let i=0;i<d.length;i+=4){
+          const r=d[i],g=d[i+1],b=d[i+2];
+          const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+          satSum+=(mx-mn)/255;
+          warmSum+=(r-b)/255;
+          n++;
+        }
+        const avgSat=satSum/Math.max(1,n),avgWarm=warmSum/Math.max(1,n);
+        if(avgSat<0.055) box.setAttribute('data-tone','bw');
+        else if(avgSat<0.17&&avgWarm>0.045) box.setAttribute('data-tone','sepia');
+        else box.setAttribute('data-tone','color');
+      }catch(_){}
+    }
+    if(img.complete&&img.naturalWidth>0) applyAdaptiveHero();
+    else img.addEventListener('load',applyAdaptiveHero,{once:true});
+  })();
+  </script>
 
   ${neighborsHtml}
 
