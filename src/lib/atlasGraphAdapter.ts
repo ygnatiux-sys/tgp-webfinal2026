@@ -23,6 +23,10 @@ export interface AtlasEntityNode extends AtlasCardNode {
   region?: string | null;
   city?: string | null;
   degree: number;
+  dominio?: string | null;
+  capaEditorial?: 'archivo_historico' | 'canon_tgp';
+  estatutoEpistemico?: string | null;
+  soporteEvidencia?: string | null;
   datosDuros?: Record<string, string | string[]> | null;
   extracto?: string | null;
 }
@@ -43,6 +47,7 @@ export interface AtlasGraphData {
   slug: string;
   titulo: string;
   descripcion?: string | null;
+  dominio?: string | null;
   sourceKind: 'mapa08-json' | 'd1-puzzle';
   nodes: AtlasEntityNode[];
   edges: AtlasEntityEdge[];
@@ -100,6 +105,10 @@ export function fromMapa08Json(
     region: n.track === 'america' ? 'América' : n.track === 'europa' ? 'Europa / Afro-Eurasia' : 'Atlántico',
     city: n.portName,
     degree: degMap.get(n.id) || 0,
+    dominio: 'poder-archivo-y-epistemologia',
+    capaEditorial: 'archivo_historico',
+    estatutoEpistemico: 'consenso_documentado',
+    soporteEvidencia: 'texto_primario',
     datosDuros: null,
     extracto: n.summary
   }));
@@ -161,7 +170,7 @@ function mapD1TypeToLabel(type: string): string {
 export function fromD1PuzzlePayload(
   payload: {
     puzzle: string;
-    meta?: { titulo?: string; descripcion?: string | null } | null;
+    meta?: { titulo?: string; descripcion?: string | null; dominio?: string | null } | null;
     nodes?: any[];
     edges?: any[];
   },
@@ -249,6 +258,10 @@ export function fromD1PuzzlePayload(
       region: n.region || null,
       city: n.city_name || null,
       degree: deg,
+      dominio: n.dominio || payload.meta?.dominio || null,
+      capaEditorial: n.capa_editorial === 'canon_tgp' ? 'canon_tgp' : 'archivo_historico',
+      estatutoEpistemico: n.estatuto_epistemico || 'consenso_documentado',
+      soporteEvidencia: n.soporte_evidencia || null,
       datosDuros: n.enriched_data?.datos_duros || null,
       extracto: n.enriched_data?.extracto_wiki_es || n.summary || null,
       hingeToMap9: null,
@@ -305,6 +318,7 @@ export function fromD1PuzzlePayload(
     slug: payload.puzzle,
     titulo,
     descripcion: payload.meta?.descripcion || null,
+    dominio: payload.meta?.dominio || null,
     sourceKind: 'd1-puzzle',
     nodes,
     edges: normalizedEdges,

@@ -46,6 +46,7 @@ import {
   computeBookgramLayout,
   extractRoomBibliography
 } from '../atlas/lenses/bookgramLayout';
+import { matchesFacetFilter, type FacetFilterState } from '../atlas/lenses/facetFilters';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -300,6 +301,7 @@ interface CausalFlowCanvasProps {
   lensId?: string;
   cleanCanvas?: boolean;
   salaTitle?: string;
+  facetFilter?: FacetFilterState | null;
   activeSourceFilter?: string | null;
   onClearSourceFilter?: () => void;
   onOpenBibliography?: () => void;
@@ -352,6 +354,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   lensId = 'causal',
   cleanCanvas = false,
   salaTitle,
+  facetFilter = null,
   activeSourceFilter = null,
   onClearSourceFilter,
   onOpenBibliography,
@@ -1062,9 +1065,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     }
 
     const timeVisibleIds = new Set<string>();
+    const facetVisibleIds = new Set<string>();
     entityCards.forEach((c) => {
       if (!isFlowsint || matchesTimeRange(c, timeRange, includeUndated)) {
         timeVisibleIds.add(c.id);
+      }
+      if (matchesFacetFilter(c, facetFilter)) {
+        facetVisibleIds.add(c.id);
       }
     });
 
@@ -1116,7 +1123,9 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
     const entityRfNodes: Node[] = entityCards.map((c) => {
       const pos = activePositions.get(c.id) || { x: 0, y: 0 };
-      const perspectiveDimmed = perspective !== 'todos' && !c.perspectives.includes(perspective);
+      const perspectiveDimmed =
+        (perspective !== 'todos' && !c.perspectives.includes(perspective)) ||
+        !facetVisibleIds.has(c.id);
       const timeDimmed = isFlowsint && !timeVisibleIds.has(c.id);
       const focusDimmed = Boolean(neighborhood && !neighborhood.focused.has(c.id));
       const galleryDimmed = Boolean(galleryNeighborhood && !galleryNeighborhood.focused.has(c.id));
@@ -1293,7 +1302,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     });
 
     const rfEdges: Edge[] = entityEdges.map((e, idx) => {
-      const perspectiveDimmed = perspective !== 'todos' && !e.perspectives.includes(perspective);
+      const perspectiveDimmed =
+        (perspective !== 'todos' && !e.perspectives.includes(perspective)) ||
+        !facetVisibleIds.has(e.source) ||
+        !facetVisibleIds.has(e.target);
       const timeDimmed = isFlowsint && (!timeVisibleIds.has(e.source) || !timeVisibleIds.has(e.target));
       const focusTouches = Boolean(
         neighborhood &&
@@ -1542,6 +1554,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     activeTourNode,
     adjacencyMap,
     perspective,
+    facetFilter,
     selectedId,
     hoveredNodeId,
     zoomLevel,

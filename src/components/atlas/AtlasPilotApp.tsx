@@ -22,6 +22,15 @@ import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
 import { extractPrimaryReadingOrder, extractRoomBibliography } from './lenses/bookgramLayout';
 import { buildNodeContrast } from './lenses/tensionLayout';
 import { buildTraceSynthesis, type TraceDepthMode } from './lenses/flowsintTrace';
+import {
+  DEFAULT_FACET_FILTER,
+  DOMINIO_LABELS,
+  ESTATUTO_LABELS,
+  SOPORTE_LABELS,
+  extractRoomFacets,
+  isFacetFilterActive,
+  type FacetFilterState
+} from './lenses/facetFilters';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -112,6 +121,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [bibliographyTab, setBibliographyTab] = useState<'frecuencia' | 'ruta'>('frecuencia');
   const [focusNodeRequest, setFocusNodeRequest] = useState<{ id: string; seq: number } | null>(null);
   const [traceSynthesisDepth, setTraceSynthesisDepth] = useState<TraceDepthMode>(1);
+  const [facetFilter, setFacetFilter] = useState<FacetFilterState>(DEFAULT_FACET_FILTER);
 
   // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -315,6 +325,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
     setActiveSourceFilter(null);
     setBibliographyTab('frecuencia');
     setTraceSynthesisDepth(1);
+    setFacetFilter(DEFAULT_FACET_FILTER);
     setRightDrawer((prev) =>
       prev === 'bibliografia' || prev === 'contraste' || prev === 'sintesis' ? 'none' : prev
     );
@@ -333,6 +344,8 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
 
   const cards = graphData?.nodes || [];
   const edges = graphData?.edges || [];
+  const roomFacets = useMemo(() => extractRoomFacets(cards), [cards]);
+  const hasActiveFacets = isFacetFilterActive(facetFilter);
   const bibliographyData = useMemo(() => extractRoomBibliography(cards, edges), [cards, edges]);
   const primaryReadingOrder = useMemo(
     () => extractPrimaryReadingOrder(cards, bibliographyData.nodeMeta),
@@ -418,6 +431,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   lensId={lensId}
                   cleanCanvas={cleanCanvas}
                   salaTitle={displayTitle}
+                  facetFilter={facetFilter}
                   activeSourceFilter={activeSourceFilter}
                   focusNodeRequest={focusNodeRequest}
                   onClearSourceFilter={() => setActiveSourceFilter(null)}
@@ -548,6 +562,24 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 {theme === 'light' ? 'Día' : 'Noche'}
               </span>
             </button>
+            {roomFacets.hasCanonTgp && (
+              <button
+                type="button"
+                onClick={() =>
+                  setFacetFilter((prev) => ({ ...prev, showCanonTgp: !prev.showCanonTgp }))
+                }
+                aria-pressed={facetFilter.showCanonTgp}
+                title="Encender o apagar la capa de tesis e hipótesis propias (Canon TGP)"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-medium border transition-colors cursor-pointer ${
+                  facetFilter.showCanonTgp
+                    ? 'bg-[var(--atlas-sand-soft)] text-[var(--atlas-sand)] border-[color:var(--atlas-sand)]'
+                    : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)]'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                <span>Canon TGP: {facetFilter.showCanonTgp ? 'ON' : 'OFF'}</span>
+              </button>
+            )}
           </div>
         </header>
       )}
@@ -557,35 +589,129 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
         <div
           onMouseEnter={handleChromeMouseEnter}
           onMouseLeave={handleChromeMouseLeave}
-          className="absolute top-[52px] left-[52px] right-0 z-30 px-4 sm:px-5 py-2 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[color:var(--atlas-border)] flex flex-wrap items-center justify-between gap-2"
+          className="absolute top-[52px] left-[52px] right-0 z-30 px-4 sm:px-5 py-2.5 bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-b border-[color:var(--atlas-border)] space-y-2"
         >
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mr-1 font-medium">
-              Filtro:
-            </span>
-            {perspectives.map((p) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] uppercase tracking-[0.14em] text-[var(--atlas-muted)] mr-1 font-medium">
+                Filtro:
+              </span>
+              {perspectives.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPerspective(p.id)}
+                  className={`px-3 py-1 rounded-full text-[11.5px] cursor-pointer transition border ${
+                    perspective === p.id
+                      ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)] font-medium'
+                      : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {hasActiveFacets && (
+                <button
+                  type="button"
+                  onClick={() => setFacetFilter(DEFAULT_FACET_FILTER)}
+                  className="text-[11px] px-2.5 py-1 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] cursor-pointer"
+                >
+                  Limpiar facetas
+                </button>
+              )}
               <button
-                key={p.id}
                 type="button"
-                onClick={() => setPerspective(p.id)}
-                className={`px-3 py-1 rounded-full text-[11.5px] cursor-pointer transition border ${
-                  perspective === p.id
-                    ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)] font-medium'
-                    : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
-                }`}
+                onClick={() => setFiltersOpen(false)}
+                className="text-[11px] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] px-2 py-1 cursor-pointer"
               >
-                {p.label}
+                Ocultar ✕
               </button>
-            ))}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(false)}
-            className="text-[11px] text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] px-2 py-1 cursor-pointer"
-          >
-            Ocultar ✕
-          </button>
+          {/* Fila de Facetas Ranganathan + Interruptor Canon TGP */}
+          {(roomFacets.hasCanonTgp ||
+            roomFacets.estatutos.length > 0 ||
+            roomFacets.soportes.length > 0 ||
+            roomFacets.dominios.length > 1) && (
+            <div className="pt-2 border-t border-[color:var(--atlas-border)] flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="uppercase tracking-[0.14em] text-[var(--atlas-muted)] font-medium">
+                Facetas:
+              </span>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setFacetFilter((prev) => ({ ...prev, showCanonTgp: !prev.showCanonTgp }))
+                }
+                className={`px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                  facetFilter.showCanonTgp
+                    ? 'bg-[var(--atlas-sand-soft)] text-[var(--atlas-sand)] border-[color:var(--atlas-sand)] font-medium'
+                    : 'bg-transparent text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)]'
+                }`}
+              >
+                Capa Canon TGP: {facetFilter.showCanonTgp ? 'Visible' : 'Oculta'}
+                {roomFacets.canonCount > 0 ? ` (${roomFacets.canonCount})` : ''}
+              </button>
+
+              {roomFacets.estatutos.length > 0 && (
+                <select
+                  aria-label="Filtrar por estatuto epistémico"
+                  value={facetFilter.estatuto}
+                  onChange={(e) =>
+                    setFacetFilter((prev) => ({ ...prev, estatuto: e.target.value }))
+                  }
+                  className="px-2.5 py-1 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-text-strong)] border border-[color:var(--atlas-border)] text-[11px] cursor-pointer"
+                >
+                  <option value="todos">Estatuto: Todos</option>
+                  {roomFacets.estatutos.map((est) => (
+                    <option key={est} value={est}>
+                      {ESTATUTO_LABELS[est] || est}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {roomFacets.soportes.length > 0 && (
+                <select
+                  aria-label="Filtrar por soporte de evidencia"
+                  value={facetFilter.soporte}
+                  onChange={(e) =>
+                    setFacetFilter((prev) => ({ ...prev, soporte: e.target.value }))
+                  }
+                  className="px-2.5 py-1 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-text-strong)] border border-[color:var(--atlas-border)] text-[11px] cursor-pointer"
+                >
+                  <option value="todos">Soporte: Todos</option>
+                  {roomFacets.soportes.map((sop) => (
+                    <option key={sop} value={sop}>
+                      {SOPORTE_LABELS[sop] || sop}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {roomFacets.dominios.length > 1 && (
+                <select
+                  aria-label="Filtrar por dominio macro"
+                  value={facetFilter.dominio}
+                  onChange={(e) =>
+                    setFacetFilter((prev) => ({ ...prev, dominio: e.target.value }))
+                  }
+                  className="px-2.5 py-1 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-text-strong)] border border-[color:var(--atlas-border)] text-[11px] cursor-pointer"
+                >
+                  <option value="todos">Dominio: Todos</option>
+                  {roomFacets.dominios.map((dom) => (
+                    <option key={dom} value={dom}>
+                      {DOMINIO_LABELS[dom] || dom}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -676,7 +802,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
           aria-label="Abrir o cerrar filtros"
           aria-pressed={filtersOpen}
           className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
-            filtersOpen || perspective !== 'todos'
+            filtersOpen || perspective !== 'todos' || hasActiveFacets
               ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
               : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)] border-transparent hover:border-[color:var(--atlas-border)]'
           }`}

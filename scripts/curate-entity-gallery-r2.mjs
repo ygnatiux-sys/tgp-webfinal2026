@@ -84,18 +84,22 @@ async function fetchText(url) {
 async function gatherWikimediaCandidates(node) {
   const titles = new Set();
   const qid = (node.wikidata_qid || '').trim().toUpperCase();
-  let commonsCat = null;
+  const catCandidates = new Set();
+  catCandidates.add(node.label);
+  catCandidates.add(node.label.replace(/-/g, ' '));
+  catCandidates.add(node.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/-/g, ' '));
 
   if (qid && /^Q\d+$/.test(qid)) {
     try {
       const wd = await fetchJson(
-        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&props=claims|sitelinks&format=json`
+        `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${qid}&redirects=yes&props=claims|sitelinks&format=json`
       );
-      const ent = wd?.entities?.[qid];
-      if (ent) {
+      const ent = Object.values(wd?.entities || {})[0];
+      if (ent && !ent.missing) {
         const p18 = ent.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
         if (p18) titles.add(p18.startsWith('File:') ? p18 : `File:${p18}`);
-        commonsCat = ent.claims?.P373?.[0]?.mainsnak?.datavalue?.value || null;
+        const p373 = ent.claims?.P373?.[0]?.mainsnak?.datavalue?.value;
+        if (p373) catCandidates.add(p373);
       }
     } catch (e) {
       console.warn(`  ⚠️ Wikidata falló para ${node.slug}: ${e.message}`);
@@ -103,10 +107,11 @@ async function gatherWikimediaCandidates(node) {
   }
 
   // Miembros de categoría en Commons (alta precisión)
-  if (commonsCat) {
+  for (const catName of catCandidates) {
+    if (titles.size >= MAX_IMAGES * 2) break;
     try {
       const cat = await fetchJson(
-        `https://commons.wikimedia.org/w/api.php?action=query&list=categorymembers&cmtitle=${encodeURIComponent(`Category:${commonsCat}`)}&cmtype=file&cmlimit=20&format=json`
+        `https://commons.wikimedia.org/w/api.php?action=query&list=categorymembers&cmtitle=${encodeURIComponent(`Category:${catName}`)}&cmtype=file&cmlimit=20&format=json`
       );
       for (const m of cat?.query?.categorymembers || []) {
         if (m.title && !isDisallowedCommonsTitle(m.title)) titles.add(m.title);
@@ -114,21 +119,24 @@ async function gatherWikimediaCandidates(node) {
     } catch {}
   }
 
-  // Búsqueda complementaria en Commons por nombre exacto
+  // Búsqueda complementaria en Commons (sin comillas rígidas, con y sin tildes)
   if (titles.size < MAX_IMAGES) {
-    try {
-      const q = `"${node.label}"`;
-      const s = await fetchJson(
-        `https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srnamespace=6&srlimit=15&format=json`
-      );
-      for (const hit of s?.query?.search || []) {
-        if (hit.title && !isDisallowedCommonsTitle(hit.title)) titles.add(hit.title);
-      }
-    } catch {}
+    const cleanQuery = node.label.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/-/g, ' ');
+    for (const q of [node.label, cleanQuery]) {
+      if (titles.size >= MAX_IMAGES * 2) break;
+      try {
+        const s = await fetchJson(
+          `https://commons.wikimedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srnamespace=6&srlimit=15&format=json`
+        );
+        for (const hit of s?.query?.search || []) {
+          if (hit.title && !isDisallowedCommonsTitle(hit.title)) titles.add(hit.title);
+        }
+      } catch {}
+    }
   }
 
   const valid = [];
-  const titleList = Array.from(titles).slice(0, 20);
+  const titleList = Array.from(titles).slice(0, 24);
   if (titleList.length === 0) return valid;
 
   try {

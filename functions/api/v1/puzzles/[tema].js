@@ -82,7 +82,7 @@ export async function onRequestGet({ params, request, env }) {
   try {
     const regRow = await db
       .prepare(
-        'SELECT slug, titulo, descripcion, categoria_hub, estado FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1'
+        'SELECT slug, titulo, descripcion, categoria_hub, dominio, estado FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1'
       )
       .bind(tema)
       .first();
@@ -149,6 +149,7 @@ export async function onRequestGet({ params, request, env }) {
           id, slug, label, type, subtipo_entidad, wikidata_qid,
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
           summary, epoch, year_start, year_end, region, city_name, lat, lng,
+          dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
           topics_json, alias_json, rag_books_count, rag_books_preview_json
         FROM bento_nodes
         WHERE status = 'grounded' AND id IN (${placeholders})
@@ -177,6 +178,10 @@ export async function onRequestGet({ params, request, env }) {
         city_name: n.city_name,
         lat: n.lat,
         lng: n.lng,
+        dominio: n.dominio || null,
+        capa_editorial: n.capa_editorial || 'archivo_historico',
+        estatuto_epistemico: n.estatuto_epistemico || 'consenso_documentado',
+        soporte_evidencia: n.soporte_evidencia || null,
         resolved_image_url: resolveNodeImageUrl(n),
         topics: safeJsonParse(n.topics_json, []),
         aliases: safeJsonParse(n.alias_json, [])
