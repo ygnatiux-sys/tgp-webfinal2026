@@ -1,0 +1,142 @@
+{
+  "dominio": "poder-archivo-y-epistemologia",
+  "sala_puzzle": "epistemologia-de-la-clasificacion",
+  "capa_editorial": "archivo_historico",
+  "fuente_disparadora": "Diseño arquitectónico TGP Grafo (2026-12-24)",
+  "room": {
+    "slug": "epistemologia-de-la-clasificacion",
+    "titulo": "Epistemología de la Clasificación: Facetas y Ficheros en Red",
+    "descripcion": "Del árbol enumerativo de Dewey a la Clasificación Colonada (PMEST) de Ranganathan, el Zettelkasten de Luhmann y su transposición al Grafo relacional TGP.",
+    "categoria_hub": "Historia de las Ideas",
+    "dominio": "poder-archivo-y-epistemologia"
+  },
+  "nodos": [
+    {
+      "slug": "s-r-ranganathan",
+      "etiqueta": "S. R. Ranganathan",
+      "subtipo_entidad": "persona",
+      "wikidata_qid": "Q457933",
+      "periodo": "1892-1972",
+      "city_name": "Madrás",
+      "region": "India",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "texto_primario",
+      "resumen": "Matemático y bibliotecario indio (Madrás / Delhi). Padre de la clasificación facetada y autor de 'Colon Classification' (1933)."
+    },
+    {
+      "slug": "clasificacion-colonada-pmest",
+      "etiqueta": "Clasificación Colonada (PMEST)",
+      "subtipo_entidad": "sistema_conceptual",
+      "wikidata_qid": null,
+      "periodo": "1933",
+      "city_name": "Madrás",
+      "region": "India",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "texto_primario",
+      "resumen": "Sistema analítico-sintético creado en Madrás (1933) que clasifica el saber por cinco facetas combinables (Personalidad, Materia, Energía, Espacio, Tiempo) en lugar de árboles cerrados."
+    },
+    {
+      "slug": "niklas-luhmann",
+      "etiqueta": "Niklas Luhmann",
+      "subtipo_entidad": "persona",
+      "wikidata_qid": "Q57238",
+      "periodo": "1927-1998",
+      "city_name": "Bielefeld",
+      "region": "Alemania",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "texto_primario",
+      "resumen": "Sociólogo alemán y teórico de los sistemas sociales (Bielefeld). Teorizó el archivo interconectado como interlocutor cognitivo en 'Kommunikation mit Zettelkästen' (1981)."
+    },
+    {
+      "slug": "zettelkasten-luhmann",
+      "etiqueta": "Zettelkasten (Fichero en red)",
+      "subtipo_entidad": "dispositivo_tecnico",
+      "wikidata_qid": null,
+      "periodo": "1952-1997",
+      "city_name": "Bielefeld",
+      "region": "Alemania",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "pieza_de_museo",
+      "resumen": "Archivo físico de ~90.000 fichas numeradas de forma no lineal y enlazadas lateralmente, capaz de generar sorpresa combinatoria más allá de la taxonomía temática fija."
+    },
+    {
+      "slug": "clasificacion-decimal-dewey",
+      "etiqueta": "Clasificación Decimal de Dewey",
+      "subtipo_entidad": "sistema_conceptual",
+      "wikidata_qid": null,
+      "periodo": "1876",
+      "city_name": "Amherst",
+      "region": "Estados Unidos",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "texto_primario",
+      "resumen": "Sistema bibliográfico jerárquico enumerativo publicado por Melvil Dewey en 1876; paradigma del árbol rígido de cajones excluyentes."
+    },
+    {
+      "slug": "grafo-tgp-arquitectura",
+      "etiqueta": "Arquitectura del Grafo TGP",
+      "type": "obra",
+      "subtipo_entidad": "concepto_simbolo",
+      "wikidata_qid": null,
+      "periodo": "2026",
+      "city_name": "Buenos Aires",
+      "region": "Argentina",
+      "capa_editorial": "canon_tgp",
+      "dominio": "poder-archivo-y-epistemologia",
+      "estatuto_epistemico": "consenso_documentado",
+      "soporte_evidencia": "texto_primario",
+      "resumen": "Arquitectura relacional de The Great Puzzle Project sobre Cloudflare D1 (6 Maestros × 12 Sub-Aristas), tablas puente, facetas Ranganathan y mesas Zettelkasten."
+    }
+  ],
+  "aristas": [
+    {
+      "origen": "clasificacion-colonada-pmest",
+      "conector_maestro": "DERIVA_DE",
+      "sub_arista": "autoria_o_fuente",
+      "capa": "analitica",
+      "destino": "s-r-ranganathan",
+      "relation_label": "Sistematizó a",
+      "fuente": "Ranganathan, S. R. (1933). Colon Classification. Madras Library Association."
+    },
+    {
+      "origen": "clasificacion-colonada-pmest",
+      "conector_maestro": "DESMONTA_A",
+      "sub_arista": "rompe_o_polemiza",
+      "capa": "analitica",
+      "destino": "clasificacion-decimal-dewey",
+      "relation_label": "Rompe con el árbol enumerativo de",
+      "fuente": "Ranganathan, S. R. (1933/1937). Prolegomena to Library Classification."
+    },
+    {
+      "origen": "zettelkasten-luhmann",
+      "conector_maestro": "DERIVA_DE",
+      "sub_arista": "autoria_o_fuente",
+      "capa": "analitica",
+      "destino": "niklas-luhmann",
+      "relation_label": "Sistematizó a",
+      "fuente": "Luhmann, N. (1981). Kommunikation mit Zettelkästen. En Universität als Milieu."
+    },
+    {
+      "origen": "zettelkasten-luhmann",
+      "conector_maestro": "RESUENA_CON",
+      "sub_arista": "tecnica_convergente",
+      "capa": "analogica",
+      "destino": "clasificacion-colonada-pmest",
+      "relation_label": "Converge en arquitectura no-jerárquica con",
+      "fuente": "Convergencia metodológica: ambos reemplazan la jerarquía temática fija por combinatoria transversal (facetas / enlaces laterales)."
+    },
+    {
+      "origen": "zettelkasten-luhmann",
+      "conector_maestro": "MUTA_EN",
+      "sub_arista": "metamorfosis_soporte",
+      "capa": "analogica",
+      "destino": "grafo-tgp-arquitectura",
+      "relation_label": "Muta de ficha en papel a grafo relacional en",
+      "fuente": "Nota arquitectónica TGP (capa canon_tgp): transposición de fichas en red a D1 + tablas puente."
+    }
+  ],
+  "cruces_por_investigar": [
+    "Puente con Borges ('El idioma analítico de John Wilkins', 1942): crítica irónica a toda taxonomía universal cerrada.",
+    "Puente con Aby Warburg (Atlas Mnemosyne, 1924-1929): montaje visual por resonancia analógica, antecedente directo de los lentes visuales de atlas.tgp.",
+    "Puente con Paul Otlet (Mundaneum, 1895-1934): el intento decimonónico de hipertexto universal en fichas físicas."
+  ]
+}

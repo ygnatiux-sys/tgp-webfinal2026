@@ -79,7 +79,7 @@ web_modules/
 *.env.test
 *.env.vault
 *.env.backup
-!.env.example
+!/.env.example
 *.key
 *.pem
 *.secret

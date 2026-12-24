@@ -20,6 +20,44 @@ const VALID_TYPES = new Set(['autor', 'obra', 'concepto', 'acontecimiento']);
 const VALID_SUBTIPOS = new Set([
   'persona', 'obra', 'lugar', 'hecho', 'institucion', 'concepto_simbolo', 'periodo'
 ]);
+const SUBTIPO_ALIAS_MAP = {
+  sistema_conceptual: 'concepto_simbolo',
+  dispositivo_tecnico: 'concepto_simbolo',
+  metodo: 'concepto_simbolo',
+  teoria: 'concepto_simbolo',
+  archivo: 'institucion',
+};
+const SUBTIPO_TO_TYPE = {
+  persona: 'autor',
+  obra: 'obra',
+  hecho: 'acontecimiento',
+  periodo: 'acontecimiento',
+  lugar: 'concepto',
+  institucion: 'concepto',
+  concepto_simbolo: 'concepto',
+};
+const VALID_DOMINIOS = new Set([
+  'mundo-antiguo-y-profundo',
+  'sistemas-de-sentido-y-creencia',
+  'poder-archivo-y-epistemologia',
+  'artes-musica-y-sensibilidad',
+  'ciencia-tecnica-y-soportes',
+  'anomalias-y-fronteras',
+]);
+const VALID_CAPAS = new Set(['archivo_historico', 'canon_tgp']);
+const VALID_ESTATUTOS = new Set([
+  'consenso_documentado',
+  'hipotesis_en_disputa',
+  'refutado_con_archivo',
+  'anomalia_abierta',
+]);
+const VALID_SOPORTES = new Set([
+  'pieza_de_museo',
+  'texto_primario',
+  'registro_sonoro_visual',
+  'sitio_arqueologico',
+  'tradicion_oral',
+]);
 const MAESTRO_TO_SUB = {
   SITUADO_EN: ['marco_espacio_tiempo', 'pertenece_a'],
   DERIVA_DE: ['autoria_o_fuente', 'genealogia_o_influencia'],
@@ -38,6 +76,7 @@ function parseArgs(argv) {
     strict: false,
     local: false,
     createRoom: false,
+    publish: false,
   };
   for (const a of argv) {
     if (a.startsWith('--file=')) opts.file = a.slice('--file='.length).trim();
@@ -48,6 +87,7 @@ function parseArgs(argv) {
     else if (a === '--strict') opts.strict = true;
     else if (a === '--local') opts.local = true;
     else if (a === '--create-room') opts.createRoom = true;
+    else if (a === '--publish') opts.publish = true;
   }
   return opts;
 }
@@ -71,21 +111,70 @@ function stripLdPrefix(val) {
   return idx >= 0 ? s.slice(idx + 1) : s.replace(/^tgp:/i, '');
 }
 
+function parsePeriodo(rawPeriodo) {
+  const s = String(rawPeriodo || '').trim();
+  if (!s) return { epoch: null, year_start: null, year_end: null };
+  const rangeMatch = s.match(/^(-?\d{1,4})\s*[-–—]\s*(-?\d{1,4})$/);
+  if (rangeMatch) {
+    return {
+      epoch: s,
+      year_start: Number(rangeMatch[1]),
+      year_end: Number(rangeMatch[2]),
+    };
+  }
+  const singleMatch = s.match(/^(-?\d{1,4})$/);
+  if (singleMatch) {
+    return {
+      epoch: s,
+      year_start: Number(singleMatch[1]),
+      year_end: null,
+    };
+  }
+  return { epoch: s, year_start: null, year_end: null };
+}
+
 function normalizeJsonLdPayload(raw) {
-  if (!raw || (!Array.isArray(raw['@graph']) && !raw['@context'] && !raw.room)) {
+  const isSpanishDialect =
+    raw && (Array.isArray(raw.nodos) || Array.isArray(raw.aristas) || Boolean(raw.sala_puzzle));
+  if (!raw || (!Array.isArray(raw['@graph']) && !raw['@context'] && !raw.room && !isSpanishDialect)) {
     return raw;
   }
   const roomObj = raw.room || raw.puzzle_meta || null;
-  const roomSlug = slugify(raw.puzzle_slug || stripLdPrefix(roomObj?.id || roomObj?.slug || ''));
-  const rawNodes = Array.isArray(raw.nodes) ? raw.nodes : Array.isArray(raw['@graph']) ? raw['@graph'] : [];
-  const rawEdges = Array.isArray(raw.edges) ? raw.edges : [];
+  const roomSlug = slugify(
+    raw.puzzle_slug || raw.sala_puzzle || stripLdPrefix(roomObj?.id || roomObj?.slug || '')
+  );
+  const rootDominio = VALID_DOMINIOS.has(String(raw.dominio || '').trim())
+    ? String(raw.dominio).trim()
+    : null;
+  const rootCapa = VALID_CAPAS.has(String(raw.capa_editorial || '').trim())
+    ? String(raw.capa_editorial).trim()
+    : 'archivo_historico';
+
+  const rawNodes = Array.isArray(raw.nodes)
+    ? raw.nodes
+    : Array.isArray(raw.nodos)
+      ? raw.nodos
+      : Array.isArray(raw['@graph'])
+        ? raw['@graph']
+        : [];
+  const rawEdges = Array.isArray(raw.edges)
+    ? raw.edges
+    : Array.isArray(raw.aristas)
+      ? raw.aristas
+      : [];
 
   const nodes = rawNodes.map((n) => {
+    const label = String(n.label || n.etiqueta || '').trim();
+    const rawSub = String(n.subtipo_entidad || '').trim().toLowerCase();
+    const aliasedSub = SUBTIPO_ALIAS_MAP[rawSub];
+    let mappedSub = VALID_SUBTIPOS.has(rawSub)
+      ? rawSub
+      : aliasedSub || 'concepto_simbolo';
     const ldType = String(n.type || n['@type'] || '').toLowerCase();
-    let mappedType = VALID_TYPES.has(ldType) ? ldType : 'autor';
-    let mappedSub = VALID_SUBTIPOS.has(String(n.subtipo_entidad || '').toLowerCase())
-      ? String(n.subtipo_entidad).toLowerCase()
-      : 'persona';
+    let mappedType = VALID_TYPES.has(ldType)
+      ? ldType
+      : SUBTIPO_TO_TYPE[mappedSub] || 'concepto';
+
     if (ldType.includes('work') || ldType.includes('obra')) {
       mappedType = 'obra';
       mappedSub = 'obra';
@@ -99,28 +188,73 @@ function normalizeJsonLdPayload(raw) {
       mappedType = 'concepto';
       mappedSub = ldType.includes('instit') ? 'institucion' : 'concepto_simbolo';
     }
+
+    const parsedPer = parsePeriodo(n.periodo);
+    const yearStart = Number.isFinite(n.year_start)
+      ? n.year_start
+      : Number.isFinite(n.yearStart)
+        ? n.yearStart
+        : parsedPer.year_start;
+    const yearEnd = Number.isFinite(n.year_end)
+      ? n.year_end
+      : Number.isFinite(n.yearEnd)
+        ? n.yearEnd
+        : parsedPer.year_end;
+
+    const metaObj =
+      n.metadata_json && typeof n.metadata_json === 'object'
+        ? { ...n.metadata_json }
+        : typeof n.metadata_json === 'string' && n.metadata_json.trim()
+          ? (() => { try { return JSON.parse(n.metadata_json); } catch { return {}; } })()
+          : {};
+    if (aliasedSub) {
+      metaObj.subtipo_fino = rawSub;
+    }
+
+    const dominio = VALID_DOMINIOS.has(String(n.dominio || '').trim())
+      ? String(n.dominio).trim()
+      : rootDominio;
+    const capaEditorial = VALID_CAPAS.has(String(n.capa_editorial || '').trim())
+      ? String(n.capa_editorial).trim()
+      : rootCapa;
+    const estatuto = VALID_ESTATUTOS.has(String(n.estatuto_epistemico || '').trim())
+      ? String(n.estatuto_epistemico).trim()
+      : 'consenso_documentado';
+    const soporte = VALID_SOPORTES.has(String(n.soporte_evidencia || '').trim())
+      ? String(n.soporte_evidencia).trim()
+      : null;
+
     return {
       ...n,
-      slug: slugify(n.slug || stripLdPrefix(n.id || n['@id']) || n.label),
-      label: n.label,
+      slug: slugify(n.slug || stripLdPrefix(n.id || n['@id']) || label),
+      label,
       type: mappedType,
       subtipo_entidad: mappedSub,
-      epoch: n.epoch || n.century || null,
-      year_start: Number.isFinite(n.year_start) ? n.year_start : Number.isFinite(n.yearStart) ? n.yearStart : null,
-      year_end: Number.isFinite(n.year_end) ? n.year_end : Number.isFinite(n.yearEnd) ? n.yearEnd : null,
-      summary: n.summary || null,
+      epoch: n.epoch || n.century || parsedPer.epoch || null,
+      year_start: yearStart,
+      year_end: yearEnd,
+      summary: n.summary || n.resumen || null,
+      dominio,
+      capa_editorial: capaEditorial,
+      estatuto_epistemico: estatuto,
+      soporte_evidencia: soporte,
+      metadata_json: metaObj,
     };
   });
 
   const edges = rawEdges.map((e) => {
-    const rawRel = String(e.relation_type || e.relation || '').trim().toUpperCase();
+    const rawRel = String(e.relation_type || e.conector_maestro || e.relation || '').trim().toUpperCase();
     const mapped = JSONLD_REL_MAP[rawRel] || { relation_type: rawRel, sub_arista: e.sub_arista || '' };
+    const srcRaw = e.source_ref || e.origen || e.source || '';
+    const tgtRaw = e.target_ref || e.destino || e.target || '';
+    const rawLayer = String(e.layer || e.capa || '').trim().toLowerCase();
     return {
       ...e,
-      source_ref: e.source_ref || slugify(stripLdPrefix(e.source)),
-      target_ref: e.target_ref || slugify(stripLdPrefix(e.target)),
+      source_ref: slugify(stripLdPrefix(srcRaw)),
+      target_ref: slugify(stripLdPrefix(tgtRaw)),
       relation_type: mapped.relation_type,
       sub_arista: e.sub_arista || mapped.sub_arista,
+      layer: rawLayer === 'analogica' || rawLayer === 'analitica' ? rawLayer : undefined,
       relation_label: e.relation_label || e.relationLabel || rawRel,
       matiz_tecnico: e.matiz_tecnico || mapped.matiz_tecnico || null,
       fuente: e.fuente || e.book_or_source_title || e.citation || '',
@@ -131,12 +265,17 @@ function normalizeJsonLdPayload(raw) {
   return {
     ...raw,
     puzzle_slug: roomSlug || raw.puzzle_slug,
+    dominio: rootDominio,
+    capa_editorial: rootCapa,
     room: roomObj
       ? {
           slug: roomSlug,
           titulo: roomObj.titulo || roomObj.label || roomSlug,
           descripcion: roomObj.descripcion || roomObj.description || roomObj.summary || '',
           categoria_hub: roomObj.categoria_hub || roomObj.eje || 'Historia de las Ideas',
+          dominio: VALID_DOMINIOS.has(String(roomObj.dominio || '').trim())
+            ? String(roomObj.dominio).trim()
+            : rootDominio,
         }
       : null,
     nodes,
@@ -262,7 +401,12 @@ function main() {
     const certeza = ['verificado', 'interpretacion', 'hipotesis_alternativa'].includes(e.nivel_certeza)
       ? e.nivel_certeza
       : 'verificado';
-    const layer = ['RESUENA_CON', 'MUTA_EN', 'ENCARNA_HIPOTESIS'].includes(rel) ? 'analogica' : 'analitica';
+    const layer =
+      e.layer === 'analogica' || e.layer === 'analitica'
+        ? e.layer
+        : ['RESUENA_CON', 'MUTA_EN', 'ENCARNA_HIPOTESIS'].includes(rel)
+          ? 'analogica'
+          : 'analitica';
 
     validEdges.push({
       ...e,
@@ -299,19 +443,29 @@ function main() {
   const edgeStatus = opts.approve ? 'aprobado' : 'pendiente';
   const sqlLines = [];
 
-  // Auto-registro de sala nueva en estado privado ('borrador' en bento_puzzles_registry + 'privada' en bento_salas)
+  // Auto-registro de sala nueva (estado 'publicado' si --publish, sino 'borrador')
   const roomMeta = raw.room || raw.puzzle_meta || null;
-  if (roomMeta || opts.createRoom) {
+  const roomDominio = VALID_DOMINIOS.has(String(roomMeta?.dominio || raw.dominio || '').trim())
+    ? String(roomMeta?.dominio || raw.dominio).trim()
+    : null;
+  const roomEstado = opts.publish ? 'publicado' : 'borrador';
+  if (roomMeta || opts.createRoom || opts.publish) {
     const roomTitle = String(roomMeta?.titulo || roomMeta?.label || puzzleSlug.replace(/-/g, ' ')).trim();
     const roomDesc = String(roomMeta?.descripcion || roomMeta?.description || '').trim();
     const roomCat = String(roomMeta?.categoria_hub || 'Historia de las Ideas').trim();
     sqlLines.push(
-      `INSERT OR IGNORE INTO bento_puzzles_registry (slug, titulo, descripcion, categoria_hub, estado) ` +
-      `VALUES (${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomDesc)}, ${sqlVal(roomCat)}, 'borrador');`
+      `INSERT INTO bento_puzzles_registry (slug, titulo, descripcion, categoria_hub, dominio, estado) ` +
+      `VALUES (${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomDesc)}, ${sqlVal(roomCat)}, ${sqlVal(roomDominio)}, ${sqlVal(roomEstado)}) ` +
+      `ON CONFLICT(slug) DO UPDATE SET ` +
+      `dominio = COALESCE(excluded.dominio, bento_puzzles_registry.dominio), ` +
+      `titulo = COALESCE(NULLIF(bento_puzzles_registry.titulo, ''), excluded.titulo), ` +
+      `descripcion = COALESCE(NULLIF(bento_puzzles_registry.descripcion, ''), excluded.descripcion), ` +
+      (opts.publish ? `estado = 'publicado', ` : '') +
+      `updated_at = CURRENT_TIMESTAMP;`
     );
     sqlLines.push(
       `INSERT OR IGNORE INTO bento_salas (id, slug, titulo, subtitulo, descripcion_breve, destino_editorial_principal, acceso, orden) ` +
-      `VALUES (${sqlVal(`sala-${puzzleSlug}`)}, ${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomCat)}, ${sqlVal(roomDesc)}, 'atlas', 'privada', 20);`
+      `VALUES (${sqlVal(`sala-${puzzleSlug}`)}, ${sqlVal(puzzleSlug)}, ${sqlVal(roomTitle)}, ${sqlVal(roomCat)}, ${sqlVal(roomDesc)}, 'atlas', ${sqlVal(opts.publish ? 'publica' : 'privada')}, 20);`
     );
   }
 
@@ -321,10 +475,26 @@ function main() {
     const enrichedJson = n.enriched_data && typeof n.enriched_data === 'object'
       ? JSON.stringify(n.enriched_data)
       : (typeof n.enriched_data === 'string' && n.enriched_data.trim() ? n.enriched_data.trim() : null);
+    const metaJson =
+      n.metadata_json && typeof n.metadata_json === 'object' && Object.keys(n.metadata_json).length > 0
+        ? JSON.stringify(n.metadata_json)
+        : null;
+    const nodeDominio = VALID_DOMINIOS.has(String(n.dominio || '').trim())
+      ? String(n.dominio).trim()
+      : roomDominio;
+    const nodeCapa = VALID_CAPAS.has(String(n.capa_editorial || '').trim())
+      ? String(n.capa_editorial).trim()
+      : 'archivo_historico';
+    const nodeEstatuto = VALID_ESTATUTOS.has(String(n.estatuto_epistemico || '').trim())
+      ? String(n.estatuto_epistemico).trim()
+      : 'consenso_documentado';
+    const nodeSoporte = VALID_SOPORTES.has(String(n.soporte_evidencia || '').trim())
+      ? String(n.soporte_evidencia).trim()
+      : null;
 
     sqlLines.push(
-      `INSERT INTO bento_nodes (id, slug, label, type, subtipo_entidad, wikidata_qid, primary_image_url, r2_thumb_key, img_autor, img_licencia, summary, epoch, year_start, year_end, region, city_name, lat, lng, enriched_data, enriched_at, status, actualizado_en) ` +
-      `VALUES (${sqlVal(candidateId)}, ${sqlVal(n.slug)}, ${sqlVal(n.label)}, ${sqlVal(n.type)}, ${sqlVal(n.subtipo)}, ${sqlVal(n.qid)}, ${sqlVal(n.primary_image_url || null)}, ${sqlVal(n.r2_thumb_key || null)}, ${sqlVal(n.img_autor || null)}, ${sqlVal(n.img_licencia || null)}, ${sqlVal(n.summary || null)}, ${sqlVal(n.epoch || null)}, ${sqlVal(Number.isFinite(n.year_start) ? n.year_start : null)}, ${sqlVal(Number.isFinite(n.year_end) ? n.year_end : null)}, ${sqlVal(n.region || null)}, ${sqlVal(n.city_name || null)}, ${sqlVal(Number.isFinite(n.lat) ? n.lat : null)}, ${sqlVal(Number.isFinite(n.lng) ? n.lng : null)}, ${sqlVal(enrichedJson)}, ${enrichedJson ? "datetime('now')" : 'NULL'}, ${sqlVal(nodeStatus)}, datetime('now')) ` +
+      `INSERT INTO bento_nodes (id, slug, label, type, subtipo_entidad, wikidata_qid, primary_image_url, r2_thumb_key, img_autor, img_licencia, summary, epoch, year_start, year_end, region, city_name, lat, lng, metadata_json, dominio, capa_editorial, estatuto_epistemico, soporte_evidencia, enriched_data, enriched_at, status, actualizado_en) ` +
+      `VALUES (${sqlVal(candidateId)}, ${sqlVal(n.slug)}, ${sqlVal(n.label)}, ${sqlVal(n.type)}, ${sqlVal(n.subtipo)}, ${sqlVal(n.qid)}, ${sqlVal(n.primary_image_url || null)}, ${sqlVal(n.r2_thumb_key || null)}, ${sqlVal(n.img_autor || null)}, ${sqlVal(n.img_licencia || null)}, ${sqlVal(n.summary || null)}, ${sqlVal(n.epoch || null)}, ${sqlVal(Number.isFinite(n.year_start) ? n.year_start : null)}, ${sqlVal(Number.isFinite(n.year_end) ? n.year_end : null)}, ${sqlVal(n.region || null)}, ${sqlVal(n.city_name || null)}, ${sqlVal(Number.isFinite(n.lat) ? n.lat : null)}, ${sqlVal(Number.isFinite(n.lng) ? n.lng : null)}, ${sqlVal(metaJson || '{}')}, ${sqlVal(nodeDominio)}, ${sqlVal(nodeCapa)}, ${sqlVal(nodeEstatuto)}, ${sqlVal(nodeSoporte)}, ${sqlVal(enrichedJson)}, ${enrichedJson ? "datetime('now')" : 'NULL'}, ${sqlVal(nodeStatus)}, datetime('now')) ` +
       `ON CONFLICT(${conflictCol}) DO UPDATE SET ` +
       `label = COALESCE(NULLIF(bento_nodes.label, ''), excluded.label), ` +
       `subtipo_entidad = COALESCE(bento_nodes.subtipo_entidad, excluded.subtipo_entidad), ` +
@@ -336,6 +506,11 @@ function main() {
       `r2_thumb_key = COALESCE(NULLIF(bento_nodes.r2_thumb_key, ''), excluded.r2_thumb_key), ` +
       `img_autor = COALESCE(NULLIF(bento_nodes.img_autor, ''), excluded.img_autor), ` +
       `img_licencia = COALESCE(NULLIF(bento_nodes.img_licencia, ''), excluded.img_licencia), ` +
+      `metadata_json = CASE WHEN bento_nodes.metadata_json IS NULL OR bento_nodes.metadata_json = '{}' THEN excluded.metadata_json ELSE bento_nodes.metadata_json END, ` +
+      `dominio = COALESCE(bento_nodes.dominio, excluded.dominio), ` +
+      `capa_editorial = CASE WHEN excluded.capa_editorial = 'canon_tgp' THEN 'canon_tgp' ELSE COALESCE(bento_nodes.capa_editorial, excluded.capa_editorial) END, ` +
+      `estatuto_epistemico = COALESCE(bento_nodes.estatuto_epistemico, excluded.estatuto_epistemico), ` +
+      `soporte_evidencia = COALESCE(bento_nodes.soporte_evidencia, excluded.soporte_evidencia), ` +
       `enriched_data = COALESCE(excluded.enriched_data, bento_nodes.enriched_data), ` +
       `enriched_at = CASE WHEN excluded.enriched_data IS NOT NULL THEN datetime('now') ELSE bento_nodes.enriched_at END, ` +
       `actualizado_en = datetime('now')` +

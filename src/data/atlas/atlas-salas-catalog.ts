@@ -336,6 +336,37 @@ export const ATLAS_SALAS_CATALOG: AtlasSalaItem[] = [
     href: '/atlas/sala/erotica-oriente-occidente',
     estado: 'interactiva',
   },
+  {
+    slug: 'epistemologia-de-la-clasificacion',
+    titulo: 'Epistemología de la clasificación: facetas y ficheros en red',
+    tesis:
+      'Del árbol enumerativo de Dewey a la Clasificación Colonada (PMEST) de Ranganathan, el Zettelkasten de Luhmann y su transposición al Grafo relacional TGP.',
+    eje: 'Historia de las Ideas',
+    epoca: 'Siglos XIX–XX',
+    rangoCronologico: '1876 – 2026',
+    territorio: 'Madrás · Bielefeld · Buenos Aires',
+    nodosCount: 6,
+    fuenteChip: 'Wikidata · R2 Curado',
+    destacada: false,
+    imagenUrl:
+      'https://storage.thegreatpuzzleproject.com/vault-media/entidades/Q457933.webp',
+    imagenAlt: 'Retrato de S. R. Ranganathan, creador de la Clasificación Colonada (PMEST)',
+    imagenCredito: 'CC BY-SA 4.0 / Wikimedia · R2',
+    imagenesGaleria: [
+      {
+        url: 'https://storage.thegreatpuzzleproject.com/vault-media/entidades/Q457933.webp',
+        alt: 'S. R. Ranganathan, matemático y bibliotecario indio',
+        credito: 'CC BY-SA 4.0 / Wikimedia · R2',
+      },
+      {
+        url: 'https://storage.thegreatpuzzleproject.com/vault-media/entidades/Q57238.webp',
+        alt: 'Niklas Luhmann, sociólogo y teórico del Zettelkasten',
+        credito: 'CC BY-SA 4.0 / Wikimedia · R2',
+      },
+    ],
+    href: '/atlas/sala/epistemologia-de-la-clasificacion',
+    estado: 'interactiva',
+  },
 ];
 
 export function getAtlasSalaBySlug(slug: string): AtlasSalaItem | undefined {
