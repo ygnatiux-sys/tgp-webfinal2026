@@ -244,17 +244,17 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#141518] text-[#E6E1D6] overflow-y-auto select-text"
+      className="fixed inset-0 z-50 bg-[#1b1c20] text-[#e6e4de] overflow-y-auto select-text"
       role="dialog"
       aria-modal="true"
       aria-label={`Ficha editorial de ${selectedEntity.label}`}
     >
       {/* Barra superior fija minimalista */}
-      <header className="sticky top-0 z-30 bg-[#141518]/92 backdrop-blur-md border-b border-[#E6E1D6]/8 px-5 py-3 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 bg-[#1b1c20]/92 backdrop-blur-md border-b border-white/10 px-5 py-3 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={handleSafeClose}
-          className="px-3.5 py-1.5 rounded-full bg-[#1B1C20] hover:bg-[#25272E] border border-[#E6E1D6]/14 text-xs font-mono text-[#E6E1D6] hover:text-[#DFBE82] cursor-pointer transition"
+          className="px-3.5 py-1.5 rounded-full bg-[#24262c] hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/45 text-xs font-mono text-[#e6e4de] hover:text-[#a8c7fa] cursor-pointer transition"
         >
           ← Volver al Grafo (Esc)
         </button>
@@ -263,11 +263,11 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           <button
             type="button"
             onClick={() => setMobileMapOpen((v) => !v)}
-            className="lg:hidden px-3 py-1.5 rounded-full bg-[#1B1C20] border border-[#DFBE82]/35 text-[11px] font-mono text-[#DFBE82] cursor-pointer"
+            className="lg:hidden px-3 py-1.5 rounded-full bg-[#24262c] border border-[#8bb4e0]/40 text-[11px] font-mono text-[#8bb4e0] cursor-pointer"
           >
             {mobileMapOpen ? 'Ocultar red' : 'Ver en red'}
           </button>
-          <span className="hidden sm:inline text-[11px] font-mono text-[#8A857B]">
+          <span className="hidden sm:inline text-[11px] font-mono text-[#9fa4ae]">
             Lectura editorial · {entityEdges.length} puentes
           </span>
         </div>
@@ -277,21 +277,21 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
       <article className="max-w-[1140px] mx-auto px-5 sm:px-8 py-8 md:py-12 space-y-12 pb-28">
         {/* CARD HERO ADAPTATIVA (Imagen wiki/R2 protagonista ajustada dinámicamente al perfil) */}
         <section
-          className="max-w-[820px] mx-auto rounded-[28px] border border-white/10 overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.72)] bg-[#18181c]"
+          className="max-w-[820px] mx-auto rounded-[28px] border border-white/10 overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.48)] bg-[#24262c]"
           style={{
             background:
-              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(212,175,55,0.08) 0%, rgba(24,24,28,0.96) 52%, #141519 100%)'
+              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(139,180,224,0.08) 0%, rgba(36,38,44,0.96) 54%, #202227 100%)'
           }}
         >
           {/* Bloque tipográfico superior centrado (Gloock H1 + Jakarta Plus sub + Inter metadata) */}
           <div className="px-6 sm:px-12 pt-10 sm:pt-12 pb-8 text-center space-y-4">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] border border-white/10 font-inter text-[10.5px] font-medium uppercase tracking-[0.16em] text-white/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#d4af37]" />
-              <span className="text-[#f5d061]">{selectedEntity.type}</span>
+            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-[#1b1c20]/70 border border-white/12 font-inter text-[10.5px] font-medium uppercase tracking-[0.16em] text-[#9fa4ae]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#8bb4e0]" />
+              <span className="text-[#8bb4e0]">{selectedEntity.type}</span>
               {selectedCityInfo && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-white/85">{selectedCityInfo.cityName}</span>
+                  <span className="text-[#e6e4de]">{selectedCityInfo.cityName}</span>
                 </>
               )}
               {selectedEntity.epoch && (
@@ -303,17 +303,17 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
               {selectedMetrics?.isBridgeThinker && (
                 <>
                   <span className="opacity-35">·</span>
-                  <span className="text-[#f5d061]">Pensador Puente</span>
+                  <span className="text-[#a8c7fa]">Pensador Puente</span>
                 </>
               )}
             </div>
 
-            <h1 className="font-gloock text-3xl sm:text-5xl text-white tracking-tight leading-[1.06]">
+            <h1 className="font-gloock text-3xl sm:text-5xl text-[#f5f3ee] tracking-tight leading-[1.06]">
               {selectedEntity.label}
             </h1>
 
             {selectedEntity.summary && (
-              <p className="max-w-[580px] mx-auto font-google-sans text-sm sm:text-base text-white/70 font-normal leading-relaxed line-clamp-2">
+              <p className="max-w-[580px] mx-auto font-google-sans text-sm sm:text-base text-[#e6e4de]/75 font-normal leading-relaxed line-clamp-2">
                 {selectedEntity.summary}
               </p>
             )}
@@ -323,7 +323,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 {selectedNodeTopics.map((topic) => (
                   <span
                     key={topic}
-                    className="px-2.5 py-0.5 rounded-full font-inter text-[10.5px] bg-white/[0.04] border border-white/10 text-white/60"
+                    className="px-2.5 py-0.5 rounded-full font-inter text-[10.5px] bg-[#1b1c20]/65 border border-white/12 text-[#9fa4ae]"
                   >
                     {topic}
                   </span>
@@ -336,7 +336,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           {heroPhoto && (
             <div className="relative px-4 sm:px-8 pb-8 pt-1 flex justify-center">
               <div
-                className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-[#101014] shadow-[0_28px_70px_rgba(0,0,0,0.85)] ${
+                className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-[#202227] shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${
                   heroOrientation === 'landscape'
                     ? 'aspect-[16/10] w-full'
                     : heroOrientation === 'square'
@@ -357,7 +357,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       'radial-gradient(ellipse at 50% 42%, transparent 42%, rgba(14,14,18,0.42) 78%, rgba(14,14,18,0.84) 100%)'
                   }}
                 />
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#141519]/85 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#202227]/85 to-transparent" />
               </div>
             </div>
           )}
@@ -365,10 +365,10 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
         {/* Síntesis central en tipografía editorial amplia */}
         <section className="max-w-[700px] mx-auto space-y-3 border-t border-white/10 pt-8">
-          <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#d4af37]">
+          <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#8bb4e0]">
             Síntesis y Tesis Central
           </div>
-          <p className="font-google-sans text-[15.5px] md:text-[16.5px] text-[#DDD7CB] leading-[1.82] font-normal whitespace-pre-line">
+          <p className="font-google-sans text-[15.5px] md:text-[16.5px] text-[#e6e4de] leading-[1.82] font-normal whitespace-pre-line">
             {selectedEntity.summary || 'Sin síntesis disponible para esta entidad.'}
           </p>
         </section>
@@ -377,10 +377,10 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         <section className="max-w-[1060px] mx-auto space-y-5 border-t border-white/10 pt-8">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
-              <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#d4af37]">
+              <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#8bb4e0]">
                 Continuar el Recorrido · Constelación Inmediata ({entityEdges.length} puentes)
               </div>
-              <p className="font-google-sans text-xs text-white/50">
+              <p className="font-google-sans text-xs text-[#9fa4ae]">
                 Pasá el cursor para ubicar en la constelación · Tocá una tarjeta para saltar a su ficha.
               </p>
             </div>
@@ -389,7 +389,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 type="button"
                 onClick={() => scrollVisor(-1)}
                 aria-label="Tarjetas anteriores"
-                className="w-9 h-9 rounded-full bg-[#18181c] hover:bg-[#22232b] border border-white/15 hover:border-[#d4af37]/55 text-white/80 hover:text-white flex items-center justify-center cursor-pointer opacity-60 hover:opacity-100 transition"
+                className="w-9 h-9 rounded-full bg-[#24262c] hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/50 text-[#e6e4de] hover:text-white flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100 transition"
               >
                 ‹
               </button>
@@ -397,7 +397,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                 type="button"
                 onClick={() => scrollVisor(1)}
                 aria-label="Tarjetas siguientes"
-                className="w-9 h-9 rounded-full bg-[#18181c] hover:bg-[#22232b] border border-white/15 hover:border-[#d4af37]/55 text-white/80 hover:text-white flex items-center justify-center cursor-pointer opacity-60 hover:opacity-100 transition"
+                className="w-9 h-9 rounded-full bg-[#24262c] hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/50 text-[#e6e4de] hover:text-white flex items-center justify-center cursor-pointer opacity-75 hover:opacity-100 transition"
               >
                 ›
               </button>
@@ -423,14 +423,14 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       onSelectNodeById(card.nodeId);
                     }
                   }}
-                  className={`group relative isolate snap-start w-full text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#18181c] ${
+                  className={`group relative isolate snap-start w-full text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#24262c] ${
                     isHovered
-                      ? 'border-[#d4af37]/65 bg-[#1d1d23] shadow-[0_18px_42px_rgba(0,0,0,0.65)]'
-                      : 'border-white/10 hover:border-[#d4af37]/50 hover:bg-[#1d1d23] hover:shadow-[0_14px_36px_rgba(0,0,0,0.55)]'
+                      ? 'border-[#8bb4e0]/50 bg-[#2a2d35] shadow-[0_18px_42px_rgba(0,0,0,0.45)]'
+                      : 'border-white/10 hover:border-[#8bb4e0]/40 hover:bg-[#2a2d35] hover:shadow-[0_14px_36px_rgba(0,0,0,0.4)]'
                   }`}
                 >
                   {/* Imagen protagonista 4:3 (100% limpia, cero badges tapando el rostro) + vignette artsy */}
-                  <div className="relative aspect-[4/3] w-full bg-[#101014] overflow-hidden border-b border-white/8">
+                  <div className="relative aspect-[4/3] w-full bg-[#202227] overflow-hidden border-b border-white/8">
                     {card.photo ? (
                       <img
                         src={card.photo}
@@ -439,7 +439,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                         className="w-full h-full object-cover object-[50%_20%] grayscale-[12%] contrast-[1.06] brightness-[0.96] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#20222b] to-[#111216] text-4xl font-gloock text-white/15">
+                      <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#2a2d35] to-[#202227] text-4xl font-gloock text-white/15">
                         {card.label.slice(0, 2).toUpperCase()}
                       </div>
                     )}
@@ -447,47 +447,40 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
                       style={{
                         background:
-                          'radial-gradient(ellipse at 50% 40%, transparent 46%, rgba(14,14,18,0.4) 80%, rgba(14,14,18,0.82) 100%)',
+                          'radial-gradient(ellipse at 50% 40%, transparent 46%, rgba(27,28,32,0.38) 80%, rgba(27,28,32,0.78) 100%)',
                       }}
                     />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#18181c] via-[#18181c]/35 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#24262c] via-[#24262c]/35 to-transparent" />
                   </div>
 
                   {/* Ubicación estratégica de data debajo de la foto: Badge + Año + Gloock + Jakarta */}
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px]">
-                        <span
-                          className="rounded-full px-2.5 py-0.5 font-medium uppercase tracking-wider"
-                          style={{
-                            backgroundColor: card.badgeBg,
-                            color: card.badgeColor,
-                            border: `1px solid ${card.badgeBorder}`
-                          }}
-                        >
+                        <span className="rounded-full px-2.5 py-0.5 font-medium uppercase tracking-wider bg-[#1b1c20]/85 border border-white/15 text-[#e6e4de]">
                           {card.badge}
                         </span>
-                        <span className="text-white/45 truncate">
+                        <span className="text-[#9fa4ae] truncate">
                           {card.direction}{shortEpoch ? ` · ${shortEpoch}` : ''}
                         </span>
                       </div>
 
-                      <h3 className="font-gloock text-xl sm:text-[22px] text-white group-hover:text-[#f5d061] transition-colors duration-300 leading-snug">
+                      <h3 className="font-gloock text-xl sm:text-[22px] text-[#f5f3ee] group-hover:text-[#a8c7fa] transition-colors duration-300 leading-snug">
                         {card.label}
                       </h3>
 
                       {card.excerpt && (
-                        <p className="font-google-sans text-xs text-white/65 group-hover:text-white/85 leading-relaxed line-clamp-3 transition-colors duration-300">
+                        <p className="font-google-sans text-xs text-[#e6e4de]/70 group-hover:text-[#e6e4de]/90 leading-relaxed line-clamp-3 transition-colors duration-300">
                           {card.excerpt}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-white/8 flex items-center justify-between gap-2 font-inter text-[11px] opacity-75 group-hover:opacity-100 transition-opacity duration-300">
-                      <span className="text-white/50 group-hover:text-white/75 truncate pr-2 transition-colors">
+                    <div className="pt-3 border-t border-white/8 flex items-center justify-between gap-2 font-inter text-[11px] opacity-80 group-hover:opacity-100 transition-opacity duration-300">
+                      <span className="text-[#9fa4ae] group-hover:text-[#e6e4de] truncate pr-2 transition-colors">
                         {card.book || 'Ver ficha completa'}
                       </span>
-                      <span className="text-[#d4af37] shrink-0 text-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
+                      <span className="text-[#8bb4e0] shrink-0 text-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5">
                         ›
                       </span>
                     </div>
@@ -500,8 +493,8 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
         {/* Profundizar en TGP (integrado en el mismo recorrido) */}
         {ecosystemLinks.length > 0 && (
-          <section className="max-w-[700px] mx-auto space-y-3 border-t border-[#E6E1D6]/10 pt-8">
-            <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#DFBE82]">
+          <section className="max-w-[700px] mx-auto space-y-3 border-t border-white/10 pt-8">
+            <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#8bb4e0]">
               Profundizar en TGP
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -511,7 +504,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   href={lnk.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#1B1C20] hover:bg-[#23252C] border border-[#E6E1D6]/10 hover:border-[#DFBE82]/45 text-xs text-[#F2EDE4] hover:text-[#DFBE82] transition"
+                  className="flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-[#24262c] hover:bg-[#2a2d35] border border-white/10 hover:border-[#8bb4e0]/45 text-xs text-[#e6e4de] hover:text-[#a8c7fa] transition"
                 >
                   <span className="truncate">{lnk.titulo}</span>
                   <span className="opacity-65 shrink-0">↗</span>
@@ -522,7 +515,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         )}
 
         {/* Línea técnica discreta al pie */}
-        <footer className="max-w-[700px] mx-auto pt-6 border-t border-[#E6E1D6]/8 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#7C7870]">
+        <footer className="max-w-[700px] mx-auto pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#9fa4ae]">
           {selectedEntity.rawNode?.wikidata_qid && (
             <span>Wikidata: {selectedEntity.rawNode.wikidata_qid}</span>
           )}
@@ -543,7 +536,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         onMouseLeave={() => setGpsHovered(false)}
       >
         <aside
-          className={`w-[248px] rounded-2xl bg-[#14151a]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_65px_rgba(0,0,0,0.85)] p-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`w-[248px] rounded-2xl bg-[#24262c]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_65px_rgba(0,0,0,0.65)] p-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             gpsVisible
               ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
               : 'opacity-0 translate-y-3 scale-95 pointer-events-none'
@@ -551,12 +544,12 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           aria-label="Minimapa GPS conceptual"
           aria-hidden={!gpsVisible}
         >
-          <div className="flex items-center justify-between font-inter text-[10px] uppercase tracking-[0.14em] text-white/55 mb-1.5">
-            <span className="text-[#d4af37] font-semibold">GPS Constelación</span>
+          <div className="flex items-center justify-between font-inter text-[10px] uppercase tracking-[0.14em] text-[#9fa4ae] mb-1.5">
+            <span className="text-[#8bb4e0] font-semibold">GPS Constelación</span>
             <span>{minimapData.points.length} vecinos</span>
           </div>
 
-          <svg viewBox="0 0 250 172" className="w-full h-[148px] rounded-xl bg-[#0e0f13] border border-white/8">
+          <svg viewBox="0 0 250 172" className="w-full h-[148px] rounded-xl bg-[#1b1c20] border border-white/8">
             {/* Órbita guía */}
             <ellipse
               cx={minimapData.cx}
@@ -564,7 +557,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
               rx={minimapData.points.length > 6 ? 86 : 74}
               ry={minimapData.points.length > 6 ? 60 : 52}
               fill="none"
-              stroke="rgba(230,225,214,0.08)"
+              stroke="rgba(230,228,222,0.1)"
               strokeDasharray="2 3"
             />
 
@@ -578,7 +571,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   y1={minimapData.cy}
                   x2={pt.x}
                   y2={pt.y}
-                  stroke={active ? '#DFBE82' : pt.color}
+                  stroke={active ? '#a8c7fa' : '#8bb4e0'}
                   strokeOpacity={active ? 0.95 : hoveredTargetId ? 0.14 : 0.35}
                   strokeWidth={active ? 2.2 : 1}
                 />
@@ -602,7 +595,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                       cy={pt.y}
                       r={11}
                       fill="none"
-                      stroke="#DFBE82"
+                      stroke="#a8c7fa"
                       strokeWidth={1.5}
                       opacity={0.75}
                     />
@@ -611,8 +604,8 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                     cx={pt.x}
                     cy={pt.y}
                     r={active ? 6 : 4}
-                    fill={active ? '#DFBE82' : pt.color}
-                    opacity={active ? 1 : hoveredTargetId ? 0.35 : 0.85}
+                    fill={active ? '#a8c7fa' : '#8bb4e0'}
+                    opacity={active ? 1 : hoveredTargetId ? 0.35 : 0.8}
                   />
                   <title>{pt.label}</title>
                 </g>
@@ -620,13 +613,13 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
             })}
 
             {/* Nodo activo central */}
-            <circle cx={minimapData.cx} cy={minimapData.cy} r={8.5} fill="#DFBE82" fillOpacity={0.22} />
-            <circle cx={minimapData.cx} cy={minimapData.cy} r={5} fill="#DFBE82" stroke="#141518" strokeWidth={1.5} />
+            <circle cx={minimapData.cx} cy={minimapData.cy} r={8.5} fill="#8bb4e0" fillOpacity={0.22} />
+            <circle cx={minimapData.cx} cy={minimapData.cy} r={5} fill="#8bb4e0" stroke="#1b1c20" strokeWidth={1.5} />
           </svg>
 
-          <div className="mt-2 font-inter text-[11px] text-center truncate text-white/75">
+          <div className="mt-2 font-inter text-[11px] text-center truncate text-[#e6e4de]/80">
             {hoveredPoint ? (
-              <span className="text-[#f5d061]">→ {hoveredPoint.label}</span>
+              <span className="text-[#a8c7fa]">→ {hoveredPoint.label}</span>
             ) : (
               <span>{selectedEntity.label}</span>
             )}
@@ -637,8 +630,8 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         <button
           type="button"
           onClick={() => setGpsVisible((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#14151a]/85 px-3 py-1.5 font-inter text-[10px] uppercase tracking-[0.14em] text-white/70 backdrop-blur-md shadow-lg transition-[opacity,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#d4af37]/55 hover:text-white cursor-pointer ${
-            gpsVisible ? 'opacity-90 border-[#d4af37]/40 text-[#f5d061]' : 'opacity-35'
+          className={`inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#24262c]/90 px-3 py-1.5 font-inter text-[10px] uppercase tracking-[0.14em] text-[#e6e4de]/75 backdrop-blur-md shadow-lg transition-[opacity,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#8bb4e0]/50 hover:text-white cursor-pointer ${
+            gpsVisible ? 'opacity-90 border-[#8bb4e0]/40 text-[#a8c7fa]' : 'opacity-45'
           }`}
         >
           <span>⌖</span>
