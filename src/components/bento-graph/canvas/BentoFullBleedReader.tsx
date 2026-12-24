@@ -4,14 +4,26 @@
 // - Minimapa GPS en esquina inferior derecha en escritorio (ilumina y pulsa el nodo al hacer hover; plegado en celular)
 // - Sincroniza ?autor=<id> para Esc, botón Atrás del navegador y compartir enlaces directos sin perder el zoom del grafo.
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import type { BentoNode, BentoEdge, EcosystemLink } from '../../../lib/bentoGraphDb';
 import type { VisualNode } from '../layouts/mindmapLayout';
 import {
   EDGE_CATEGORY_META,
-  normalizeConnectorAndCategory,
-  extractLegacyRelationType
+  normalizeConnectorAndCategory
 } from '../../../lib/graphOntology';
+
+function runWithViewTransition(fn: () => void) {
+  if (typeof document !== 'undefined' && typeof (document as any).startViewTransition === 'function') {
+    try {
+      (document as any).startViewTransition(() => {
+        fn();
+      });
+      return;
+    } catch {}
+  }
+  fn();
+}
 
 interface BentoFullBleedReaderProps {
   selectedEntity: VisualNode;
@@ -49,22 +61,21 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
   const [gpsVisible, setGpsVisible] = useState<boolean>(true);
   const [gpsHovered, setGpsHovered] = useState<boolean>(false);
-  const [heroOrientation, setHeroOrientation] = useState<'portrait' | 'landscape' | 'square'>('portrait');
-  const carouselRef = React.useRef<HTMLDivElement | null>(null);
+  const [isScrolled, setIsScrolled] = useState<boolean>(false);
+  const [mounted, setMounted] = useState<boolean>(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setHeroOrientation('portrait');
-  }, [selectedEntity.id]);
+    setMounted(true);
+  }, []);
 
-  const handleHeroImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const { naturalWidth, naturalHeight } = e.currentTarget;
-    if (naturalWidth > 0 && naturalHeight > 0) {
-      const ratio = naturalWidth / naturalHeight;
-      if (ratio >= 1.15) setHeroOrientation('landscape');
-      else if (ratio <= 0.88) setHeroOrientation('portrait');
-      else setHeroOrientation('square');
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
-  };
+    setIsScrolled(false);
+  }, [selectedEntity.id]);
 
   // GPS Efímero ("Pulse & Vanish"): muestra brevemente al cambiar de ficha y desaparece solo
   useEffect(() => {
@@ -181,12 +192,15 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (ev.target && /INPUT|TEXTAREA|SELECT/.test((ev.target as HTMLElement).tagName)) return;
       if (ev.key === 'Escape') handleSafeClose();
+      else if (ev.key === 'ArrowLeft') scrollVisor(-1);
+      else if (ev.key === 'ArrowRight') scrollVisor(1);
     };
     const onPop = () => {
       const params = new URLSearchParams(window.location.search);
       if (!params.get('autor')) {
-        onClose();
+        runWithViewTransition(() => onClose());
       }
     };
     window.addEventListener('keydown', onKey);
@@ -205,7 +219,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         window.history.replaceState({}, '', url.toString());
       }
     } catch {}
-    onClose();
+    runWithViewTransition(() => onClose());
   };
 
   // Posiciones geométricas livianas para el Minimapa GPS (centro = autor activo, anillo = vecinos directos)
@@ -241,139 +255,242 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
   const hoveredPoint = minimapData.points.find((p) => p.id === hoveredTargetId) || null;
   const heroPhoto = selectedPhotos[activeCarouselIdx] || selectedPhotos[0] || '';
+  const heroObjectPos =
+    (selectedEntity.rawNode as any)?.hero_object_position || 'center 20%';
 
-  return (
+  const parsedEnriched = useMemo(() => {
+    const raw = (selectedEntity.rawNode as any)?.enriched_data;
+    if (!raw) return null;
+    if (typeof raw === 'object') return raw as Record<string, any>;
+    try {
+      return JSON.parse(String(raw)) as Record<string, any>;
+    } catch {
+      return null;
+    }
+  }, [selectedEntity.rawNode]);
+
+  const keyWork = useMemo(() => {
+    const obras = parsedEnriched?.obras_clave;
+    if (Array.isArray(obras) && obras.length > 0) return String(obras[0]);
+    const match = (selectedEntity.epoch || '').match(/\(([^)]+)\)/);
+    return match ? match[1] : '';
+  }, [parsedEnriched, selectedEntity.epoch]);
+
+  const cleanEpoch = (selectedEntity.epoch || '').replace(/\s*\([^)]*\)/g, '').trim();
+  const datosDuros =
+    parsedEnriched?.datos_duros && typeof parsedEnriched.datos_duros === 'object'
+      ? Object.entries(parsedEnriched.datos_duros)
+      : [];
+  const extendedExtract =
+    typeof parsedEnriched?.extracto_wiki_es === 'string' && parsedEnriched.extracto_wiki_es.trim()
+      ? parsedEnriched.extracto_wiki_es.trim()
+      : null;
+
+  const readerNode = (
     <div
-      className="fixed inset-0 z-50 bg-[#1b1c20] text-[#e6e4de] overflow-y-auto select-text"
+      ref={scrollContainerRef}
+      onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 220)}
+      className="tgp-reader-scroll fixed inset-0 z-[70] bg-[#1b1c20] text-[#e6e4de] overflow-y-auto select-text"
       role="dialog"
       aria-modal="true"
       aria-label={`Ficha editorial de ${selectedEntity.label}`}
     >
-      {/* Barra superior fija minimalista */}
-      <header className="sticky top-0 z-30 bg-[#1b1c20]/92 backdrop-blur-md border-b border-white/10 px-5 py-3 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={handleSafeClose}
-          className="px-3.5 py-1.5 rounded-full bg-[#24262c] hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/45 text-xs font-mono text-[#e6e4de] hover:text-[#a8c7fa] cursor-pointer transition"
-        >
-          ← Volver al Grafo (Esc)
-        </button>
+      <style>{`
+        .tgp-reader-scroll {
+          scroll-timeline-name: --tgp-reader-tl;
+          scroll-timeline-axis: y;
+        }
+        .tgp-reader-progress {
+          transform-origin: left center;
+          transform: scaleX(0);
+        }
+        @supports (animation-timeline: scroll()) {
+          .tgp-reader-progress {
+            animation: tgpReaderProgress linear both;
+            animation-timeline: --tgp-reader-tl;
+          }
+          @keyframes tgpReaderProgress {
+            from { transform: scaleX(0); }
+            to { transform: scaleX(1); }
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .tgp-reader-progress {
+            animation: none !important;
+            display: none !important;
+          }
+        }
+      `}</style>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMobileMapOpen((v) => !v)}
-            className="lg:hidden px-3 py-1.5 rounded-full bg-[#24262c] border border-[#8bb4e0]/40 text-[11px] font-mono text-[#8bb4e0] cursor-pointer"
-          >
-            {mobileMapOpen ? 'Ocultar red' : 'Ver en red'}
-          </button>
-          <span className="hidden sm:inline text-[11px] font-mono text-[#9fa4ae]">
-            Lectura editorial · {entityEdges.length} puentes
-          </span>
+      {/* Barra superior sticky mínima con título compacto al bajar + línea de progreso */}
+      <header className="sticky top-0 z-30 bg-[#1b1c20]/90 backdrop-blur-md border-b border-white/10">
+        <div className="px-4 sm:px-8 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={handleSafeClose}
+              className="px-3.5 py-1.5 rounded-full bg-[#24262c] hover:bg-[#2a2d35] border border-white/15 hover:border-[#8bb4e0]/45 text-xs font-mono text-[#e6e4de] hover:text-[#a8c7fa] cursor-pointer transition shrink-0"
+            >
+              ← Volver al Grafo <span className="hidden sm:inline">(Esc)</span>
+            </button>
+
+            <span
+              className={`font-gloock text-base sm:text-lg text-[#f5f3ee] truncate transition-opacity duration-300 ${
+                isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'
+              }`}
+              aria-hidden={!isScrolled}
+            >
+              {selectedEntity.label}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMapOpen((v) => !v)}
+              className="lg:hidden px-3 py-1.5 rounded-full bg-[#24262c] border border-[#8bb4e0]/40 text-[11px] font-mono text-[#8bb4e0] cursor-pointer"
+            >
+              {mobileMapOpen ? 'Ocultar red' : 'Ver en red'}
+            </button>
+            <span className="hidden sm:inline text-[11px] font-mono text-[#9fa4ae]">
+              Lectura editorial · {entityEdges.length} puentes
+            </span>
+          </div>
+        </div>
+        <div className="h-[2px] w-full bg-white/[0.06] overflow-hidden">
+          <div className="tgp-reader-progress h-full w-full bg-[#8bb4e0]" />
         </div>
       </header>
 
-      {/* Columna de lectura centrada (Hero Card adaptativa + prosa 700px + visor libre 3 cards) */}
-      <article className="max-w-[1140px] mx-auto px-5 sm:px-8 py-8 md:py-12 space-y-12 pb-28">
-        {/* CARD HERO ADAPTATIVA (Imagen wiki/R2 protagonista ajustada dinámicamente al perfil) */}
-        <section
-          className="max-w-[820px] mx-auto rounded-[28px] border border-white/10 overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.48)] bg-[#24262c]"
+      {/* FULL-BLEED HERO BANNER (100% ancho, sin bordes redondeados, sin texto truncado duplicado) */}
+      <section className="relative w-full h-[clamp(260px,42dvh,360px)] md:h-[clamp(380px,56dvh,560px)] overflow-hidden bg-[#141519] border-b border-white/10">
+        {heroPhoto ? (
+          <img
+            src={heroPhoto}
+            alt={selectedEntity.label}
+            className="w-full h-full object-cover"
+            style={{ objectPosition: heroObjectPos }}
+          />
+        ) : (
+          <div className="w-full h-full bg-gradient-to-br from-[#24262c] via-[#1b1c20] to-[#121316]" />
+        )}
+
+        {/* Degradado oscuro suave para contraste WCAG AA (>= 4.5:1) */}
+        <div
+          className="pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 80% 55% at 50% 68%, rgba(139,180,224,0.08) 0%, rgba(36,38,44,0.96) 54%, #202227 100%)'
+              'linear-gradient(180deg, rgba(27,28,32,0.22) 0%, rgba(27,28,32,0.48) 48%, rgba(27,28,32,0.96) 100%)'
           }}
-        >
-          {/* Bloque tipográfico superior centrado (Gloock H1 + Jakarta Plus sub + Inter metadata) */}
-          <div className="px-6 sm:px-12 pt-10 sm:pt-12 pb-8 text-center space-y-4">
-            <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1 rounded-full bg-[#1b1c20]/70 border border-white/12 font-inter text-[10.5px] font-medium uppercase tracking-[0.16em] text-[#9fa4ae]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#8bb4e0]" />
-              <span className="text-[#8bb4e0]">{selectedEntity.type}</span>
-              {selectedCityInfo && (
-                <>
-                  <span className="opacity-35">·</span>
-                  <span className="text-[#e6e4de]">{selectedCityInfo.cityName}</span>
-                </>
-              )}
-              {selectedEntity.epoch && (
-                <>
-                  <span className="opacity-35">·</span>
-                  <span>{selectedEntity.epoch}</span>
-                </>
-              )}
-              {selectedMetrics?.isBridgeThinker && (
-                <>
-                  <span className="opacity-35">·</span>
-                  <span className="text-[#a8c7fa]">Pensador Puente</span>
-                </>
-              )}
-            </div>
+        />
 
-            <h1 className="font-gloock text-3xl sm:text-5xl text-[#f5f3ee] tracking-tight leading-[1.06]">
-              {selectedEntity.label}
-            </h1>
-
-            {selectedEntity.summary && (
-              <p className="max-w-[580px] mx-auto font-google-sans text-sm sm:text-base text-[#e6e4de]/75 font-normal leading-relaxed line-clamp-2">
-                {selectedEntity.summary}
-              </p>
+        {/* Kicker + Título principal H1 (sin resumen truncado) */}
+        <div className="relative z-10 h-full max-w-[1140px] mx-auto px-4 sm:px-8 pb-6 sm:pb-10 flex flex-col justify-end gap-3">
+          <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 font-inter text-[11px] font-medium uppercase tracking-[0.16em] text-[#e6e4de]/85">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#8bb4e0]" />
+            <span className="text-[#a8c7fa]">{selectedEntity.type}</span>
+            {selectedCityInfo && (
+              <>
+                <span className="opacity-45">·</span>
+                <span>{selectedCityInfo.cityName}</span>
+              </>
             )}
-
-            {selectedNodeTopics.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                {selectedNodeTopics.map((topic) => (
-                  <span
-                    key={topic}
-                    className="px-2.5 py-0.5 rounded-full font-inter text-[10.5px] bg-[#1b1c20]/65 border border-white/12 text-[#9fa4ae]"
-                  >
-                    {topic}
-                  </span>
-                ))}
-              </div>
+            {cleanEpoch && (
+              <>
+                <span className="opacity-45">·</span>
+                <span>{cleanEpoch}</span>
+              </>
+            )}
+            {keyWork && (
+              <>
+                <span className="opacity-45">·</span>
+                <span className="text-[#e6e4de]/75">{keyWork}</span>
+              </>
             )}
           </div>
 
-          {/* Imagen protagonista adaptada dinámicamente al tamaño de la card (16:10 / 3:4 / 1:1) */}
-          {heroPhoto && (
-            <div className="relative px-4 sm:px-8 pb-8 pt-1 flex justify-center">
-              <div
-                className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-[#202227] shadow-[0_24px_60px_rgba(0,0,0,0.55)] ${
-                  heroOrientation === 'landscape'
-                    ? 'aspect-[16/10] w-full'
-                    : heroOrientation === 'square'
-                    ? 'aspect-square w-full max-w-[540px]'
-                    : 'aspect-[3/4] w-full max-w-[520px]'
-                }`}
-              >
-                <img
-                  src={heroPhoto}
-                  alt={selectedEntity.label}
-                  onLoad={handleHeroImageLoad}
-                  className="h-full w-full object-cover object-[50%_20%]"
-                />
-              </div>
+          <h1
+            className="font-gloock text-[#f5f3ee] tracking-tight leading-[1.04]"
+            style={{
+              fontSize: 'clamp(2rem, 4.4vw, 3.75rem)',
+              textWrap: 'balance'
+            }}
+          >
+            {selectedEntity.label}
+          </h1>
+        </div>
+      </section>
+
+      {/* CUERPO EDITORIAL (68ch óptimo de lectura, escala 8/16/24/32/48px) */}
+      <article className="py-8 sm:py-12 pb-28 space-y-12">
+        {/* Síntesis y Tesis Central */}
+        <section className="w-[min(100%-2rem,68ch)] mx-auto space-y-4">
+          <div className="font-inter text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8bb4e0]">
+            Síntesis y Tesis Central
+          </div>
+          <p
+            className="font-google-sans text-[16px] sm:text-[17px] text-[#e6e4de] leading-[1.78] font-normal whitespace-pre-line"
+            style={{ textWrap: 'pretty' }}
+          >
+            {selectedEntity.summary || 'Sin síntesis disponible para esta entidad.'}
+          </p>
+
+          {selectedNodeTopics.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2">
+              {selectedNodeTopics.map((topic) => (
+                <span
+                  key={topic}
+                  className="px-3 py-1 rounded-full font-inter text-[11px] bg-[#24262c] border border-white/10 text-[#9fa4ae]"
+                >
+                  {topic}
+                </span>
+              ))}
             </div>
           )}
         </section>
 
-        {/* Síntesis central en tipografía editorial amplia */}
-        <section className="max-w-[700px] mx-auto space-y-3 border-t border-white/10 pt-8">
-          <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#8bb4e0]">
-            Síntesis y Tesis Central
-          </div>
-          <p className="font-google-sans text-[15.5px] md:text-[16.5px] text-[#e6e4de] leading-[1.82] font-normal whitespace-pre-line">
-            {selectedEntity.summary || 'Sin síntesis disponible para esta entidad.'}
-          </p>
-        </section>
+        {/* Bloque de Dossier / Cuerpo Extendido (preparado para contenido D1) */}
+        {(extendedExtract || datosDuros.length > 0) && (
+          <section className="w-[min(100%-2rem,68ch)] mx-auto space-y-6 border-t border-white/10 pt-8">
+            <h2 className="font-inter text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8bb4e0]">
+              Dossier y Evidencia Documental
+            </h2>
 
-        {/* VISOR EDITORIAL DE CARDS PROTAGONISTAS (Ancho libre 1060px sin compresión) */}
-        <section className="max-w-[1060px] mx-auto space-y-5 border-t border-white/10 pt-8">
+            {extendedExtract && (
+              <blockquote
+                className="border-l-2 border-[#8bb4e0] pl-4 font-google-sans text-[15px] text-[#e6e4de]/85 leading-[1.75]"
+                style={{ textWrap: 'pretty' }}
+              >
+                {extendedExtract}
+              </blockquote>
+            )}
+
+            {datosDuros.length > 0 && (
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl bg-[#24262c] border border-white/10 p-5">
+                {datosDuros.map(([k, v]) => (
+                  <div key={k} className="space-y-1">
+                    <dt className="font-inter text-[10px] font-semibold uppercase tracking-[0.14em] text-[#9fa4ae]">
+                      {k.replace(/_/g, ' ')}
+                    </dt>
+                    <dd className="font-google-sans text-[13.5px] text-[#f5f3ee] leading-snug">
+                      {Array.isArray(v) ? v.join(', ') : String(v)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        )}
+
+        {/* VISOR EDITORIAL DE CARDS PROTAGONISTAS (alineación uniforme con flex-col + mt-auto) */}
+        <section className="max-w-[1140px] mx-auto px-4 sm:px-8 space-y-5 border-t border-white/10 pt-8">
           <div className="flex items-center justify-between gap-3">
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <div className="font-inter text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#8bb4e0]">
                 Continuar el Recorrido · Constelación Inmediata ({entityEdges.length} puentes)
               </div>
               <p className="font-google-sans text-xs text-[#9fa4ae]">
-                Pasá el cursor para ubicar en la constelación · Tocá una tarjeta para saltar a su ficha.
+                Deslizá o usá las flechas ‹ › · Tocá una tarjeta para saltar a su ficha.
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -412,23 +529,23 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   onClick={() => {
                     if (onSelectNodeById) {
                       setHoveredTargetId(null);
-                      onSelectNodeById(card.nodeId);
+                      runWithViewTransition(() => onSelectNodeById(card.nodeId));
                     }
                   }}
-                  className={`group relative isolate snap-start w-full text-left rounded-[24px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#24262c] ${
+                  className={`group relative isolate snap-start w-full h-full text-left rounded-[22px] overflow-hidden border transition-[background-color,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer flex flex-col bg-[#24262c] ${
                     isHovered
                       ? 'border-[#8bb4e0]/50 bg-[#2a2d35] shadow-[0_18px_42px_rgba(0,0,0,0.45)]'
                       : 'border-white/10 hover:border-[#8bb4e0]/40 hover:bg-[#2a2d35] hover:shadow-[0_14px_36px_rgba(0,0,0,0.4)]'
                   }`}
                 >
-                  {/* Imagen protagonista 4:3 (100% limpia, cero badges tapando el rostro) + vignette artsy */}
-                  <div className="relative aspect-[4/3] w-full bg-[#202227] overflow-hidden border-b border-white/8">
+                  {/* Imagen protagonista 4:3 fija con encuadre facial seguro */}
+                  <div className="relative aspect-[4/3] w-full bg-[#202227] overflow-hidden border-b border-white/8 shrink-0">
                     {card.photo ? (
                       <img
                         src={card.photo}
                         alt={card.label}
                         loading="lazy"
-                        className="w-full h-full object-cover object-[50%_20%] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
+                        className="w-full h-full object-cover object-[50%_18%] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.035]"
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#2a2d35] to-[#202227] text-4xl font-gloock text-white/15">
@@ -438,30 +555,28 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#24262c]/70 to-transparent" />
                   </div>
 
-                  {/* Ubicación estratégica de data debajo de la foto: Badge + Año + Gloock + Jakarta */}
-                  <div className="p-5 flex-1 flex flex-col justify-between gap-3.5">
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px]">
-                        <span className="rounded-full px-2.5 py-0.5 font-medium uppercase tracking-wider bg-[#1b1c20]/85 border border-white/15 text-[#e6e4de]">
-                          {card.badge}
-                        </span>
-                        <span className="text-[#9fa4ae] truncate">
-                          {card.direction}{shortEpoch ? ` · ${shortEpoch}` : ''}
-                        </span>
-                      </div>
-
-                      <h3 className="font-gloock text-xl sm:text-[22px] text-[#f5f3ee] group-hover:text-[#a8c7fa] transition-colors duration-300 leading-snug">
-                        {card.label}
-                      </h3>
-
-                      {card.excerpt && (
-                        <p className="font-google-sans text-xs text-[#e6e4de]/70 group-hover:text-[#e6e4de]/90 leading-relaxed line-clamp-3 transition-colors duration-300">
-                          {card.excerpt}
-                        </p>
-                      )}
+                  {/* Cuerpo flexible + pie alineado con mt-auto */}
+                  <div className="p-5 flex-1 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-inter text-[10px]">
+                      <span className="rounded-full px-2.5 py-0.5 font-medium uppercase tracking-wider bg-[#1b1c20]/85 border border-white/15 text-[#e6e4de]">
+                        {card.badge}
+                      </span>
+                      <span className="text-[#9fa4ae] truncate">
+                        {card.direction}{shortEpoch ? ` · ${shortEpoch}` : ''}
+                      </span>
                     </div>
 
-                    <div className="pt-3 border-t border-white/8 flex items-center justify-between gap-2 font-inter text-[11px] opacity-80 group-hover:opacity-100 transition-opacity duration-300">
+                    <h3 className="font-gloock text-xl sm:text-[22px] text-[#f5f3ee] group-hover:text-[#a8c7fa] transition-colors duration-300 leading-snug">
+                      {card.label}
+                    </h3>
+
+                    {card.excerpt && (
+                      <p className="font-google-sans text-xs text-[#e6e4de]/75 group-hover:text-[#e6e4de]/90 leading-relaxed line-clamp-3 transition-colors duration-300">
+                        {card.excerpt}
+                      </p>
+                    )}
+
+                    <div className="mt-auto pt-3 border-t border-white/8 flex items-center justify-between gap-2 font-inter text-[11px] opacity-80 group-hover:opacity-100 transition-opacity duration-300">
                       <span className="text-[#9fa4ae] group-hover:text-[#e6e4de] truncate pr-2 transition-colors">
                         {card.book || 'Ver ficha completa'}
                       </span>
@@ -476,9 +591,9 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           </div>
         </section>
 
-        {/* Profundizar en TGP (integrado en el mismo recorrido) */}
+        {/* Profundizar en TGP (integrado en el mismo ancho de lectura) */}
         {ecosystemLinks.length > 0 && (
-          <section className="max-w-[700px] mx-auto space-y-3 border-t border-white/10 pt-8">
+          <section className="w-[min(100%-2rem,68ch)] mx-auto space-y-3 border-t border-white/10 pt-8">
             <div className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#8bb4e0]">
               Profundizar en TGP
             </div>
@@ -500,7 +615,7 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         )}
 
         {/* Línea técnica discreta al pie */}
-        <footer className="max-w-[700px] mx-auto pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-[#9fa4ae]">
+        <footer className="w-[min(100%-2rem,68ch)] mx-auto pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[11px] font-mono text-[#9fa4ae]">
           {selectedEntity.rawNode?.wikidata_qid && (
             <span>Wikidata: {selectedEntity.rawNode.wikidata_qid}</span>
           )}
@@ -625,4 +740,9 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
       </div>
     </div>
   );
+
+  if (mounted && typeof document !== 'undefined') {
+    return createPortal(readerNode, document.body);
+  }
+  return readerNode;
 };
