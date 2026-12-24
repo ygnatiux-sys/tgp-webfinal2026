@@ -300,10 +300,18 @@ export function getEdgeCategoryMeta(category?: string | null): CategoryMeta {
   return EDGE_CATEGORY_META[key] || EDGE_CATEGORY_META.ANALITICA;
 }
 
+export const LOUVAIN_HERMETIC_NAMES = [
+  'Círculo Hermético-Solar',
+  'Filosofía Natural & Óptica',
+  'República Combinatoria',
+  'Tradición Enciclopédica',
+  'Foco Dialéctico'
+] as const;
+
 export const LOUVAIN_CLUSTER_PALETTE = [
-  { fill: 'rgba(229, 193, 88, 0.08)', stroke: 'rgba(229, 193, 88, 0.38)', accent: '#E5C158', name: 'Círculo Hermético-Solar' },
-  { fill: 'rgba(96, 165, 250, 0.08)', stroke: 'rgba(96, 165, 250, 0.38)', accent: '#60A5FA', name: 'Filosofía Natural & Óptica' },
-  { fill: 'rgba(192, 132, 252, 0.08)', stroke: 'rgba(192, 132, 252, 0.38)', accent: '#C084FC', name: 'República Combinatoria' },
-  { fill: 'rgba(52, 211, 153, 0.08)', stroke: 'rgba(52, 211, 153, 0.38)', accent: '#34D399', name: 'Tradición Enciclopédica' },
-  { fill: 'rgba(248, 113, 113, 0.08)', stroke: 'rgba(248, 113, 113, 0.38)', accent: '#F87171', name: 'Foco Dialéctico' }
+  { fill: 'rgba(229, 193, 88, 0.08)', stroke: 'rgba(229, 193, 88, 0.38)', accent: '#E5C158', name: 'Núcleo principal' },
+  { fill: 'rgba(96, 165, 250, 0.08)', stroke: 'rgba(96, 165, 250, 0.38)', accent: '#60A5FA', name: 'Constelación secundaria' },
+  { fill: 'rgba(192, 132, 252, 0.08)', stroke: 'rgba(192, 132, 252, 0.38)', accent: '#C084FC', name: 'Eje transversal' },
+  { fill: 'rgba(52, 211, 153, 0.08)', stroke: 'rgba(52, 211, 153, 0.38)', accent: '#34D399', name: 'Rama complementaria' },
+  { fill: 'rgba(248, 113, 113, 0.08)', stroke: 'rgba(248, 113, 113, 0.38)', accent: '#F87171', name: 'Foco periférico' }
 ];

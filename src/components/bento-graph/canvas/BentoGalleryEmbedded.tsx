@@ -6,84 +6,25 @@
 
 import React, { useMemo, useState } from 'react';
 import type { BentoHub, BentoNode, BentoEdge } from '../../../lib/bentoGraphDb';
+import { buildEpochPhases, extractNodeSortYear } from '../../../lib/epochPhases';
 
 interface Props {
   hubs: BentoHub[];
   nodes: BentoNode[];
   edges: BentoEdge[];
+  puzzleSlug?: string | null;
   onSelectNode: (node: BentoNode, openFullBleed?: boolean) => void;
 }
 
 function extractSortYear(n: BentoNode): number {
-  if (typeof n.year_start === 'number' && Number.isFinite(n.year_start)) return n.year_start;
-  const m = String(n.epoch || '').match(/-?\d{3,4}/);
-  return m ? Number(m[0]) : 1600;
+  const y = extractNodeSortYear(n);
+  return y === null ? 9999 : y;
 }
 
-interface PhaseGroup {
-  id: string;
-  title: string;
-  rangeLabel: string;
-  subtitle: string;
-  nodes: BentoNode[];
-}
-
-function buildThematicPhases(nodes: BentoNode[]): PhaseGroup[] {
-  const sorted = [...nodes].sort((a, b) => extractSortYear(a) - extractSortYear(b));
-  const buckets: { id: string; title: string; subtitle: string; test: (y: number) => boolean }[] = [
-    {
-      id: 'fase-antigua',
-      title: 'Bloque 1 · Raíces Medievales y Posclásico',
-      subtitle: 'Traductores, cortes eruditas y confederaciones territoriales previas a la imprenta',
-      test: (y) => y < 1450
-    },
-    {
-      id: 'fase-renacimiento',
-      title: 'Bloque 2 · Genealogías Bíblicas, Hermetismo y Diluvio',
-      subtitle: 'Síntesis humanistas, polimatía barroca y primeras cartografías comparadas',
-      test: (y) => y >= 1450 && y <= 1680
-    },
-    {
-      id: 'fase-ilustracion',
-      title: 'Bloque 3 · Etnografía Comparada e Ilustración',
-      subtitle: 'Secularización de las cronologías, astronomía histórica y filología temprana',
-      test: (y) => y >= 1681 && y <= 1794
-    },
-    {
-      id: 'fase-difusionismo',
-      title: 'Bloque 4 · Difusionismo, Filología y Ocultismo',
-      subtitle: 'Síntesis decimonónicas entre estratigrafía, mito atlante y teosofía',
-      test: (y) => y >= 1795 && y <= 1920
-    },
-    {
-      id: 'fase-siglo-xx',
-      title: 'Bloque 5 · Catastrofismo y Arqueología Heterodoxa S. XX',
-      subtitle: 'Controversias contemporáneas sobre anomalías cronológicas y memoria geológica',
-      test: (y) => y > 1920
-    }
-  ];
-
-  const groups: PhaseGroup[] = [];
-  for (const b of buckets) {
-    const items = sorted.filter((n) => b.test(extractSortYear(n)));
-    if (!items.length) continue;
-    const minY = extractSortYear(items[0]);
-    const maxY = extractSortYear(items[items.length - 1]);
-    groups.push({
-      id: b.id,
-      title: b.title,
-      rangeLabel: minY === maxY ? `${minY}` : `${minY}–${maxY}`,
-      subtitle: b.subtitle,
-      nodes: items
-    });
-  }
-  return groups;
-}
-
-export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, onSelectNode }) => {
+export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, puzzleSlug, onSelectNode }) => {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
-  const phases = useMemo(() => buildThematicPhases(nodes), [nodes]);
+  const phases = useMemo(() => buildEpochPhases(nodes, puzzleSlug), [nodes, puzzleSlug]);
   const sortedChrono = useMemo(
     () => [...nodes].sort((a, b) => extractSortYear(a) - extractSortYear(b)),
     [nodes]

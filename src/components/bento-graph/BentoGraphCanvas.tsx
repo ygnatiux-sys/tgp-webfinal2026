@@ -730,6 +730,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 hubs={g.filteredHubs}
                 nodes={g.filteredNodes}
                 edges={g.filteredEdges}
+                puzzleSlug={activePuzzleSlug}
                 onSelectNode={selectNodeToDetail}
               />
             ) : (

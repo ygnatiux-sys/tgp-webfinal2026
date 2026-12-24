@@ -274,8 +274,11 @@ export function useBentoGraphData({
   }, [puzzleScope, puzzleVirtualHubId, hubs, currentHubId]);
 
   const networkAnalysis = useMemo(
-    () => analyzeIntellectualNetwork(filteredNodes, filteredEdges),
-    [filteredNodes, filteredEdges]
+    () =>
+      analyzeIntellectualNetwork(filteredNodes, filteredEdges, {
+        useHermeticLabels: !puzzleScope || puzzleScope.slug === 'transmision-y-hermetismo'
+      }),
+    [filteredNodes, filteredEdges, puzzleScope]
   );
 
   const backdropMapNodes = useMemo(() => {

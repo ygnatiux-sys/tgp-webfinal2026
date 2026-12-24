@@ -25,6 +25,16 @@ export function getAtlasHomeHref(): string {
 }
 
 /**
+ * Devuelve la URL de una sala del Atlas según el dominio actual:
+ * - En atlas.thegreatpuzzleproject.com -> '/sala/<slug>'
+ * - En local / preview / dominio principal -> '/atlas/sala/<slug>'
+ */
+export function getAtlasSalaHref(slug: string): string {
+  const clean = encodeURIComponent(slug);
+  return isAtlasSubdomain() ? `/sala/${clean}` : `/atlas/sala/${clean}`;
+}
+
+/**
  * Indica si conviene mostrar el botón persistente "← Volver al Atlas"
  * (visible en atlas.*, rutas /atlas y local/preview; oculto si el usuario navega dentro de grafo.*).
  */

@@ -9,6 +9,7 @@ import betweennessCentrality from 'graphology-metrics/centrality/betweenness';
 import * as d3 from 'd3';
 import {
   LOUVAIN_CLUSTER_PALETTE,
+  LOUVAIN_HERMETIC_NAMES,
   normalizeConnectorAndCategory,
   type EdgeCategory,
   type CanonicalRelationType
@@ -86,7 +87,8 @@ export interface GraphAnalysisResult {
  */
 export function analyzeIntellectualNetwork(
   nodes: AnalyzableNode[],
-  edges: AnalyzableEdge[]
+  edges: AnalyzableEdge[],
+  options?: { useHermeticLabels?: boolean }
 ): GraphAnalysisResult {
   const graph = new Graph({ multi: false, type: 'undirected', allowSelfLoops: false });
 
@@ -227,6 +229,9 @@ export function analyzeIntellectualNetwork(
 
   for (const [cId, memberIds] of commGroups.entries()) {
     const pal = LOUVAIN_CLUSTER_PALETTE[paletteIdx % LOUVAIN_CLUSTER_PALETTE.length];
+    const palLabel = options?.useHermeticLabels
+      ? LOUVAIN_HERMETIC_NAMES[paletteIdx % LOUVAIN_HERMETIC_NAMES.length]
+      : pal.name;
     paletteIdx++;
 
     // Líder del clúster por grado ponderado
@@ -236,8 +241,8 @@ export function analyzeIntellectualNetwork(
     const leaderId = sortedMembers[0] || memberIds[0];
     const leaderNode = nodeMap.get(leaderId);
     const clusterName = leaderNode
-      ? `Movimiento ${leaderNode.label.split(' ').slice(-1)[0]} (${pal.name})`
-      : pal.name;
+      ? `Núcleo ${leaderNode.label.split(' ').slice(-1)[0]} (${palLabel})`
+      : palLabel;
 
     const summary: ClusterSummary = {
       communityId: cId,

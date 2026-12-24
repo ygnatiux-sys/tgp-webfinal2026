@@ -9,8 +9,8 @@
 import React, { useState, useEffect, useRef, Suspense, lazy, useMemo, useCallback } from 'react';
 import mapa08Data from '../../data/atlas/mapa-08-cards.json';
 import mapa08Geo from '../../data/atlas/mapa-08-geo.geojson?raw';
-import { getAtlasHomeHref } from '../../lib/atlasNavigation';
-import { getAtlasSalaBySlug } from '../../data/atlas/atlas-salas-catalog';
+import { getAtlasHomeHref, getAtlasSalaHref } from '../../lib/atlasNavigation';
+import { ATLAS_SALAS_CATALOG, getAtlasSalaBySlug } from '../../data/atlas/atlas-salas-catalog';
 import {
   fromMapa08Json,
   fromD1PuzzlePayload,
@@ -48,6 +48,9 @@ const AtlasInstitucionalCytoscape = lazy(() =>
 const AtlasRadiografiaSigma = lazy(() =>
   import('./AtlasRadiografiaSigma').then((m) => ({ default: m.AtlasRadiografiaSigma }))
 );
+const AtlasEpochGallery = lazy(() =>
+  import('./lenses/AtlasEpochGallery').then((m) => ({ default: m.AtlasEpochGallery }))
+);
 
 type AtlasTab = 'causal-geo' | 'geo-full' | 'd3-sankey' | 'cytoscape' | 'sigma';
 type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia' | 'contraste' | 'sintesis';
@@ -59,12 +62,14 @@ export type AtlasLensId =
   | 'chartdb'
   | 'doubleloop'
   | 'ameliorate'
-  | 'bookgram';
+  | 'bookgram'
+  | 'epoch-gallery';
 
 const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready: boolean }> = [
   { id: 'causal', label: 'Mapa causal base', desc: 'Carriles paralelos y zoom semántico', ready: true },
   { id: 'flowsint', label: 'Expediente forense', desc: 'Foco de vecindario y línea temporal', ready: true },
   { id: 'brober', label: 'Galería visual', desc: 'Láminas fotográficas de archivo', ready: true },
+  { id: 'epoch-gallery', label: 'Galería epocal', desc: 'Lectura cronológica en fichas Bento sin líneas cruzadas', ready: true },
   { id: 'chartdb', label: 'Esquema de atributos', desc: 'Fichas-tabla estructuradas por campos', ready: true },
   { id: 'doubleloop', label: 'Fuerzas e impacto', desc: 'Árbol causal horizontal y nodos bisagra', ready: true },
   { id: 'ameliorate', label: 'Tensiones y tesis', desc: 'Rupturas, críticas, continuidades y evidencia', ready: true },
@@ -124,10 +129,14 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [traceSynthesisDepth, setTraceSynthesisDepth] = useState<TraceDepthMode>(1);
   const [facetFilter, setFacetFilter] = useState<FacetFilterState>(DEFAULT_FACET_FILTER);
 
-  // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
+  // Barra superior fija por defecto (desanclable desde el riel izquierdo o con Lienzo limpio)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
-  const [chromePinned, setChromePinned] = useState<boolean>(false);
+  const [chromePinned, setChromePinned] = useState<boolean>(true);
   const [chromeVisible, setChromeVisible] = useState<boolean>(true);
+  const interactiveSalas = useMemo(
+    () => ATLAS_SALAS_CATALOG.filter((s) => s.estado === 'interactiva'),
+    []
+  );
   const chromeHoveredRef = useRef<boolean>(false);
   const hideTimerRef = useRef<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
@@ -422,7 +431,25 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               </div>
             }
           >
-            {activeTab === 'causal-geo' && (
+            {activeTab === 'causal-geo' && lensId === 'epoch-gallery' && (
+              <AtlasEpochGallery
+                salaSlug={activeSlug}
+                salaTitle={displayTitle}
+                cards={cards}
+                edges={edges}
+                perspective={perspective}
+                facetFilter={facetFilter}
+                selectedId={selectedCard?.id || null}
+                onSelectCard={(card) => {
+                  setSelectedCard(card);
+                  if (!cleanCanvas) {
+                    setRightDrawer('expediente');
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === 'causal-geo' && lensId !== 'epoch-gallery' && (
               <div className="w-full h-full">
                 <CausalFlowCanvas
                   cards={cards}
@@ -508,28 +535,58 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             showChrome ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
         >
-          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-wrap">
             <a
               href={homeHref}
+              title="Volver al portal de Salas, Mapa Macro y Ensayos"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-text-strong)] hover:text-[var(--atlas-accent)] transition-colors shrink-0 no-underline"
             >
               <span aria-hidden="true">←</span>
-              <span>Volver al Atlas</span>
+              <span>Macro &amp; Ensayos</span>
             </a>
 
-            <a
-              href={homeHref}
-              className="hidden sm:inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-[var(--atlas-accent)] font-semibold shrink-0 no-underline"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
-              <span>Atlas TGP</span>
-            </a>
+            {/* Selector rápido de Sala */}
+            <label className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="sr-only">Cambiar de sala</span>
+              <select
+                aria-label="Cambiar de sala del Atlas"
+                value={activeSlug}
+                onChange={(e) => {
+                  const targetSlug = e.target.value;
+                  if (!targetSlug || targetSlug === activeSlug) return;
+                  window.location.href = getAtlasSalaHref(targetSlug);
+                }}
+                className="max-w-[190px] sm:max-w-[260px] truncate px-3 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-surface-hover)] border border-[color:var(--atlas-border)] focus:border-[color:var(--atlas-accent)] text-xs sm:text-[13px] font-['Gloock',serif] text-[var(--atlas-text-strong)] outline-none cursor-pointer"
+              >
+                {!interactiveSalas.some((s) => s.slug === activeSlug) && (
+                  <option value={activeSlug}>{displayTitle}</option>
+                )}
+                {interactiveSalas.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.titulo}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <span className="text-[var(--atlas-border-strong)] hidden md:inline">|</span>
-
-            <h1 className="text-sm sm:text-[15px] font-['Gloock',serif] font-normal text-[var(--atlas-text-strong)] truncate">
-              {displayTitle}
-            </h1>
+            {/* Selector rápido de Lente (sin recargar) */}
+            {activeTab === 'causal-geo' && (
+              <label className="inline-flex items-center gap-1.5">
+                <span className="sr-only">Cambiar lente de lectura</span>
+                <select
+                  aria-label="Cambiar lente de lectura"
+                  value={lensId}
+                  onChange={(e) => setLensId(e.target.value as AtlasLensId)}
+                  className="max-w-[175px] sm:max-w-[210px] truncate px-3 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] border border-[color:var(--atlas-accent-border)] text-xs font-medium text-[var(--atlas-accent)] outline-none cursor-pointer"
+                >
+                  {ATLAS_LENSES.filter((l) => l.ready).map((l) => (
+                    <option key={l.id} value={l.id} className="bg-[var(--atlas-surface)] text-[var(--atlas-text-strong)]">
+                      Lente: {l.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -954,6 +1011,20 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               </button>
             ))}
           </div>
+
+          {!isLocalMapa08 && (
+            <div className="pt-2 border-t border-[color:var(--atlas-border)] flex items-center justify-between gap-2 px-1">
+              <span className="text-[10.5px] text-[var(--atlas-muted)]">Taller de curaduría</span>
+              <a
+                href={`https://grafo.thegreatpuzzleproject.com/?puzzle=${encodeURIComponent(activeSlug)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-medium text-[var(--atlas-accent)] hover:underline no-underline"
+              >
+                Curar en Grafo ↗
+              </a>
+            </div>
+          )}
         </div>
       )}
 

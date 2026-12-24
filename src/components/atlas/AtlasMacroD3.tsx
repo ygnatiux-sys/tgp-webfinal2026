@@ -13,6 +13,26 @@ import { ATLAS_THEME_EVENT, getAtlasTheme, type AtlasTheme } from '../../lib/atl
 import { DOMINIO_LABELS, ESTATUTO_LABELS, SOPORTE_LABELS } from './lenses/facetFilters';
 
 type PortalViewMode = 'salas' | 'macro' | 'mesas';
+type MesaVertiente = 'todas' | 'oficial' | 'alternativo' | 'canon';
+
+function getMesaVertientes(m: MesaSummary): Array<Exclude<MesaVertiente, 'todas'>> {
+  const doms = m.filtros?.dominios || [];
+  const capas = m.filtros?.capas || [];
+  const tags: Array<Exclude<MesaVertiente, 'todas'>> = [];
+  if (doms.includes('anomalias-y-fronteras')) {
+    tags.push('alternativo');
+  } else {
+    tags.push('oficial');
+  }
+  if (
+    capas.includes('canon_tgp') ||
+    doms.includes('poder-archivo-y-epistemologia') ||
+    /tgp|canon|clasificacion/i.test(`${m.slug} ${m.titulo}`)
+  ) {
+    tags.push('canon');
+  }
+  return tags;
+}
 
 interface MacroSala {
   slug: string;
@@ -236,6 +256,7 @@ export const AtlasMacroD3: React.FC = () => {
   const [mesas, setMesas] = useState<MesaSummary[] | null>(null);
   const [mesasLoading, setMesasLoading] = useState(false);
   const [mesasError, setMesasError] = useState<string | null>(null);
+  const [vertienteFilter, setVertienteFilter] = useState<MesaVertiente>('todas');
 
   const [activeMesa, setActiveMesa] = useState<MesaDetailPayload | null>(null);
   const [mesaDetailLoading, setMesaDetailLoading] = useState(false);
@@ -432,6 +453,12 @@ export const AtlasMacroD3: React.FC = () => {
     return macroData.domains.find((d) => d.id === selectedDomainId) || null;
   }, [macroData, selectedDomainId]);
 
+  const filteredMesas = useMemo(() => {
+    if (!mesas) return null;
+    if (vertienteFilter === 'todas') return mesas;
+    return mesas.filter((m) => getMesaVertientes(m).includes(vertienteFilter));
+  }, [mesas, vertienteFilter]);
+
   const displayedMesaNodes = useMemo(() => {
     if (!activeMesa) return [];
     const base = bridgesOnly
@@ -459,7 +486,7 @@ export const AtlasMacroD3: React.FC = () => {
             [
               { id: 'salas', label: 'Salas (Bento)' },
               { id: 'macro', label: 'Mapa Macro (6 Dominios)' },
-              { id: 'mesas', label: 'Mesas de Ensayo' }
+              { id: 'mesas', label: 'Ensayos y Tesinas' }
             ] as const
           ).map((tab) => (
             <button
@@ -479,10 +506,10 @@ export const AtlasMacroD3: React.FC = () => {
 
         <span className="font-inter text-[11px] text-[var(--atlas-muted)]">
           {mode === 'salas'
-            ? 'Catálogo de salas interactivas · 6 lentes por sala'
+            ? 'Catálogo de salas interactivas · 7 lentes por sala'
             : mode === 'macro'
               ? 'Constelación de 6 Dominios (escala amortiguada con conteos reales y puentes)'
-              : 'Recortes virtuales Zettelkasten sobre facetas sin duplicar nodos'}
+              : 'Recortes editoriales Zettelkasten · Historia Oficial, TGP Alternativo y Canon TGP'}
         </span>
       </div>
 
@@ -791,27 +818,76 @@ export const AtlasMacroD3: React.FC = () => {
           )}
 
           {mesas && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {mesas.map((m) => {
-                const isSelected = activeMesa?.mesa.slug === m.slug;
-                return (
-                  <article
-                    key={m.slug}
-                    className={`rounded-2xl border p-5 space-y-3 transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--atlas-surface-hover)] border-[color:var(--atlas-accent)]'
-                        : 'bg-[var(--atlas-surface)] border-[color:var(--atlas-border)]'
-                    }`}
-                    style={{ boxShadow: 'var(--atlas-shadow)' }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-['Gloock',serif] text-lg text-[var(--atlas-text-strong)] leading-snug">
-                        {m.titulo}
-                      </h3>
-                      <span className="font-inter text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)] shrink-0">
-                        Mesa Zettelkasten
-                      </span>
-                    </div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'todas', label: 'Todas' },
+                      { id: 'oficial', label: 'Historia Oficial' },
+                      { id: 'alternativo', label: 'TGP Alternativo' },
+                      { id: 'canon', label: 'Canon TGP' }
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setVertienteFilter(opt.id)}
+                      className={`px-3 py-1 rounded-full text-[11.5px] font-medium border cursor-pointer transition-colors ${
+                        vertienteFilter === opt.id
+                          ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[color:var(--atlas-accent-border)]'
+                          : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[color:var(--atlas-border)] hover:text-[var(--atlas-text-strong)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-inter text-[11px] text-[var(--atlas-muted)]">
+                  {(filteredMesas || []).length} {(filteredMesas || []).length === 1 ? 'mesa' : 'mesas'}
+                </span>
+              </div>
+
+              {filteredMesas && filteredMesas.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-[var(--atlas-surface)] border border-[color:var(--atlas-border)] text-center text-xs text-[var(--atlas-muted)]">
+                  Todavía no hay mesas publicadas en esta vertiente. Probá con «Todas».
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {(filteredMesas || []).map((m) => {
+                    const isSelected = activeMesa?.mesa.slug === m.slug;
+                    const vertientes = getMesaVertientes(m);
+                    return (
+                      <article
+                        key={m.slug}
+                        className={`rounded-2xl border p-5 space-y-3 transition-colors ${
+                          isSelected
+                            ? 'bg-[var(--atlas-surface-hover)] border-[color:var(--atlas-accent)]'
+                            : 'bg-[var(--atlas-surface)] border-[color:var(--atlas-border)]'
+                        }`}
+                        style={{ boxShadow: 'var(--atlas-shadow)' }}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <h3 className="font-['Gloock',serif] text-lg text-[var(--atlas-text-strong)] leading-snug">
+                            {m.titulo}
+                          </h3>
+                          <div className="flex flex-wrap justify-end gap-1 shrink-0">
+                            {vertientes.includes('alternativo') ? (
+                              <span className="font-inter text-[9.5px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--atlas-terracotta-soft)] text-[var(--atlas-terracotta)] border border-[color:var(--atlas-terracotta)]">
+                                TGP Alternativo
+                              </span>
+                            ) : (
+                              <span className="font-inter text-[9.5px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border border-[color:var(--atlas-border)]">
+                                Historia Oficial
+                              </span>
+                            )}
+                            {vertientes.includes('canon') && (
+                              <span className="font-inter text-[9.5px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--atlas-sand-soft)] text-[var(--atlas-sand)] border border-[color:var(--atlas-sand)]">
+                                Canon TGP
+                              </span>
+                            )}
+                          </div>
+                        </div>
 
                     {m.descripcion && (
                       <p className="text-xs text-[var(--atlas-muted)] leading-relaxed">
@@ -848,8 +924,10 @@ export const AtlasMacroD3: React.FC = () => {
                       </button>
                     </div>
                   </article>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

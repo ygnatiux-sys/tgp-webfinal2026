@@ -200,26 +200,39 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
           const activeP = puzzles.find((p) => p.slug === activePuzzleSlug);
           const isPub = activeP?.estado === 'publicado';
           return (
-            <button
-              type="button"
-              disabled={togglingPuzzleState}
-              onClick={() => {
-                const msg = isPub
-                  ? `¿Pasar "${activeP?.titulo || activePuzzleSlug}" a 🔒 Borrador (oculto en Atlas público)?`
-                  : `¿Publicar "${activeP?.titulo || activePuzzleSlug}" en 🌐 Atlas público?`;
-                if (window.confirm(msg)) {
-                  onTogglePuzzleState();
-                }
-              }}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-mono border cursor-pointer transition shrink-0 disabled:opacity-50 ${
-                isPub
-                  ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/60'
-                  : 'bg-[#221E18] text-[#DFBE82] border-[#DFBE82]/35 hover:bg-[#2C261E]'
-              }`}
-              title="Alternar visibilidad pública del Puzzle (🔒 Borrador ↔ 🌐 Publicado)"
-            >
-              {togglingPuzzleState ? 'Guardando...' : isPub ? '🌐 Publicado' : '🔒 Borrador'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={togglingPuzzleState}
+                onClick={() => {
+                  const msg = isPub
+                    ? `¿Pasar "${activeP?.titulo || activePuzzleSlug}" a 🔒 Borrador (oculto en Atlas público)?`
+                    : `¿Publicar "${activeP?.titulo || activePuzzleSlug}" en 🌐 Atlas público?`;
+                  if (window.confirm(msg)) {
+                    onTogglePuzzleState();
+                  }
+                }}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-mono border cursor-pointer transition shrink-0 disabled:opacity-50 ${
+                  isPub
+                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40 hover:bg-emerald-900/60'
+                    : 'bg-[#221E18] text-[#DFBE82] border-[#DFBE82]/35 hover:bg-[#2C261E]'
+                }`}
+                title="Alternar visibilidad pública del Puzzle (🔒 Borrador ↔ 🌐 Publicado)"
+              >
+                {togglingPuzzleState ? 'Guardando...' : isPub ? '🌐 Publicado' : '🔒 Borrador'}
+              </button>
+              {isPub && (
+                <a
+                  href={`https://atlas.thegreatpuzzleproject.com/sala/${encodeURIComponent(activePuzzleSlug)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Abrir esta sala publicada en Atlas TGP (lentes editoriales)"
+                  className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#1E1F20] text-[#A8C7FA] border border-[#8AB4F8]/35 hover:bg-[#282A2C] hover:border-[#A8C7FA]/65 transition shrink-0 no-underline"
+                >
+                  Abrir sala en Atlas ↗
+                </a>
+              )}
+            </div>
           );
         })()}
       </div>
