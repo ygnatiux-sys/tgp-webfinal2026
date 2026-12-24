@@ -22,6 +22,26 @@ export interface CausalChainResult {
   downstreamEdgeIndices: Set<number>;
 }
 
+const RETROSPECTIVE_RE =
+  /deriva\s+de|influido\s+por|hereda|proviene\s+de|descendiente\s+de|inspirado\s+en/i;
+
+/**
+ * Normaliza la dirección causal para flujo cronológico izquierda → derecha:
+ * si el conector D1 es retrospectivo (ej. Piazzolla --DERIVA_DE--> Troilo),
+ * invierte lógicamente a (Troilo -> Piazzolla) para que el origen sea Antecedente
+ * y la derivación sea Efecto.
+ */
+export function normalizeCausalEdgeDirection(
+  edge: AtlasEntityEdge
+): { source: string; target: string; inverted: boolean } {
+  const conector = String(edge.conectorMaestro || '').toUpperCase().trim();
+  const text = `${edge.subArista || ''} ${edge.relationLabel || ''} ${edge.label || ''}`;
+  if (conector === 'DERIVA_DE' || RETROSPECTIVE_RE.test(text)) {
+    return { source: edge.target, target: edge.source, inverted: true };
+  }
+  return { source: edge.source, target: edge.target, inverted: false };
+}
+
 export function computeImpactMetrics(
   cards: AtlasEntityNode[],
   edges: AtlasEntityEdge[]
@@ -30,9 +50,10 @@ export function computeImpactMetrics(
   cards.forEach((c) => counts.set(c.id, { inDegree: 0, outDegree: 0 }));
 
   edges.forEach((e) => {
-    const src = counts.get(e.source);
+    const dir = normalizeCausalEdgeDirection(e);
+    const src = counts.get(dir.source);
     if (src) src.outDegree += 1;
-    const tgt = counts.get(e.target);
+    const tgt = counts.get(dir.target);
     if (tgt) tgt.inDegree += 1;
   });
 
@@ -94,11 +115,12 @@ export function computeCausalChain(
   const outgoing = new Map<string, Array<{ nodeId: string; edgeIdx: number }>>();
 
   edges.forEach((e, idx) => {
-    if (!outgoing.has(e.source)) outgoing.set(e.source, []);
-    outgoing.get(e.source)!.push({ nodeId: e.target, edgeIdx: idx });
+    const dir = normalizeCausalEdgeDirection(e);
+    if (!outgoing.has(dir.source)) outgoing.set(dir.source, []);
+    outgoing.get(dir.source)!.push({ nodeId: dir.target, edgeIdx: idx });
 
-    if (!incoming.has(e.target)) incoming.set(e.target, []);
-    incoming.get(e.target)!.push({ nodeId: e.source, edgeIdx: idx });
+    if (!incoming.has(dir.target)) incoming.set(dir.target, []);
+    incoming.get(dir.target)!.push({ nodeId: dir.source, edgeIdx: idx });
   });
 
   const upstreamNodes = new Set<string>();
@@ -171,8 +193,9 @@ export function computeImpactLayout(
   });
 
   edges.forEach((e) => {
-    if (g.hasNode(e.source) && g.hasNode(e.target)) {
-      g.setEdge(e.source, e.target);
+    const dir = normalizeCausalEdgeDirection(e);
+    if (g.hasNode(dir.source) && g.hasNode(dir.target)) {
+      g.setEdge(dir.source, dir.target);
     }
   });
 

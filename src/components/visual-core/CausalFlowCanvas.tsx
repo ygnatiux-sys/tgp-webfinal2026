@@ -28,7 +28,8 @@ import { ImpactNode, type ImpactChainRole } from '../atlas/lenses/ImpactNode';
 import {
   computeCausalChain,
   computeImpactLayout,
-  computeImpactMetrics
+  computeImpactMetrics,
+  normalizeCausalEdgeDirection
 } from '../atlas/lenses/impactLayout';
 import { TensionNode } from '../atlas/lenses/TensionNode';
 import {
@@ -36,6 +37,11 @@ import {
   computeTensionMetrics,
   type TensionFilterMode
 } from '../atlas/lenses/tensionLayout';
+import { BookgramNode } from '../atlas/lenses/BookgramNode';
+import {
+  computeBookgramLayout,
+  extractRoomBibliography
+} from '../atlas/lenses/bookgramLayout';
 import {
   FlowsintTimelineBar,
   type TimeRangeSelection
@@ -274,6 +280,7 @@ const NODE_TYPES = {
   schemaTable: SchemaTableNode,
   impactNode: ImpactNode,
   tensionNode: TensionNode,
+  bookgramNode: BookgramNode,
   epochGroup: EpochGroupNode
 };
 
@@ -288,6 +295,9 @@ interface CausalFlowCanvasProps {
   onClearSelection?: () => void;
   lensId?: string;
   cleanCanvas?: boolean;
+  activeSourceFilter?: string | null;
+  onClearSourceFilter?: () => void;
+  onOpenBibliography?: () => void;
 }
 
 function getNeighborhood(
@@ -331,7 +341,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   onSelectCard,
   onClearSelection,
   lensId = 'causal',
-  cleanCanvas = false
+  cleanCanvas = false,
+  activeSourceFilter = null,
+  onClearSourceFilter,
+  onOpenBibliography
 }) => {
   const [zoom, setZoom] = useState<number>(0.78);
   const [miniMapOpen, setMiniMapOpen] = useState<boolean>(false);
@@ -351,6 +364,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const [schemaOverrides, setSchemaOverrides] = useState<Record<string, boolean>>({});
   const [hingesOnly, setHingesOnly] = useState<boolean>(false);
   const [tensionFilter, setTensionFilter] = useState<TensionFilterMode>('all');
+  const [worksAndSourcesOnly, setWorksAndSourcesOnly] = useState<boolean>(false);
   const rfInstanceRef = useRef<ReactFlowInstance | null>(null);
   const isMovingRef = useRef<boolean>(false);
   const programmaticMoveRef = useRef<boolean>(false);
@@ -359,6 +373,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const prevSchemaRef = useRef<boolean>(lensId === 'chartdb');
   const prevImpactRef = useRef<boolean>(lensId === 'doubleloop');
   const prevTensionRef = useRef<boolean>(lensId === 'ameliorate');
+  const prevBookgramRef = useRef<boolean>(lensId === 'bookgram');
   const prevSchemaCompactRef = useRef<boolean>(cards.length > 30);
   const prevGroupByEpochRef = useRef<boolean>(false);
 
@@ -401,17 +416,35 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
   const isSchema = lensId === 'chartdb';
   const isImpact = lensId === 'doubleloop';
   const isTension = lensId === 'ameliorate';
+  const isBookgram = lensId === 'bookgram';
   const zoomLevel: 'far' | 'mid' | 'near' = zoom < 0.56 ? 'far' : zoom < 0.96 ? 'mid' : 'near';
 
-  // Resetear modo compacto automático de Esquema de atributos, filtro de hitos y tensiones al cambiar de sala
+  // Resetear estados específicos de lentes al cambiar de sala
   useEffect(() => {
     const autoCompact = cards.length > 30;
     setSchemaCompact(autoCompact);
     setSchemaOverrides({});
     setHingesOnly(false);
     setTensionFilter('all');
+    setWorksAndSourcesOnly(false);
     prevSchemaCompactRef.current = autoCompact;
   }, [cards]);
+
+  // Reencuadre suave al entrar o salir de Lecturas y fuentes (nunca al filtrar fuentes o seleccionar)
+  useEffect(() => {
+    if (prevBookgramRef.current !== isBookgram) {
+      prevBookgramRef.current = isBookgram;
+      setHoveredNodeId(null);
+      if (!isBookgram) {
+        setWorksAndSourcesOnly(false);
+      } else {
+        const id = window.setTimeout(() => {
+          triggerProgrammaticFit({ padding: 0.14, duration: 380 });
+        }, 40);
+        return () => window.clearTimeout(id);
+      }
+    }
+  }, [isBookgram, triggerProgrammaticFit]);
 
   // Reencuadre suave al entrar o salir de Tensiones y tesis (nunca al filtrar o seleccionar nodos)
   useEffect(() => {
@@ -450,6 +483,38 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     if (prevSchemaRef.current !== isSchema) {
       prevSchemaRef.current = isSchema;
       setHoveredNodeId(null);
+      if (isBookgram) {
+        const meta = bookgramData.nodeMeta.get(c.id) || {
+          isPrimaryWork: false,
+          citationCount: 0,
+          topSource: null
+        };
+        const isSourceMatch = Boolean(activeSourceNodeSet && activeSourceNodeSet.has(c.id));
+        const sourceDimmed = Boolean(activeSourceNodeSet && !isSourceMatch);
+        const worksDimmed = Boolean(
+          worksAndSourcesOnly && !meta.isPrimaryWork && meta.citationCount === 0
+        );
+        const neighDimmed = Boolean(
+          !activeSourceNodeSet && bookgramNeighborhood && !bookgramNeighborhood.focused.has(c.id)
+        );
+        const bookgramDimmed = perspectiveDimmed || sourceDimmed || worksDimmed || neighDimmed;
+
+        return {
+          id: c.id,
+          type: 'bookgramNode',
+          position: pos,
+          zIndex: selectedId === c.id ? 25 : isSourceMatch || meta.isPrimaryWork ? 14 : 5,
+          data: {
+            card: c,
+            meta,
+            isDimmed: bookgramDimmed,
+            isSelected: selectedId === c.id,
+            isSourceMatch,
+            isLight
+          }
+        };
+      }
+
       if (isTension) {
         const metric = tensionData.nodeMetrics.get(c.id) || {
           ruptures: 0,
@@ -857,6 +922,16 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     [cards, edges]
   );
 
+  const bookgramData = useMemo(
+    () => extractRoomBibliography(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
+  const bookgramLayoutPositions = useMemo(
+    () => computeBookgramLayout(cards as AtlasEntityNode[], edges as AtlasEntityEdge[]),
+    [cards, edges]
+  );
+
   const adjacencyMap = useMemo(() => {
     const adj = new Map<string, Set<string>>();
     cards.forEach((c) => adj.set(c.id, new Set()));
@@ -909,17 +984,31 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
       }
     });
 
-    const activePositions = isTension
-      ? tensionLayoutPositions
-      : isImpact
-        ? impactLayoutPositions
-        : isSchema
-          ? schemaLayoutPositions
-          : isGallery
-            ? groupByEpoch
-              ? epochGroupedLayout.positions
-              : galleryLayoutPositions
-            : layoutPositions;
+    const activeSourceEntry =
+      isBookgram && activeSourceFilter
+        ? bookgramData.entries.find((ent) => ent.key === activeSourceFilter) || null
+        : null;
+    const activeSourceNodeSet = activeSourceEntry ? new Set(activeSourceEntry.nodeIds) : null;
+    const activeSourceEdgeSet = activeSourceEntry ? new Set(activeSourceEntry.edgeIndices) : null;
+
+    const bookgramActiveId = isBookgram ? hoveredNodeId || selectedId : null;
+    const bookgramNeighborhood = bookgramActiveId
+      ? getNeighborhood(bookgramActiveId, adjacencyMap, 1)
+      : null;
+
+    const activePositions = isBookgram
+      ? bookgramLayoutPositions
+      : isTension
+        ? tensionLayoutPositions
+        : isImpact
+          ? impactLayoutPositions
+          : isSchema
+            ? schemaLayoutPositions
+            : isGallery
+              ? groupByEpoch
+                ? epochGroupedLayout.positions
+                : galleryLayoutPositions
+              : layoutPositions;
 
     const groupBgNodes: Node[] =
       isGallery && groupByEpoch
@@ -954,6 +1043,38 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           (isGallery && galleryNeighborhood && c.id !== galleryActiveId && galleryNeighborhood.focused.has(c.id)) ||
           (isSchema && schemaNeighborhood && c.id !== schemaActiveId && schemaNeighborhood.focused.has(c.id))
       );
+
+      if (isBookgram) {
+        const meta = bookgramData.nodeMeta.get(c.id) || {
+          isPrimaryWork: false,
+          citationCount: 0,
+          topSource: null
+        };
+        const isSourceMatch = Boolean(activeSourceNodeSet && activeSourceNodeSet.has(c.id));
+        const sourceDimmed = Boolean(activeSourceNodeSet && !isSourceMatch);
+        const worksDimmed = Boolean(
+          worksAndSourcesOnly && !meta.isPrimaryWork && meta.citationCount === 0
+        );
+        const neighDimmed = Boolean(
+          !activeSourceNodeSet && bookgramNeighborhood && !bookgramNeighborhood.focused.has(c.id)
+        );
+        const bookgramDimmed = perspectiveDimmed || sourceDimmed || worksDimmed || neighDimmed;
+
+        return {
+          id: c.id,
+          type: 'bookgramNode',
+          position: pos,
+          zIndex: selectedId === c.id ? 25 : isSourceMatch || meta.isPrimaryWork ? 14 : 5,
+          data: {
+            card: c,
+            meta,
+            isDimmed: bookgramDimmed,
+            isSelected: selectedId === c.id,
+            isSourceMatch,
+            isLight
+          }
+        };
+      }
 
       if (isTension) {
         const metric = tensionData.nodeMetrics.get(c.id) || {
@@ -1121,6 +1242,24 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         tensionActiveId && (e.source === tensionActiveId || e.target === tensionActiveId)
       );
       const tensionFocusDimmed = Boolean(isTension && tensionActiveId && !tensionTouches);
+      const bookgramSourceMatch = Boolean(activeSourceEdgeSet && activeSourceEdgeSet.has(idx));
+      const bookgramSourceDimmed = Boolean(activeSourceEdgeSet && !bookgramSourceMatch);
+      const bookgramTouches = Boolean(
+        bookgramActiveId && (e.source === bookgramActiveId || e.target === bookgramActiveId)
+      );
+      const bookgramFocusDimmed = Boolean(
+        isBookgram && !activeSourceEdgeSet && bookgramActiveId && !bookgramTouches
+      );
+      const bookgramWorksDimmed = Boolean(
+        isBookgram &&
+          worksAndSourcesOnly &&
+          !bookgramSourceMatch &&
+          !(
+            bookgramData.nodeMeta.get(e.source)?.isPrimaryWork ||
+            bookgramData.nodeMeta.get(e.target)?.isPrimaryWork ||
+            Boolean(e.fuente && !/\[citar fuente\]/i.test(e.fuente))
+          )
+      );
       const isDimmed =
         perspectiveDimmed ||
         timeDimmed ||
@@ -1130,27 +1269,32 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         impactChainDimmed ||
         impactHingeDimmed ||
         tensionFilterDimmed ||
-        tensionFocusDimmed;
+        tensionFocusDimmed ||
+        bookgramSourceDimmed ||
+        bookgramFocusDimmed ||
+        bookgramWorksDimmed;
 
       const edgeId = `e-${idx}-${e.source}-${e.target}`;
       const isEdgeActive = hoveredEdgeId === edgeId || selectedEdgeId === edgeId;
       const fullEdgeText = e.relationLabel || e.label || e.conectorMaestro || '';
       const shortEdgeText = truncateEdgeLabel(fullEdgeText, 28);
-      const showLabel = isTension
-        ? Boolean(
-            isEdgeActive ||
-              (tensionTouches && !tensionFilterDimmed) ||
-              (tensionFilter !== 'all' && !tensionFilterDimmed && !tensionActiveId)
-          )
-        : isImpact
-          ? Boolean((isImpactInChain && !perspectiveDimmed) || isEdgeActive)
-          : isSchema
-            ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
-            : isGallery
-              ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
-              : isFlowsint
-                ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
-                : zoomLevel !== 'far' || isEdgeActive;
+      const showLabel = isBookgram
+        ? Boolean(isEdgeActive || bookgramSourceMatch || (bookgramTouches && !bookgramSourceDimmed))
+        : isTension
+          ? Boolean(
+              isEdgeActive ||
+                (tensionTouches && !tensionFilterDimmed) ||
+                (tensionFilter !== 'all' && !tensionFilterDimmed && !tensionActiveId)
+            )
+          : isImpact
+            ? Boolean((isImpactInChain && !perspectiveDimmed) || isEdgeActive)
+            : isSchema
+              ? Boolean((schemaTouches && !perspectiveDimmed) || isEdgeActive)
+              : isGallery
+                ? Boolean((galleryTouches && !perspectiveDimmed) || isEdgeActive)
+                : isFlowsint
+                  ? Boolean((neighborhood && focusTouches && !isDimmed) || isEdgeActive)
+                  : zoomLevel !== 'far' || isEdgeActive;
 
       const accentStroke = isLight ? '#4A6FA5' : '#8BB4E0';
       const sageStroke = isLight ? '#2C6248' : '#8BC9A3';
@@ -1168,7 +1312,8 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         (isGallery && galleryTouches) ||
         (isSchema && schemaTouches) ||
         isImpactInChain ||
-        (isTension && (tensionTouches || (tensionFilter !== 'all' && !tensionFilterDimmed)));
+        (isTension && (tensionTouches || (tensionFilter !== 'all' && !tensionFilterDimmed))) ||
+        (isBookgram && (bookgramSourceMatch || bookgramTouches));
 
       const tensionFamilyStroke =
         tensionFamily === 'rupture'
@@ -1188,7 +1333,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               ? accentStroke
               : isHingeBackbone
                 ? impactHingeStroke
-                : isSchema || isImpact
+                : isSchema || isImpact || isBookgram
                   ? schemaIdleStroke
                   : isGallery
                     ? galleryIdleStroke
@@ -1206,13 +1351,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               : isHighlighted
                 ? 2.2
                 : 1.5
-            : isImpactInChain
+            : isImpactInChain || bookgramSourceMatch
               ? 2.4
               : isHingeBackbone
                 ? 2.1
                 : isHighlighted
                   ? 2.0
-                  : isGallery || isSchema || isImpact
+                  : isGallery || isSchema || isImpact || isBookgram
                     ? 1.2
                     : 1.6;
 
@@ -1236,11 +1381,13 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
               ? (isLight ? '#999184' : '#6C707A')
               : (isLight ? '#2F2C27' : '#E6E4DE');
 
+      const impactDir = isImpact ? normalizeCausalEdgeDirection(e) : null;
+
       return {
         id: edgeId,
-        source: e.source,
-        target: e.target,
-        type: isSchema ? 'smoothstep' : isGallery || isImpact || isTension ? 'default' : undefined,
+        source: impactDir ? impactDir.source : e.source,
+        target: impactDir ? impactDir.target : e.target,
+        type: isSchema ? 'smoothstep' : isGallery || isImpact || isTension || isBookgram ? 'default' : undefined,
         label: showLabel ? shortEdgeText : undefined,
         data: {
           fullLabel: fullEdgeText,
@@ -1248,18 +1395,26 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
           fuente: e.fuente || '',
           nota: e.notaBreve || ''
         },
-        animated: !isFlowsint && !isGallery && !isSchema && !isImpact && !isTension && !isDimmed && perspective !== 'todos',
+        animated:
+          !isFlowsint &&
+          !isGallery &&
+          !isSchema &&
+          !isImpact &&
+          !isTension &&
+          !isBookgram &&
+          !isDimmed &&
+          perspective !== 'todos',
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: isDimmed ? (isLight ? '#CBD5E1' : '#3C4043') : resolvedStroke,
-          width: (isGallery || isSchema || isImpact) && !isHighlighted && !isHingeBackbone ? 11 : 15,
-          height: (isGallery || isSchema || isImpact) && !isHighlighted && !isHingeBackbone ? 11 : 15
+          width: (isGallery || isSchema || isImpact || isBookgram) && !isHighlighted && !isHingeBackbone ? 11 : 15,
+          height: (isGallery || isSchema || isImpact || isBookgram) && !isHighlighted && !isHingeBackbone ? 11 : 15
         },
         style: {
           stroke: resolvedStroke,
           strokeWidth: resolvedStrokeWidth,
           strokeDasharray: resolvedDash,
-          opacity: isDimmed ? (isGallery || isSchema || isImpact || isTension ? 0.14 : 0.2) : 1
+          opacity: isDimmed ? (isGallery || isSchema || isImpact || isTension || isBookgram ? 0.14 : 0.2) : 1
         },
         labelStyle: {
           fill: labelFill,
@@ -1294,6 +1449,10 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     tensionLayoutPositions,
     tensionData,
     tensionFilter,
+    bookgramLayoutPositions,
+    bookgramData,
+    worksAndSourcesOnly,
+    activeSourceFilter,
     epochGroupedLayout,
     groupByEpoch,
     activeTourNode,
@@ -1307,6 +1466,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
     isSchema,
     isImpact,
     isTension,
+    isBookgram,
     traceDepth,
     timeRange,
     includeUndated,
@@ -1367,16 +1527,48 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
 
   return (
     <div className="relative w-full h-full bg-[var(--atlas-bg)] font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
-      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas / Tensiones */}
+      {/* Indicador discreto de Zoom Semántico o Modo Forense / Esquema / Fuerzas / Tensiones / Lecturas */}
       {!cleanCanvas && (!isGallery || galleryHintVisible) && (
         <div
           className={`absolute top-16 left-16 z-10 flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface-glass)] border border-[color:var(--atlas-border)] text-[11px] text-[var(--atlas-muted)] backdrop-blur-md transition-opacity duration-500 ${
-            isGallery || isSchema || isImpact || isTension ? 'pointer-events-auto' : 'pointer-events-none'
+            isGallery || isSchema || isImpact || isTension || isBookgram ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)] shrink-0"></span>
-          {isTension ? (
+          {isBookgram ? (
+            <>
+              <span className="text-[var(--atlas-accent)] font-medium">Lecturas y fuentes:</span>
+              <button
+                type="button"
+                onClick={() => setWorksAndSourcesOnly((v) => !v)}
+                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium cursor-pointer transition-colors ${
+                  worksAndSourcesOnly
+                    ? 'bg-[var(--atlas-accent)] text-[var(--atlas-accent-ink)] font-semibold'
+                    : 'text-[var(--atlas-muted)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]'
+                }`}
+              >
+                Solo obras y fuentes
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenBibliography?.()}
+                className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity"
+              >
+                Bibliografía de la sala ({bookgramData.entries.length})
+              </button>
+              {activeSourceFilter && (
+                <button
+                  type="button"
+                  onClick={() => onClearSourceFilter?.()}
+                  className="px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[var(--atlas-sand-soft)] text-[var(--atlas-sand)] border border-[color:var(--atlas-border)] hover:opacity-90 cursor-pointer transition-opacity"
+                  title="Quitar filtro de fuente"
+                >
+                  × Limpiar filtro de fuente
+                </button>
+              )}
+            </>
+          ) : isTension ? (
             <>
               <span className="text-[var(--atlas-accent)] font-medium">Tensiones y tesis:</span>
               <div className="flex flex-wrap items-center gap-1">
@@ -1686,12 +1878,12 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         }}
         onNodeMouseEnter={(_, node) => {
           if (node.type === 'epochGroup') return;
-          if ((isGallery || isSchema || isTension) && !isMovingRef.current) {
+          if ((isGallery || isSchema || isTension || isBookgram) && !isMovingRef.current) {
             setHoveredNodeId(node.id);
           }
         }}
         onNodeMouseLeave={() => {
-          if ((isGallery || isSchema || isTension) && !isMovingRef.current) {
+          if ((isGallery || isSchema || isTension || isBookgram) && !isMovingRef.current) {
             setHoveredNodeId(null);
           }
         }}
@@ -1713,7 +1905,7 @@ export const CausalFlowCanvas: React.FC<CausalFlowCanvasProps> = ({
         onPaneClick={() => {
           setSelectedEdgeId(null);
           setHoveredNodeId(null);
-          if (isFlowsint || isGallery || isSchema || isImpact || isTension) {
+          if (isFlowsint || isGallery || isSchema || isImpact || isTension || isBookgram) {
             onClearSelection?.();
           }
         }}

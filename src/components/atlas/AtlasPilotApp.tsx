@@ -19,6 +19,7 @@ import {
 } from '../../lib/atlasGraphAdapter';
 import { getAtlasTheme, toggleAtlasTheme, type AtlasTheme } from '../../lib/atlasTheme';
 import { AtlasLocalEntityPlate } from './AtlasLocalEntityPlate';
+import { extractRoomBibliography } from './lenses/bookgramLayout';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -37,7 +38,7 @@ const AtlasRadiografiaSigma = lazy(() =>
 );
 
 type AtlasTab = 'causal-geo' | 'geo-full' | 'd3-sankey' | 'cytoscape' | 'sigma';
-type RightDrawerMode = 'none' | 'territorio' | 'expediente';
+type RightDrawerMode = 'none' | 'territorio' | 'expediente' | 'bibliografia';
 
 export type AtlasLensId =
   | 'causal'
@@ -55,7 +56,7 @@ const ATLAS_LENSES: Array<{ id: AtlasLensId; label: string; desc: string; ready:
   { id: 'chartdb', label: 'Esquema de atributos', desc: 'Fichas-tabla estructuradas por campos', ready: true },
   { id: 'doubleloop', label: 'Fuerzas e impacto', desc: 'Árbol causal horizontal y nodos bisagra', ready: true },
   { id: 'ameliorate', label: 'Tensiones y tesis', desc: 'Rupturas, críticas, continuidades y evidencia', ready: true },
-  { id: 'bookgram', label: 'Lecturas y fuentes', desc: 'Constelación bibliográfica (Fase 6)', ready: false },
+  { id: 'bookgram', label: 'Lecturas y fuentes', desc: 'Constelación bibliográfica y obras primarias', ready: true },
 ];
 
 const MAPA08_GRAPH_DATA: AtlasGraphData = fromMapa08Json(mapa08Data, mapa08Geo);
@@ -105,6 +106,7 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   const [filtersOpen, setFiltersOpen] = useState<boolean>(false);
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
   const [localPlateNode, setLocalPlateNode] = useState<AtlasEntityNode | null>(null);
+  const [activeSourceFilter, setActiveSourceFilter] = useState<string | null>(null);
 
   // Full-bleed inmersivo: barras flotantes con auto-ocultamiento (3,5 s) y retardo de aparición (280 ms)
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -290,8 +292,22 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
   };
 
   const isLensesAvailable = activeTab === 'causal-geo';
+  // Limpieza automática al cambiar de lente o de sala (evitar filtros o cajón Bibliografía huérfanos)
+  useEffect(() => {
+    if (lensId !== 'bookgram') {
+      setActiveSourceFilter(null);
+      setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : prev));
+    }
+  }, [lensId]);
+
+  useEffect(() => {
+    setActiveSourceFilter(null);
+    setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : prev));
+  }, [activeSlug]);
+
   const cards = graphData?.nodes || [];
   const edges = graphData?.edges || [];
+  const bibliographyData = useMemo(() => extractRoomBibliography(cards, edges), [cards, edges]);
   const perspectives = graphData?.perspectives || [{ id: 'todos', label: 'Todos' }];
   const displayTitle = graphData?.titulo || salaTitle || catalogMeta?.titulo || activeSlug.replace(/-/g, ' ');
   const showChrome = !cleanCanvas && (chromeVisible || chromePinned || hasOpenOverlay || isTouchDevice);
@@ -360,6 +376,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   selectedId={selectedCard?.id || null}
                   lensId={lensId}
                   cleanCanvas={cleanCanvas}
+                  activeSourceFilter={activeSourceFilter}
+                  onClearSourceFilter={() => setActiveSourceFilter(null)}
+                  onOpenBibliography={() =>
+                    setRightDrawer((prev) => (prev === 'bibliografia' ? 'none' : 'bibliografia'))
+                  }
                   onClearSelection={() => setSelectedCard(null)}
                   onSelectCard={(card) => {
                     const enriched = cards.find((c) => c.id === card.id) || (card as AtlasEntityNode);
@@ -762,7 +783,13 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
       {rightDrawer !== 'none' && graphData && (
         <aside
           role="complementary"
-          aria-label={rightDrawer === 'territorio' ? 'Mapa de territorio' : 'Expediente del hito'}
+          aria-label={
+            rightDrawer === 'territorio'
+              ? 'Mapa de territorio'
+              : rightDrawer === 'bibliografia'
+                ? 'Bibliografía de la sala'
+                : 'Expediente del hito'
+          }
           className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col"
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
@@ -770,7 +797,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]" />
               <span className="text-xs uppercase tracking-[0.18em] text-[var(--atlas-accent)] font-semibold">
-                {rightDrawer === 'territorio' ? 'Territorio' : 'Expediente'}
+                {rightDrawer === 'territorio'
+                  ? 'Territorio'
+                  : rightDrawer === 'bibliografia'
+                    ? `Bibliografía (${bibliographyData.entries.length})`
+                    : 'Expediente'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -925,6 +956,78 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
               ) : (
                 <div className="text-sm text-[var(--atlas-muted)]">
                   Seleccioná cualquier hito en el mapa para inspeccionar su expediente.
+                </div>
+              )}
+            </div>
+          )}
+          {rightDrawer === 'bibliografia' && (
+            <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--atlas-muted)]">
+                <span>
+                  {bibliographyData.entries.length}{' '}
+                  {bibliographyData.entries.length === 1 ? 'fuente verificada' : 'fuentes verificadas'} ·{' '}
+                  {bibliographyData.primaryWorkCount}{' '}
+                  {bibliographyData.primaryWorkCount === 1 ? 'obra primaria' : 'obras primarias'}
+                </span>
+                {activeSourceFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSourceFilter(null)}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border border-[color:var(--atlas-accent-border)] hover:opacity-90 cursor-pointer transition-opacity shrink-0"
+                  >
+                    Limpiar filtro
+                  </button>
+                )}
+              </div>
+
+              {bibliographyData.entries.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-[var(--atlas-bg-elevated)] border border-[color:var(--atlas-border)] space-y-1.5">
+                  <p className="text-xs font-medium text-[var(--atlas-text-strong)]">
+                    Sin aparato crítico diferenciado en esta sala
+                  </p>
+                  <p className="text-[11.5px] text-[var(--atlas-muted)] leading-relaxed">
+                    Los vínculos de esta sala aún no registran citas bibliográficas individuales en D1. A medida que se incorporen fuentes por arista, aparecerán indexadas aquí para filtrarlas sobre el grafo.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-[11px] text-[var(--atlas-muted)]">
+                    Tocá una obra o autor de referencia para iluminar en el grafo únicamente los vínculos y entidades que respalda.
+                  </p>
+                  <ul className="space-y-1.5">
+                    {bibliographyData.entries.map((entry) => {
+                      const isActive = activeSourceFilter === entry.key;
+                      return (
+                        <li key={entry.key}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveSourceFilter((prev) => (prev === entry.key ? null : entry.key))
+                            }
+                            className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                              isActive
+                                ? 'bg-[var(--atlas-accent-soft)] border-[color:var(--atlas-accent)] text-[var(--atlas-text-strong)]'
+                                : 'bg-[var(--atlas-bg-elevated)] border-[color:var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[color:var(--atlas-accent-border)] text-[var(--atlas-text)]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-xs font-medium leading-snug">
+                                {entry.sourceText}
+                              </span>
+                              <span className="font-inter text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--atlas-surface)] text-[var(--atlas-accent)] border border-[color:var(--atlas-border)] shrink-0">
+                                {entry.edgeIndices.length}{' '}
+                                {entry.edgeIndices.length === 1 ? 'vínculo' : 'vínculos'}
+                              </span>
+                            </div>
+                            <div className="font-inter text-[10px] text-[var(--atlas-muted)] mt-1">
+                              {entry.nodeIds.length}{' '}
+                              {entry.nodeIds.length === 1 ? 'entidad vinculada' : 'entidades vinculadas'}
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               )}
             </div>

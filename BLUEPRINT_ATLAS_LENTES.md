@@ -99,15 +99,11 @@ Antes de crear o modificar archivos, el agente debe auditar el repositorio actua
 
 ---
 
-## Hoja de ruta de próximas tandas (NO implementar aún)
+## Estado de implementación (Fases 1 a 6 completadas)
 
-- **FASE 3 — Lente `Esquema de atributos (ChartDB)`:**
-  - Tarjetas-tabla editoriales (`SchemaTableNode.tsx`) con cabecera tonal por tipo de entidad, título en `Gloock`, chip Wikidata y 4–5 filas estructuradas en `Inter` (`Cronología`, `Época`, `Territorio`, `Vínculos`, más `dato duro` opcional).
-  - Filas plegables en 1 clic, aristas ortogonales `smoothstep` iluminadas al foco y botón rápido para colapsar/expandir todas las filas en salas grandes.
-
-- **FASE 4 — Lente `Fuerzas e impacto (DoubleLoop)`:**
-  - Árbol causal horizontal (`ImpactNode.tsx`: Antecedentes → Hitos bisagra → Consecuencias) con tamaño graduado por centralidad real (`← N causas · M efectos →`).
-  - Resaltado de cadena causal completa en dos tonos diferenciados (lo que precede vs. lo que desencadena) y filtro rápido `Solo hitos bisagra`.
-
-- **Fase 5:** Lente `Tensiones (Ameliorate)` — aristas semánticas (apoyo/ruptura/derivación) y contraste de tesis.
-- **Fase 6:** Lente `Lecturas (Clay Read Bookgram)` — constelación bibliográfica de obras, extractos y fuentes + panel de Radiografía de densidad (Graphology).
+- **FASE 1 — Lente `Expediente forense (Flowsint)` (Completada):** foco de vecindario (1/2 grados), línea temporal sincronizada y atenuación contextual (`FlowsintNode.tsx`, `FlowsintTimelineBar.tsx`).
+- **FASE 2 y 2.5 — Lente `Galería visual (brober)` (Completada):** láminas fotográficas B&W→color, placas tipográficas, Mesa de luz por doble clic, Visita guiada cronológica con pausa inteligente y agrupación por columnas de época (`GalleryNode.tsx`).
+- **FASE 3 — Lente `Esquema de atributos (ChartDB)` (Completada):** tarjetas-tabla editoriales (`SchemaTableNode.tsx`, `schemaLayout.ts`) con cabecera tonal por tipo de entidad, título `Gloock`, chip Wikidata, filas en `Inter` plegables en 1 clic sin saltos, aristas ortogonales `smoothstep` y modo compacto automático en salas densas.
+- **FASE 4 — Lente `Fuerzas e impacto (DoubleLoop)` (Completada):** árbol causal horizontal (`ImpactNode.tsx`, `impactLayout.ts`) con dirección normalizada izquierda → derecha para conectores retrospectivos (`DERIVA_DE`), tamaño graduado por centralidad real (`← N causas · M efectos →`), cadena causal completa en dos tonos (azul acero / salvia) y filtro `Solo hitos bisagra`.
+- **FASE 5 — Lente `Tensiones y tesis (Ameliorate)` (Completada):** clasificación semántica de aristas (`TensionNode.tsx`, `tensionLayout.ts`) en rupturas (terracota punteada), continuidades (azul acero continua) y resonancias (lavanda fina), contador de fuentes verificadas y filtros instantáneos por familia.
+- **FASE 6 — Lente `Lecturas y fuentes (Clay Read Bookgram)` (Completada):** fichas verticales estilo catálogo bibliográfico (`BookgramNode.tsx`, `bookgramLayout.ts`), distinción de `OBRA PRIMARIA`, toggle `Solo obras y fuentes` y cajón lateral `Bibliografía de la sala (N)` deduplicado con filtrado interactivo sobre el grafo.
