@@ -288,7 +288,14 @@ a{color:inherit;text-decoration:none}
 
 /* 3-Column Post Layout on Desktop (>=1280px) */
 .post-grid{display:grid;grid-template-columns:220px minmax(0,1fr) 240px;gap:22px;align-items:start}
-.post-center{min-width:0}
+.post-grid.no-left{grid-template-columns:minmax(0,1fr) 240px}
+.post-grid.no-right{grid-template-columns:220px minmax(0,1fr)}
+.post-grid.no-left.no-right{grid-template-columns:minmax(0,1fr)}
+.rail-left{grid-column:1}
+.post-center{grid-column:2;min-width:0}
+.rail-right{grid-column:3}
+.post-grid.no-left .post-center{grid-column:1}
+.post-grid.no-left .rail-right{grid-column:2}
 .rail-col{position:sticky;top:24px;display:flex;flex-direction:column;gap:12px;opacity:.46;transition:opacity .35s ease .22s}
 .rail-col:hover,.rail-col:focus-within{opacity:1;transition-delay:0s}
 .rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border)}
@@ -481,7 +488,8 @@ details.dossier[open] .lbl-close{display:inline}
 .txt-pill:hover{border-color:var(--blue-border);color:var(--blue-hover)}
 
 @media(max-width:1279px){
-  .post-grid{grid-template-columns:1fr}
+  .post-grid,.post-grid.no-left,.post-grid.no-right,.post-grid.no-left.no-right{grid-template-columns:1fr}
+  .rail-left,.post-center,.rail-right,.post-grid.no-left .post-center,.post-grid.no-left .rail-right{grid-column:auto}
   .rail-col{position:static;opacity:1}
   .rail-stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -617,9 +625,10 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
         .catch(() => ({ results: [] })),
       db
         .prepare(
-          `SELECT slug, titulo, eje_tematico, epoca
+          `SELECT slug, titulo, categoria_hub
            FROM bento_puzzles_registry
-           ORDER BY COALESCE(orden, 999) ASC, slug ASC
+           WHERE estado = 'publicado'
+           ORDER BY slug ASC
            LIMIT 18`
         )
         .all()
@@ -968,10 +977,11 @@ try {
       .map((c) => ({
         slug: c.slug,
         titulo: c.titulo || c.slug,
-        eje: c.eje_tematico || 'Atlas TGP',
-        epoca: c.epoca || ''
+        eje: c.categoria_hub || 'Atlas TGP',
+        epoca: ''
       }));
     const rotatingBios = [...outgoing, ...incoming].slice(0, 12);
+    const gridClasses = ['post-grid', otherCollections.length ? '' : 'no-left', rotatingBios.length ? '' : 'no-right'].filter(Boolean).join(' ');
     const carouselScriptHtml =
       outgoing.length > 0 || incoming.length > 0
         ? `
@@ -1027,8 +1037,10 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
     </div>
   </header>
 
-  <div class="post-grid">
-    <aside class="rail-col rail-left" id="tgp-rail-left" aria-label="Otras colecciones del Atlas">
+  <div class="${gridClasses}">
+    ${
+      otherCollections.length > 0
+        ? `<aside class="rail-col rail-left" id="tgp-rail-left" aria-label="Otras colecciones del Atlas">
       <div class="rail-head">
         <span class="rail-title">Otras colecciones</span>
         <span class="rail-nav">
@@ -1038,7 +1050,9 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
       </div>
       <div class="rail-stage" id="tgp-col-stage"></div>
       <div class="rail-hint">Pausa al hover · 3 por turno</div>
-    </aside>
+    </aside>`
+        : ''
+    }
 
     <div class="post-center">
   <main class="card" id="tgp-hero-card">
