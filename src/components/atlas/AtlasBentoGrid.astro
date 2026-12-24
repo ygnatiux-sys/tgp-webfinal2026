@@ -13,31 +13,80 @@ interface Props {
 }
 
 const { salas } = Astro.props;
+const featuredSalas = salas.filter((s) => Boolean(s.destacada));
+const secondarySalas = salas.filter((s) => !s.destacada);
 const salasWithBriefs = salas.filter((s) => Boolean(s.briefCuratorial));
 ---
 
 <section
   id="atlas-salas-section"
-  class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 lg:py-20"
+  class="w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-14 space-y-12"
   aria-label="Catálogo curatorial de salas del Atlas"
 >
-  <div class="flex items-center justify-between gap-4 mb-7 font-['Plus_Jakarta_Sans',sans-serif]">
-    <div class="flex items-center gap-2.5">
-      <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
-      <span class="text-xs uppercase tracking-[0.2em] text-[var(--atlas-muted)] font-medium">
-        Salas disponibles
-      </span>
-    </div>
-    <span id="atlas-salas-count" class="text-xs text-[var(--atlas-muted)]">
-      Mostrando {salas.length} de {salas.length} salas
-    </span>
-  </div>
+  <div id="atlas-bento-grid" class="space-y-12">
+    {/* Colecciones mayores Hero (68/32 IMAX) */}
+    {featuredSalas.length > 0 && (
+      <div class="space-y-6">
+        <div class="flex items-center justify-between gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
+            <span class="text-xs uppercase tracking-[0.2em] text-[var(--atlas-muted)] font-medium">
+              Colecciones principales
+            </span>
+          </div>
+          <span id="atlas-salas-count" class="text-xs text-[var(--atlas-muted)]">
+            Mostrando {salas.length} de {salas.length} salas
+          </span>
+        </div>
 
-  <!-- Grilla Bento Asimétrica (2 columnas en desktop; destacadas ocupan 2 columnas) -->
-  <div id="atlas-bento-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6">
-    {salas.map((sala) => (
-      <AtlasBentoCard sala={sala} />
-    ))}
+        <div class="flex flex-col gap-6">
+          {featuredSalas.map((sala) => (
+            <AtlasBentoCard sala={sala} />
+          ))}
+        </div>
+      </div>
+    )}
+
+    {/* Colecciones menores en hilera cinematográfica horizontal (HBO / Apple TV) */}
+    {secondarySalas.length > 0 && (
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
+            <span class="text-xs uppercase tracking-[0.2em] text-[var(--atlas-muted)] font-medium">
+              Explorar archivo por salas
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              id="atlas-row-prev"
+              aria-label="Salas anteriores"
+              class="w-8 h-8 rounded-full bg-[var(--atlas-surface)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] text-[var(--atlas-text)] flex items-center justify-center cursor-pointer transition-colors"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              id="atlas-row-next"
+              aria-label="Siguientes salas"
+              class="w-8 h-8 rounded-full bg-[var(--atlas-surface)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] text-[var(--atlas-text)] flex items-center justify-center cursor-pointer transition-colors"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="atlas-cinema-row"
+          class="flex gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {secondarySalas.map((sala) => (
+            <AtlasBentoCard sala={sala} />
+          ))}
+        </div>
+      </div>
+    )}
   </div>
 
   <!-- Estado vacío si la combinación de filtros no devuelve resultados -->
@@ -93,6 +142,15 @@ const salasWithBriefs = salas.filter((s) => Boolean(s.briefCuratorial));
     const countEl = document.getElementById('atlas-salas-count');
     const emptyEl = document.getElementById('atlas-empty-state');
     const resetBtn = document.getElementById('atlas-reset-filters');
+    const cinemaRow = document.getElementById('atlas-cinema-row');
+    const badgeEl = document.getElementById('atlas-filters-badge');
+
+    document.getElementById('atlas-row-prev')?.addEventListener('click', () => {
+      cinemaRow?.scrollBy({ left: -360, behavior: 'smooth' });
+    });
+    document.getElementById('atlas-row-next')?.addEventListener('click', () => {
+      cinemaRow?.scrollBy({ left: 360, behavior: 'smooth' });
+    });
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -153,6 +211,11 @@ const salasWithBriefs = salas.filter((s) => Boolean(s.briefCuratorial));
 
       if (countEl) {
         countEl.textContent = `Mostrando ${visibleCount} de ${cards.length} salas`;
+      }
+      if (badgeEl) {
+        const activeCount = (selectedEje !== 'Todos' ? 1 : 0) + (selectedEpoca !== 'Todas' ? 1 : 0);
+        badgeEl.textContent = String(activeCount);
+        badgeEl.classList.toggle('hidden', activeCount === 0);
       }
       if (emptyEl) {
         emptyEl.classList.toggle('hidden', visibleCount > 0);

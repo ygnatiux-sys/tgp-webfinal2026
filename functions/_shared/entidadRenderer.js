@@ -340,10 +340,11 @@ a{color:inherit;text-decoration:none}
 .card.orient-square{grid-template-columns:50% 50%}
 .media-col{background:var(--surface-stage);border-right:1px solid var(--border);padding:22px 22px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;min-width:0}
 .portrait-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
-.portrait{position:relative;width:100%;height:100%;min-height:420px;max-height:600px;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#1b1c20;display:flex;align-items:center;justify-content:center;box-shadow:0 16px 36px rgba(0,0,0,.35)}
-.card.orient-landscape .portrait{aspect-ratio:4/3;height:auto;min-height:340px;max-height:480px}
-.card.orient-square .portrait{aspect-ratio:1/1;height:auto;min-height:380px;max-height:520px}
-.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
+.portrait{position:relative;width:100%;height:100%;min-height:500px;max-height:680px;aspect-ratio:3/4;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#1b1c20;display:flex;align-items:center;justify-content:center;box-shadow:0 16px 36px rgba(0,0,0,.35)}
+.card.orient-landscape .portrait{aspect-ratio:4/3;height:auto;min-height:360px;max-height:500px}
+.card.orient-square .portrait{aspect-ratio:1/1;height:auto;min-height:420px;max-height:560px}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 14%;display:block;transition:opacity .38s ease}
+.portrait img.fading{opacity:.18}
 .portrait::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .35s ease}
 .portrait[data-tone="bw"]::after{opacity:1;background:radial-gradient(ellipse at 50% 45%,transparent 56%,rgba(10,11,14,.46) 100%)}
 .portrait[data-tone="sepia"]::after{opacity:1;background:radial-gradient(ellipse at 50% 45%,transparent 56%,rgba(48,32,16,.46) 100%)}
@@ -441,12 +442,12 @@ details.dossier[open] .lbl-close{display:inline}
 .rel-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);color:rgba(242,243,245,.82);font-size:16px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,border-color .2s,color .2s}
 .rel-btn:hover{background:var(--surface-hover);border-color:rgba(255,255,255,.28);color:#fff}
 
-.rel-track{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:6px;scrollbar-width:none}
-.rel-track::-webkit-scrollbar{display:none}
-.rel-card{flex:0 0 calc((100% - 36px) / 3);min-width:290px;scroll-snap-align:start;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;transition:border-color .25s,transform .25s,background .25s}
+.rel-track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding-bottom:6px;transition:opacity .35s ease}
+.rel-track.fading{opacity:0}
+.rel-card{min-width:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;overflow:hidden;transition:border-color .25s,transform .25s,background .25s}
 .rel-card:hover{border-color:var(--border-strong);background:var(--surface-hover);transform:translateY(-2px)}
-.rel-media{position:relative;height:176px;background:var(--surface-stage);overflow:hidden;display:flex;align-items:center;justify-content:center}
-.rel-media img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;transition:transform .45s ease}
+.rel-media{position:relative;height:236px;background:var(--surface-stage);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rel-media img{width:100%;height:100%;object-fit:cover;object-position:50% 14%;transition:transform .45s ease}
 .rel-card:hover .rel-media img{transform:scale(1.03)}
 .rel-media::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(27,28,32,0) 68%,rgba(36,38,44,.62) 100%)}
 .rel-mono{font-family:'Gloock',Georgia,serif;font-size:40px;color:rgba(255,255,255,.14);letter-spacing:.04em}
@@ -496,9 +497,9 @@ details.dossier[open] .lbl-close{display:inline}
 @media(max-width:960px){
   .card,.card.orient-portrait,.card.orient-landscape,.card.orient-square{grid-template-columns:1fr}
   .media-col{border-right:0;border-bottom:1px solid var(--border);padding:20px 18px 16px}
-  .portrait{min-height:300px;max-height:460px}
+  .portrait{min-height:360px;max-height:520px}
   .info-col{padding:26px 24px 28px}
-  .rel-card{flex:0 0 82%;min-width:260px}
+  .rel-track{grid-template-columns:1fr}
   .rail-stack{grid-template-columns:1fr}
 }
 @media(max-width:640px){
@@ -969,7 +970,31 @@ try {
       </section>`;
     };
 
-    const neighborsHtml = `${renderRelationSection(outgoing, 'out')}${renderRelationSection(incoming, 'in')}`;
+    const hubMembers = [];
+    const seenMemberSlugs = new Set();
+    for (const item of [...outgoing, ...incoming]) {
+      if (!item?.slug || seenMemberSlugs.has(item.slug)) continue;
+      seenMemberSlugs.add(item.slug);
+      hubMembers.push(item);
+    }
+    const hubNotebookTitle = puzzles[0]?.titulo || displayTitle;
+    const neighborsHtml =
+      hubMembers.length > 0
+        ? `
+      <section class="rel-section" id="tgp-hub-triads" aria-label="Cuaderno del Hub">
+        <div class="rel-head">
+          <div>
+            <h2 class="rel-title in">Cuaderno · ${escHtml(hubNotebookTitle)} (${hubMembers.length})</h2>
+            <p class="rel-sub" id="tgp-triad-sub">Miembros agrupados en tríadas · Pausa al pasar el cursor</p>
+          </div>
+          <div class="rel-nav">
+            <button type="button" class="rel-btn" id="tgp-triad-prev" aria-label="Tanda anterior">‹</button>
+            <button type="button" class="rel-btn" id="tgp-triad-next" aria-label="Siguiente tanda">›</button>
+          </div>
+        </div>
+        <div class="rel-track" id="tgp-triad-track"></div>
+      </section>`
+        : '';
     const currentPuzzleSlugs = new Set(puzzles.map((p) => p.slug));
     const otherCollections = (collectionsRes.results || [])
       .filter((c) => c?.slug && !currentPuzzleSlugs.has(c.slug))
@@ -983,19 +1008,50 @@ try {
     const rotatingBios = [...outgoing, ...incoming].slice(0, 12);
     const gridClasses = ['post-grid', otherCollections.length ? '' : 'no-left', rotatingBios.length ? '' : 'no-right'].filter(Boolean).join(' ');
     const carouselScriptHtml =
-      outgoing.length > 0 || incoming.length > 0
+      hubMembers.length > 0
         ? `
 <script>
-document.querySelectorAll('[data-rel-scroll]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const track = document.getElementById(btn.getAttribute('data-rel-scroll'));
-    if (!track) return;
-    const dir = Number(btn.getAttribute('data-dir') || 1);
-    const card = track.querySelector('.rel-card');
-    const step = card ? card.getBoundingClientRect().width + 18 : 340;
-    track.scrollBy({ left: dir * step, behavior: 'smooth' });
-  });
-});
+(function(){
+  const members=${safeJsonLd(hubMembers)};
+  const pfx=${JSON.stringify(t.prefix)};
+  const track=document.getElementById('tgp-triad-track'),sub=document.getElementById('tgp-triad-sub'),sec=document.getElementById('tgp-hub-triads');
+  if(!track||!members.length) return;
+  const esc=(s)=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const totalBatches=Math.max(1,Math.ceil(members.length/3));
+  let batch=0,paused=false;
+  function renderBatch(){
+    const start=batch*3;
+    const slice=members.slice(start,start+3);
+    track.classList.add('fading');
+    setTimeout(()=>{
+      track.innerHTML=slice.map(nb=>{
+        const mono=String(nb.label||'TG').split(/\\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
+        return '<a class="rel-card" href="'+pfx+'/entidad/'+encodeURIComponent(nb.slug)+'">'+
+          '<div class="rel-media">'+
+            (nb.imgUrl?'<img src="'+esc(nb.imgUrl)+'" alt="'+esc(nb.label)+'" loading="lazy" decoding="async" />':'<span class="rel-mono">'+esc(mono||'TG')+'</span>')+
+            (nb.verbo?'<span class="rel-badge out">'+esc(nb.verbo)+'</span>':'')+
+            (nb.year?'<span class="rel-year">'+esc(nb.year)+'</span>':'')+
+          '</div>'+
+          '<div class="rel-body">'+
+            '<div class="rel-type">'+esc(nb.typeLabel)+'</div>'+
+            '<h3 class="rel-name">'+esc(nb.label)+'</h3>'+
+            (nb.note?'<p class="rel-note">'+esc(nb.note)+'</p>':'')+
+            (nb.fuente?'<div class="rel-foot"><span class="rel-src">'+esc(nb.fuente)+'</span><span aria-hidden="true">›</span></div>':'')+
+          '</div></a>';
+      }).join('');
+      if(sub) sub.textContent='Tanda '+(batch+1)+' de '+totalBatches+' · Pausa al pasar el cursor';
+      track.classList.remove('fading');
+    },200);
+  }
+  renderBatch();
+  if(totalBatches>1){
+    setInterval(()=>{ if(!paused){ batch=(batch+1)%totalBatches; renderBatch(); } },6500);
+  }
+  sec?.addEventListener('mouseenter',()=>{paused=true;});
+  sec?.addEventListener('mouseleave',()=>{paused=false;});
+  document.getElementById('tgp-triad-prev')?.addEventListener('click',()=>{batch=(batch-1+totalBatches)%totalBatches;renderBatch();});
+  document.getElementById('tgp-triad-next')?.addEventListener('click',()=>{batch=(batch+1)%totalBatches;renderBatch();});
+})();
 </script>`
         : '';
 
@@ -1207,7 +1263,7 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
           const heroImg=document.getElementById('tgp-hero-img'),heroReset=document.getElementById('tgp-hero-reset'),modeHero=document.getElementById('tgp-mode-hero'),modeModal=document.getElementById('tgp-mode-modal');
           const btns=Array.from(document.querySelectorAll('[data-gal-idx]'));
           const items=btns.map(b=>({url:b.dataset.galUrl||'',title:b.dataset.galTitle||'',meta:b.dataset.galMeta||'',orig:b.dataset.galOrig||''}));
-          let cur=0, heroMode='hero', osdViewer=null, osdActive=false;
+          let cur=0, heroMode='hero', osdViewer=null, osdActive=false, heroPaused=false;
           function loadOsd(){
             if(window.OpenSeadragon) return Promise.resolve(window.OpenSeadragon);
             return new Promise((res,rej)=>{
@@ -1230,10 +1286,26 @@ ${imgUrl ? `<meta property="og:image" content="${escHtml(imgUrl)}" />` : `<meta 
           function applyToHero(i){
             if(!items.length||!heroImg) return;
             cur=(i+items.length)%items.length;
-            heroImg.src=items[cur].url;
-            heroImg.alt=items[cur].title;
+            heroImg.classList.add('fading');
+            setTimeout(()=>{
+              heroImg.src=items[cur].url;
+              heroImg.alt=items[cur].title;
+              heroImg.classList.remove('fading');
+            },160);
             markThumb(cur);
             if(heroReset) heroReset.classList.add('show');
+          }
+          if(items.length>1){
+            setInterval(()=>{
+              if(!heroPaused&&heroMode==='hero'&&!lb?.classList.contains('open')){
+                applyToHero(cur+1);
+              }
+            },5000);
+            const heroPort=document.getElementById('tgp-hero-portrait');
+            heroPort?.addEventListener('mouseenter',()=>{heroPaused=true;});
+            heroPort?.addEventListener('mouseleave',()=>{heroPaused=false;});
+            strip?.addEventListener('mouseenter',()=>{heroPaused=true;});
+            strip?.addEventListener('mouseleave',()=>{heroPaused=false;});
           }
           function showModalSlide(i){
             if(!items.length) return;

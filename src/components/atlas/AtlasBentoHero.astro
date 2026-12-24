@@ -14,7 +14,7 @@ interface Props {
 const { totalSalas, totalNodos } = Astro.props;
 ---
 
-<header class="relative w-full min-h-[64vh] lg:min-h-[68vh] flex flex-col justify-between bg-[var(--atlas-bg)] text-[var(--atlas-text)] border-b border-[var(--atlas-border)] overflow-hidden transition-colors duration-200">
+<header class="relative w-full min-h-[42vh] lg:min-h-[46vh] flex flex-col justify-between bg-[var(--atlas-bg)] text-[var(--atlas-text)] border-b border-[var(--atlas-border)] overflow-visible transition-colors duration-200">
   <!-- Halo ambiental sutil en el borde superior -->
   <div
     class="pointer-events-none absolute inset-x-0 -top-24 h-80 opacity-80"
@@ -22,18 +22,88 @@ const { totalSalas, totalNodos } = Astro.props;
   ></div>
 
   <!-- Barra superior minimalista -->
-  <div class="relative z-10 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-7 flex items-center justify-between gap-4">
+  <div class="relative z-20 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 pt-7 flex items-center justify-between gap-4">
     <a
       href="/atlas/"
       class="inline-flex items-center gap-2.5 text-xs font-['Plus_Jakarta_Sans',sans-serif] tracking-[0.22em] uppercase text-[var(--atlas-text-strong)] hover:text-[var(--atlas-accent)] transition-colors no-underline"
     >
       <span class="w-2 h-2 rounded-full bg-[var(--atlas-accent)]"></span>
       <span class="font-semibold">TGP Atlas</span>
-      <span class="text-[var(--atlas-border-strong)] hidden sm:inline">·</span>
-      <span class="text-[var(--atlas-muted)] hidden sm:inline tracking-[0.16em]">Salas de Investigación</span>
     </a>
 
     <div class="flex items-center gap-2.5 font-['Plus_Jakarta_Sans',sans-serif] text-xs">
+      <!-- Popover desplegable de filtros (reemplaza el muro de pills visibles) -->
+      <div class="relative" id="atlas-filters-wrap">
+        <button
+          id="atlas-filters-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="atlas-filters-popover"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--atlas-surface)] hover:bg-[var(--atlas-surface-hover)] border border-[var(--atlas-border)] hover:border-[var(--atlas-accent-border)] text-[var(--atlas-text)] transition-colors cursor-pointer"
+        >
+          <span>Filtros</span>
+          <span id="atlas-filters-badge" class="hidden px-1.5 py-0.2 rounded-full bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] text-[10px] font-semibold">1</span>
+          <span aria-hidden="true" class="text-[10px] opacity-70">⌄</span>
+        </button>
+
+        <div
+          id="atlas-filters-popover"
+          class="hidden absolute right-0 mt-2.5 w-[min(92vw,440px)] rounded-2xl bg-[var(--atlas-surface)] border border-[var(--atlas-border-strong)] p-5 shadow-2xl z-50 space-y-4"
+        >
+          <div class="space-y-2" role="group" aria-label="Filtrar salas por eje temático">
+            <div class="text-[10.5px] uppercase tracking-[0.18em] text-[var(--atlas-muted)] font-semibold">
+              Eje temático
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              {ATLAS_EJES.map((eje, idx) => (
+                <button
+                  type="button"
+                  data-atlas-filter-eje={eje}
+                  aria-pressed={idx === 0 ? 'true' : 'false'}
+                  class:list={[
+                    'atlas-filter-eje inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs transition-all duration-200 cursor-pointer border',
+                    idx === 0
+                      ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-text-strong)] border-[var(--atlas-accent-border)] font-medium'
+                      : 'bg-[var(--atlas-bg-elevated)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:text-[var(--atlas-text-strong)]',
+                  ]}
+                >
+                  <span
+                    class:list={[
+                      'filter-dot w-1.5 h-1.5 rounded-full transition-opacity bg-[var(--atlas-accent)]',
+                      idx === 0 ? 'opacity-100' : 'opacity-0',
+                    ]}
+                  ></span>
+                  <span>{eje}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-3 border-t border-[var(--atlas-border)]" role="group" aria-label="Filtrar salas por época">
+            <div class="text-[10.5px] uppercase tracking-[0.18em] text-[var(--atlas-muted)] font-semibold">
+              Época
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              {ATLAS_EPOCAS.map((epoca, idx) => (
+                <button
+                  type="button"
+                  data-atlas-filter-epoca={epoca}
+                  aria-pressed={idx === 0 ? 'true' : 'false'}
+                  class:list={[
+                    'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border',
+                    idx === 0
+                      ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)] font-medium'
+                      : 'bg-transparent text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface-hover)]',
+                  ]}
+                >
+                  {epoca}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button
         id="atlas-theme-toggle-hero"
         type="button"
@@ -55,76 +125,16 @@ const { totalSalas, totalNodos } = Astro.props;
     </div>
   </div>
 
-  <!-- Núcleo editorial del Umbral -->
-  <div class="relative z-10 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 lg:py-20">
-    <div class="max-w-3xl space-y-5">
-      <div class="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full bg-[var(--atlas-surface)] border border-[var(--atlas-border)] font-['Plus_Jakarta_Sans',sans-serif] text-[11px] tracking-[0.18em] uppercase text-[var(--atlas-muted)]">
-        <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
-        <span>{totalSalas} salas curatoriales</span>
-        <span class="opacity-40">·</span>
-        <span>{totalNodos}+ nodos verificados</span>
-      </div>
-
-      <h1 class="font-['Gloock',serif] text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] leading-[1.03] tracking-[-0.015em] text-[var(--atlas-text-strong)] font-normal">
+  <!-- Núcleo editorial amplio y limpio (sin autorreferencias) -->
+  <div class="relative z-10 w-full max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-10 sm:py-14 lg:py-16">
+    <div class="max-w-4xl space-y-4">
+      <h1 class="font-['Gloock',serif] text-5xl sm:text-6xl md:text-[4.5rem] lg:text-[5rem] leading-[1.01] tracking-[-0.02em] text-[var(--atlas-text-strong)] font-normal">
         Atlas de Rompecabezas Históricos
       </h1>
 
-      <p class="font-['Plus_Jakarta_Sans',sans-serif] text-sm sm:text-base md:text-[17px] leading-relaxed text-[var(--atlas-muted)] max-w-2xl font-normal">
-        Cada sala reúne un proceso histórico en red: causas paralelas, territorio, flujos materiales y fuentes primarias de Wikidata. Elegí una sala para abrir su mapa causal interactivo.
+      <p class="font-['Plus_Jakarta_Sans',sans-serif] text-base sm:text-lg md:text-[19px] leading-relaxed text-[var(--atlas-muted)] max-w-2xl font-normal">
+        Procesos históricos en red: causas paralelas, territorio, flujos materiales y fuentes primarias verificadas.
       </p>
-    </div>
-
-    <!-- Barra minimalista de filtros por Eje y Época -->
-    <div class="mt-9 pt-6 border-t border-[var(--atlas-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-4 font-['Plus_Jakarta_Sans',sans-serif]">
-      <!-- Filtros por Eje Temático -->
-      <div class="flex items-center gap-2 flex-wrap" role="group" aria-label="Filtrar salas por eje temático">
-        <span class="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-muted)] mr-1.5 font-medium">
-          Eje
-        </span>
-        {ATLAS_EJES.map((eje, idx) => (
-          <button
-            type="button"
-            data-atlas-filter-eje={eje}
-            aria-pressed={idx === 0 ? 'true' : 'false'}
-            class:list={[
-              'atlas-filter-eje inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs transition-all duration-200 cursor-pointer border',
-              idx === 0
-                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-text-strong)] border-[var(--atlas-accent-border)] font-medium'
-                : 'bg-[var(--atlas-surface)] text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:text-[var(--atlas-text-strong)]',
-            ]}
-          >
-            <span
-              class:list={[
-                'filter-dot w-1.5 h-1.5 rounded-full transition-opacity bg-[var(--atlas-accent)]',
-                idx === 0 ? 'opacity-100' : 'opacity-0',
-              ]}
-            ></span>
-            <span>{eje}</span>
-          </button>
-        ))}
-      </div>
-
-      <!-- Filtros por Época -->
-      <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filtrar salas por época">
-        <span class="text-[11px] uppercase tracking-[0.18em] text-[var(--atlas-muted)] mr-1 font-medium">
-          Época
-        </span>
-        {ATLAS_EPOCAS.map((epoca, idx) => (
-          <button
-            type="button"
-            data-atlas-filter-epoca={epoca}
-            aria-pressed={idx === 0 ? 'true' : 'false'}
-            class:list={[
-              'atlas-filter-epoca px-3 py-1 rounded-full text-[11.5px] transition-all duration-200 cursor-pointer border',
-              idx === 0
-                ? 'bg-[var(--atlas-accent-soft)] text-[var(--atlas-accent)] border-[var(--atlas-accent-border)] font-medium'
-                : 'bg-transparent text-[var(--atlas-muted)] border-[var(--atlas-border)] hover:text-[var(--atlas-text-strong)] hover:bg-[var(--atlas-surface)]',
-            ]}
-          >
-            {epoca}
-          </button>
-        ))}
-      </div>
     </div>
   </div>
 </header>
@@ -132,26 +142,46 @@ const { totalSalas, totalNodos } = Astro.props;
 <script>
   import { getAtlasTheme, toggleAtlasTheme } from '../../lib/atlasTheme';
 
-  function bindHeroThemeToggle() {
+  function bindHeroControls() {
     const btn = document.getElementById('atlas-theme-toggle-hero');
-    if (!btn || btn.dataset.bound === 'true') return;
-    btn.dataset.bound = 'true';
+    if (btn && btn.dataset.bound !== 'true') {
+      btn.dataset.bound = 'true';
+      const syncUi = (theme: 'dark' | 'light') => {
+        const sun = btn.querySelector('.atlas-icon-sun');
+        const moon = btn.querySelector('.atlas-icon-moon');
+        const label = btn.querySelector('.atlas-theme-label');
+        if (sun) sun.classList.toggle('hidden', theme !== 'light');
+        if (moon) moon.classList.toggle('hidden', theme === 'light');
+        if (label) label.textContent = theme === 'light' ? 'Día' : 'Noche';
+      };
+      syncUi(getAtlasTheme());
+      btn.addEventListener('click', () => syncUi(toggleAtlasTheme()));
+    }
 
-    const syncUi = (theme: 'dark' | 'light') => {
-      const sun = btn.querySelector('.atlas-icon-sun');
-      const moon = btn.querySelector('.atlas-icon-moon');
-      const label = btn.querySelector('.atlas-theme-label');
-      if (sun) sun.classList.toggle('hidden', theme !== 'light');
-      if (moon) moon.classList.toggle('hidden', theme === 'light');
-      if (label) label.textContent = theme === 'light' ? 'Día' : 'Noche';
-    };
-
-    syncUi(getAtlasTheme());
-    btn.addEventListener('click', () => {
-      syncUi(toggleAtlasTheme());
-    });
+    const wrap = document.getElementById('atlas-filters-wrap');
+    const toggle = document.getElementById('atlas-filters-toggle');
+    const pop = document.getElementById('atlas-filters-popover');
+    if (wrap && toggle && pop && toggle.dataset.bound !== 'true') {
+      toggle.dataset.bound = 'true';
+      const close = () => {
+        pop.classList.add('hidden');
+        toggle.setAttribute('aria-expanded', 'false');
+      };
+      toggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = pop.classList.contains('hidden');
+        pop.classList.toggle('hidden', !isHidden);
+        toggle.setAttribute('aria-expanded', String(isHidden));
+      });
+      document.addEventListener('click', (e) => {
+        if (!wrap.contains(e.target as Node)) close();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+      });
+    }
   }
 
-  bindHeroThemeToggle();
-  document.addEventListener('astro:after-swap', bindHeroThemeToggle);
+  bindHeroControls();
+  document.addEventListener('astro:after-swap', bindHeroControls);
 </script>
