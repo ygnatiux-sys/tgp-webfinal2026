@@ -11,6 +11,7 @@
     "preview": "astro preview",
     "astro": "astro",
     "enrich-puzzle": "node scripts/enrich-puzzle.mjs",
+    "blueprints:pull": "node scripts/pull-telegram-blueprints.mjs",
     "doctor": "node scripts/tgp-doctor-universal.mjs",
     "sanear": "node scripts/sanear.mjs",
     "sync": "node scripts/sync.mjs",
