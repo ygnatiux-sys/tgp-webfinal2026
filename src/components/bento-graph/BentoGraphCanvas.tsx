@@ -697,9 +697,9 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           className="relative flex-1 flex min-h-0 overflow-hidden bg-[#1b1c20] transition-all duration-300"
           style={{ padding: !cleanCanvas && protagonistMargin > 0 ? `${protagonistMargin}px` : '0px' }}
         >
-          {/* CAJÓN FLOTANTE DERECHO DE FICHA DE ENTIDAD (estilo Expediente de Atlas) */}
+          {/* FLOATING PEEK SHEET DE FICHA DE ENTIDAD (despegada con glassmorphism y click-outside) */}
           {g.selectedEntity && (isGalleryView || g.viewMode !== 'dissection' || openFullBleedDirectly) && (
-            <div className="absolute top-0 right-0 bottom-0 z-30 w-full sm:w-[390px] lg:w-[410px] pointer-events-auto">
+            <div className="absolute top-14 right-4 bottom-4 z-30 w-[calc(100%-2rem)] sm:w-[390px] lg:w-[410px] pointer-events-auto">
               <BentoNodeDetailPanel
                 selectedEntity={g.selectedEntity}
                 nodes={activePuzzleSlug ? activePuzzleNodes : g.nodes}
@@ -869,8 +869,43 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
                     <BentoEdgePopover hoveredEdge={g.hoveredEdge} />
 
+                    {/* HOVER PREVIEW CARD MINIMALISTA (foto + título + 1 línea antes de abrir la ficha) */}
+                    {g.hoveredNodeId && g.selectedEntity?.id !== g.hoveredNodeId && (() => {
+                      const hoveredNode = g.visualNodes.find((vn) => vn.id === g.hoveredNodeId);
+                      if (!hoveredNode) return null;
+                      const hImg = hoveredNode.rawNode?.primary_image_url || '';
+                      return (
+                        <div className="pointer-events-none absolute left-5 bottom-16 z-30 w-[264px] rounded-2xl bg-[#1b1c20]/90 backdrop-blur-xl border border-white/12 shadow-[0_18px_45px_rgba(0,0,0,0.55)] p-3 flex items-center gap-3 transition-all duration-200">
+                          {hImg ? (
+                            <img
+                              src={hImg}
+                              alt=""
+                              className="w-12 h-14 rounded-lg object-cover object-top shrink-0 border border-white/10"
+                            />
+                          ) : (
+                            <div className="w-12 h-14 rounded-lg bg-[#24262c] border border-white/10 flex items-center justify-center font-gloock text-sm text-white/30 shrink-0">
+                              {hoveredNode.label.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="font-gloock text-sm text-[#f5f3ee] truncate">
+                              {hoveredNode.label}
+                            </div>
+                            <p className="font-inter text-[11px] text-[#9fa4ae] line-clamp-1">
+                              {hoveredNode.summary || hoveredNode.epoch || hoveredNode.type}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
                     <svg
                       ref={g.svgRef}
+                      onClick={(ev) => {
+                        if (ev.target === g.svgRef.current && g.selectedEntity) {
+                          g.setSelectedEntity(null);
+                        }
+                      }}
                       className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing transition-colors duration-500"
                       style={{
                         backgroundColor: 'transparent',

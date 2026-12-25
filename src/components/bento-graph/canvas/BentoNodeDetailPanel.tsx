@@ -70,9 +70,15 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   return (
     <>
     <aside
-      className="relative w-full h-full bg-[#1b1c20]/96 backdrop-blur-xl border-l border-white/10 flex flex-col justify-between overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.62)] transition-all duration-300"
+      className="relative w-full h-full rounded-[22px] bg-[#1b1c20]/88 backdrop-blur-2xl border border-white/12 flex flex-col justify-between overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.68)] animate-[tgpPeekIn_320ms_cubic-bezier(0.22,1,0.36,1)]"
       aria-label={`Expediente: ${selectedEntity.label}`}
     >
+      <style>{`
+        @keyframes tgpPeekIn {
+          from { opacity: 0; transform: translateX(22px) scale(0.98); }
+          to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+      `}</style>
       {/* Cabecera limpia estilo Atlas EXPEDIENTE */}
       <div className="px-5 py-3.5 border-b border-white/10 bg-[#202227]/90 flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 font-inter text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8bb4e0]">

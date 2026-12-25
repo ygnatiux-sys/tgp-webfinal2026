@@ -76,11 +76,13 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   onSelectNodeById
 }) => {
   const [hoveredTargetId, setHoveredTargetId] = useState<string | null>(null);
-  const [mobileMapOpen, setMobileMapOpen] = useState<boolean>(false);
   const [gpsVisible, setGpsVisible] = useState<boolean>(false);
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(false);
   const [isVerticalPortrait, setIsVerticalPortrait] = useState<boolean>(false);
+  const [trail, setTrail] = useState<Array<{ id: string; label: string }>>(() => [
+    { id: selectedEntity.id, label: selectedEntity.label }
+  ]);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
@@ -91,11 +93,16 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   useEffect(() => {
     setIsVerticalPortrait(false);
     setGpsVisible(false);
+    setTrail((prev) => {
+      const idx = prev.findIndex((item) => item.id === selectedEntity.id);
+      if (idx >= 0) return prev.slice(0, idx + 1);
+      return [...prev.slice(-4), { id: selectedEntity.id, label: selectedEntity.label }];
+    });
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
     setIsScrolled(false);
-  }, [selectedEntity.id]);
+  }, [selectedEntity.id, selectedEntity.label]);
 
   const handleHeroImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const { naturalWidth, naturalHeight } = e.currentTarget;
@@ -340,16 +347,26 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
             from { transform: scaleX(0); }
             to { transform: scaleX(1); }
           }
+          .tgp-hero-depth {
+            transform-origin: center top;
+            animation: tgpHeroDepth linear both;
+            animation-timeline: --tgp-reader-tl;
+            animation-range: 0px 420px;
+          }
+          @keyframes tgpHeroDepth {
+            from { transform: scale(1) translateY(0); opacity: 1; filter: blur(0px); }
+            to { transform: scale(0.94) translateY(-10px); opacity: 0.45; filter: blur(2.5px); }
+          }
         }
         @media (prefers-reduced-motion: reduce) {
-          .tgp-reader-progress {
+          .tgp-reader-progress, .tgp-hero-depth {
             animation: none !important;
-            display: none !important;
           }
+          .tgp-reader-progress { display: none !important; }
         }
       `}</style>
 
-      {/* Barra superior sticky mínima con título compacto al bajar + línea de progreso */}
+      {/* Barra superior sticky mínima con Breadcrumb Trail interactivo + progreso */}
       <header className="sticky top-0 z-30 bg-[#1b1c20]/92 backdrop-blur-md border-b border-white/10">
         <div className="px-4 sm:px-8 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -361,15 +378,44 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
               ← Volver al Grafo <span className="hidden sm:inline">(Esc)</span>
             </button>
 
-            <span
-              className={`text-base sm:text-lg text-[#f5f3ee] truncate transition-opacity duration-300 ${
-                isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'
-              }`}
-              style={{ fontFamily: fontPair.serif }}
-              aria-hidden={!isScrolled}
-            >
-              {selectedEntity.label}
-            </span>
+            {trail.length > 1 ? (
+              <nav aria-label="Recorrido de lectura" className="flex items-center gap-1.5 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {trail.map((item, idx) => {
+                  const isCurrent = idx === trail.length - 1;
+                  return (
+                    <React.Fragment key={item.id}>
+                      {idx > 0 && <span className="text-white/30 text-xs shrink-0">→</span>}
+                      {isCurrent ? (
+                        <span
+                          className="text-sm sm:text-base text-[#f5f3ee] truncate max-w-[200px]"
+                          style={{ fontFamily: fontPair.serif }}
+                        >
+                          {item.label}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onSelectNodeById && runWithViewTransition(() => onSelectNodeById(item.id))}
+                          className="text-xs font-inter text-[#9fa4ae] hover:text-[#7cb3f8] truncate max-w-[140px] cursor-pointer transition shrink-0"
+                        >
+                          {item.label}
+                        </button>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </nav>
+            ) : (
+              <span
+                className={`text-base sm:text-lg text-[#f5f3ee] truncate transition-opacity duration-300 ${
+                  isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
+                style={{ fontFamily: fontPair.serif }}
+                aria-hidden={!isScrolled}
+              >
+                {selectedEntity.label}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -385,8 +431,11 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
 
       {/* CONTENEDOR EDITORIAL CENTRADO (IMAX 16:10 Hero + Cuerpo 72ch + Constelación) */}
       <article className="max-w-[1160px] mx-auto px-4 sm:px-8 py-6 sm:py-9 pb-28 space-y-12">
-        {/* HERO IMAX ESTILO AppleShowcaseBento (Imagen a la derecha con view-fit + fundido grafito) */}
-        <section className="relative w-full min-h-[440px] md:min-h-[500px] lg:min-h-[540px] rounded-[28px] overflow-hidden bg-[#1b1c20] border border-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)] flex items-center">
+        {/* HERO IMAX ESTILO AppleShowcaseBento con Scroll-Driven Depth Stack + View Transition */}
+        <section
+          className="tgp-hero-depth relative w-full min-h-[440px] md:min-h-[500px] lg:min-h-[540px] rounded-[28px] overflow-hidden bg-[#1b1c20] border border-white/10 shadow-[0_30px_70px_-15px_rgba(0,0,0,0.65)] flex items-center"
+          style={{ viewTransitionName: 'tgp-reader-hero' } as React.CSSProperties}
+        >
           {/* 1. Capa de imagen derecha (66%) */}
           {heroPhoto && (
             <div className="absolute right-0 top-0 bottom-0 w-full md:w-[66%] overflow-hidden bg-[#18191d] flex items-center justify-end">
@@ -675,35 +724,37 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
         </section>
       </article>
 
-      {/* BOTÓN DISCRETO DE GPS CONSTELACIÓN (cerrado por defecto; solo abre/cierra al clic) */}
-      <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2 select-none">
+      {/* FLOATING AMBIENT RADIAL MINIMAP (radar translúcido 56px que se expande al hover: clic vecino salta, clic centro vuelve al grafo) */}
+      <div
+        className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-2 select-none"
+        onMouseEnter={() => setGpsVisible(true)}
+        onMouseLeave={() => setGpsVisible(false)}
+      >
         <aside
-          className={`w-[248px] rounded-2xl bg-[#24262c]/95 backdrop-blur-xl border border-white/14 shadow-[0_24px_65px_rgba(0,0,0,0.65)] p-3 transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`w-[236px] rounded-2xl bg-[#1b1c20]/90 backdrop-blur-2xl border border-white/14 shadow-[0_24px_65px_rgba(0,0,0,0.68)] p-3 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             gpsVisible
               ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto'
-              : 'opacity-0 translate-y-3 scale-95 pointer-events-none'
+              : 'opacity-0 translate-y-2 scale-95 pointer-events-none'
           }`}
-          aria-label="Minimapa GPS conceptual"
+          aria-label="Radar radial de constelación"
           aria-hidden={!gpsVisible}
         >
           <div className="flex items-center justify-between font-inter text-[10px] uppercase tracking-[0.14em] text-[#9fa4ae] mb-1.5">
-            <span className="text-[#8bb4e0] font-semibold">GPS Constelación</span>
-            <span>{minimapData.points.length} vecinos</span>
+            <span className="text-[#7cb3f8] font-semibold">Radar · {minimapData.points.length}</span>
+            <span className="text-[9.5px] opacity-75">Centro = Grafo</span>
           </div>
 
-          <svg viewBox="0 0 250 172" className="w-full h-[148px] rounded-xl bg-[#1b1c20] border border-white/8">
-            {/* Órbita guía */}
+          <svg viewBox="0 0 250 172" className="w-full h-[144px] rounded-xl bg-[#141519]/90 border border-white/8">
             <ellipse
               cx={minimapData.cx}
               cy={minimapData.cy}
               rx={minimapData.points.length > 6 ? 86 : 74}
               ry={minimapData.points.length > 6 ? 60 : 52}
               fill="none"
-              stroke="rgba(230,228,222,0.1)"
+              stroke="rgba(124,179,248,0.16)"
               strokeDasharray="2 3"
             />
 
-            {/* Líneas radiales */}
             {minimapData.points.map((pt) => {
               const active = hoveredTargetId === pt.id;
               return (
@@ -713,14 +764,13 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   y1={minimapData.cy}
                   x2={pt.x}
                   y2={pt.y}
-                  stroke={active ? '#a8c7fa' : '#8bb4e0'}
-                  strokeOpacity={active ? 0.95 : hoveredTargetId ? 0.14 : 0.35}
-                  strokeWidth={active ? 2.2 : 1}
+                  stroke={active ? '#a8c7fa' : '#7cb3f8'}
+                  strokeOpacity={active ? 0.95 : hoveredTargetId ? 0.16 : 0.36}
+                  strokeWidth={active ? 2 : 1}
                 />
               );
             })}
 
-            {/* Nodos vecinos */}
             {minimapData.points.map((pt) => {
               const active = hoveredTargetId === pt.id;
               return (
@@ -729,55 +779,64 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredTargetId(pt.id)}
                   onMouseLeave={() => setHoveredTargetId(null)}
-                  onClick={() => onSelectNodeById?.(pt.id)}
+                  onClick={() => onSelectNodeById && runWithViewTransition(() => onSelectNodeById(pt.id))}
                 >
                   {active && (
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={11}
-                      fill="none"
-                      stroke="#a8c7fa"
-                      strokeWidth={1.5}
-                      opacity={0.75}
-                    />
+                    <circle cx={pt.x} cy={pt.y} r={11} fill="none" stroke="#a8c7fa" strokeWidth={1.5} opacity={0.8} />
                   )}
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={active ? 6 : 4}
-                    fill={active ? '#a8c7fa' : '#8bb4e0'}
-                    opacity={active ? 1 : hoveredTargetId ? 0.35 : 0.8}
+                    r={active ? 6 : 4.2}
+                    fill={active ? '#a8c7fa' : '#7cb3f8'}
+                    opacity={active ? 1 : hoveredTargetId ? 0.38 : 0.85}
                   />
-                  <title>{pt.label}</title>
+                  <title>Saltar a {pt.label}</title>
                 </g>
               );
             })}
 
-            {/* Nodo activo central */}
-            <circle cx={minimapData.cx} cy={minimapData.cy} r={8.5} fill="#8bb4e0" fillOpacity={0.22} />
-            <circle cx={minimapData.cx} cy={minimapData.cy} r={5} fill="#8bb4e0" stroke="#1b1c20" strokeWidth={1.5} />
+            {/* Centro interactivo: clic hace zoom-out de vuelta al grafo */}
+            <g className="cursor-pointer" onClick={handleSafeClose}>
+              <circle cx={minimapData.cx} cy={minimapData.cy} r={10} fill="#7cb3f8" fillOpacity={0.22} />
+              <circle cx={minimapData.cx} cy={minimapData.cy} r={5.2} fill="#7cb3f8" stroke="#1b1c20" strokeWidth={1.5} />
+              <title>Volver al grafo completo</title>
+            </g>
           </svg>
 
-          <div className="mt-2 font-inter text-[11px] text-center truncate text-[#e6e4de]/80">
+          <div className="mt-2 font-inter text-[11px] text-center truncate text-[#e6e4de]/85">
             {hoveredPoint ? (
-              <span className="text-[#a8c7fa]">→ {hoveredPoint.label}</span>
+              <span className="text-[#7cb3f8]">→ {hoveredPoint.label}</span>
             ) : (
               <span>{selectedEntity.label}</span>
             )}
           </div>
         </aside>
 
-        {/* Micro-píldora ambiental que permite invocar el GPS solo si el usuario lo busca */}
+        {/* Mini-radar ambiental circular 56px (en reposo solo puntos luminosos translúcidos) */}
         <button
           type="button"
           onClick={() => setGpsVisible((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#24262c]/90 px-3 py-1.5 font-inter text-[10px] uppercase tracking-[0.14em] text-[#e6e4de]/75 backdrop-blur-md shadow-lg transition-[opacity,border-color,color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-100 hover:border-[#8bb4e0]/50 hover:text-white cursor-pointer ${
-            gpsVisible ? 'opacity-90 border-[#8bb4e0]/40 text-[#a8c7fa]' : 'opacity-45'
-          }`}
+          title="Radar de constelación (clic o hover para explorar vecinos / centro para volver al grafo)"
+          aria-label="Abrir radar de constelación"
+          className="w-14 h-14 rounded-full bg-[#1b1c20]/82 hover:bg-[#24262c]/95 backdrop-blur-xl border border-white/15 hover:border-[#7cb3f8]/55 shadow-[0_12px_32px_rgba(0,0,0,0.55)] flex items-center justify-center cursor-pointer transition-all duration-300"
         >
-          <span>⌖</span>
-          <span>GPS · {minimapData.points.length}</span>
+          <svg viewBox="0 0 56 56" className="w-12 h-12">
+            <circle cx="28" cy="28" r="19" fill="none" stroke="rgba(124,179,248,0.22)" strokeDasharray="2 2" />
+            {minimapData.points.slice(0, 8).map((pt, idx, arr) => {
+              const ang = (idx / Math.max(1, arr.length)) * Math.PI * 2 - Math.PI / 2;
+              const x = 28 + Math.cos(ang) * 18;
+              const y = 28 + Math.sin(ang) * 18;
+              return (
+                <g key={`mini-${pt.id}`}>
+                  <line x1="28" y1="28" x2={x} y2={y} stroke="#7cb3f8" strokeOpacity="0.32" strokeWidth="0.9" />
+                  <circle cx={x} cy={y} r="2.2" fill="#a8c7fa" opacity="0.88" />
+                </g>
+              );
+            })}
+            <circle cx="28" cy="28" r="5.5" fill="#7cb3f8" fillOpacity="0.24" />
+            <circle cx="28" cy="28" r="3" fill="#7cb3f8" />
+          </svg>
         </button>
       </div>
     </div>
