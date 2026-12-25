@@ -619,6 +619,34 @@ html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidde
 }
 
 /* ── 8B. AUDITORÍA ANTI-HUECOS NEGROS: <dialog> MODALES, <select>/<option>/<optgroup> Y TOOLTIPS ── */
+/* Rail progresivo flotante dentro de Ficha Inn (BentoFullBleedReader) */
+html[data-grafo-theme="cielo"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] {
+  background-color: var(--chrome-bg) !important;
+  border-color: var(--chrome-border) !important;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18) !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child),
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child),
+html[data-grafo-theme="cozy"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child) {
+  color: var(--chrome-text) !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child):hover,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child):hover,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:not(:first-child):hover {
+  background-color: var(--chrome-pill-hover) !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:first-child,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:first-child,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll nav[data-grafo-reader-rail="true"] button:first-child {
+  background-color: var(--pastel-sky) !important;
+  color: var(--pastel-sky-ink) !important;
+}
+
 /* Modales completos (DualVisualInjector, InboxIaModal, SomaReportModal) */
 html[data-grafo-theme="cielo"] #bento-material-root dialog,
 html[data-grafo-theme="pizarra"] #bento-material-root dialog,

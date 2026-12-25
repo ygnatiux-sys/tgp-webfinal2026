@@ -80,15 +80,59 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
   const [isScrolled, setIsScrolled] = useState<boolean>(false);
   const [mounted, setMounted] = useState<boolean>(false);
   const [isVerticalPortrait, setIsVerticalPortrait] = useState<boolean>(false);
+  const [railVisible, setRailVisible] = useState<boolean>(false);
+  const [railPinned, setRailPinned] = useState<boolean>(false);
   const [trail, setTrail] = useState<Array<{ id: string; label: string }>>(() => [
     { id: selectedEntity.id, label: selectedEntity.label }
   ]);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const railEnterTimerRef = useRef<number | null>(null);
+  const railLeaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    return () => {
+      if (railEnterTimerRef.current !== null) window.clearTimeout(railEnterTimerRef.current);
+      if (railLeaveTimerRef.current !== null) window.clearTimeout(railLeaveTimerRef.current);
+    };
   }, []);
+
+  const handleRailSensorEnter = () => {
+    if (railLeaveTimerRef.current !== null) {
+      window.clearTimeout(railLeaveTimerRef.current);
+      railLeaveTimerRef.current = null;
+    }
+    if (railVisible) return;
+    railEnterTimerRef.current = window.setTimeout(() => {
+      setRailVisible(true);
+    }, 220);
+  };
+
+  const handleRailSensorLeave = () => {
+    if (railEnterTimerRef.current !== null) {
+      window.clearTimeout(railEnterTimerRef.current);
+      railEnterTimerRef.current = null;
+    }
+  };
+
+  const handleRailMouseEnter = () => {
+    if (railLeaveTimerRef.current !== null) {
+      window.clearTimeout(railLeaveTimerRef.current);
+      railLeaveTimerRef.current = null;
+    }
+    setRailVisible(true);
+  };
+
+  const handleRailMouseLeave = () => {
+    if (railPinned) return;
+    if (railLeaveTimerRef.current !== null) window.clearTimeout(railLeaveTimerRef.current);
+    railLeaveTimerRef.current = window.setTimeout(() => {
+      setRailVisible(false);
+    }, 900);
+  };
+
+  const showReaderRail = railVisible || railPinned;
 
   useEffect(() => {
     setIsVerticalPortrait(false);
@@ -365,6 +409,107 @@ export const BentoFullBleedReader: React.FC<BentoFullBleedReaderProps> = ({
           .tgp-reader-progress { display: none !important; }
         }
       `}</style>
+
+      {/* SENSOR + FRAME PROGRESIVO IZQUIERDO DENTRO DE FICHA (soft fade/slide sin conflicto de hover) */}
+      {!showReaderRail && (
+        <div
+          onMouseEnter={handleRailSensorEnter}
+          onMouseLeave={handleRailSensorLeave}
+          aria-hidden="true"
+          className="hidden sm:flex fixed inset-y-0 left-0 w-5 z-[74] items-center justify-start pl-1 pointer-events-auto"
+        >
+          <span className="w-1 h-14 rounded-full bg-white/25 transition-opacity duration-300" />
+        </div>
+      )}
+
+      <nav
+        data-grafo-reader-rail="true"
+        aria-label="Navegación rápida de la ficha"
+        onMouseEnter={handleRailMouseEnter}
+        onMouseLeave={handleRailMouseLeave}
+        className={`hidden sm:flex fixed left-3 top-1/2 -translate-y-1/2 z-[75] flex-col items-center gap-1.5 p-1.5 rounded-2xl bg-[#1e2026]/90 backdrop-blur-xl border border-white/14 shadow-[0_16px_40px_rgba(0,0,0,0.5)] transition-[transform,opacity] duration-300 ease-out ${
+          showReaderRail
+            ? 'translate-x-0 opacity-100 pointer-events-auto'
+            : '-translate-x-[calc(100%+16px)] opacity-0 pointer-events-none'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={handleSafeClose}
+          title="Salir de la ficha y volver al Grafo (Esc)"
+          aria-label="Volver al Grafo"
+          className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#B3D9FF] hover:bg-[#96CAFF] text-[#0C2340] transition cursor-pointer shadow-xs"
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div className="w-6 h-px bg-white/12 my-0.5" />
+
+        <button
+          type="button"
+          onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+          title="Subir al inicio de la ficha"
+          aria-label="Subir al inicio"
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-[#c9ced8] hover:bg-white/10 hover:text-white transition cursor-pointer"
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => carouselRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          title="Ir a constelación inmediata"
+          aria-label="Ir a constelación"
+          className="w-10 h-10 rounded-xl flex items-center justify-center text-[#c9ced8] hover:bg-white/10 hover:text-white transition cursor-pointer"
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <circle cx="12" cy="12" r="8.5" strokeDasharray="3 3" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setGpsVisible((v) => !v)}
+          title={gpsVisible ? 'Ocultar radar de vecinos' : 'Mostrar radar de vecinos'}
+          aria-label="Radar de vecinos"
+          aria-pressed={gpsVisible}
+          className={`w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+            gpsVisible
+              ? 'bg-[#7cb3f8]/25 text-[#a8c7fa]'
+              : 'text-[#c9ced8] hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+          </svg>
+        </button>
+
+        <div className="w-6 h-px bg-white/12 my-0.5" />
+
+        <button
+          type="button"
+          onClick={() => setRailPinned((v) => !v)}
+          title={railPinned ? 'Desfijar marco progresivo' : 'Fijar marco progresivo'}
+          aria-label={railPinned ? 'Desfijar marco' : 'Fijar marco'}
+          aria-pressed={railPinned}
+          className={`w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+            railPinned
+              ? 'bg-[#7cb3f8]/25 text-[#a8c7fa]'
+              : 'text-[#c9ced8] hover:bg-white/10 hover:text-white'
+          }`}
+        >
+          <svg className="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 17v5" />
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+          </svg>
+        </button>
+      </nav>
 
       {/* Barra superior sticky mínima con Breadcrumb Trail interactivo + progreso */}
       <header className="sticky top-0 z-30 bg-[#1b1c20]/92 backdrop-blur-md border-b border-white/10">
