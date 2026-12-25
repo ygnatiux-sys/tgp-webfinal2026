@@ -9,6 +9,26 @@
 
 import type { AtlasCardNode, AtlasCausalEdge } from '../components/visual-core/CausalFlowCanvas';
 
+export type FeedEscalon =
+  | 'primaria_academica'
+  | 'divulgacion_secundaria'
+  | 'alternativo_o_refrito';
+
+export interface FeedDespachoNodeMeta {
+  escalon?: FeedEscalon | string | null;
+  medio?: string | null;
+  fecha_real?: string | null;
+  estado_temporal?: string | null;
+  lo_que_se_dice?: string | null;
+  nucleo_verificable?: string | null;
+  reencuadre_tgp?: string | null;
+  titular?: string | null;
+  bajada?: string | null;
+  columna_izq_hecho?: string | null;
+  columna_der_lectura_tgp?: string | null;
+  fuente_principal?: string | null;
+}
+
 export interface AtlasEntityNode extends AtlasCardNode {
   slug?: string;
   entityType: string;
@@ -27,6 +47,8 @@ export interface AtlasEntityNode extends AtlasCardNode {
   capaEditorial?: 'archivo_historico' | 'canon_tgp';
   estatutoEpistemico?: string | null;
   soporteEvidencia?: string | null;
+  metadata?: Record<string, any> | null;
+  feedDespacho?: FeedDespachoNodeMeta | null;
   datosDuros?: Record<string, string | string[]> | null;
   extracto?: string | null;
   galeria?: any[];
@@ -233,6 +255,20 @@ export function fromD1PuzzlePayload(
         ? `https://storage.thegreatpuzzleproject.com/${String(n.r2_thumb_key).replace(/^\/+/, '')}`
         : n.primary_image_url || null);
     const entityHref = `/entidad/${encodeURIComponent(slug)}`;
+    let parsedMeta: Record<string, any> | null = null;
+    if (n.metadata && typeof n.metadata === 'object') {
+      parsedMeta = n.metadata;
+    } else if (typeof n.metadata_json === 'string' && n.metadata_json.trim()) {
+      try {
+        parsedMeta = JSON.parse(n.metadata_json);
+      } catch {
+        parsedMeta = null;
+      }
+    }
+    const rawDispatch =
+      parsedMeta?.feed_despacho && typeof parsedMeta.feed_despacho === 'object'
+        ? (parsedMeta.feed_despacho as FeedDespachoNodeMeta)
+        : null;
 
     return {
       id,
@@ -266,6 +302,8 @@ export function fromD1PuzzlePayload(
       capaEditorial: n.capa_editorial === 'canon_tgp' ? 'canon_tgp' : 'archivo_historico',
       estatutoEpistemico: n.estatuto_epistemico || 'consenso_documentado',
       soporteEvidencia: n.soporte_evidencia || null,
+      metadata: parsedMeta,
+      feedDespacho: rawDispatch,
       datosDuros: n.enriched_data?.datos_duros || null,
       extracto: n.enriched_data?.extracto_wiki_es || n.summary || null,
       hingeToMap9: null,

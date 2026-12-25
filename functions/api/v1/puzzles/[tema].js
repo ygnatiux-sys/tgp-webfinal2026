@@ -150,6 +150,7 @@ export async function onRequestGet({ params, request, env }) {
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
           summary, epoch, year_start, year_end, region, city_name, lat, lng,
           dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
+          metadata_json,
           topics_json, alias_json, rag_books_count, rag_books_preview_json,
           galeria_json, textos_primarios_json
         FROM bento_nodes
@@ -183,6 +184,7 @@ export async function onRequestGet({ params, request, env }) {
         capa_editorial: n.capa_editorial || 'archivo_historico',
         estatuto_epistemico: n.estatuto_epistemico || 'consenso_documentado',
         soporte_evidencia: n.soporte_evidencia || null,
+        metadata: safeJsonParse(n.metadata_json, {}),
         resolved_image_url: resolveNodeImageUrl(n),
         topics: safeJsonParse(n.topics_json, []),
         aliases: safeJsonParse(n.alias_json, []),

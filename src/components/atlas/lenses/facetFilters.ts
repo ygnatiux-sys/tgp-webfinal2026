@@ -3,20 +3,30 @@
  * Helpers puros para filtrado transversal por Facetas Ranganathan y Capa Canon TGP en atlas.*.
  */
 import type { AtlasEntityNode } from '../../../lib/atlasGraphAdapter';
+import { normalizeFeedEscalon } from './CriticalDispatchCard';
 
 export interface FacetFilterState {
   showCanonTgp: boolean;
   dominio: string;
   estatuto: string;
   soporte: string;
+  escalon: string;
 }
 
 export const DEFAULT_FACET_FILTER: FacetFilterState = {
   showCanonTgp: true,
   dominio: 'todos',
   estatuto: 'todos',
-  soporte: 'todos'
+  soporte: 'todos',
+  escalon: 'todos'
 };
+
+export const ESCALON_FILTER_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'primaria_academica', label: 'Primaria' },
+  { id: 'divulgacion_secundaria', label: 'Divulgación 2ª mano' },
+  { id: 'alternativo_o_refrito', label: 'Alternativo / Refrito' }
+];
 
 export const DOMINIO_LABELS: Record<string, string> = {
   'mundo-antiguo-y-profundo': 'Mundo antiguo y profundo',
@@ -45,6 +55,8 @@ export const SOPORTE_LABELS: Record<string, string> = {
 export interface RoomFacetsSummary {
   hasCanonTgp: boolean;
   canonCount: number;
+  hasFeedDespacho: boolean;
+  feedDespachoCount: number;
   dominios: string[];
   estatutos: string[];
   soportes: string[];
@@ -55,9 +67,11 @@ export function extractRoomFacets(cards: AtlasEntityNode[]): RoomFacetsSummary {
   const estatutos = new Set<string>();
   const soportes = new Set<string>();
   let canonCount = 0;
+  let feedDespachoCount = 0;
 
   for (const c of cards) {
     if (c.capaEditorial === 'canon_tgp') canonCount += 1;
+    if (c.feedDespacho) feedDespachoCount += 1;
     if (c.dominio) dominios.add(c.dominio);
     if (c.estatutoEpistemico) estatutos.add(c.estatutoEpistemico);
     if (c.soporteEvidencia) soportes.add(c.soporteEvidencia);
@@ -66,6 +80,8 @@ export function extractRoomFacets(cards: AtlasEntityNode[]): RoomFacetsSummary {
   return {
     hasCanonTgp: canonCount > 0,
     canonCount,
+    hasFeedDespacho: feedDespachoCount > 0,
+    feedDespachoCount,
     dominios: Array.from(dominios),
     estatutos: Array.from(estatutos),
     soportes: Array.from(soportes)
@@ -73,7 +89,13 @@ export function extractRoomFacets(cards: AtlasEntityNode[]): RoomFacetsSummary {
 }
 
 export function isFacetFilterActive(f: FacetFilterState): boolean {
-  return !f.showCanonTgp || f.dominio !== 'todos' || f.estatuto !== 'todos' || f.soporte !== 'todos';
+  return (
+    !f.showCanonTgp ||
+    f.dominio !== 'todos' ||
+    f.estatuto !== 'todos' ||
+    f.soporte !== 'todos' ||
+    f.escalon !== 'todos'
+  );
 }
 
 export function matchesFacetFilter(card: AtlasEntityNode, f?: FacetFilterState | null): boolean {
@@ -82,5 +104,9 @@ export function matchesFacetFilter(card: AtlasEntityNode, f?: FacetFilterState |
   if (f.dominio !== 'todos' && card.dominio !== f.dominio) return false;
   if (f.estatuto !== 'todos' && card.estatutoEpistemico !== f.estatuto) return false;
   if (f.soporte !== 'todos' && card.soporteEvidencia !== f.soporte) return false;
+  if (f.escalon !== 'todos') {
+    const nodeEscalon = normalizeFeedEscalon(card.feedDespacho?.escalon);
+    if (nodeEscalon !== f.escalon) return false;
+  }
   return true;
 }

@@ -227,6 +227,7 @@ export const BuzonIngestaPanel: React.FC = () => {
     kind: 'ok' | 'err' | 'info';
     text: string;
     url?: string;
+    grafoUrl?: string;
   } | null>(null);
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
 
@@ -557,10 +558,21 @@ export const BuzonIngestaPanel: React.FC = () => {
         if (thumbs > 0) parts.push(`${thumbs} miniatura(s) 800px en R2`);
         if (evCount > 0) parts.push(`${evCount} captura(s) en Vault privado`);
 
+        const publishedSlug =
+          preview?.stats?.puzzle_slug ||
+          String(data.liveAtlasUrl || '')
+            .split('/sala/')
+            .pop()
+            ?.replace(/\/+$/, '') ||
+          cleanTargetSala;
+
         setResultMsg({
           kind: 'ok',
           text: `Publicado directo al Grafo: ${parts.join(' · ')}.`,
-          url: data.liveAtlasUrl
+          url: data.liveAtlasUrl,
+          grafoUrl: publishedSlug
+            ? `https://grafo.thegreatpuzzleproject.com/?puzzle=${encodeURIComponent(publishedSlug)}`
+            : undefined
         });
         if (data.roomCreated) {
           void fetchRooms();
@@ -808,15 +820,29 @@ export const BuzonIngestaPanel: React.FC = () => {
             }`}
           >
             <div>{resultMsg.text}</div>
-            {resultMsg.url && (
-              <a
-                href={resultMsg.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block mt-2 text-[#8BB4E0] font-semibold underline"
-              >
-                Abrir sala publicada en Atlas ↗
-              </a>
+            {(resultMsg.url || resultMsg.grafoUrl) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                {resultMsg.url && (
+                  <a
+                    href={resultMsg.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#8BB4E0] hover:text-[#A8C7FA] font-semibold underline"
+                  >
+                    Ver en Atlas ↗
+                  </a>
+                )}
+                {resultMsg.grafoUrl && (
+                  <a
+                    href={resultMsg.grafoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#8BB4E0] hover:text-[#A8C7FA] font-semibold underline"
+                  >
+                    Ver en Grafo ↗
+                  </a>
+                )}
+              </div>
             )}
           </div>
         )}

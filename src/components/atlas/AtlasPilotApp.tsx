@@ -26,12 +26,14 @@ import { buildTraceSynthesis, type TraceDepthMode } from './lenses/flowsintTrace
 import {
   DEFAULT_FACET_FILTER,
   DOMINIO_LABELS,
+  ESCALON_FILTER_OPTIONS,
   ESTATUTO_LABELS,
   SOPORTE_LABELS,
   extractRoomFacets,
   isFacetFilterActive,
   type FacetFilterState
 } from './lenses/facetFilters';
+import { CriticalDispatchCard } from './lenses/CriticalDispatchCard';
 
 const CausalFlowCanvas = lazy(() =>
   import('../visual-core/CausalFlowCanvas').then((m) => ({ default: m.CausalFlowCanvas }))
@@ -587,9 +589,52 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                 </select>
               </label>
             )}
+
+            {/* Enlace rápido a Grafo junto al encabezado de la sala */}
+            {!isLocalMapa08 && (
+              <a
+                href={`https://grafo.thegreatpuzzleproject.com/?puzzle=${encodeURIComponent(activeSlug)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir esta sala en el taller analítico de grafo.thegreatpuzzleproject.com"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--atlas-bg-elevated)] hover:bg-[var(--atlas-accent-soft)] border border-[color:var(--atlas-border)] hover:border-[color:var(--atlas-accent-border)] text-[11.5px] font-medium text-[var(--atlas-accent)] transition-colors shrink-0 no-underline"
+              >
+                <span>Abrir en Grafo</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Filtro rápido por escalón de fuente (solo en salas con feed_despacho) */}
+            {roomFacets.hasFeedDespacho && (
+              <div
+                role="group"
+                aria-label="Filtrar por escalón de fuente"
+                className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[#222413]/90 border border-[#8E8B70]/35"
+              >
+                {ESCALON_FILTER_OPTIONS.map((opt) => {
+                  const active = facetFilter.escalon === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        setFacetFilter((prev) => ({ ...prev, escalon: opt.id }))
+                      }
+                      className={`px-2.5 py-1 rounded-full text-[11px] cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#C4BE95] text-[#1A1C0E] font-semibold'
+                          : 'text-[#CFCBBE] hover:text-[#F5F3EE] hover:bg-white/5'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <nav className="flex items-center gap-1.5 flex-wrap" aria-label="Vistas de la sala">
               {visibleTabs.map((tab) => (
                 <button
@@ -1043,7 +1088,11 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                     ? 'Síntesis del rastro'
                     : 'Expediente del hito'
           }
-          className="absolute inset-y-0 right-0 z-40 w-full sm:w-[400px] lg:w-[35%] lg:min-w-[380px] bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col"
+          className={`absolute inset-y-0 right-0 z-40 w-full ${
+            rightDrawer === 'expediente' && selectedCard?.feedDespacho
+              ? 'sm:w-[480px] lg:w-[44%] lg:min-w-[460px]'
+              : 'sm:w-[400px] lg:w-[35%] lg:min-w-[380px]'
+          } bg-[var(--atlas-surface-glass)] backdrop-blur-xl border-l border-[color:var(--atlas-border)] flex flex-col`}
           style={{ boxShadow: 'var(--atlas-shadow)' }}
         >
           <div className="shrink-0 px-5 py-3.5 border-b border-[color:var(--atlas-border)] flex items-center justify-between gap-3">
@@ -1177,6 +1226,10 @@ export const AtlasPilotApp: React.FC<AtlasPilotAppProps> = ({
                   <p className="text-sm text-[var(--atlas-text)] leading-relaxed">
                     {selectedCard.summary}
                   </p>
+
+                  {selectedCard.feedDespacho && (
+                    <CriticalDispatchCard dispatch={selectedCard.feedDespacho} />
+                  )}
 
                   <EntityGalleryViewer
                     galeria={selectedCard.galeria}
