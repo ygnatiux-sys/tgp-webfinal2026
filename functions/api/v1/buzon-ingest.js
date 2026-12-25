@@ -72,6 +72,28 @@ const MAESTRO_TO_SUB = {
   RESUENA_CON: new Set(['paralelo_mitico_simbolico', 'tecnica_convergente']),
   ENCARNA_HIPOTESIS: new Set(['simboliza', 'sintoma_de'])
 };
+const SUB_TO_MAESTRO = {
+  marco_espacio_tiempo: 'SITUADO_EN',
+  pertenece_a: 'SITUADO_EN',
+  autoria_o_fuente: 'DERIVA_DE',
+  genealogia_o_influencia: 'DERIVA_DE',
+  refuta_o_corrige: 'DESMONTA_A',
+  rompe_o_polemiza: 'DESMONTA_A',
+  metamorfosis_soporte: 'MUTA_EN',
+  reemplaza_o_retoma: 'MUTA_EN',
+  paralelo_mitico_simbolico: 'RESUENA_CON',
+  tecnica_convergente: 'RESUENA_CON',
+  simboliza: 'ENCARNA_HIPOTESIS',
+  sintoma_de: 'ENCARNA_HIPOTESIS'
+};
+const DEFAULT_SUB_FOR_MAESTRO = {
+  SITUADO_EN: 'marco_espacio_tiempo',
+  DERIVA_DE: 'genealogia_o_influencia',
+  DESMONTA_A: 'refuta_o_corrige',
+  MUTA_EN: 'reemplaza_o_retoma',
+  RESUENA_CON: 'paralelo_mitico_simbolico',
+  ENCARNA_HIPOTESIS: 'simboliza'
+};
 const NIVEL_CERTEZA_ALIAS = {
   verificado: 'verificado',
   consenso: 'verificado',
@@ -340,13 +362,52 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
   }
 
   const edges = [];
+  const draftEdgesForDisplay = [];
   for (let i = 0; i < rawEdges.length; i++) {
     const e = rawEdges[i] || {};
     const srcSlug = slugify(e.source_slug || e.source_ref || e.origen || e.source || '');
     const tgtSlug = slugify(e.target_slug || e.target_ref || e.destino || e.target || '');
-    const relType = String(e.relation_type || e.conector_maestro || '').trim().toUpperCase();
-    const subArista = String(e.sub_arista || '').trim().toLowerCase();
+    let relType = String(e.relation_type || e.conector_maestro || '').trim().toUpperCase();
+    let subArista = String(e.sub_arista || '').trim().toLowerCase();
     const fuente = String(e.fuente || e.book_or_source_title || e.citation || '').trim();
+
+    // Autorreparación 1-a-1 si el LLM puso la sub_arista en relation_type o viceversa
+    if (!MAESTRO_TO_SUB[relType] && SUB_TO_MAESTRO[relType.toLowerCase()]) {
+      subArista = relType.toLowerCase();
+      relType = SUB_TO_MAESTRO[subArista];
+    } else if (!MAESTRO_TO_SUB[relType] && SUB_TO_MAESTRO[subArista]) {
+      relType = SUB_TO_MAESTRO[subArista];
+    } else if (MAESTRO_TO_SUB[relType] && !MAESTRO_TO_SUB[relType].has(subArista)) {
+      if (SUB_TO_MAESTRO[subArista]) {
+        relType = SUB_TO_MAESTRO[subArista];
+      } else if (!subArista) {
+        subArista = DEFAULT_SUB_FOR_MAESTRO[relType];
+      }
+    }
+
+    const rawLayer = String(e.layer || e.capa || '').trim().toLowerCase();
+    const layer =
+      rawLayer === 'analogica' || ['MUTA_EN', 'RESUENA_CON', 'ENCARNA_HIPOTESIS'].includes(relType)
+        ? 'analogica'
+        : 'analitica';
+    const rawNivel = String(e.nivel_certeza || 'verificado').trim().toLowerCase();
+    const nivelCerteza = NIVEL_CERTEZA_ALIAS[rawNivel] || null;
+    const edgeMeta = parseMetadataObject(e, STANDARD_EDGE_KEYS);
+    const candidateEdge = {
+      source_slug: srcSlug,
+      target_slug: tgtSlug,
+      relation_type: relType,
+      sub_arista: subArista,
+      layer,
+      relation_label: String(e.relation_label || e.relationLabel || e.relacion || relType).trim(),
+      nivel_certeza: nivelCerteza || String(e.nivel_certeza || 'verificado'),
+      fuente: fuente || '[CITAR FUENTE]',
+      nota_breve: e.nota_breve || e.detalle ? String(e.nota_breve || e.detalle).trim() : null,
+      ...(Object.keys(edgeMeta).length > 0 ? { metadata_json: edgeMeta } : {})
+    };
+    if (srcSlug && tgtSlug) {
+      draftEdgesForDisplay.push(candidateEdge);
+    }
 
     if (!srcSlug || !tgtSlug) {
       errors.push(`Arista[${i}]: faltan source_slug/target_slug.`);
@@ -366,15 +427,6 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       errors.push(`Arista[${i}] (${srcSlug}→${tgtSlug}): falta fuente documental verificable.`);
       continue;
     }
-
-    const rawLayer = String(e.layer || e.capa || '').trim().toLowerCase();
-    const layer =
-      rawLayer === 'analogica' || ['MUTA_EN', 'RESUENA_CON', 'ENCARNA_HIPOTESIS'].includes(relType)
-        ? 'analogica'
-        : 'analitica';
-
-    const rawNivel = String(e.nivel_certeza || 'verificado').trim().toLowerCase();
-    const nivelCerteza = NIVEL_CERTEZA_ALIAS[rawNivel] || null;
     if (!nivelCerteza) {
       errors.push(
         `Arista[${i}] (${srcSlug}→${tgtSlug}): nivel_certeza "${e.nivel_certeza}" no cumple CHECK D1 (verificado | interpretacion | hipotesis_alternativa).`
@@ -382,20 +434,7 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       continue;
     }
 
-    const edgeMeta = parseMetadataObject(e, STANDARD_EDGE_KEYS);
-
-    edges.push({
-      source_slug: srcSlug,
-      target_slug: tgtSlug,
-      relation_type: relType,
-      sub_arista: subArista,
-      layer,
-      relation_label: String(e.relation_label || e.relationLabel || e.relacion || relType).trim(),
-      nivel_certeza: nivelCerteza,
-      fuente,
-      nota_breve: e.nota_breve || e.detalle ? String(e.nota_breve || e.detalle).trim() : null,
-      ...(Object.keys(edgeMeta).length > 0 ? { metadata_json: edgeMeta } : {})
-    });
+    edges.push({ ...candidateEdge, nivel_certeza: nivelCerteza, fuente });
   }
 
   return {
@@ -409,7 +448,8 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       capa_editorial: rootCapa,
       create_room: raw.create_room || raw.room || null,
       nodes,
-      edges
+      edges,
+      draftEdgesForDisplay
     },
     rawInput: raw
   };
@@ -521,13 +561,14 @@ function buildFlashAdaptPrompt(rawText, targetSala) {
     '  * "estatuto_epistemico": "consenso_documentado" | "hipotesis_en_disputa" | "refutado_con_archivo" | "anomalia_abierta"',
     '  * "soporte_evidencia": "pieza_de_museo" | "texto_primario" | "registro_sonoro_visual" | "sitio_arqueologico" | "tradicion_oral"',
     '  * "metadata_json": objeto JSON con todos los ejes analíticos locales del informe',
-    '- Aristas ("aristas") — rieles 6×12 obligatorios:',
-    '  * "SITUADO_EN" -> "marco_espacio_tiempo" | "pertenece_a"',
-    '  * "DERIVA_DE" -> "autoria_o_fuente" | "genealogia_o_influencia"',
-    '  * "DESMONTA_A" -> "refuta_o_corrige" | "rompe_o_polemiza"',
-    '  * "MUTA_EN" -> "metamorfosis_soporte" | "reemplaza_o_retoma"',
-    '  * "RESUENA_CON" -> "paralelo_mitico_simbolico" | "tecnica_convergente"',
-    '  * "ENCARNA_HIPOTESIS" -> "simboliza" | "sintoma_de"',
+    '- Aristas ("aristas") — ATENCIÓN: "relation_type" ES EL CONECTOR MAESTRO EN MAYÚSCULAS y "sub_arista" ES LA SUB-ARISTA EN MINÚSCULAS (jamás pongas la sub_arista dentro de relation_type):',
+    '  * relation_type: "SITUADO_EN"        -> sub_arista: "marco_espacio_tiempo" | "pertenece_a"',
+    '  * relation_type: "DERIVA_DE"         -> sub_arista: "autoria_o_fuente" | "genealogia_o_influencia"',
+    '  * relation_type: "DESMONTA_A"        -> sub_arista: "refuta_o_corrige" | "rompe_o_polemiza"',
+    '  * relation_type: "MUTA_EN"           -> sub_arista: "metamorfosis_soporte" | "reemplaza_o_retoma"',
+    '  * relation_type: "RESUENA_CON"       -> sub_arista: "paralelo_mitico_simbolico" | "tecnica_convergente"',
+    '  * relation_type: "ENCARNA_HIPOTESIS" -> sub_arista: "simboliza" | "sintoma_de"',
+    '  Ejemplo exacto: { "source_slug": "bailly", "target_slug": "rudbeck", "relation_type": "DESMONTA_A", "sub_arista": "refuta_o_corrige", "relation_label": "historiza y critica", "nivel_certeza": "verificado", "fuente": "Bailly, Lettres sur l Atlantide (1779)" }',
     '  Campos obligatorios de cada arista:',
     '  * "source_slug", "target_slug" (deben coincidir con slugs de "nodos")',
     '  * "relation_type", "sub_arista"',
@@ -693,7 +734,10 @@ export async function onRequestPost({ request, env }) {
         capa_editorial: validation.normalized.capa_editorial,
         ...(validation.normalized.create_room ? { create_room: validation.normalized.create_room } : {}),
         nodos: validation.normalized.nodes,
-        aristas: validation.normalized.edges
+        aristas:
+          validation.normalized.draftEdgesForDisplay.length >= validation.normalized.edges.length
+            ? validation.normalized.draftEdgesForDisplay
+            : validation.normalized.edges
       };
 
       return jsonResponse(
