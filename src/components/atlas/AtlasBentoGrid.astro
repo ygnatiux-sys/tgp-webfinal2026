@@ -145,6 +145,95 @@ const salasWithBriefs = salas.filter((s) => Boolean(s.briefCuratorial));
     const cinemaRow = document.getElementById('atlas-cinema-row');
     const badgeEl = document.getElementById('atlas-filters-badge');
 
+    // Sincronizar en vivo salas nuevas publicadas en D1 que no están en el catálogo estático
+    (async () => {
+      if (!cinemaRow) return;
+      try {
+        const res = await fetch('/api/v1/atlas/macro');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data?.ok || !Array.isArray(data.domains)) return;
+
+        const existingSlugs = new Set(
+          Array.from(grid.querySelectorAll<HTMLAnchorElement>('a[data-atlas-sala-slug]'))
+            .map((a) => (a.dataset.atlasSalaSlug || '').toLowerCase())
+            .filter(Boolean)
+        );
+        const isAtlasHost =
+          typeof window !== 'undefined' && window.location.hostname.toLowerCase().startsWith('atlas.');
+
+        let added = 0;
+        for (const dom of data.domains) {
+          for (const s of dom.salas || []) {
+            const slug = String(s.slug || '').toLowerCase();
+            if (!slug || existingSlugs.has(slug)) continue;
+            existingSlugs.add(slug);
+
+            const href = isAtlasHost ? `/sala/${slug}` : `/atlas/sala/?sala=${encodeURIComponent(slug)}`;
+            const safeTitle = String(s.titulo || slug).replace(/</g, '&lt;');
+            const safeDesc = String(
+              s.descripcion || 'Sala dinámica publicada desde el Archivo Vivo TGP en Cloudflare D1.'
+            ).replace(/</g, '&lt;');
+            const safeCat = String(s.categoria_hub || dom.shortLabel || 'Archivo Vivo').replace(/</g, '&lt;');
+            const nodosCount = Number(s.nodos_count || 0);
+            const coverHtml = s.cover_url
+              ? `<img src="${String(s.cover_url).replace(/"/g, '&quot;')}" alt="${safeTitle}" loading="lazy" decoding="async" class="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]" />`
+              : `<div class="w-full h-full flex items-center justify-center px-6 text-center font-['Gloock',serif] text-xl text-[var(--atlas-text-strong)]/80 bg-gradient-to-br from-[#222413] to-[#1B1C20]">${safeTitle}</div>`;
+
+            const article = document.createElement('article');
+            article.className =
+              'atlas-bento-card group relative rounded-[24px] bg-[var(--atlas-surface)] border border-[var(--atlas-border)] hover:bg-[var(--atlas-surface-hover)] hover:border-[var(--atlas-accent-border)] transition-all duration-300 overflow-hidden w-[300px] sm:w-[340px] shrink-0 snap-start';
+            article.style.boxShadow = 'var(--atlas-shadow)';
+            article.dataset.eje = 'Archivo Vivo';
+            article.dataset.epoca = 'Todas';
+            article.innerHTML = `
+              <a href="${href}" data-atlas-sala-slug="${slug}" class="flex flex-col w-full h-full no-underline text-inherit">
+                <div class="relative overflow-hidden bg-[var(--atlas-bg-elevated)] w-full aspect-[16/10] border-b border-[var(--atlas-border)]">
+                  ${coverHtml}
+                  <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(180deg, transparent 62%, rgba(19,19,20,0.58) 100%);"></div>
+                  <span class="pointer-events-none absolute bottom-3 left-3.5 px-2.5 py-0.5 rounded-full bg-[#131314]/75 backdrop-blur-md font-['Plus_Jakarta_Sans',sans-serif] text-[10px] tracking-wide text-white/85">
+                    Publicada en D1 · En vivo
+                  </span>
+                </div>
+                <div class="flex flex-col justify-between gap-4 font-['Plus_Jakarta_Sans',sans-serif] flex-1 p-5 sm:p-6">
+                  <div class="space-y-3">
+                    <div class="flex items-center gap-2 text-[10.5px] uppercase tracking-[0.16em] text-[var(--atlas-accent)] font-medium">
+                      <span class="w-1.5 h-1.5 rounded-full bg-[var(--atlas-accent)]"></span>
+                      <span class="truncate">${safeCat}</span>
+                    </div>
+                    <h2 class="font-['Gloock',serif] font-normal text-[var(--atlas-text-strong)] leading-[1.1] tracking-[-0.01em] text-xl sm:text-[22px]">
+                      ${safeTitle}
+                    </h2>
+                    <p class="text-sm text-[var(--atlas-muted)] leading-relaxed line-clamp-2">${safeDesc}</p>
+                  </div>
+                  <div class="pt-4 border-t border-[var(--atlas-border)] flex flex-col gap-3">
+                    <div class="flex items-center justify-between text-[11px] text-[var(--atlas-muted)]">
+                      <span class="truncate pr-2">Archivo D1</span>
+                      <span class="text-[var(--atlas-accent)] font-medium shrink-0">${nodosCount} hitos</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                      <span class="text-[11px] text-[var(--atlas-muted)]">Sala interactiva</span>
+                      <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--atlas-accent-soft)] group-hover:bg-[var(--atlas-accent)] border border-[var(--atlas-accent-border)] text-xs font-semibold text-[var(--atlas-accent)] group-hover:text-[var(--atlas-accent-ink)] transition-all duration-300 ease-out">
+                        <span>Explorar</span>
+                        <span class="inline-block transition-transform duration-300 group-hover:translate-x-0.5">→</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </a>
+            `;
+            cinemaRow.prepend(article);
+            cards.push(article);
+            added++;
+          }
+        }
+
+        if (added > 0 && countEl) {
+          countEl.textContent = `Mostrando ${cards.length} de ${cards.length} salas`;
+        }
+      } catch {}
+    })();
+
     document.getElementById('atlas-row-prev')?.addEventListener('click', () => {
       cinemaRow?.scrollBy({ left: -360, behavior: 'smooth' });
     });

@@ -120,6 +120,7 @@ const NIVEL_CERTEZA_ALIAS = {
 const STANDARD_NODE_KEYS = new Set([
   'slug', 'id', 'label', 'nombre', 'etiqueta', 'type', 'tipo', 'subtipo_entidad',
   'wikidata_qid', 'epoch', 'epoca', 'year_start', 'year_end', 'city_name', 'region',
+  'lat', 'lng',
   'summary', 'ficha_resumen', 'resumen', 'primary_image_url', 'r2_thumb_key',
   'dominio', 'capa_editorial', 'estatuto_epistemico', 'soporte_evidencia', 'metadata_json'
 ]);
@@ -310,6 +311,17 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
         ? Number(n.year_end)
         : null;
 
+    const rawLat =
+      n.lat !== null && n.lat !== undefined && n.lat !== '' && Number.isFinite(Number(n.lat))
+        ? Number(n.lat)
+        : null;
+    const rawLng =
+      n.lng !== null && n.lng !== undefined && n.lng !== '' && Number.isFinite(Number(n.lng))
+        ? Number(n.lng)
+        : null;
+    const lat = rawLat !== null && rawLat >= -90 && rawLat <= 90 ? rawLat : null;
+    const lng = rawLng !== null && rawLng >= -180 && rawLng <= 180 ? rawLng : null;
+
     const metaObj = parseMetadataObject(n, STANDARD_NODE_KEYS);
 
     nodes.push({
@@ -323,6 +335,8 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       year_end: yearEnd,
       city_name: n.city_name ? String(n.city_name).trim() : null,
       region: n.region ? String(n.region).trim() : null,
+      lat,
+      lng,
       summary:
         n.summary || n.ficha_resumen || n.resumen
           ? String(n.summary || n.ficha_resumen || n.resumen).trim()
@@ -421,8 +435,42 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
         humanizeSlug(puzzleSlug)
     ).trim() || humanizeSlug(puzzleSlug);
 
-  const feedDespacho =
-    raw.feed_despacho && typeof raw.feed_despacho === 'object' ? raw.feed_despacho : null;
+  let feedDespacho =
+    raw.feed_despacho && typeof raw.feed_despacho === 'object' ? { ...raw.feed_despacho } : null;
+  if (!feedDespacho) {
+    const firstWithDispatch = nodes.find((n) => n.metadata_json?.feed_despacho);
+    if (firstWithDispatch) {
+      feedDespacho = { ...firstWithDispatch.metadata_json.feed_despacho };
+    }
+  }
+  if (feedDespacho) {
+    const nivel = String(feedDespacho.nivel_fuente || feedDespacho.escalon || 'divulgacion_secundaria')
+      .trim()
+      .toLowerCase();
+    const validNivel =
+      nivel === 'primaria_academica' || nivel === 'divulgacion_secundaria' || nivel === 'alternativo_o_refrito'
+        ? nivel
+        : 'divulgacion_secundaria';
+    feedDespacho.nivel_fuente = validNivel;
+    feedDespacho.escalon = validNivel;
+    const fecha = feedDespacho.fecha_publicacion || feedDespacho.fecha_real || null;
+    if (fecha) {
+      feedDespacho.fecha_publicacion = String(fecha).trim();
+      feedDespacho.fecha_real = String(fecha).trim();
+    }
+    if (feedDespacho.lo_que_se_dice) {
+      feedDespacho.lo_que_se_dice = String(feedDespacho.lo_que_se_dice).trim().slice(0, 260);
+    }
+    // Asegurar que al menos el nodo principal conserve metadata_json.feed_despacho en D1
+    if (nodes.length > 0 && !nodes.some((n) => n.metadata_json?.feed_despacho)) {
+      nodes[0].metadata_json = { ...(nodes[0].metadata_json || {}), feed_despacho: feedDespacho };
+    }
+  }
+
+  const rawFit = Number(raw.sala_fit_score);
+  const salaFitScore =
+    Number.isFinite(rawFit) && rawFit >= 1 && rawFit <= 10 ? Math.round(rawFit) : null;
+  const salaFitReason = raw.sala_fit_reason ? String(raw.sala_fit_reason).trim().slice(0, 220) : null;
 
   return {
     ok: errors.length === 0,
@@ -432,6 +480,8 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
     normalized: {
       puzzle_slug: puzzleSlug,
       suggestedRoomTitle,
+      sala_fit_score: salaFitScore,
+      sala_fit_reason: salaFitReason,
       dominio: rootDominio,
       capa_editorial: rootCapa,
       create_room: raw.create_room || raw.room || null,
@@ -497,6 +547,8 @@ async function auditAgainstD1(db, validation, forceNewRoom = false) {
     roomExists: Boolean(roomMeta),
     roomMeta: roomMeta || null,
     suggestedRoomTitle: roomMeta?.titulo || normalized.suggestedRoomTitle,
+    salaFitScore: normalized.sala_fit_score ?? (roomMeta ? 9 : null),
+    salaFitReason: normalized.sala_fit_reason || null,
     blockReasons,
     errors: validation.errors,
     warnings: validation.warnings,
@@ -531,23 +583,52 @@ async function auditAgainstD1(db, validation, forceNewRoom = false) {
   };
 }
 
-function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo') {
+function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo', existingRooms = []) {
   const isForcedNew = targetSala === '__new__';
   const cleanSala = !isForcedNew && targetSala ? slugify(targetSala) : '';
+
+  const roomsCatalogText =
+    Array.isArray(existingRooms) && existingRooms.length > 0
+      ? existingRooms
+          .map((r) => `  - "${r.slug}" | ${r.titulo || r.slug} | dominio: ${r.dominio || 'sin definir'}`)
+          .join('\n')
+      : '  (sin salas listadas)';
+
   const salaInstruction = cleanSala
     ? `Usa OBLIGATORIAMENTE "sala_puzzle": "${cleanSala}".`
     : isForcedNew
-      ? `Define un "sala_puzzle" nuevo y descriptivo en kebab-case y un "titulo_sala" editorial elegante en español.`
-      : `Define "sala_puzzle" en kebab-case y "titulo_sala" elegante en español.`;
+      ? [
+          `El usuario pidió evaluar una sala nueva, pero igual calcula "sala_fit_score" (1 a 10) frente a las salas existentes y explica en "sala_fit_reason" por qué encaja o no.`,
+          `SALAS EXISTENTES EN D1:\n${roomsCatalogText}`,
+          `Define un "sala_puzzle" nuevo y descriptivo en kebab-case y un "titulo_sala" editorial elegante en español.`
+        ].join('\n')
+      : [
+          `REGLA ANTI-PROLIFERACIÓN DE SALAS (TAXATIVA):`,
+          `Revisa primero la lista real de SALAS EXISTENTES EN D1:\n${roomsCatalogText}`,
+          `- SIEMPRE encaja el lote en una sala existente cuando sea temáticamente compatible (ej. hierro meteorítico o Sanxingdui -> "hierro-celeste-metalurgia-meteoritica" o "arqueosemiotica-material"; NUNCA inventes micro-salas como "metal-extraterrestre-sanxingdui").`,
+          `- Calcula "sala_fit_score" (entero de 1 a 10: 7-10 = encaje sólido en sala existente, 4-6 = encaje parcial / puente lateral, 1-3 = tema genuinamente nuevo) y "sala_fit_reason" (máx. 180 caracteres).`,
+          `- Si "sala_fit_score" >= 6, usa OBLIGATORIAMENTE el "slug" exacto de esa sala existente en "sala_puzzle". Solo propón un "sala_puzzle" nuevo si ninguna sala actual encaja ("sala_fit_score" <= 5).`
+        ].join('\n');
 
   const asksCanonExplicitly = /\bcanon[ _-]?tgp\b/i.test(rawText || '');
   const feedInstruction =
     mode === 'feed'
       ? [
-          '4. MODO FEED ("feed_despacho"): incluye además en la raíz el objeto:',
-          '   "feed_despacho": { "titular": "...", "bajada": "...", "columna_izq_hecho": "Dato/hecho verificable", "columna_der_lectura_tgp": "Lectura historiográfica y cruce TGP", "fuente_principal": "..." }'
+          '4. MODO FEED 2 COL ("feed_despacho") — REGLA DE SOBRIEDAD ESTRICTA:',
+          '   - PROHIBIDO validar titulares sensacionalistas, clickbait o de misterio (NUNCA escribas frases como "tensiona los límites de la cronología metalúrgica oficial" o "desafía a la ciencia").',
+          '   - Si el post de Quora, Reddit o redes exagera, "reencuadre_tgp" DEBE desarmar el clickbait con rigor histórico y material sobrio (ej. explicar que el hierro meteorítico martillado en frío es un fenómeno documentado de la Edad del Bronce, no una anomalía ni tecnología extraterrestre).',
+          '   - Incluye "feed_despacho" en la raíz Y también dentro de "metadata_json.feed_despacho" del nodo principal, con TODOS estos campos exactos:',
+          '     "feed_despacho": {',
+          '       "nivel_fuente": "primaria_academica" | "divulgacion_secundaria" | "alternativo_o_refrito",',
+          '       "medio": "Nombre del medio, revista, Quora, red o autor",',
+          '       "fecha_publicacion": "YYYY-MM-DD o año/mes visible",',
+          '       "estado_temporal": "Actual | Viral reciclado | Estudio vigente | Refrito antiguo",',
+          '       "lo_que_se_dice": "Cita literal exacta del titular o afirmación central entre comillas (máx. 250 caracteres)",',
+          '       "nucleo_verificable": "Dato arqueológico, químico o documental estrictamente comprobable",',
+          '       "reencuadre_tgp": "Desarme sobrio del clickbait y encuadre historiográfico riguroso"',
+          '     }'
         ].join('\n')
-      : '4. Si el insumo ya trae un bloque "feed_despacho", presérvalo en la raíz.';
+      : '4. Si el insumo ya trae un bloque "feed_despacho", presérvalo en la raíz y en "metadata_json.feed_despacho" del nodo principal.';
 
   return [
     'Eres el curador ontológico de The Great Puzzle Project (TGP).',
@@ -560,11 +641,13 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo') {
     '2. NO EMPOBRECER VERBOS ("relation_label"): conserva INTACTO el verbo exacto del informe original (ej. "historiza y critica", "relocaliza al norte", "sigue y depura"), mientras usas "relation_type" y "sub_arista" para el riel global 6×12.',
     '3. PRESERVAR EJES ANALÍTICOS LOCALES ("metadata_json"): guarda cualquier atributo particular (ej. "mecanismo", "legitimidad", "nodo_confusion", "aclaracion_dialogo", "bando_o_equipo", "subsala") dentro de "metadata_json".',
     feedInstruction,
+    '5. PROHIBICIÓN ABSOLUTA DE QIDs INVENTADOS: NUNCA adivines ni inventes "wikidata_qid" de memoria. Devuelve SIEMPRE "wikidata_qid": null, salvo que un código "Q..." aparezca escrito LITERALMENTE en el texto pegado por el usuario.',
+    '6. COORDENADAS GEOGRÁFICAS ("lat", "lng"): cuando un nodo represente un lugar, yacimiento, ciudad o artefacto con procedencia geográfica conocida (ej. Egipto, Anatolia, Sichuan/Sanxingdui, Suiza, Groenlandia, Buenos Aires), completa "lat" y "lng" aproximados en números decimales (ej. 30.99, 104.22) para habilitar automáticamente la vista Territorio en atlas.*.',
     '',
     'VALORES CERRADOS PERMITIDOS EN D1:',
     '- "dominio": "mundo-antiguo-y-profundo" | "sistemas-de-sentido-y-creencia" | "poder-archivo-y-epistemologia" | "artes-musica-y-sensibilidad" | "ciencia-tecnica-y-soportes" | "anomalias-y-fronteras"',
     '- "capa_editorial": "archivo_historico" | "canon_tgp"',
-    '- Nodos ("nodos"): slug, label, type (autor|obra|concepto|acontecimiento), subtipo_entidad (persona|obra|lugar|hecho|institucion|concepto_simbolo|periodo), wikidata_qid ("Q..." solo si es seguro, si no null), epoch, year_start, year_end, city_name, region, summary (<=260 chars), estatuto_epistemico (consenso_documentado|hipotesis_en_disputa|refutado_con_archivo|anomalia_abierta), soporte_evidencia (pieza_de_museo|texto_primario|registro_sonoro_visual|sitio_arqueologico|tradicion_oral), metadata_json.',
+    '- Nodos ("nodos"): slug, label, type (autor|obra|concepto|acontecimiento), subtipo_entidad (persona|obra|lugar|hecho|institucion|concepto_simbolo|periodo), wikidata_qid (SIEMPRE null salvo que figure literal en el insumo), epoch, year_start, year_end, city_name, region, lat (número o null), lng (número o null), summary (<=260 chars), estatuto_epistemico (consenso_documentado|hipotesis_en_disputa|refutado_con_archivo|anomalia_abierta), soporte_evidencia (pieza_de_museo|texto_primario|registro_sonoro_visual|sitio_arqueologico|tradicion_oral), metadata_json.',
     '- Aristas ("aristas") — "relation_type" ES EL CONECTOR MAESTRO EN MAYÚSCULAS y "sub_arista" LA SUB-ARISTA EN MINÚSCULAS:',
     '  * relation_type: "SITUADO_EN"        -> sub_arista: "marco_espacio_tiempo" | "pertenece_a"',
     '  * relation_type: "DERIVA_DE"         -> sub_arista: "autoria_o_fuente" | "genealogia_o_influencia"',
@@ -580,8 +663,29 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo') {
   ].join('\n');
 }
 
-async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = 'archivo') {
-  const prompt = buildFlashAdaptPrompt(rawText, targetSala, mode);
+function stripHallucinatedQids(payload, rawText) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const literalQids = new Set(
+    (String(rawText || '').match(/\bQ[0-9]+\b/gi) || []).map((q) => q.toUpperCase())
+  );
+  const list = Array.isArray(payload.nodos)
+    ? payload.nodos
+    : Array.isArray(payload.nodes)
+      ? payload.nodes
+      : [];
+  for (const n of list) {
+    if (n && n.wikidata_qid) {
+      const q = String(n.wikidata_qid).trim().toUpperCase();
+      if (!literalQids.has(q)) {
+        n.wikidata_qid = null;
+      }
+    }
+  }
+  return payload;
+}
+
+async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = 'archivo', existingRooms = []) {
+  const prompt = buildFlashAdaptPrompt(rawText, targetSala, mode, existingRooms);
   const safeCaptures = Array.isArray(captures) ? captures.slice(0, 10) : [];
   const geminiKey = String(env?.GEMINI_API_KEY || '').trim();
 
@@ -618,7 +722,7 @@ async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = '
     if (!extracted.ok) {
       throw new Error('Gemini Flash no devolvió un bloque JSON válido.');
     }
-    return { payload: extracted.payload, engine: 'cloudflare-gemini-2.5-flash' };
+    return { payload: stripHallucinatedQids(extracted.payload, rawText), engine: 'cloudflare-gemini-2.5-flash' };
   }
 
   const masterKey = String(env?.TGP_MASTER_KEY || env?.VAULT_PIN || '2771').trim();
@@ -635,7 +739,7 @@ async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = '
   if (!extracted.ok) {
     throw new Error('tgp-mind-alternative no devolvió un bloque JSON válido.');
   }
-  return { payload: extracted.payload, engine: 'cloudrun-tgp-mind-alternative' };
+  return { payload: stripHallucinatedQids(extracted.payload, rawText), engine: 'cloudrun-tgp-mind-alternative' };
 }
 
 async function uploadCapturesToPrivateVault(bucket, captures, batchId) {
@@ -654,6 +758,39 @@ async function uploadCapturesToPrivateVault(bucket, captures, batchId) {
   return keys;
 }
 
+const NON_HISTORICAL_WIKIDATA_DESC =
+  /\b(taxon|species|genus|family of|subfamily|order of|plant|flora|flower|fungus|insect|beetle|moth|bird|fish|mammal|bacteria|virus|especie|g[eé]nero de|familia de|planta|flor|hongo|insecto|ave|pez|mam[ií]fero|desambiguaci[oó]n|disambiguation|wikimedia|category|template|list of|anexo)\b/i;
+
+async function searchVerifiedWikidataQid(node) {
+  if (!node?.label) return null;
+  const hints = [node.label, node.region || node.city_name || ''].filter(Boolean).join(' ').trim();
+  const queries = hints !== node.label ? [node.label, hints] : [node.label];
+
+  for (const lang of ['es', 'en']) {
+    for (const q of queries) {
+      try {
+        const sRes = await fetch(
+          `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(q)}&language=${lang}&limit=5&format=json`,
+          { headers: { 'User-Agent': WIKI_UA }, signal: AbortSignal.timeout(3000) }
+        );
+        if (!sRes.ok) continue;
+        const sData = await sRes.json();
+        const items = Array.isArray(sData?.search) ? sData.search : [];
+        for (const item of items) {
+          const desc = String(item?.description || '').trim();
+          if (desc && NON_HISTORICAL_WIKIDATA_DESC.test(desc)) continue;
+          if (item?.id && /^Q[0-9]+$/i.test(item.id)) {
+            return item.id.toUpperCase();
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * Busca miniatura libre de 800px en Wikidata (P18) / Wikimedia Commons (timeout estricto 3s por paso)
  * y la guarda en el bucket público R2_BENTO_MEDIA (`tgp-storage`) sin sharp.
@@ -666,9 +803,14 @@ async function resolveAndStoreOpenThumb(node, publicBucket) {
     let author = 'Wikimedia Commons';
     let license = 'Wikimedia Commons';
 
-    if (node.wikidata_qid && /^Q\d+$/i.test(node.wikidata_qid)) {
+    let targetQid = node.wikidata_qid && /^Q\d+$/i.test(node.wikidata_qid) ? node.wikidata_qid : null;
+    if (!targetQid) {
+      targetQid = await searchVerifiedWikidataQid(node);
+    }
+
+    if (targetQid) {
       const wdRes = await fetch(
-        `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${encodeURIComponent(node.wikidata_qid)}&property=P18&format=json`,
+        `https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${encodeURIComponent(targetQid)}&property=P18&format=json`,
         { headers: { 'User-Agent': WIKI_UA }, signal: AbortSignal.timeout(3000) }
       );
       if (wdRes.ok) {
@@ -864,14 +1006,24 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    // Camino Flash automático: texto crudo, JSON ajeno/incompleto o capturas
+    // Camino Flash automático: consultar salas reales en D1 para frenar proliferación de salas
     try {
+      const roomsRes = await db
+        .prepare(
+          `SELECT slug, titulo, dominio
+           FROM bento_puzzles_registry
+           ORDER BY CASE WHEN estado = 'publicado' THEN 0 ELSE 1 END, titulo ASC`
+        )
+        .all();
+      const existingRooms = roomsRes?.results || [];
+
       const { payload: adaptedPayload, engine } = await adaptWithGeminiFlash(
         env,
         rawText,
         captures,
         targetSala,
-        mode
+        mode,
+        existingRooms
       );
       const validation = normalizeAndValidate(adaptedPayload, targetSala);
       const preview = await auditAgainstD1(db, validation, forceNewRoom);
@@ -1104,6 +1256,8 @@ export async function onRequestPost({ request, env }) {
                  img_autor = COALESCE(img_autor, ?17),
                  img_licencia = COALESCE(img_licencia, ?18),
                  imagen_requiere_curaduria = ?19,
+                 lat = COALESCE(?20, lat),
+                 lng = COALESCE(?21, lng),
                  status = 'grounded',
                  actualizado_en = datetime('now')
              WHERE id = ?1`
@@ -1127,7 +1281,9 @@ export async function onRequestPost({ request, env }) {
             finalImgUrl,
             thumb?.author || null,
             thumb?.license || null,
-            needsCuraduria
+            needsCuraduria,
+            n.lat ?? null,
+            n.lng ?? null
           )
           .run();
       } else {
@@ -1135,16 +1291,16 @@ export async function onRequestPost({ request, env }) {
           .prepare(
             `INSERT INTO bento_nodes (
                id, slug, label, type, subtipo_entidad, wikidata_qid,
-               summary, epoch, year_start, year_end, city_name, region,
+               summary, epoch, year_start, year_end, city_name, region, lat, lng,
                dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
                evidencia_r2_key, metadata_json, r2_thumb_key, primary_image_url,
                img_autor, img_licencia, imagen_requiere_curaduria, status, actualizado_en
              ) VALUES (
                ?1, ?2, ?3, ?4, ?5, ?6,
-               ?7, ?8, ?9, ?10, ?11, ?12,
-               ?13, ?14, ?15, ?16,
-               ?17, ?18, ?19, ?20,
-               ?21, ?22, ?23, 'grounded', datetime('now')
+               ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+               ?15, ?16, ?17, ?18,
+               ?19, ?20, ?21, ?22,
+               ?23, ?24, ?25, 'grounded', datetime('now')
              )`
           )
           .bind(
@@ -1160,6 +1316,8 @@ export async function onRequestPost({ request, env }) {
             n.year_end,
             n.city_name,
             n.region,
+            n.lat ?? null,
+            n.lng ?? null,
             n.dominio,
             n.capa_editorial,
             n.estatuto_epistemico,

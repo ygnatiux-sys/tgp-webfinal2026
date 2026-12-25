@@ -28,6 +28,15 @@ interface EdgePreviewItem {
 }
 
 interface FeedDespacho {
+  nivel_fuente?: string;
+  escalon?: string;
+  medio?: string;
+  fecha_publicacion?: string;
+  fecha_real?: string;
+  estado_temporal?: string;
+  lo_que_se_dice?: string;
+  nucleo_verificable?: string;
+  reencuadre_tgp?: string;
   titular?: string;
   bajada?: string;
   columna_izq_hecho?: string;
@@ -43,6 +52,8 @@ interface TriagePreview {
   roomExists?: boolean;
   roomMeta?: RoomItem | null;
   suggestedRoomTitle?: string;
+  salaFitScore?: number | null;
+  salaFitReason?: string | null;
   blockReasons?: string[];
   errors?: string[];
   warnings?: string[];
@@ -215,7 +226,7 @@ export const BuzonIngestaPanel: React.FC = () => {
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [targetSala, setTargetSala] = useState<string>('');
   const [mode, setMode] = useState<'archivo' | 'feed'>('archivo');
-  const [createRoomIfMissing, setCreateRoomIfMissing] = useState<boolean>(true);
+  const [createRoomIfMissing, setCreateRoomIfMissing] = useState<boolean>(false);
   const [roomTitle, setRoomTitle] = useState<string>('');
 
   const [fileName, setFileName] = useState<string>('');
@@ -465,7 +476,8 @@ export const BuzonIngestaPanel: React.FC = () => {
 
       if (nextPreview) {
         setRoomTitle(nextPreview.suggestedRoomTitle || nextPreview.stats?.puzzle_slug || '');
-        setCreateRoomIfMissing(!nextPreview.roomExists);
+        // Destildado por defecto para frenar la proliferación accidental de micro-salas
+        setCreateRoomIfMissing(false);
       }
     } catch (err: any) {
       setResultMsg({ kind: 'err', text: err?.message || 'Error de red durante el Triaje.' });
@@ -501,6 +513,51 @@ export const BuzonIngestaPanel: React.FC = () => {
       setResultMsg({ kind: 'info', text: 'Edición manual re-validada contra el contrato D1.' });
     } catch (err: any) {
       setResultMsg({ kind: 'err', text: err?.message || 'Error de red al re-validar.' });
+    } finally {
+      setBusy('idle');
+    }
+  };
+
+  const reassignToExistingRoom = async (newSlug: string) => {
+    if (!newSlug || !adaptedJson.trim()) return;
+    let updatedJson = adaptedJson;
+    try {
+      const parsed = JSON.parse(adaptedJson);
+      parsed.sala_puzzle = newSlug;
+      const roomObj = rooms.find((r) => r.slug === newSlug);
+      if (roomObj?.titulo) parsed.titulo_sala = roomObj.titulo;
+      if (roomObj?.dominio && !parsed.dominio) parsed.dominio = roomObj.dominio;
+      updatedJson = JSON.stringify(parsed, null, 2);
+      setAdaptedJson(updatedJson);
+    } catch {}
+
+    setTargetSala(newSlug);
+    setCreateRoomIfMissing(false);
+    setBusy('validate');
+    setResultMsg(null);
+    try {
+      const res = await fetch('/api/v1/buzon-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'validate',
+          rawText: updatedJson,
+          targetSala: newSlug
+        })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) {
+        setResultMsg({ kind: 'err', text: data?.error || `Error HTTP ${res.status}` });
+        return;
+      }
+      setPreview(data);
+      setResultMsg({
+        kind: 'info',
+        text: `Lote reasignado a la sala existente ${newSlug} ($0 tokens, sin volver a llamar a Flash).`
+      });
+    } catch (err: any) {
+      setResultMsg({ kind: 'err', text: err?.message || 'Error al reasignar sala.' });
     } finally {
       setBusy('idle');
     }
@@ -884,89 +941,172 @@ export const BuzonIngestaPanel: React.FC = () => {
                 </div>
               </div>
 
-              {triageMeta && (
-                <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                    triageMeta.usedAi
-                      ? 'bg-[#E3C49A]/15 border-[#E3C49A]/35 text-[#E3C49A]'
-                      : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
-                  }`}
-                >
-                  {triageMeta.usedAi ? '✨ Adaptado con Gemini 2.5 Flash' : '⚡ Validación determinista · $0 tokens'}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {typeof preview.salaFitScore === 'number' && (
+                  <span
+                    title={preview.salaFitReason || 'Nivel de encaje temático con las salas existentes'}
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
+                      preview.salaFitScore >= 7
+                        ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
+                        : preview.salaFitScore >= 4
+                          ? 'bg-amber-950/50 border-amber-500/35 text-amber-300'
+                          : 'bg-sky-950/50 border-sky-500/35 text-sky-300'
+                    }`}
+                  >
+                    Encaje: {preview.salaFitScore}/10
+                  </span>
+                )}
+                {triageMeta && (
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
+                      triageMeta.usedAi
+                        ? 'bg-[#E3C49A]/15 border-[#E3C49A]/35 text-[#E3C49A]'
+                        : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
+                    }`}
+                  >
+                    {triageMeta.usedAi ? '✨ Adaptado con Gemini 2.5 Flash' : '⚡ Validación determinista · $0 tokens'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {preview.salaFitReason && (
+              <div className="text-[11.5px] text-[#B8BCC6] bg-[#1B1C20] border border-white/10 rounded-xl px-3.5 py-2">
+                <span className="text-[#8BB4E0] font-semibold">Criterio de encaje:</span> {preview.salaFitReason}
+              </div>
+            )}
+
+            {/* Reasignación rápida a sala existente (0 tokens) + Toggle de sala nueva destildado por defecto */}
+            <div className="rounded-xl bg-[#1B1C20] border border-white/10 p-3.5 space-y-3">
+              {rooms.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="text-[11px] font-medium text-[#9FA4AE] shrink-0">
+                    Reasignar a sala existente ($0):
+                  </label>
+                  <select
+                    value={preview.roomExists ? preview.stats.puzzle_slug : ''}
+                    disabled={busy !== 'idle'}
+                    onChange={(e) => {
+                      if (e.target.value) void reassignToExistingRoom(e.target.value);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[300px] truncate"
+                  >
+                    <option value="">Elegir sala de D1...</option>
+                    {rooms.map((r) => (
+                      <option key={r.slug} value={r.slug}>
+                        {r.estado === 'publicado' ? '🌐' : '🔒'} {r.titulo || r.slug}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {!preview.roomExists && (
+                <div className="pt-2 border-t border-white/10 space-y-2.5">
+                  <label className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#F5F3EE] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={createRoomIfMissing}
+                      onChange={(e) => setCreateRoomIfMissing(e.target.checked)}
+                      className="w-4 h-4 accent-[#8BB4E0] cursor-pointer"
+                    />
+                    <span>🆕 Crear esta sala automáticamente en D1 al publicar</span>
+                  </label>
+                  {createRoomIfMissing && (
+                    <div className="pl-6.5 space-y-1">
+                      <label className="block text-[11px] text-[#9FA4AE]">
+                        Título visible de la sala en Atlas
+                      </label>
+                      <input
+                        type="text"
+                        value={roomTitle}
+                        onChange={(e) => setRoomTitle(e.target.value)}
+                        placeholder="Ej. Hespérides e Hiperbórea: Geografía del Mito"
+                        className="w-full sm:max-w-lg rounded-lg bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] px-3 py-2 text-xs text-[#F5F3EE] outline-none"
+                      />
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
-            {/* Toggle de auto-creación de sala cuando es nueva */}
-            {!preview.roomExists && (
-              <div className="rounded-xl bg-[#1B1C20] border border-[#8BB4E0]/30 p-3.5 space-y-2.5">
-                <label className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#F5F3EE] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={createRoomIfMissing}
-                    onChange={(e) => setCreateRoomIfMissing(e.target.checked)}
-                    className="w-4 h-4 accent-[#8BB4E0] cursor-pointer"
-                  />
-                  <span>🆕 Crear esta sala automáticamente en D1 al publicar</span>
-                </label>
-                {createRoomIfMissing && (
-                  <div className="pl-6.5 space-y-1">
-                    <label className="block text-[11px] text-[#9FA4AE]">
-                      Título visible de la sala en Atlas
-                    </label>
-                    <input
-                      type="text"
-                      value={roomTitle}
-                      onChange={(e) => setRoomTitle(e.target.value)}
-                      placeholder="Ej. Hespérides e Hiperbórea: Geografía del Mito"
-                      className="w-full sm:max-w-lg rounded-lg bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] px-3 py-2 text-xs text-[#F5F3EE] outline-none"
-                    />
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Tarjeta doble columna en modo Feed (fiel a Despacho Crítico) */}
+            {preview.feedDespacho && (() => {
+              const fd = preview.feedDespacho;
+              const nivel = String(fd.nivel_fuente || fd.escalon || 'divulgacion_secundaria').toLowerCase();
+              const badge =
+                nivel === 'primaria_academica'
+                  ? { label: 'Primaria académica', cls: 'bg-[#2C3321] text-[#D2DFB8] border-[#6F8451]/55' }
+                  : nivel === 'alternativo_o_refrito'
+                    ? { label: 'Alternativo / Refrito', cls: 'bg-[#382722] text-[#E8BFB3] border-[#B4705C]/55' }
+                    : { label: 'Divulgación 2ª mano', cls: 'bg-[#332F1E] text-[#E6D7A8] border-[#A89355]/55' };
+              const medio = fd.medio || fd.fuente_principal || '';
+              const fecha = fd.fecha_publicacion || fd.fecha_real || '';
+              const cita = fd.lo_que_se_dice || fd.titular || '';
+              const nucleo = fd.nucleo_verificable || fd.columna_izq_hecho || '';
+              const reencuadre = fd.reencuadre_tgp || fd.columna_der_lectura_tgp || '';
 
-            {/* Tarjeta doble columna en modo Feed */}
-            {preview.feedDespacho && (
-              <div className="rounded-xl bg-[#1B1C20] border border-[#E3C49A]/30 p-4 space-y-3">
-                <div className="space-y-1">
-                  <div className="text-[10px] uppercase tracking-[0.18em] text-[#E3C49A] font-semibold">
-                    Despacho de Feed (Doble Columna)
+              return (
+                <div className="rounded-2xl bg-[#222413] border border-[#8E8B70]/35 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#1B1D0F] border-b border-[#8E8B70]/25 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-[0.18em] text-[#C4BE95] font-semibold">
+                      Despacho Crítico · Feed 2 col
+                    </span>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border ${badge.cls}`}>
+                      {badge.label}
+                    </span>
                   </div>
-                  {preview.feedDespacho.titular && (
-                    <h3 className="font-['Gloock',serif] text-lg text-[#F5F3EE]">
-                      {preview.feedDespacho.titular}
-                    </h3>
-                  )}
-                  {preview.feedDespacho.bajada && (
-                    <p className="text-xs text-[#C8C4BC]">{preview.feedDespacho.bajada}</p>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-lg bg-[#24262C] border border-white/10 p-3 space-y-1">
-                    <div className="text-[10px] uppercase tracking-wider text-[#8BB4E0] font-semibold">
-                      Hecho verificable
+                  <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#8E8B70]/25 text-xs">
+                    <div className="p-4 space-y-2.5">
+                      <div className="text-[10px] uppercase tracking-[0.15em] text-[#B8B49A] font-semibold">
+                        Columna 1 · Lo que circula
+                      </div>
+                      {(medio || fecha || fd.estado_temporal) && (
+                        <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+                          {medio && (
+                            <span className="px-2 py-0.5 rounded bg-[#2B2E1A] border border-[#8E8B70]/30 text-[#E6E2D5]">
+                              {medio}
+                            </span>
+                          )}
+                          {fecha && (
+                            <span className="px-2 py-0.5 rounded bg-[#2B2E1A] border border-[#8E8B70]/30 text-[#CFCBBE]">
+                              {fecha}
+                            </span>
+                          )}
+                          {fd.estado_temporal && (
+                            <span className="px-2 py-0.5 rounded bg-[#2B2E1A] border border-[#C4BE95]/35 text-[#D8D1A8]">
+                              {fd.estado_temporal}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {cita && (
+                        <blockquote className="m-0 rounded-xl bg-[#181A0D] border border-[#8E8B70]/25 border-l-2 border-l-[#C4BE95] px-3 py-2.5 text-[#E8E4D8] italic leading-relaxed">
+                          “{cita}”
+                        </blockquote>
+                      )}
                     </div>
-                    <p className="text-[#E6E3DC] leading-relaxed">
-                      {preview.feedDespacho.columna_izq_hecho || '—'}
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-[#24262C] border border-white/10 p-3 space-y-1">
-                    <div className="text-[10px] uppercase tracking-wider text-[#E3C49A] font-semibold">
-                      Lectura TGP
+                    <div className="p-4 space-y-3 bg-[#1F2112]">
+                      <div className="text-[10px] uppercase tracking-[0.15em] text-[#8BB4E0] font-semibold">
+                        Columna 2 · Evidencia y Reencuadre TGP
+                      </div>
+                      <div className="space-y-1">
+                        <div className="text-[10px] uppercase tracking-[0.14em] text-[#A6C478] font-semibold">
+                          Núcleo verificable
+                        </div>
+                        <p className="text-[#ECE9DF] leading-relaxed">{nucleo || '—'}</p>
+                      </div>
+                      <div className="pt-2.5 border-t border-[#8E8B70]/25 space-y-1">
+                        <div className="text-[10px] uppercase tracking-[0.14em] text-[#C4BE95] font-semibold">
+                          Reencuadre TGP
+                        </div>
+                        <p className="text-[#DDD9CC] leading-relaxed">{reencuadre || '—'}</p>
+                      </div>
                     </div>
-                    <p className="text-[#E6E3DC] leading-relaxed">
-                      {preview.feedDespacho.columna_der_lectura_tgp || '—'}
-                    </p>
                   </div>
                 </div>
-                {preview.feedDespacho.fuente_principal && (
-                  <div className="text-[11px] text-[#9FA4AE]">
-                    Fuente principal: {preview.feedDespacho.fuente_principal}
-                  </div>
-                )}
-              </div>
-            )}
+              );
+            })()}
 
             {/* Estado de validación */}
             {preview.blockReasons && preview.blockReasons.length > 0 && (

@@ -64,14 +64,30 @@ export async function onRequestGet({ env }) {
       )
       .all();
 
-    // 2. Salas publicadas con su conteo real de nodos conectados
+    // 2. Salas publicadas con su conteo real de nodos conectados + portada de respaldo
     const salasRes = await db
       .prepare(
         `SELECT
           r.slug,
           r.titulo,
+          r.descripcion,
+          r.categoria_hub,
+          r.hero_r2_key,
           r.dominio,
-          COUNT(DISTINCT n_id) AS nodos_en_sala
+          COUNT(DISTINCT u.n_id) AS nodos_en_sala,
+          (
+            SELECT COALESCE(
+              CASE WHEN bn.r2_thumb_key IS NOT NULL AND TRIM(bn.r2_thumb_key) != '' THEN 'https://storage.thegreatpuzzleproject.com/' || LTRIM(bn.r2_thumb_key, '/') ELSE NULL END,
+              bn.primary_image_url
+            )
+            FROM bento_nodes bn
+            JOIN bento_edges be ON (be.source_id = bn.id OR be.target_id = bn.id)
+            JOIN bento_edge_puzzles bep ON bep.edge_id = be.id
+            WHERE bep.puzzle_slug = r.slug
+              AND be.estado_revision = 'aprobado'
+              AND (bn.r2_thumb_key IS NOT NULL OR bn.primary_image_url IS NOT NULL)
+            LIMIT 1
+          ) AS fallback_cover_url
         FROM bento_puzzles_registry r
         LEFT JOIN (
           SELECT ep.puzzle_slug, e.source_id AS n_id
@@ -85,7 +101,7 @@ export async function onRequestGet({ env }) {
           WHERE e.estado_revision = 'aprobado'
         ) u ON u.puzzle_slug = r.slug
         WHERE r.estado = 'publicado' AND r.dominio IS NOT NULL
-        GROUP BY r.slug, r.titulo, r.dominio
+        GROUP BY r.slug, r.titulo, r.descripcion, r.categoria_hub, r.hero_r2_key, r.dominio
         ORDER BY nodos_en_sala DESC, r.titulo ASC`
       )
       .all();
@@ -146,9 +162,15 @@ export async function onRequestGet({ env }) {
     const salasByDom = new Map();
     for (const row of salasRes.results || []) {
       const list = salasByDom.get(row.dominio) || [];
+      const coverUrl = row.hero_r2_key
+        ? `https://storage.thegreatpuzzleproject.com/${String(row.hero_r2_key).replace(/^\/+/, '')}`
+        : row.fallback_cover_url || null;
       list.push({
         slug: row.slug,
         titulo: row.titulo,
+        descripcion: row.descripcion || null,
+        categoria_hub: row.categoria_hub || null,
+        cover_url: coverUrl,
         nodos_count: Number(row.nodos_en_sala || 0),
         href: `/sala/${row.slug}`
       });
