@@ -5,6 +5,7 @@
 // Los modales legacy (Injector, Inbox IA, Soma Report) quedan montados como <dialog> bajo demanda desde el Asistente.
 
 import Layout from '../../../layouts/Layout.astro';
+import '../../../styles/grafo-themes.css';
 import BentoGraphCanvas from '../../../components/bento-graph/BentoGraphCanvas';
 import DualVisualInjectorModal from '../../../components/bento-graph/DualVisualInjectorModal.astro';
 import InboxIaModal from '../../../components/bento-graph/InboxIaModal.astro';
@@ -22,6 +23,20 @@ import SomaReportModal from '../../../components/bento-graph/SomaReportModal.ast
     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
     crossorigin=""
   />
+
+  <script is:inline>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var q = (params.get('theme') || '').toLowerCase();
+        var valid = q === 'cielo' || q === 'pizarra' || q === 'dark' ? q : '';
+        var saved = localStorage.getItem('tgp_grafo_theme') || 'dark';
+        var theme = valid || (saved === 'cielo' || saved === 'pizarra' ? saved : 'dark');
+        document.documentElement.setAttribute('data-grafo-theme', theme);
+        if (valid) localStorage.setItem('tgp_grafo_theme', valid);
+      } catch (e) {}
+    })();
+  </script>
 
   <div
     id="bento-material-root"

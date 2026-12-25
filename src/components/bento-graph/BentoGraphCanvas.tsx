@@ -122,6 +122,26 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
   // Progressive reveal estilo Atlas (auto-ocultamiento 3,5 s + retardo de borde 280 ms + pin + lienzo limpio)
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
+  const [grafoTheme, setGrafoTheme] = useState<'dark' | 'cielo' | 'pizarra'>(() => {
+    if (typeof window === 'undefined') return 'dark';
+    const q = (new URLSearchParams(window.location.search).get('theme') || '').toLowerCase();
+    if (q === 'cielo' || q === 'pizarra' || q === 'dark') return q;
+    const attr = document.documentElement.getAttribute('data-grafo-theme');
+    if (attr === 'cielo' || attr === 'pizarra') return attr;
+    try {
+      const saved = localStorage.getItem('tgp_grafo_theme');
+      if (saved === 'cielo' || saved === 'pizarra') return saved;
+    } catch {}
+    return 'dark';
+  });
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-grafo-theme', grafoTheme);
+    try {
+      localStorage.setItem('tgp_grafo_theme', grafoTheme);
+    } catch {}
+  }, [grafoTheme]);
   const [chromePinned, setChromePinned] = useState<boolean>(false);
   const [chromeVisible, setChromeVisible] = useState<boolean>(true);
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -689,6 +709,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
               return !v;
             });
           }}
+          grafoTheme={grafoTheme}
+          onSelectGrafoTheme={setGrafoTheme}
         />
         </div>
 
@@ -739,7 +761,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 : ''
             }`}
           >
-            {!isGalleryView && g.viewMode !== 'map' && (
+            {grafoTheme === 'dark' && !isGalleryView && g.viewMode !== 'map' && (
               <HubAmbientBackdrop
                 tema={activePuzzleSlug || activeHubObj?.title || activeSalaObj?.slug || 'gnosticismo'}
                 collectionImages={ambientCollectionImages}

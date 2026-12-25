@@ -182,8 +182,9 @@ export const BentoViewRail: React.FC<BentoViewRailProps> = ({
 
   return (
     <aside
+      data-grafo-chrome="rail"
       aria-label="Selector de vistas del Grafo"
-      className="w-[54px] shrink-0 h-full bg-[#131314] border-r border-white/[0.07] flex flex-col items-center justify-between py-2.5 z-30 select-none"
+      className="w-[54px] shrink-0 h-full bg-[#131314] border-r border-white/[0.07] flex flex-col items-center justify-between py-2.5 z-30 select-none transition-colors duration-200"
     >
       {/* SUPERIOR: MARCA DISCRETA + 7 MODOS DEL PROTAGONISTA */}
       <div className="flex flex-col items-center gap-1.5 w-full px-1.5">

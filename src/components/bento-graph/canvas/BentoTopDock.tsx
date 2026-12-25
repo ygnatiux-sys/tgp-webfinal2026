@@ -50,6 +50,8 @@ interface BentoTopDockProps {
   focusCount: number;
   isPresenting?: boolean;
   onTogglePresent?: () => void;
+  grafoTheme?: 'dark' | 'cielo' | 'pizarra';
+  onSelectGrafoTheme?: (theme: 'dark' | 'cielo' | 'pizarra') => void;
 }
 
 const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
@@ -99,10 +101,15 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   onToggleAssistant,
   focusCount,
   isPresenting = false,
-  onTogglePresent
+  onTogglePresent,
+  grafoTheme = 'dark',
+  onSelectGrafoTheme
 }) => {
   return (
-    <header className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none">
+    <header
+      data-grafo-chrome="top"
+      className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none transition-colors duration-200"
+    >
       {/* IZQUIERDA: BREADCRUMB DE SALAS + SELECTOR AGRUPADO POR SALA */}
       <div className="flex items-center gap-2 min-w-0">
         {onGoToLobby && (
@@ -317,6 +324,40 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Selector de tema visual (Noche · Cielo · Pizarra) */}
+        {onSelectGrafoTheme && (
+          <div
+            className="inline-flex items-center rounded-full p-0.5 border border-white/12 bg-[#1E1F20]/90 text-[11px]"
+            role="group"
+            aria-label="Seleccionar modo visual"
+          >
+            {([
+              { id: 'dark', label: 'Noche', icon: '☾' },
+              { id: 'cielo', label: 'Cielo', icon: '☁' },
+              { id: 'pizarra', label: 'Pizarra', icon: '◼' }
+            ] as const).map((opt) => {
+              const active = grafoTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onSelectGrafoTheme(opt.id)}
+                  aria-pressed={active}
+                  title={`Cambiar a modo ${opt.label}`}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full cursor-pointer transition font-medium ${
+                    active
+                      ? 'bg-[#CBE5FF] text-[#0F2942]'
+                      : 'text-[#C4C7C5] hover:text-white'
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-[10px]">{opt.icon}</span>
+                  <span className="hidden md:inline">{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
