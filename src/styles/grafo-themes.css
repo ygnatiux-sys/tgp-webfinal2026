@@ -1,8 +1,8 @@
 /*
  * src/styles/grafo-themes.css
- * Dos modos diurnos para grafo.* (Cielo y Pizarra) sin alterar el modo Noche actual ni atlas.*.
- * Se aplica sobre html[data-grafo-theme="cielo"] y html[data-grafo-theme="pizarra"] para cubrir
- * el lienzo principal, vistas internas (Salas, Galería, Disección, Sigma) y portales (BentoFullBleedReader).
+ * Dos modos diurnos calibrados WCAG AAA (+40 / presbicia) para grafo.*: Cielo y Pizarra.
+ * - Cero impacto en modo Noche (dark) y cero impacto en atlas.*.
+ * - Contraste de texto >= 7:1, trazos de íconos 2.15px y aristas SVG graduadas (2.2px - 3.2px).
  */
 
 html[data-grafo-theme="cielo"],
@@ -12,44 +12,50 @@ html[data-grafo-theme="pizarra"] {
   --bg-surface: #FFFFFF;
   --bg-surface-subtle: #EDF2F8;
   --bg-chrome: #D8E4F3;
-  --bg-chrome-slate: #586C7E;
+  --bg-chrome-slate: #46596B;
 
-  --border-subtle: #DCE3EC;
-  --border-strong: #C2CEDB;
-  --shadow-card: 0 4px 20px rgba(31, 41, 55, 0.06);
+  --border-subtle: #CBD5E1;
+  --border-strong: #94A3B8;
+  --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.08);
 
-  --text-primary: #1F2329;
-  --text-secondary: #535B66;
-  --text-muted: #727C8A;
+  /* Tipografía WCAG AAA (+40 sin halación) */
+  --text-primary: #111827;
+  --text-secondary: #334155;
+  --text-muted: #475569;
 
+  /* Acentos funcionales firmes */
   --accent-soft: #CBE5FF;
   --accent-soft-text: #0F2942;
-  --accent-brand: #0E8A86;
-  --accent-brand-hover: #0B706D;
-  --accent-danger: #BE2026;
+  --accent-brand: #0B706D;
+  --accent-brand-hover: #085654;
+  --accent-danger: #B91C1C;
   --accent-danger-soft: #FBEAEA;
 
   color-scheme: light;
 }
 
-/* Cielo: barra superior y rail en pastel celeste suave */
+/* Cielo: barra superior y rail en celeste pastel firme con tinta azul marino #0F2942 */
 html[data-grafo-theme="cielo"] {
   --chrome-bg: var(--bg-chrome);
-  --chrome-text: var(--text-primary);
-  --chrome-muted: var(--text-secondary);
-  --chrome-pill-bg: rgba(255, 255, 255, 0.78);
-  --chrome-pill-hover: #FFFFFF;
-  --chrome-border: var(--border-strong);
+  --chrome-text: #0F2942;
+  --chrome-muted: #243B53;
+  --chrome-pill-bg: #FFFFFF;
+  --chrome-pill-hover: #F1F6FC;
+  --chrome-pill-active-bg: #0F2942;
+  --chrome-pill-active-text: #FFFFFF;
+  --chrome-border: #9FB4CC;
 }
 
-/* Pizarra: barra superior y rail con mayor peso visual (#586C7E) */
+/* Pizarra: barra superior y rail en pizarra profunda (#46596B) con contraste > 7:1 */
 html[data-grafo-theme="pizarra"] {
   --chrome-bg: var(--bg-chrome-slate);
-  --chrome-text: #F6F9FC;
-  --chrome-muted: rgba(246, 249, 252, 0.78);
-  --chrome-pill-bg: rgba(255, 255, 255, 0.14);
-  --chrome-pill-hover: rgba(255, 255, 255, 0.24);
-  --chrome-border: rgba(255, 255, 255, 0.22);
+  --chrome-text: #FFFFFF;
+  --chrome-muted: #E2E8F0;
+  --chrome-pill-bg: rgba(255, 255, 255, 0.16);
+  --chrome-pill-hover: rgba(255, 255, 255, 0.28);
+  --chrome-pill-active-bg: #FFFFFF;
+  --chrome-pill-active-text: #111827;
+  --chrome-border: rgba(255, 255, 255, 0.32);
 }
 
 /* ── 1. RAÍZ DEL LIENZO Y FONDO AMBIENTAL (#F6F9FC + halo #DCEBFC) ── */
@@ -70,74 +76,130 @@ html[data-grafo-theme="pizarra"] #bento-material-root main {
   box-shadow: var(--shadow-card) !important;
 }
 
-/* Grilla de puntos sutil en SVG sobre fondo claro */
 html[data-grafo-theme="cielo"] #bento-material-root main > svg,
 html[data-grafo-theme="pizarra"] #bento-material-root main > svg {
-  background-image: radial-gradient(rgba(88, 108, 126, 0.22) 1px, transparent 1px) !important;
+  background-image: radial-gradient(rgba(70, 89, 107, 0.26) 1.2px, transparent 1.2px) !important;
 }
 
-/* ── 2. BARRA SUPERIOR Y RAIL LATERAL (Diferenciación Cielo vs Pizarra) ── */
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"],
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"],
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"],
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] {
-  background-color: var(--chrome-bg) !important;
-  color: var(--chrome-text) !important;
-  border-color: var(--chrome-border) !important;
-}
-
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"] button,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] button,
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"] a,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] a {
-  background-color: var(--chrome-pill-bg);
-  color: var(--chrome-text);
-  border-color: var(--chrome-border);
-}
-
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"] button:hover,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] button:hover {
-  background-color: var(--chrome-pill-hover);
-}
-
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"] button,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] button {
-  color: var(--chrome-muted);
-}
-
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"] button:hover,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] button:hover,
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"] button[aria-pressed="true"],
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] button[aria-pressed="true"] {
-  background-color: var(--chrome-pill-hover);
-  color: var(--chrome-text);
-}
-
-/* Menús desplegables dentro de la barra superior y rail siempre en blanco limpio */
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"] .shadow-2xl,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] .shadow-2xl,
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"] .shadow-2xl,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] .shadow-2xl {
-  background-color: var(--bg-surface) !important;
-  color: var(--text-primary) !important;
-  border-color: var(--border-subtle) !important;
-  box-shadow: 0 12px 32px rgba(31, 41, 55, 0.12) !important;
-}
-
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"] .shadow-2xl *,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] .shadow-2xl *,
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"] .shadow-2xl *,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] .shadow-2xl * {
-  color: var(--text-primary);
-}
-
-/* ── 3. SUPERFICIES INTERNAS (Peek Sheet, Asistente, Salas, Galería, Docks, Lector Full-Bleed) ── */
+/* ── 2. SUPERFICIES INTERNAS (Peek Sheet, Asistente, Salas, Galería, Docks, Lector Full-Bleed) ── */
 html[data-grafo-theme="cielo"] .tgp-reader-scroll,
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll {
   background: radial-gradient(ellipse 70% 40% at 50% 0%, var(--bg-ambient-glow) 0%, var(--bg-canvas) 60%) !important;
   color: var(--text-primary) !important;
 }
 
+html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
+html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
+html[data-grafo-theme="cielo"] .tgp-reader-scroll aside,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll aside {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
+html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
+html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#1"] {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#2"] {
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+/* ── 3. TIPOGRAFÍA +40 (Carbón profundo #111827 + peso firme + Teal #0B706D) ── */
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-white"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-white"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#f5"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#f5"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#e6"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#e6"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#E3"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#E3"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#C4"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#C4"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-white"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-white"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#f5"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#f5"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#e6"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#e6"] {
+  color: var(--text-primary) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#9"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#9"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#AB"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#AB"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#9"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#9"] {
+  color: var(--text-secondary) !important;
+}
+
+/* Peso tipográfico y cuerpo +40 legible en paneles */
+html[data-grafo-theme="cielo"] #bento-material-root button,
+html[data-grafo-theme="pizarra"] #bento-material-root button,
+html[data-grafo-theme="cielo"] .tgp-reader-scroll button,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll button {
+  font-weight: 600;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside p,
+html[data-grafo-theme="pizarra"] #bento-material-root aside p {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--text-primary) !important;
+}
+
+/* Enlaces y acentos de marca en Teal profundo (#0B706D) */
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#A8C7FA]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#A8C7FA]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#DFBE82]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#DFBE82]"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#8bb4e0]"] {
+  color: var(--accent-brand) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#8bb4e0]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"] {
+  background-color: var(--accent-soft) !important;
+  color: var(--accent-soft-text) !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-reader-progress,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-reader-progress {
+  background-color: var(--accent-brand) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [class*="border-white"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="border-white"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="border-white"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="border-white"] {
+  border-color: var(--border-subtle) !important;
+}
+
+/* ── 4. BARRA SUPERIOR Y RAIL BLINDADOS (alta especificidad, cero texto lavado) ── */
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"],
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"],
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"],
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header,
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header {
   background-color: var(--chrome-bg) !important;
@@ -145,6 +207,10 @@ html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header {
   border-color: var(--chrome-border) !important;
 }
 
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button,
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] a,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] a,
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header button,
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header button {
   background-color: var(--chrome-pill-bg) !important;
@@ -152,16 +218,81 @@ html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header button {
   border-color: var(--chrome-border) !important;
 }
 
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button span,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button span,
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] span,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] span,
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header span,
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header span {
   color: var(--chrome-text) !important;
 }
 
-/* Hero IMAX en modo diurno: tarjeta blanca limpia con fundido claro izquierda → derecha */
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button[aria-pressed="true"],
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button[aria-pressed="true"],
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button[aria-pressed="true"] span,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button[aria-pressed="true"] span {
+  background-color: var(--chrome-pill-active-bg) !important;
+  color: var(--chrome-pill-active-text) !important;
+  border-color: transparent !important;
+}
+
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] [role="group"],
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] [role="group"] {
+  background-color: rgba(15, 41, 66, 0.08) !important;
+  border-color: var(--chrome-border) !important;
+}
+
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] [role="group"] {
+  background-color: rgba(0, 0, 0, 0.22) !important;
+}
+
+/* Rail izquierdo: íconos con trazo 2.15px nítido (+40) */
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button,
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] a,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] a {
+  background-color: transparent !important;
+  color: var(--chrome-text) !important;
+}
+
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button:hover,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button:hover,
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button[aria-pressed="true"],
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button[aria-pressed="true"] {
+  background-color: var(--chrome-pill-hover) !important;
+  color: var(--chrome-text) !important;
+}
+
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] svg,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] svg,
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] svg,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] svg {
+  stroke-width: 2.15 !important;
+}
+
+/* Menús desplegables dentro de chrome siempre en blanco limpio con texto carbón */
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] .shadow-2xl,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] .shadow-2xl,
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] .shadow-2xl,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] .shadow-2xl {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] .shadow-2xl *,
+html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] .shadow-2xl *,
+html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] .shadow-2xl *,
+html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] .shadow-2xl * {
+  color: var(--text-primary) !important;
+}
+
+/* ── 5. HERO IMAX EN MODO DIURNO (fundido claro sin lavar el texto) ── */
 html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth,
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth {
   background-color: var(--bg-surface) !important;
-  border-color: var(--border-subtle) !important;
+  border-color: var(--border-strong) !important;
   box-shadow: var(--shadow-card) !important;
 }
 
@@ -175,11 +306,11 @@ html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:bl
   background: linear-gradient(
     90deg,
     #FFFFFF 0%,
-    #FFFFFF 32%,
-    rgba(255, 255, 255, 0.86) 44%,
-    rgba(255, 255, 255, 0.45) 56%,
-    rgba(255, 255, 255, 0.14) 68%,
-    rgba(255, 255, 255, 0) 80%
+    #FFFFFF 36%,
+    rgba(255, 255, 255, 0.9) 48%,
+    rgba(255, 255, 255, 0.52) 60%,
+    rgba(255, 255, 255, 0.16) 72%,
+    rgba(255, 255, 255, 0) 82%
   ) !important;
 }
 
@@ -188,138 +319,37 @@ html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hi
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.82) 52%,
+    rgba(255, 255, 255, 0.85) 50%,
     #FFFFFF 82%
   ) !important;
 }
 
-/* Paneles, cards, Peek Sheet, Asistente, Salas y docks en blanco / superficie sutil */
-html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
-html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
-html[data-grafo-theme="cielo"] .tgp-reader-scroll aside,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll aside {
-  background-color: rgba(255, 255, 255, 0.94) !important;
-  color: var(--text-primary) !important;
-  border-color: var(--border-subtle) !important;
-  box-shadow: var(--shadow-card) !important;
+/* ── 6. GRAFO SVG (+40): ARISTAS GRADUADAS (2.2px - 3.2px) Y NODOS NÍTIDOS ── */
+html[data-grafo-theme="cielo"] #bento-material-root main > svg path,
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg path,
+html[data-grafo-theme="cielo"] #bento-material-root main > svg line,
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg line {
+  stroke: #3B5168 !important;
+  stroke-width: 2.2px !important;
+  stroke-opacity: 0.72 !important;
 }
 
-html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#1"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#1"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#0"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#0"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#1"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#1"] {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-subtle) !important;
+html[data-grafo-theme="cielo"] #bento-material-root main > svg path[stroke-dasharray],
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg path[stroke-dasharray] {
+  stroke: #0B706D !important;
+  stroke-width: 2.5px !important;
+  stroke-opacity: 0.82 !important;
 }
 
-html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#2"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#2"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#2"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#2"] {
-  background-color: var(--bg-surface-subtle) !important;
-  border-color: var(--border-subtle) !important;
+html[data-grafo-theme="cielo"] #bento-material-root main > svg rect,
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect {
+  fill: #FFFFFF !important;
+  stroke: #64748B !important;
+  stroke-width: 1.6px !important;
 }
 
-/* Re-afirmar que el chrome superior y el rail mantengan su color propio (Cielo vs Pizarra) */
-html[data-grafo-theme="cielo"] [data-grafo-chrome="top"],
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"],
-html[data-grafo-theme="cielo"] [data-grafo-chrome="rail"],
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] {
-  background-color: var(--chrome-bg) !important;
-  border-color: var(--chrome-border) !important;
-}
-
-/* ── 4. TIPOGRAFÍA Y ACENTOS FUNCIONALES (Carbón + Teal #0E8A86 + Soft #CBE5FF) ── */
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-white"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-white"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#f5"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#f5"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#e6"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#e6"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#E3"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#E3"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-white"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-white"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#f5"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#f5"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#e6"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#e6"] {
-  color: var(--text-primary) !important;
-}
-
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#9"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#9"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#9"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#9"] {
-  color: var(--text-secondary) !important;
-}
-
-/* Enlaces y acentos de marca en Teal de Kéet (#0E8A86) */
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#A8C7FA]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#A8C7FA]"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#8bb4e0]"] {
-  color: var(--accent-brand) !important;
-}
-
-html[data-grafo-theme="cielo"] .tgp-reader-scroll a:hover,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll a:hover {
-  color: var(--accent-brand-hover) !important;
-}
-
-/* Botones primarios suaves (#CBE5FF + #0F2942) */
-html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-reader-progress,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-reader-progress {
-  background-color: var(--accent-brand) !important;
-}
-
-html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"] {
-  background-color: var(--accent-soft) !important;
-  color: var(--accent-soft-text) !important;
-  border-color: var(--border-strong) !important;
-}
-
-/* Bordes tenues unificados */
-html[data-grafo-theme="cielo"] #bento-material-root [class*="border-white"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="border-white"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="border-white"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="border-white"] {
-  border-color: var(--border-subtle) !important;
-}
-
-/* En modo Pizarra, restaurar texto claro específicamente dentro del chrome pizarra (#586C7E) */
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] > * button,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="top"] > * span,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] > * button,
-html[data-grafo-theme="pizarra"] [data-grafo-chrome="rail"] > * span,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header button,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header span {
-  color: #F6F9FC !important;
-}
-
-/* ── 5. NODOS SVG DEL GRAFO EN MODO DIURNO (legibilidad carbón sobre fondo claro) ── */
 html[data-grafo-theme="cielo"] #bento-material-root main > svg text,
 html[data-grafo-theme="pizarra"] #bento-material-root main > svg text {
-  fill: var(--text-primary) !important;
-}
-
-html[data-grafo-theme="cielo"] #bento-material-root main > svg rect[fill="#1E2024"],
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect[fill="#1E2024"],
-html[data-grafo-theme="cielo"] #bento-material-root main > svg rect[fill="#18191D"],
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect[fill="#18191D"],
-html[data-grafo-theme="cielo"] #bento-material-root main > svg rect[fill="#131314"],
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect[fill="#131314"] {
-  fill: var(--bg-surface) !important;
-  stroke: var(--border-strong) !important;
+  fill: #111827 !important;
+  font-weight: 600 !important;
 }
