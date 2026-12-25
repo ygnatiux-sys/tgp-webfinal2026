@@ -83,7 +83,13 @@ export async function onRequest(context) {
           }
         }
         if (res && res.status === 200) {
-          return new Response(res.body, {
+          const html = await res.text();
+          // Cloudflare Pages devuelve /index.html (200) como fallback SPA para slugs dinámicos no pre-renderizados;
+          // solo aceptamos el candidato si realmente es la plantilla de Atlas (contiene 'atlas-root').
+          if (salaMatch && targetAtlasAsset !== '/atlas/sala/' && !html.includes('atlas-root')) {
+            continue;
+          }
+          return new Response(html, {
             status: 200,
             headers: {
               ...Object.fromEntries(res.headers),
