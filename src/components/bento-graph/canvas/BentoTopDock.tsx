@@ -50,8 +50,10 @@ interface BentoTopDockProps {
   focusCount: number;
   isPresenting?: boolean;
   onTogglePresent?: () => void;
-  grafoTheme?: 'dark' | 'cielo' | 'pizarra';
-  onSelectGrafoTheme?: (theme: 'dark' | 'cielo' | 'pizarra') => void;
+  grafoTheme?: 'dark' | 'cielo' | 'pizarra' | 'cozy';
+  onSelectGrafoTheme?: (theme: 'dark' | 'cielo' | 'pizarra' | 'cozy') => void;
+  grafoScale?: 'normal' | 'medium' | 'large';
+  onSelectGrafoScale?: (scale: 'normal' | 'medium' | 'large') => void;
 }
 
 const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
@@ -103,7 +105,9 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   isPresenting = false,
   onTogglePresent,
   grafoTheme = 'dark',
-  onSelectGrafoTheme
+  onSelectGrafoTheme,
+  grafoScale = 'normal',
+  onSelectGrafoScale
 }) => {
   return (
     <header
@@ -327,7 +331,7 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
           </div>
         )}
 
-        {/* Selector de tema visual (Noche · Cielo · Pizarra) */}
+        {/* Selector de tema visual (Noche · Cielo · Pizarra · Cozy) */}
         {onSelectGrafoTheme && (
           <div
             className="inline-flex items-center rounded-full p-0.5 border border-white/12 bg-[#1E1F20]/90 text-[11px]"
@@ -337,7 +341,8 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
             {([
               { id: 'dark', label: 'Noche', icon: '☾' },
               { id: 'cielo', label: 'Cielo', icon: '☁' },
-              { id: 'pizarra', label: 'Pizarra', icon: '◼' }
+              { id: 'pizarra', label: 'Pizarra', icon: '◼' },
+              { id: 'cozy', label: 'Cozy', icon: '✦' }
             ] as const).map((opt) => {
               const active = grafoTheme === opt.id;
               return (
@@ -347,14 +352,48 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                   onClick={() => onSelectGrafoTheme(opt.id)}
                   aria-pressed={active}
                   title={`Cambiar a modo ${opt.label}`}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full cursor-pointer transition font-medium ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full cursor-pointer transition font-semibold ${
                     active
-                      ? 'bg-[#CBE5FF] text-[#0F2942]'
+                      ? 'bg-[#B3D9FF] text-[#0C2340]'
                       : 'text-[#C4C7C5] hover:text-white'
                   }`}
                 >
                   <span aria-hidden="true" className="text-[10px]">{opt.icon}</span>
-                  <span className="hidden md:inline">{opt.label}</span>
+                  <span className="hidden lg:inline">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Escala global graduada estilo Google Pixel (Normal · Medio · Grande) */}
+        {onSelectGrafoScale && (
+          <div
+            className="hidden sm:inline-flex items-center rounded-full p-0.5 border border-white/12 bg-[#1E1F20]/90 text-[11px]"
+            role="group"
+            aria-label="Tamaño global de visualización"
+            title="Tamaño de visualización (Normal · Medio · Grande)"
+          >
+            {([
+              { id: 'normal', label: 'A-', title: 'Tamaño Normal (100%)' },
+              { id: 'medium', label: 'A', title: 'Tamaño Medio (108%)' },
+              { id: 'large', label: 'A+', title: 'Tamaño Grande (116%)' }
+            ] as const).map((opt) => {
+              const active = grafoScale === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onSelectGrafoScale(opt.id)}
+                  aria-pressed={active}
+                  title={opt.title}
+                  className={`px-2 py-1 rounded-full cursor-pointer transition font-semibold ${
+                    active
+                      ? 'bg-[#B3D9FF] text-[#0C2340]'
+                      : 'text-[#C4C7C5] hover:text-white'
+                  }`}
+                >
+                  {opt.label}
                 </button>
               );
             })}

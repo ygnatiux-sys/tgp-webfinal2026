@@ -122,17 +122,32 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
   // Progressive reveal estilo Atlas (auto-ocultamiento 3,5 s + retardo de borde 280 ms + pin + lienzo limpio)
   const [cleanCanvas, setCleanCanvas] = useState<boolean>(false);
-  const [grafoTheme, setGrafoTheme] = useState<'dark' | 'cielo' | 'pizarra'>(() => {
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [quickSearchQuery, setQuickSearchQuery] = useState<string>('');
+  const [grafoTheme, setGrafoTheme] = useState<'dark' | 'cielo' | 'pizarra' | 'cozy'>(() => {
     if (typeof window === 'undefined') return 'dark';
     const q = (new URLSearchParams(window.location.search).get('theme') || '').toLowerCase();
-    if (q === 'cielo' || q === 'pizarra' || q === 'dark') return q;
+    if (q === 'cielo' || q === 'pizarra' || q === 'cozy' || q === 'dark') return q;
     const attr = document.documentElement.getAttribute('data-grafo-theme');
-    if (attr === 'cielo' || attr === 'pizarra') return attr;
+    if (attr === 'cielo' || attr === 'pizarra' || attr === 'cozy') return attr;
     try {
       const saved = localStorage.getItem('tgp_grafo_theme');
-      if (saved === 'cielo' || saved === 'pizarra') return saved;
+      if (saved === 'cielo' || saved === 'pizarra' || saved === 'cozy') return saved;
     } catch {}
     return 'dark';
+  });
+
+  const [grafoScale, setGrafoScale] = useState<'normal' | 'medium' | 'large'>(() => {
+    if (typeof window === 'undefined') return 'normal';
+    const qs = (new URLSearchParams(window.location.search).get('scale') || '').toLowerCase();
+    if (qs === 'normal' || qs === 'medium' || qs === 'large') return qs;
+    const attr = document.documentElement.getAttribute('data-grafo-scale');
+    if (attr === 'medium' || attr === 'large') return attr;
+    try {
+      const saved = localStorage.getItem('tgp_grafo_scale');
+      if (saved === 'medium' || saved === 'large') return saved;
+    } catch {}
+    return 'normal';
   });
 
   useEffect(() => {
@@ -142,6 +157,23 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       localStorage.setItem('tgp_grafo_theme', grafoTheme);
     } catch {}
   }, [grafoTheme]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.setAttribute('data-grafo-scale', grafoScale);
+    try {
+      localStorage.setItem('tgp_grafo_scale', grafoScale);
+    } catch {}
+  }, [grafoScale]);
+
+  const handleOpenNewSala = useCallback(() => {
+    const dlg = document.getElementById('bento-dual-injector-modal') as HTMLDialogElement | null;
+    if (dlg) {
+      if (!dlg.open) dlg.showModal();
+      const hubTab = dlg.querySelector('button[data-injector-tab="hub"]') as HTMLButtonElement | null;
+      if (hubTab) hubTab.click();
+    }
+  }, []);
   const [chromePinned, setChromePinned] = useState<boolean>(false);
   const [chromeVisible, setChromeVisible] = useState<boolean>(true);
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(false);
@@ -149,7 +181,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const hideTimerRef = useRef<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
 
-  const hasOpenChromeOverlay = isAssistantOpen || g.isTopicsMenuOpen || isPresenting || Boolean(g.selectedEntity);
+  const hasOpenChromeOverlay = isAssistantOpen || isSearchOpen || g.isTopicsMenuOpen || isPresenting || Boolean(g.selectedEntity);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -193,6 +225,16 @@ export const BentoGraphCanvas: React.FC<Props> = ({
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        setIsSearchOpen((v) => !v);
+        setChromeVisible(true);
+        return;
+      }
+      if (ev.key === 'Escape' && isSearchOpen) {
+        setIsSearchOpen(false);
+        return;
+      }
       if (ev.key === 'Escape' && cleanCanvas) {
         setCleanCanvas(false);
         setChromeVisible(true);
@@ -200,7 +242,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cleanCanvas]);
+  }, [cleanCanvas, isSearchOpen]);
 
   const handleChromeMouseEnter = () => {
     chromeHoveredRef.current = true;
@@ -648,6 +690,10 @@ export const BentoGraphCanvas: React.FC<Props> = ({
             setCleanCanvas((v) => !v);
             setChromeVisible(true);
           }}
+          onNewSala={handleOpenNewSala}
+          onGoHome={() => navigateRoute('vestibulo')}
+          isSearchOpen={isSearchOpen}
+          onToggleSearch={() => setIsSearchOpen((v) => !v)}
         />
       </div>
 
@@ -711,8 +757,110 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           }}
           grafoTheme={grafoTheme}
           onSelectGrafoTheme={setGrafoTheme}
+          grafoScale={grafoScale}
+          onSelectGrafoScale={setGrafoScale}
         />
         </div>
+
+        {/* BARRA DE BÚSQUEDA FLOTANTE ACTIVADA POR LA LUPA DEL RAIL (Ctrl+K) */}
+        {isSearchOpen && (() => {
+          const q = quickSearchQuery.trim().toLowerCase();
+          const sourceNodes = activePuzzleSlug ? activePuzzleNodes : g.nodes;
+          const matchedNodes = q
+            ? sourceNodes
+                .filter(
+                  (n) =>
+                    n.label.toLowerCase().includes(q) ||
+                    (n.summary || '').toLowerCase().includes(q) ||
+                    (n.epoch || '').toLowerCase().includes(q)
+                )
+                .slice(0, 8)
+            : sourceNodes.slice(0, 6);
+          const matchedPuzzles = q
+            ? puzzlesList
+                .filter((p) => (p.titulo || p.slug).toLowerCase().includes(q))
+                .slice(0, 4)
+            : puzzlesList.slice(0, 3);
+          return (
+            <div
+              data-grafo-surface="popover"
+              className="fixed top-14 left-[68px] z-50 w-[min(420px,calc(100vw-84px))] rounded-2xl bg-[#1E1F20]/96 border border-white/15 shadow-2xl backdrop-blur-xl overflow-hidden"
+            >
+              <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-white/10">
+                <svg className="w-4 h-4 text-[#9AA0A6] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+                </svg>
+                <input
+                  type="text"
+                  autoFocus
+                  value={quickSearchQuery}
+                  onChange={(e) => setQuickSearchQuery(e.target.value)}
+                  placeholder="Buscar autor, concepto o sala..."
+                  className="flex-1 bg-transparent text-sm text-white placeholder-[#9AA0A6] outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSearchOpen(false);
+                    setQuickSearchQuery('');
+                  }}
+                  className="px-2 py-0.5 rounded-lg text-[11px] text-[#9AA0A6] hover:text-white cursor-pointer"
+                >
+                  Esc
+                </button>
+              </div>
+              <div className="max-h-80 overflow-y-auto p-2 space-y-2">
+                {matchedPuzzles.length > 0 && (
+                  <div>
+                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6]">
+                      Salas temáticas
+                    </div>
+                    {matchedPuzzles.map((p) => (
+                      <button
+                        key={p.slug}
+                        type="button"
+                        onClick={() => {
+                          loadPuzzleInGrafo(p.slug);
+                          setIsSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-white/[0.08] text-xs text-[#E3E3E3] flex items-center justify-between cursor-pointer transition"
+                      >
+                        <span className="truncate font-medium">{p.titulo || p.slug}</span>
+                        <span className="text-[10px] text-[#9AA0A6] shrink-0 ml-2">Sala →</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div>
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#9AA0A6]">
+                    Entidades ({matchedNodes.length})
+                  </div>
+                  {matchedNodes.length === 0 ? (
+                    <div className="px-2.5 py-3 text-xs text-[#9AA0A6]">Sin resultados para «{quickSearchQuery}»</div>
+                  ) : (
+                    matchedNodes.map((n) => (
+                      <button
+                        key={n.id}
+                        type="button"
+                        onClick={() => {
+                          selectNodeToDetail(n);
+                          setIsSearchOpen(false);
+                          setQuickSearchQuery('');
+                        }}
+                        className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-white/[0.08] text-xs text-[#E3E3E3] flex items-center justify-between gap-2 cursor-pointer transition"
+                      >
+                        <span className="truncate font-medium">{n.label}</span>
+                        <span className="text-[10px] text-[#9AA0A6] shrink-0">{n.epoch || n.type}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ÁREA DE TRABAJO AL 100% (las fichas flotan sin aplastar el grafo) */}
         <div
@@ -824,6 +972,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     edges={g.filteredEdges}
                     onSelectNodeExternal={selectNodeToDetail}
                     externalFocusNodeId={presentationFocusId}
+                    grafoTheme={grafoTheme}
                   />
                 ) : g.viewMode === 'sigma' ? (
                   <BentoSigmaMetricsView

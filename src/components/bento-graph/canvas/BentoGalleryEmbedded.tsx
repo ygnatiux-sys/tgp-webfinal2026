@@ -117,13 +117,13 @@ export const BentoGalleryEmbedded: React.FC<Props> = ({ nodes, edges, puzzleSlug
                           </div>
                         )}
                         <div
-                          className="pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
+                          className="tgp-card-scrim pointer-events-none absolute inset-0 transition-opacity duration-500 group-hover:opacity-80"
                           style={{
                             background:
                               'radial-gradient(ellipse at 50% 42%, transparent 40%, rgba(14,14,18,0.44) 78%, rgba(14,14,18,0.86) 100%)',
                           }}
                         />
-                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/45 to-transparent" />
+                        <div className="tgp-card-scrim pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#18181c] via-[#18181c]/45 to-transparent" />
                       </div>
 
                       {/* 2. Cuerpo editorial: Inter metadata + Gloock título + Plus Jakarta Sans resumen */}

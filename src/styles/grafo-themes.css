@@ -1,21 +1,54 @@
 /*
  * src/styles/grafo-themes.css
- * Dos modos diurnos calibrados WCAG AAA (+40 / presbicia) para grafo.*: Cielo y Pizarra.
- * - Cero impacto en modo Noche (dark) y cero impacto en atlas.*.
- * - Contraste de texto >= 7:1, trazos de íconos 2.15px y aristas SVG graduadas (2.2px - 3.2px).
+ * Tres modos diurnos calibrados WCAG AAA (+40 / presbicia) para grafo.*:
+ *   - Cielo: celeste editorial fresco (#F6F9FC + barra #D8E4F3 + acento #0B706D)
+ *   - Pizarra: pizarra profunda (#46596B) en barra/rail + lienzo luminoso (#F6F9FC)
+ *   - Cozy (estilo Etsy): marfil cálido (#F8F5F0) + tarjetas blancas (#FFFFFF) + bordes arena (#DFD7CB) + pasteles sólidos
+ * Más escala global graduada estilo Google Pixel: data-grafo-scale="normal" | "medium" | "large".
+ * Cero impacto en modo Noche (dark) y cero impacto en atlas.*.
  */
 
+/* ── 0. ESCALA GLOBAL ESTILO GOOGLE PIXEL (Normal / Medio / Grande) ── */
+html[data-grafo-scale="normal"] {
+  --tgp-ui-scale: 1;
+}
+
+html[data-grafo-scale="medium"] {
+  --tgp-ui-scale: 1.08;
+  font-size: 108%;
+}
+
+html[data-grafo-scale="large"] {
+  --tgp-ui-scale: 1.16;
+  font-size: 116%;
+}
+
+html[data-grafo-scale="medium"] #bento-material-root header[data-grafo-chrome="top"],
+html[data-grafo-scale="medium"] #bento-material-root aside[data-grafo-chrome="rail"] {
+  --tgp-chrome-scale: 1.04;
+}
+
+html[data-grafo-scale="large"] #bento-material-root header[data-grafo-chrome="top"] {
+  min-height: 54px;
+}
+
+html[data-grafo-scale="large"] #bento-material-root aside[data-grafo-chrome="rail"] {
+  width: 60px;
+}
+
+/* ── 1. VARIABLES BASE DIURNAS (Cielo, Pizarra, Cozy) ── */
 html[data-grafo-theme="cielo"],
-html[data-grafo-theme="pizarra"] {
+html[data-grafo-theme="pizarra"],
+html[data-grafo-theme="cozy"] {
   --bg-canvas: #F6F9FC;
   --bg-ambient-glow: #DCEBFC;
   --bg-surface: #FFFFFF;
   --bg-surface-subtle: #EDF2F8;
-  --bg-chrome: #D8E4F3;
-  --bg-chrome-slate: #46596B;
+  --bg-chrome: #D6E4F5;
+  --bg-chrome-slate: #435668;
 
-  --border-subtle: #CBD5E1;
-  --border-strong: #94A3B8;
+  --border-subtle: #C9D5E3;
+  --border-strong: #8FA3BA;
   --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.08);
 
   /* Tipografía WCAG AAA (+40 sin halación) */
@@ -23,30 +56,40 @@ html[data-grafo-theme="pizarra"] {
   --text-secondary: #334155;
   --text-muted: #475569;
 
+  /* Pasteles sólidos con alto contraste (inspirados en Etsy + botones CTA nítidos) */
+  --pastel-sky: #B3D9FF;
+  --pastel-sky-hover: #96CAFF;
+  --pastel-sky-ink: #0C2340;
+  --pastel-rose: #F9C6CE;
+  --pastel-yellow: #FDE68A;
+  --pastel-aqua: #A7E8DC;
+  --pastel-lilac: #D8C7FF;
+
   /* Acentos funcionales firmes */
-  --accent-soft: #CBE5FF;
-  --accent-soft-text: #0F2942;
+  --accent-soft: #B3D9FF;
+  --accent-soft-text: #0C2340;
   --accent-brand: #0B706D;
   --accent-brand-hover: #085654;
   --accent-danger: #B91C1C;
-  --accent-danger-soft: #FBEAEA;
+  --accent-danger-soft: #FAD4D4;
 
   color-scheme: light;
 }
 
-/* Cielo: barra superior y rail en celeste pastel firme con tinta azul marino #0F2942 */
+/* Cielo: barra superior y rail en celeste pastel sólido con tinta azul marino #0C2340 */
 html[data-grafo-theme="cielo"] {
   --chrome-bg: var(--bg-chrome);
-  --chrome-text: #0F2942;
-  --chrome-muted: #243B53;
+  --chrome-text: #0C2340;
+  --chrome-muted: #1E3A5F;
   --chrome-pill-bg: #FFFFFF;
-  --chrome-pill-hover: #F1F6FC;
-  --chrome-pill-active-bg: #0F2942;
+  --chrome-pill-hover: #E7F1FC;
+  --chrome-pill-active-bg: #0C2340;
   --chrome-pill-active-text: #FFFFFF;
-  --chrome-border: #9FB4CC;
+  --chrome-border: #96B0CC;
+  --chrome-group-bg: rgba(12, 35, 64, 0.09);
 }
 
-/* Pizarra: barra superior y rail en pizarra profunda (#46596B) con contraste > 7:1 */
+/* Pizarra: barra superior y rail en pizarra profunda (#435668) con contraste > 7:1 */
 html[data-grafo-theme="pizarra"] {
   --chrome-bg: var(--bg-chrome-slate);
   --chrome-text: #FFFFFF;
@@ -55,301 +98,517 @@ html[data-grafo-theme="pizarra"] {
   --chrome-pill-hover: rgba(255, 255, 255, 0.28);
   --chrome-pill-active-bg: #FFFFFF;
   --chrome-pill-active-text: #111827;
-  --chrome-border: rgba(255, 255, 255, 0.32);
+  --chrome-border: rgba(255, 255, 255, 0.34);
+  --chrome-group-bg: rgba(0, 0, 0, 0.24);
 }
 
-/* ── 1. RAÍZ DEL LIENZO Y FONDO AMBIENTAL (#F6F9FC + halo #DCEBFC) ── */
+/* Cozy (Etsy): marfil cálido + tarjetas blancas + banda celeste/arena cálida + carbón #222222 */
+html[data-grafo-theme="cozy"] {
+  --bg-canvas: #F8F5F0;
+  --bg-ambient-glow: #EDE5D8;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F2ECE3;
+  --border-subtle: #DFD7CB;
+  --border-strong: #BFB3A2;
+  --shadow-card: 0 6px 22px rgba(45, 36, 26, 0.08);
+
+  --text-primary: #222222;
+  --text-secondary: #4B463F;
+  --text-muted: #666057;
+
+  --accent-soft: #B3D9FF;
+  --accent-soft-text: #12263A;
+  --accent-brand: #0E6B68;
+  --accent-brand-hover: #0A524F;
+
+  --chrome-bg: #EFE9DF;
+  --chrome-text: #222222;
+  --chrome-muted: #4B463F;
+  --chrome-pill-bg: #FFFFFF;
+  --chrome-pill-hover: #E6DDD0;
+  --chrome-pill-active-bg: #222222;
+  --chrome-pill-active-text: #FFFFFF;
+  --chrome-border: #CFC4B4;
+  --chrome-group-bg: rgba(34, 34, 34, 0.08);
+}
+
+/* ── 2. RAÍZ DEL LIENZO Y FONDO AMBIENTAL ── */
 html[data-grafo-theme="cielo"] body,
 html[data-grafo-theme="pizarra"] body,
+html[data-grafo-theme="cozy"] body,
 html[data-grafo-theme="cielo"] #bento-material-root,
 html[data-grafo-theme="pizarra"] #bento-material-root,
+html[data-grafo-theme="cozy"] #bento-material-root,
 html[data-grafo-theme="cielo"] #bento-material-root > div,
-html[data-grafo-theme="pizarra"] #bento-material-root > div {
+html[data-grafo-theme="pizarra"] #bento-material-root > div,
+html[data-grafo-theme="cozy"] #bento-material-root > div {
   background-color: var(--bg-canvas) !important;
   color: var(--text-primary) !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root main,
-html[data-grafo-theme="pizarra"] #bento-material-root main {
-  background: radial-gradient(ellipse 75% 60% at 50% 0%, var(--bg-ambient-glow) 0%, var(--bg-canvas) 70%) !important;
+html[data-grafo-theme="pizarra"] #bento-material-root main,
+html[data-grafo-theme="cozy"] #bento-material-root main {
+  background: radial-gradient(ellipse 75% 60% at 50% 0%, var(--bg-ambient-glow) 0%, var(--bg-canvas) 72%) !important;
   border-color: var(--border-subtle) !important;
   box-shadow: var(--shadow-card) !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root main > svg,
 html[data-grafo-theme="pizarra"] #bento-material-root main > svg {
-  background-image: radial-gradient(rgba(70, 89, 107, 0.26) 1.2px, transparent 1.2px) !important;
+  background-image: radial-gradient(rgba(67, 86, 104, 0.24) 1.25px, transparent 1.25px) !important;
 }
 
-/* ── 2. SUPERFICIES INTERNAS (Peek Sheet, Asistente, Salas, Galería, Docks, Lector Full-Bleed) ── */
+html[data-grafo-theme="cozy"] #bento-material-root main > svg {
+  background-image: radial-gradient(rgba(120, 106, 90, 0.22) 1.25px, transparent 1.25px) !important;
+}
+
+/* ── 3. SUPERFICIES INTERNAS (Peek Sheet, Asistente, Salas, Galería, Docks, Lector Full-Bleed) ── */
 html[data-grafo-theme="cielo"] .tgp-reader-scroll,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll {
-  background: radial-gradient(ellipse 70% 40% at 50% 0%, var(--bg-ambient-glow) 0%, var(--bg-canvas) 60%) !important;
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll {
+  background: var(--bg-canvas) !important;
   color: var(--text-primary) !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
 html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
+html[data-grafo-theme="cozy"] #bento-material-root aside:not([data-grafo-chrome="rail"]),
 html[data-grafo-theme="cielo"] .tgp-reader-scroll aside,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll aside {
-  background-color: rgba(255, 255, 255, 0.96) !important;
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll aside,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll aside {
+  background-color: var(--bg-surface) !important;
   color: var(--text-primary) !important;
   border-color: var(--border-strong) !important;
   box-shadow: var(--shadow-card) !important;
 }
 
-html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
-html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
-html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
-html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
+/* Superficies oscuras convertidas a claro (solo fuera de chrome; chrome se blinda abajo con mayor especificidad) */
+html[data-grafo-theme="cielo"] #bento-material-root main [class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] #bento-material-root main [class*="bg-[#1"],
+html[data-grafo-theme="cozy"] #bento-material-root main [class*="bg-[#1"],
+html[data-grafo-theme="cielo"] #bento-material-root main [class*="bg-[#0"],
+html[data-grafo-theme="pizarra"] #bento-material-root main [class*="bg-[#0"],
+html[data-grafo-theme="cozy"] #bento-material-root main [class*="bg-[#0"],
+html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
+html[data-grafo-theme="cozy"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#1"],
+html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
+html[data-grafo-theme="cozy"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#0"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#1"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#1"] {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#1"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="bg-[#1"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#0"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#0"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="bg-[#0"] {
   background-color: var(--bg-surface) !important;
   border-color: var(--border-subtle) !important;
 }
 
-html[data-grafo-theme="cielo"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
-html[data-grafo-theme="pizarra"] #bento-material-root :not([data-grafo-chrome="top"]):not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
+html[data-grafo-theme="cielo"] #bento-material-root main [class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] #bento-material-root main [class*="bg-[#2"],
+html[data-grafo-theme="cozy"] #bento-material-root main [class*="bg-[#2"],
+html[data-grafo-theme="cielo"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
+html[data-grafo-theme="cozy"] #bento-material-root aside:not([data-grafo-chrome="rail"]) [class*="bg-[#2"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="bg-[#2"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#2"] {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="bg-[#2"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="bg-[#2"] {
   background-color: var(--bg-surface-subtle) !important;
   border-color: var(--border-subtle) !important;
 }
 
-/* ── 3. TIPOGRAFÍA +40 (Carbón profundo #111827 + peso firme + Teal #0B706D) ── */
+/* En Cozy diferenciamos ligeramente tarjetas blancas sobre fondo marfil cálido con borde limpio */
+html[data-grafo-theme="cozy"] #bento-material-root article,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll article {
+  background-color: #FFFFFF !important;
+  border-color: var(--border-subtle) !important;
+  box-shadow: 0 3px 14px rgba(45, 36, 26, 0.06) !important;
+}
+
+/* ── 4. NITIDEZ TOTAL DIURNA: CERO SCRIMS/MÁSCARAS Y CERO FADE/BLUR AL SCROLL ── */
+html[data-grafo-theme="cielo"] .tgp-card-scrim,
+html[data-grafo-theme="pizarra"] .tgp-card-scrim,
+html[data-grafo-theme="cozy"] .tgp-card-scrim {
+  display: none !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root article img,
+html[data-grafo-theme="pizarra"] #bento-material-root article img,
+html[data-grafo-theme="cozy"] #bento-material-root article img,
+html[data-grafo-theme="cielo"] .tgp-reader-scroll img,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll img,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll img {
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+/* Desactivar fade/blur scroll-driven del Hero en modos claros para lectura 100% nítida */
+html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth {
+  animation: none !important;
+  transform: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* ── 5. TIPOGRAFÍA +40 Y PASTELES SÓLIDOS (500/600 en botones críticos, 400 en metadata) ── */
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-white"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-white"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-white"],
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#f5"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#f5"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#f5"],
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#e6"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#e6"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#e6"],
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#E3"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#E3"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#E3"],
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#C4"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#C4"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#C4"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-white"],
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-white"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-white"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#f5"],
 html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#f5"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-[#f5"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#e6"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#e6"] {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#e6"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-[#e6"] {
   color: var(--text-primary) !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#9"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#9"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#9"],
 html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#AB"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#AB"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#AB"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#9"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#9"] {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#9"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-[#9"] {
   color: var(--text-secondary) !important;
 }
 
-/* Peso tipográfico y cuerpo +40 legible en paneles */
+/* Botones críticos: peso firme 600; metadata conserva peso más liviano */
 html[data-grafo-theme="cielo"] #bento-material-root button,
 html[data-grafo-theme="pizarra"] #bento-material-root button,
+html[data-grafo-theme="cozy"] #bento-material-root button,
 html[data-grafo-theme="cielo"] .tgp-reader-scroll button,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll button {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll button,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll button {
   font-weight: 600;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root aside p,
-html[data-grafo-theme="pizarra"] #bento-material-root aside p {
+html[data-grafo-theme="pizarra"] #bento-material-root aside p,
+html[data-grafo-theme="cozy"] #bento-material-root aside p {
   font-size: 14.5px;
   line-height: 1.65;
+  font-weight: 400;
   color: var(--text-primary) !important;
 }
 
-/* Enlaces y acentos de marca en Teal profundo (#0B706D) */
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#A8C7FA]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#A8C7FA]"],
-html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#DFBE82]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#DFBE82]"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
-html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#8bb4e0]"] {
-  color: var(--accent-brand) !important;
+/* Chips y badges en pasteles más sólidos (amarillo, celeste, rosa, lila, aguamarina) */
+html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#d4af37]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#d4af37]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#d4af37]"] {
+  background-color: var(--pastel-yellow) !important;
+  color: #3B2800 !important;
+  border-color: #D6B24C !important;
+  font-weight: 600 !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#8bb4e0]"],
-html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"] {
-  background-color: var(--accent-soft) !important;
-  color: var(--accent-soft-text) !important;
-  border-color: var(--border-strong) !important;
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#8bb4e0]"] {
+  background-color: var(--pastel-sky) !important;
+  color: var(--pastel-sky-ink) !important;
+  border-color: #7DB8F2 !important;
+  font-weight: 600 !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#8bb4e0]"]:hover,
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#8bb4e0]"]:hover,
+html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#8bb4e0]"]:hover {
+  background-color: var(--pastel-sky-hover) !important;
+}
+
+/* Enlaces y acentos de marca en Teal profundo */
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#A8C7FA]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#A8C7FA]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#A8C7FA]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#DFBE82]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#DFBE82]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#DFBE82]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="text-[#f5d061]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="text-[#f5d061]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="text-[#f5d061]"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-[#7cb3f8]"],
+html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="text-[#8bb4e0]"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="text-[#8bb4e0]"] {
+  color: var(--accent-brand) !important;
 }
 
 html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-reader-progress,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-reader-progress {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-reader-progress,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-reader-progress {
   background-color: var(--accent-brand) !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root [class*="border-white"],
 html[data-grafo-theme="pizarra"] #bento-material-root [class*="border-white"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="border-white"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll [class*="border-white"],
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="border-white"] {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll [class*="border-white"],
+html[data-grafo-theme="cozy"] .tgp-reader-scroll [class*="border-white"] {
   border-color: var(--border-subtle) !important;
 }
 
-/* ── 4. BARRA SUPERIOR Y RAIL BLINDADOS (alta especificidad, cero texto lavado) ── */
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"],
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"],
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"],
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"],
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-surface="popover"],
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-surface="popover"],
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-surface="popover"] {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-surface="popover"] input,
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-surface="popover"] input,
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-surface="popover"] input {
+  color: var(--text-primary) !important;
+}
+
+/* ── 6. BARRA SUPERIOR Y RAIL BLINDADOS CON #bento-material-root (MÁXIMA ESPECIFICIDAD, CERO TEXTO LAVADO) ── */
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"],
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"],
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"],
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"],
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"],
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll > header {
   background-color: var(--chrome-bg) !important;
   color: var(--chrome-text) !important;
   border-color: var(--chrome-border) !important;
 }
 
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button,
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] a,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] a,
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] button,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] button,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] button,
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] a,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] a,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] a,
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header button,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header button {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header button,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll > header button {
   background-color: var(--chrome-pill-bg) !important;
   color: var(--chrome-text) !important;
   border-color: var(--chrome-border) !important;
+  font-weight: 600 !important;
 }
 
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button span,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button span,
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] span,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] span,
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] button:hover,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] button:hover,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] button:hover {
+  background-color: var(--chrome-pill-hover) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] span,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] span,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] span,
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] select,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] select,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] select,
 html[data-grafo-theme="cielo"] .tgp-reader-scroll > header span,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header span {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll > header span,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll > header span {
   color: var(--chrome-text) !important;
 }
 
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button[aria-pressed="true"],
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button[aria-pressed="true"],
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] button[aria-pressed="true"] span,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] button[aria-pressed="true"] span {
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] [role="group"],
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] [role="group"],
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] {
+  background-color: var(--chrome-group-bg) !important;
+  border-color: var(--chrome-border) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button {
+  background-color: transparent !important;
+  color: var(--chrome-text) !important;
+  border-color: transparent !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button[aria-pressed="true"],
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button[aria-pressed="true"],
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] [role="group"] button[aria-pressed="true"],
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"],
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"],
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"] {
   background-color: var(--chrome-pill-active-bg) !important;
   color: var(--chrome-pill-active-text) !important;
   border-color: transparent !important;
 }
 
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] [role="group"],
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] [role="group"] {
-  background-color: rgba(15, 41, 66, 0.08) !important;
-  border-color: var(--chrome-border) !important;
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"] span,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"] span,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] button[aria-pressed="true"] span {
+  color: var(--chrome-pill-active-text) !important;
 }
 
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] [role="group"] {
-  background-color: rgba(0, 0, 0, 0.22) !important;
-}
-
-/* Rail izquierdo: íconos con trazo 2.15px nítido (+40) */
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button,
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] a,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] a {
+/* Rail izquierdo: íconos nítidos + botón CTA celeste sólido (+ Nueva sala) preservado */
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]),
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]),
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]),
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] a,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] a,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] a {
   background-color: transparent !important;
   color: var(--chrome-text) !important;
 }
 
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button:hover,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button:hover,
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] button[aria-pressed="true"],
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] button[aria-pressed="true"] {
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]):hover,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]):hover,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] button:not([data-rail-cta="new"]):hover,
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] button[aria-pressed="true"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] button[aria-pressed="true"],
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] button[aria-pressed="true"] {
   background-color: var(--chrome-pill-hover) !important;
   color: var(--chrome-text) !important;
 }
 
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] svg,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] svg,
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] svg,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] svg {
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"],
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"],
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"] {
+  background-color: var(--pastel-sky) !important;
+  color: var(--pastel-sky-ink) !important;
+  border-color: #74B3F0 !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"]:hover,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"]:hover,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] button[data-rail-cta="new"]:hover {
+  background-color: var(--pastel-sky-hover) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] svg,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] svg,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] svg,
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] svg,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] svg,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] svg {
   stroke-width: 2.15 !important;
 }
 
 /* Menús desplegables dentro de chrome siempre en blanco limpio con texto carbón */
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] .shadow-2xl,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] .shadow-2xl,
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] .shadow-2xl,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] .shadow-2xl {
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl,
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl {
   background-color: var(--bg-surface) !important;
   color: var(--text-primary) !important;
   border-color: var(--border-strong) !important;
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16) !important;
 }
 
-html[data-grafo-theme="cielo"] header[data-grafo-chrome="top"] .shadow-2xl *,
-html[data-grafo-theme="pizarra"] header[data-grafo-chrome="top"] .shadow-2xl *,
-html[data-grafo-theme="cielo"] aside[data-grafo-chrome="rail"] .shadow-2xl *,
-html[data-grafo-theme="pizarra"] aside[data-grafo-chrome="rail"] .shadow-2xl * {
+html[data-grafo-theme="cielo"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl *,
+html[data-grafo-theme="pizarra"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl *,
+html[data-grafo-theme="cozy"] #bento-material-root header[data-grafo-chrome="top"] .shadow-2xl *,
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl *,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl *,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] .shadow-2xl * {
   color: var(--text-primary) !important;
 }
 
-/* ── 5. HERO IMAX EN MODO DIURNO (fundido claro sin lavar el texto) ── */
-html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--border-strong) !important;
-  box-shadow: var(--shadow-card) !important;
-}
-
+/* ── 7. HERO IMAX EN MODO DIURNO (limpio, sin velo oscuro) ── */
 html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth > div:first-child,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div:first-child {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div:first-child,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth > div:first-child {
   background-color: var(--bg-surface-subtle) !important;
 }
 
 html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth > div.md\:block,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:block {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:block,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth > div.md\:block {
   background: linear-gradient(
     90deg,
     #FFFFFF 0%,
-    #FFFFFF 36%,
-    rgba(255, 255, 255, 0.9) 48%,
-    rgba(255, 255, 255, 0.52) 60%,
-    rgba(255, 255, 255, 0.16) 72%,
-    rgba(255, 255, 255, 0) 82%
+    #FFFFFF 38%,
+    rgba(255, 255, 255, 0.92) 48%,
+    rgba(255, 255, 255, 0.45) 58%,
+    rgba(255, 255, 255, 0) 68%
   ) !important;
 }
 
 html[data-grafo-theme="cielo"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidden,
-html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidden {
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidden,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidden {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.28) 0%,
-    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.85) 54%,
     #FFFFFF 82%
   ) !important;
 }
 
-/* ── 6. GRAFO SVG (+40): ARISTAS GRADUADAS (2.2px - 3.2px) Y NODOS NÍTIDOS ── */
+/* ── 8. GRAFO SVG (+40): ARISTAS GRADUADAS (2.2px - 2.6px) Y NODOS NÍTIDOS ── */
 html[data-grafo-theme="cielo"] #bento-material-root main > svg path,
 html[data-grafo-theme="pizarra"] #bento-material-root main > svg path,
+html[data-grafo-theme="cozy"] #bento-material-root main > svg path,
 html[data-grafo-theme="cielo"] #bento-material-root main > svg line,
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg line {
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg line,
+html[data-grafo-theme="cozy"] #bento-material-root main > svg line {
   stroke: #3B5168 !important;
   stroke-width: 2.2px !important;
-  stroke-opacity: 0.72 !important;
+  stroke-opacity: 0.74 !important;
+}
+
+html[data-grafo-theme="cozy"] #bento-material-root main > svg path,
+html[data-grafo-theme="cozy"] #bento-material-root main > svg line {
+  stroke: #5D5449 !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root main > svg path[stroke-dasharray],
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg path[stroke-dasharray] {
-  stroke: #0B706D !important;
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg path[stroke-dasharray],
+html[data-grafo-theme="cozy"] #bento-material-root main > svg path[stroke-dasharray] {
+  stroke: var(--accent-brand) !important;
   stroke-width: 2.5px !important;
-  stroke-opacity: 0.82 !important;
+  stroke-opacity: 0.85 !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root main > svg rect,
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect {
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg rect,
+html[data-grafo-theme="cozy"] #bento-material-root main > svg rect {
   fill: #FFFFFF !important;
-  stroke: #64748B !important;
+  stroke: var(--border-strong) !important;
   stroke-width: 1.6px !important;
 }
 
 html[data-grafo-theme="cielo"] #bento-material-root main > svg text,
-html[data-grafo-theme="pizarra"] #bento-material-root main > svg text {
-  fill: #111827 !important;
+html[data-grafo-theme="pizarra"] #bento-material-root main > svg text,
+html[data-grafo-theme="cozy"] #bento-material-root main > svg text {
+  fill: var(--text-primary) !important;
   font-weight: 600 !important;
 }

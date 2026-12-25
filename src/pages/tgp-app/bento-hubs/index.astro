@@ -29,11 +29,18 @@ import SomaReportModal from '../../../components/bento-graph/SomaReportModal.ast
       try {
         var params = new URLSearchParams(window.location.search);
         var q = (params.get('theme') || '').toLowerCase();
-        var valid = q === 'cielo' || q === 'pizarra' || q === 'dark' ? q : '';
+        var valid = q === 'cielo' || q === 'pizarra' || q === 'cozy' || q === 'dark' ? q : '';
         var saved = localStorage.getItem('tgp_grafo_theme') || 'dark';
-        var theme = valid || (saved === 'cielo' || saved === 'pizarra' ? saved : 'dark');
+        var theme = valid || (saved === 'cielo' || saved === 'pizarra' || saved === 'cozy' ? saved : 'dark');
         document.documentElement.setAttribute('data-grafo-theme', theme);
         if (valid) localStorage.setItem('tgp_grafo_theme', valid);
+
+        var qs = (params.get('scale') || '').toLowerCase();
+        var validScale = qs === 'normal' || qs === 'medium' || qs === 'large' ? qs : '';
+        var savedScale = localStorage.getItem('tgp_grafo_scale') || 'normal';
+        var scale = validScale || (savedScale === 'medium' || savedScale === 'large' ? savedScale : 'normal');
+        document.documentElement.setAttribute('data-grafo-scale', scale);
+        if (validScale) localStorage.setItem('tgp_grafo_scale', validScale);
       } catch (e) {}
     })();
   </script>

@@ -14,6 +14,7 @@ interface Props {
   edges: BentoEdge[];
   onSelectNodeExternal?: (node: BentoNode) => void;
   externalFocusNodeId?: string | null;
+  grafoTheme?: 'dark' | 'cielo' | 'pizarra' | 'cozy';
 }
 
 const GALAXY_COLORS = [
@@ -32,7 +33,8 @@ export const BentoOrbital3DView: React.FC<Props> = ({
   nodes,
   edges,
   onSelectNodeExternal,
-  externalFocusNodeId
+  externalFocusNodeId,
+  grafoTheme = 'dark'
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<any>(null);
@@ -105,6 +107,13 @@ export const BentoOrbital3DView: React.FC<Props> = ({
       fg.linkDirectionalParticles(fg.linkDirectionalParticles());
     }
   };
+
+  useEffect(() => {
+    const fg = graphRef.current;
+    if (!fg) return;
+    const isLight = grafoTheme === 'cielo' || grafoTheme === 'pizarra' || grafoTheme === 'cozy';
+    fg.backgroundColor(grafoTheme === 'cozy' ? '#F8F5F0' : isLight ? '#EEF4FB' : '#0D0E11');
+  }, [grafoTheme]);
 
   const clearSelection = () => {
     selectedIdRef.current = null;
@@ -212,20 +221,24 @@ export const BentoOrbital3DView: React.FC<Props> = ({
         const css2dRenderer = new CSS2DRenderer();
         const rect = containerRef.current.getBoundingClientRect();
 
+        const isLightTheme = grafoTheme === 'cielo' || grafoTheme === 'pizarra' || grafoTheme === 'cozy';
+        const orbitalBg = grafoTheme === 'cozy' ? '#F8F5F0' : isLightTheme ? '#EEF4FB' : '#0D0E11';
+
         fgInstance = (ForceGraph3D as any)({
           extraRenderers: [css2dRenderer]
         })(containerRef.current)
           .width(Math.max(320, rect.width))
           .height(Math.max(320, rect.height))
-          .backgroundColor('#0D0E11')
+          .backgroundColor(orbitalBg)
           .graphData(gData)
           .nodeRelSize(5.5)
           .nodeThreeObjectExtend(true)
           .nodeThreeObject((node: any) => {
             const el = document.createElement('div');
             el.textContent = node.label;
-            el.style.cssText =
-              'font-family:Inter,system-ui,sans-serif;font-size:11px;color:#E8EAED;background:rgba(14,15,18,0.78);padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);pointer-events:none;white-space:nowrap;transition:opacity 220ms ease;opacity:0;';
+            el.style.cssText = isLightTheme
+              ? 'font-family:Inter,system-ui,sans-serif;font-size:11.5px;font-weight:600;color:#111827;background:rgba(255,255,255,0.92);padding:2px 8px;border-radius:999px;border:1px solid rgba(15,23,42,0.18);pointer-events:none;white-space:nowrap;transition:opacity 220ms ease;opacity:0;'
+              : 'font-family:Inter,system-ui,sans-serif;font-size:11px;color:#E8EAED;background:rgba(14,15,18,0.78);padding:2px 7px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);pointer-events:none;white-space:nowrap;transition:opacity 220ms ease;opacity:0;';
             nodeLabelElements.set(node.id, el);
             const obj = new CSS2DObject(el);
             obj.position.set(0, 10, 0);

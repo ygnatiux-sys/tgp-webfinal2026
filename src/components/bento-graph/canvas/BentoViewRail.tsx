@@ -19,6 +19,10 @@ interface BentoViewRailProps {
   onTogglePinChrome?: () => void;
   cleanCanvas?: boolean;
   onToggleCleanCanvas?: () => void;
+  onNewSala?: () => void;
+  onGoHome?: () => void;
+  isSearchOpen?: boolean;
+  onToggleSearch?: () => void;
 }
 
 interface RailItem {
@@ -165,7 +169,11 @@ export const BentoViewRail: React.FC<BentoViewRailProps> = ({
   chromePinned = false,
   onTogglePinChrome,
   cleanCanvas = false,
-  onToggleCleanCanvas
+  onToggleCleanCanvas,
+  onNewSala,
+  onGoHome,
+  isSearchOpen = false,
+  onToggleSearch
 }) => {
   const [appsOpen, setAppsOpen] = useState(false);
   const appsRef = useRef<HTMLDivElement | null>(null);
@@ -186,18 +194,83 @@ export const BentoViewRail: React.FC<BentoViewRailProps> = ({
       aria-label="Selector de vistas del Grafo"
       className="w-[54px] shrink-0 h-full bg-[#131314] border-r border-white/[0.07] flex flex-col items-center justify-between py-2.5 z-30 select-none transition-colors duration-200"
     >
-      {/* SUPERIOR: MARCA DISCRETA + 7 MODOS DEL PROTAGONISTA */}
+      {/* SUPERIOR: MARCA DISCRETA + ACCIONES MAGNIFIC (+ NUEVA SALA · HOME · LUPA) + MODOS */}
       <div className="flex flex-col items-center gap-1.5 w-full px-1.5">
         {/* Monograma TGP discreto */}
         <a
           href="https://thegreatpuzzleproject.com/tgp-app"
           title="Centralita TGP"
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-[11px] font-medium tracking-wider text-[#C4C7C5] hover:bg-[#282A2C] hover:text-white transition mb-1"
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-[11px] font-semibold tracking-wider text-[#C4C7C5] hover:bg-[#282A2C] hover:text-white transition"
         >
           TGP
         </a>
 
-        <div className="w-6 h-px bg-white/[0.08] mb-1" />
+        {/* Botón CTA Celeste Sólido: + Nueva Sala (estilo Magnific) */}
+        {onNewSala && (
+          <button
+            type="button"
+            data-rail-cta="new"
+            onClick={onNewSala}
+            title="Crear nueva sala o entidad"
+            aria-label="Nueva sala"
+            className="group relative w-10 h-10 rounded-xl flex items-center justify-center bg-[#B3D9FF] hover:bg-[#96CAFF] text-[#0C2340] border border-[#74B3F0] shadow-xs transition cursor-pointer"
+          >
+            <svg className="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-[54px] top-1/2 -translate-y-1/2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#282A2C] border border-white/10 text-[11px] text-[#E3E3E3] shadow-xl z-50">
+              <strong className="font-semibold text-white">Nueva sala</strong>
+              <span className="text-[#9AA0A6] ml-1.5">Crear hub / entidad</span>
+            </span>
+          </button>
+        )}
+
+        {/* Home: Volver al inicio / Vestíbulo de Salas */}
+        {onGoHome && (
+          <button
+            type="button"
+            onClick={onGoHome}
+            title="Inicio · Vestíbulo de Salas"
+            aria-label="Inicio"
+            className="group relative w-10 h-10 rounded-xl flex items-center justify-center text-[#9AA0A6] hover:bg-white/[0.06] hover:text-[#E3E3E3] transition cursor-pointer"
+          >
+            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-6h3v6h4a1 1 0 0 0 1-1V9.5" />
+            </svg>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-[54px] top-1/2 -translate-y-1/2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#282A2C] border border-white/10 text-[11px] text-[#E3E3E3] shadow-xl z-50">
+              <strong className="font-semibold text-white">Inicio</strong>
+              <span className="text-[#9AA0A6] ml-1.5">Vestíbulo de Salas</span>
+            </span>
+          </button>
+        )}
+
+        {/* Lupa: Despliega barra de búsqueda flotante */}
+        {onToggleSearch && (
+          <button
+            type="button"
+            onClick={onToggleSearch}
+            title="Buscar nodos o salas (Ctrl+K)"
+            aria-label="Buscar"
+            aria-pressed={isSearchOpen}
+            className={`group relative w-10 h-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+              isSearchOpen
+                ? 'bg-[#282A2C] text-[#A8C7FA]'
+                : 'text-[#9AA0A6] hover:bg-white/[0.06] hover:text-[#E3E3E3]'
+            }`}
+          >
+            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-[54px] top-1/2 -translate-y-1/2 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-[#282A2C] border border-white/10 text-[11px] text-[#E3E3E3] shadow-xl z-50">
+              <strong className="font-semibold text-white">Buscar</strong>
+              <span className="text-[#9AA0A6] ml-1.5">Nodos y salas</span>
+            </span>
+          </button>
+        )}
+
+        <div className="w-6 h-px bg-white/[0.08] my-0.5" />
 
         {RAIL_ITEMS.map((item) => {
           const isActive = activeMode === item.id;
