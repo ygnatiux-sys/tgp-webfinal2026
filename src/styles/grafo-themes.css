@@ -14,26 +14,71 @@ html[data-grafo-scale="normal"] {
 }
 
 html[data-grafo-scale="medium"] {
-  --tgp-ui-scale: 1.08;
-  font-size: 108%;
+  --tgp-ui-scale: 1.09;
+  font-size: 109%;
 }
 
 html[data-grafo-scale="large"] {
-  --tgp-ui-scale: 1.16;
-  font-size: 116%;
+  --tgp-ui-scale: 1.18;
+  font-size: 118%;
 }
 
-html[data-grafo-scale="medium"] #bento-material-root header[data-grafo-chrome="top"],
-html[data-grafo-scale="medium"] #bento-material-root aside[data-grafo-chrome="rail"] {
-  --tgp-chrome-scale: 1.04;
+html[data-grafo-scale="medium"] #bento-material-root header[data-grafo-chrome="top"] {
+  min-height: 52px;
 }
 
 html[data-grafo-scale="large"] #bento-material-root header[data-grafo-chrome="top"] {
-  min-height: 54px;
+  min-height: 58px;
 }
 
 html[data-grafo-scale="large"] #bento-material-root aside[data-grafo-chrome="rail"] {
-  width: 60px;
+  width: 62px;
+}
+
+/* ── 0B. TIPOGRAFÍA DIURNA 2026/2027 (Plus Jakarta Sans + Inter locales, alta legibilidad +40) ── */
+html[data-grafo-theme="cielo"] #bento-material-root,
+html[data-grafo-theme="pizarra"] #bento-material-root,
+html[data-grafo-theme="cozy"] #bento-material-root,
+html[data-grafo-theme="cielo"] .tgp-reader-scroll,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root :is(p, span, label, input, textarea, select, option, li, td),
+html[data-grafo-theme="pizarra"] #bento-material-root :is(p, span, label, input, textarea, select, option, li, td),
+html[data-grafo-theme="cozy"] #bento-material-root :is(p, span, label, input, textarea, select, option, li, td),
+html[data-grafo-theme="cielo"] .tgp-reader-scroll :is(p, span, label, li),
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll :is(p, span, label, li),
+html[data-grafo-theme="cozy"] .tgp-reader-scroll :is(p, span, label, li) {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root :is(h1, h2, h3, button, a, nav),
+html[data-grafo-theme="pizarra"] #bento-material-root :is(h1, h2, h3, button, a, nav),
+html[data-grafo-theme="cozy"] #bento-material-root :is(h1, h2, h3, button, a, nav),
+html[data-grafo-theme="cielo"] .tgp-reader-scroll :is(h1, h2, h3, button),
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll :is(h1, h2, h3, button),
+html[data-grafo-theme="cozy"] .tgp-reader-scroll :is(h1, h2, h3, button) {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll h1,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll h1,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll h1 {
+  font-weight: 700 !important;
+  letter-spacing: -0.025em !important;
+}
+
+html[data-grafo-theme="cielo"] .tgp-reader-scroll p,
+html[data-grafo-theme="pizarra"] .tgp-reader-scroll p,
+html[data-grafo-theme="cozy"] .tgp-reader-scroll p {
+  font-size: 1.02rem;
+  line-height: 1.72;
+  font-weight: 450;
 }
 
 /* ── 1. VARIABLES BASE DIURNAS (Cielo, Pizarra, Cozy) ── */
@@ -571,6 +616,157 @@ html[data-grafo-theme="cozy"] .tgp-reader-scroll .tgp-hero-depth > div.md\:hidde
     rgba(255, 255, 255, 0.85) 54%,
     #FFFFFF 82%
   ) !important;
+}
+
+/* ── 8B. AUDITORÍA ANTI-HUECOS NEGROS: <dialog> MODALES, <select>/<option>/<optgroup> Y TOOLTIPS ── */
+/* Modales completos (DualVisualInjector, InboxIaModal, SomaReportModal) */
+html[data-grafo-theme="cielo"] #bento-material-root dialog,
+html[data-grafo-theme="pizarra"] #bento-material-root dialog,
+html[data-grafo-theme="cozy"] #bento-material-root dialog {
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog::backdrop,
+html[data-grafo-theme="pizarra"] #bento-material-root dialog::backdrop,
+html[data-grafo-theme="cozy"] #bento-material-root dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.38) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog > div,
+html[data-grafo-theme="pizarra"] #bento-material-root dialog > div,
+html[data-grafo-theme="cozy"] #bento-material-root dialog > div {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog [class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] #bento-material-root dialog [class*="bg-[#1"],
+html[data-grafo-theme="cozy"] #bento-material-root dialog [class*="bg-[#1"],
+html[data-grafo-theme="cielo"] #bento-material-root dialog [class*="bg-[#0"],
+html[data-grafo-theme="pizarra"] #bento-material-root dialog [class*="bg-[#0"],
+html[data-grafo-theme="cozy"] #bento-material-root dialog [class*="bg-[#0"] {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog [class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] #bento-material-root dialog [class*="bg-[#2"],
+html[data-grafo-theme="cozy"] #bento-material-root dialog [class*="bg-[#2"],
+html[data-grafo-theme="cielo"] #bento-material-root dialog [class*="bg-white/"],
+html[data-grafo-theme="pizarra"] #bento-material-root dialog [class*="bg-white/"],
+html[data-grafo-theme="cozy"] #bento-material-root dialog [class*="bg-white/"] {
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog :is(input, textarea, select),
+html[data-grafo-theme="pizarra"] #bento-material-root dialog :is(input, textarea, select),
+html[data-grafo-theme="cozy"] #bento-material-root dialog :is(input, textarea, select) {
+  background-color: #FFFFFF !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog :is(input, textarea)::placeholder,
+html[data-grafo-theme="pizarra"] #bento-material-root dialog :is(input, textarea)::placeholder,
+html[data-grafo-theme="cozy"] #bento-material-root dialog :is(input, textarea)::placeholder,
+html[data-grafo-theme="cielo"] #bento-material-root :is(input, textarea)::placeholder,
+html[data-grafo-theme="pizarra"] #bento-material-root :is(input, textarea)::placeholder,
+html[data-grafo-theme="cozy"] #bento-material-root :is(input, textarea)::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 0.9 !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog [class*="bg-[#D3E3FD]"],
+html[data-grafo-theme="pizarra"] #bento-material-root dialog [class*="bg-[#D3E3FD]"],
+html[data-grafo-theme="cozy"] #bento-material-root dialog [class*="bg-[#D3E3FD]"] {
+  background-color: var(--pastel-sky) !important;
+  color: var(--pastel-sky-ink) !important;
+  border-color: #74B3F0 !important;
+  font-weight: 600 !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root dialog label,
+html[data-grafo-theme="pizarra"] #bento-material-root dialog label,
+html[data-grafo-theme="cozy"] #bento-material-root dialog label {
+  color: var(--text-secondary) !important;
+  font-weight: 600 !important;
+}
+
+/* Desplegables nativos <select>, <option>, <optgroup> en TODO el grafo (cero negro sobre negro) */
+html[data-grafo-theme="cielo"] #bento-material-root select option,
+html[data-grafo-theme="pizarra"] #bento-material-root select option,
+html[data-grafo-theme="cozy"] #bento-material-root select option {
+  background-color: #FFFFFF !important;
+  color: #111827 !important;
+  font-weight: 500 !important;
+  font-size: 13.5px !important;
+  padding: 6px 10px !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root select optgroup,
+html[data-grafo-theme="pizarra"] #bento-material-root select optgroup,
+html[data-grafo-theme="cozy"] #bento-material-root select optgroup {
+  background-color: #EDF2F8 !important;
+  color: #0B706D !important;
+  font-weight: 700 !important;
+  font-size: 12.5px !important;
+}
+
+html[data-grafo-theme="cozy"] #bento-material-root select optgroup {
+  background-color: #F2ECE3 !important;
+  color: #0E6B68 !important;
+}
+
+/* Tooltips flotantes del rail izquierdo (shadow-xl) y etiquetas emergentes */
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl,
+html[data-grafo-theme="cielo"] #bento-material-root .shadow-xl[class*="bg-[#2"],
+html[data-grafo-theme="pizarra"] #bento-material-root .shadow-xl[class*="bg-[#2"],
+html[data-grafo-theme="cozy"] #bento-material-root .shadow-xl[class*="bg-[#2"],
+html[data-grafo-theme="cielo"] #bento-material-root .shadow-xl[class*="bg-[#1"],
+html[data-grafo-theme="pizarra"] #bento-material-root .shadow-xl[class*="bg-[#1"],
+html[data-grafo-theme="cozy"] #bento-material-root .shadow-xl[class*="bg-[#1"] {
+  background-color: #FFFFFF !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl *,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl *,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl * {
+  color: var(--text-primary) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl strong,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl strong,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl strong {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl span,
+html[data-grafo-theme="pizarra"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl span,
+html[data-grafo-theme="cozy"] #bento-material-root aside[data-grafo-chrome="rail"] span.shadow-xl span {
+  color: var(--text-secondary) !important;
+}
+
+/* Cualquier popover/card flotante dentro de #bento-material-root (ej. Hover preview) */
+html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#1b1c20]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#1b1c20]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#1b1c20]"],
+html[data-grafo-theme="cielo"] #bento-material-root [class*="bg-[#141517]"],
+html[data-grafo-theme="pizarra"] #bento-material-root [class*="bg-[#141517]"],
+html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#141517]"] {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
 }
 
 /* ── 8. GRAFO SVG (+40): ARISTAS GRADUADAS (2.2px - 2.6px) Y NODOS NÍTIDOS ── */
