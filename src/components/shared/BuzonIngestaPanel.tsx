@@ -7,15 +7,48 @@ interface RoomItem {
   dominio: string | null;
 }
 
-interface ValidateResponse {
+interface NodePreviewItem {
+  slug: string;
+  label: string;
+  type: string;
+  subtipo_entidad: string;
+  epoch: string;
+  wikidata_qid: string | null;
+  existsInD1: boolean;
+}
+
+interface EdgePreviewItem {
+  source_label: string;
+  target_label: string;
+  relation_type: string;
+  sub_arista: string;
+  relation_label: string;
+  nivel_certeza: string;
+  fuente: string;
+}
+
+interface FeedDespacho {
+  titular?: string;
+  bajada?: string;
+  columna_izq_hecho?: string;
+  columna_der_lectura_tgp?: string;
+  fuente_principal?: string;
+}
+
+interface TriagePreview {
   ok: boolean;
   error?: string;
   canDirectIngest?: boolean;
+  canIngestWithAutoRoom?: boolean;
   roomExists?: boolean;
   roomMeta?: RoomItem | null;
+  suggestedRoomTitle?: string;
   blockReasons?: string[];
   errors?: string[];
   warnings?: string[];
+  feedDespacho?: FeedDespacho | null;
+  nodesPreview?: NodePreviewItem[];
+  edgesPreview?: EdgePreviewItem[];
   stats?: {
     puzzle_slug: string;
     dominio: string | null;
@@ -176,16 +209,20 @@ async function consumePendingWebShare(): Promise<{
 export const BuzonIngestaPanel: React.FC = () => {
   const [rawText, setRawText] = useState<string>('');
   const [originalRawText, setOriginalRawText] = useState<string | null>(null);
-  const [showingOriginal, setShowingOriginal] = useState<boolean>(false);
-  const [adaptedJsonCache, setAdaptedJsonCache] = useState<string | null>(null);
+  const [adaptedJson, setAdaptedJson] = useState<string>('');
+  const [triageMeta, setTriageMeta] = useState<{ usedAi: boolean; engine: string } | null>(null);
 
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [targetSala, setTargetSala] = useState<string>('');
+  const [mode, setMode] = useState<'archivo' | 'feed'>('archivo');
+  const [createRoomIfMissing, setCreateRoomIfMissing] = useState<boolean>(true);
+  const [roomTitle, setRoomTitle] = useState<string>('');
+
   const [fileName, setFileName] = useState<string>('');
   const [captures, setCaptures] = useState<CaptureItem[]>([]);
   const [compressing, setCompressing] = useState<boolean>(false);
-  const [busy, setBusy] = useState<'idle' | 'adapt' | 'validate' | 'ingest' | 'blueprint'>('idle');
-  const [preview, setPreview] = useState<ValidateResponse | null>(null);
+  const [busy, setBusy] = useState<'idle' | 'triage' | 'validate' | 'ingest' | 'blueprint'>('idle');
+  const [preview, setPreview] = useState<TriagePreview | null>(null);
   const [resultMsg, setResultMsg] = useState<{
     kind: 'ok' | 'err' | 'info';
     text: string;
@@ -202,27 +239,24 @@ export const BuzonIngestaPanel: React.FC = () => {
     };
   }, []);
 
-  // Cargar salas reales registradas en D1
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/v1/buzon-ingest', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'rooms' })
-        });
-        const data = await res.json().catch(() => null);
-        if (!cancelled && res.ok && data?.ok && Array.isArray(data.rooms)) {
-          setRooms(data.rooms);
-        }
-      } catch {}
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const fetchRooms = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/buzon-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'rooms' })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && Array.isArray(data.rooms)) {
+        setRooms(data.rooms);
+      }
+    } catch {}
   }, []);
+
+  useEffect(() => {
+    void fetchRooms();
+  }, [fetchRooms]);
 
   const addFilesToBuzon = useCallback(async (files: File[]) => {
     if (!files.length) return;
@@ -250,8 +284,8 @@ export const BuzonIngestaPanel: React.FC = () => {
     if (textParts.length > 0) {
       setFileName(lastTextFileName);
       setOriginalRawText(null);
-      setAdaptedJsonCache(null);
-      setShowingOriginal(false);
+      setAdaptedJson('');
+      setTriageMeta(null);
       setRawText((prev) => (prev.trim() ? `${prev.trim()}\n\n${textParts.join('\n\n')}` : textParts.join('\n\n')));
       setPreview(null);
     }
@@ -370,27 +404,6 @@ export const BuzonIngestaPanel: React.FC = () => {
     setCaptures([]);
   };
 
-  const handleToggleOriginal = () => {
-    if (!originalRawText) return;
-    if (!showingOriginal) {
-      setAdaptedJsonCache(rawText);
-      setRawText(originalRawText);
-      setShowingOriginal(true);
-      setPreview(null);
-      setResultMsg({
-        kind: 'info',
-        text: 'Texto crudo original restaurado en el editor. Podés editarlo o volver al JSON adaptado.'
-      });
-    } else if (adaptedJsonCache) {
-      setRawText(adaptedJsonCache);
-      setShowingOriginal(false);
-      setResultMsg({
-        kind: 'info',
-        text: 'JSON adaptado restaurado. Tocá Validar y previsualizar si hiciste cambios.'
-      });
-    }
-  };
-
   const handleInstallPwa = async () => {
     if (!installPromptEvent) return;
     installPromptEvent.prompt();
@@ -398,88 +411,179 @@ export const BuzonIngestaPanel: React.FC = () => {
     setInstallPromptEvent(null);
   };
 
-  const callBuzon = async (action: 'adapt' | 'validate' | 'ingest' | 'blueprint') => {
-    if (!rawText.trim() && !(action === 'adapt' && captures.length > 0)) {
+  const runTriage = async () => {
+    if (!rawText.trim() && captures.length === 0) {
       setResultMsg({
         kind: 'err',
-        text:
-          action === 'adapt'
-            ? 'Pegá texto/JSON libre o adjuntá al menos 1 captura para adaptar con Flash.'
-            : 'Pegá un JSON/Markdown o usá primero Adaptar con Flash.'
+        text: 'Pegá texto, JSON o adjuntá al menos 1 captura para analizar en el Triaje.'
       });
       return;
     }
 
-    const preAdaptSnapshot =
-      action === 'adapt' ? (showingOriginal || !originalRawText ? rawText : originalRawText) : originalRawText;
-
-    setBusy(action);
+    const inputSnapshot = rawText;
+    setBusy('triage');
     setResultMsg(null);
 
     try {
-      const payloadCaptures =
-        action === 'adapt' || action === 'ingest' || action === 'blueprint'
-          ? captures.map((c) => ({
-              name: c.name,
-              mimeType: c.mimeType,
-              dataBase64: c.dataBase64
-            }))
-          : undefined;
+      const payloadCaptures = captures.map((c) => ({
+        name: c.name,
+        mimeType: c.mimeType,
+        dataBase64: c.dataBase64
+      }));
 
       const res = await fetch('/api/v1/buzon-ingest', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action,
-          rawText,
+          action: 'triage',
+          rawText: inputSnapshot,
           targetSala: targetSala.trim(),
-          ...(action === 'blueprint' && originalRawText ? { originalRawText } : {}),
-          ...(payloadCaptures && payloadCaptures.length > 0 ? { captures: payloadCaptures } : {})
+          mode,
+          ...(payloadCaptures.length > 0 ? { captures: payloadCaptures } : {})
         })
       });
 
       const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
       if (!res.ok || !data?.ok) {
         setResultMsg({ kind: 'err', text: data?.error || `Error HTTP ${res.status}` });
-        if (action === 'validate') setPreview(null);
+        setPreview(null);
         return;
       }
 
-      if (action === 'adapt') {
-        if (preAdaptSnapshot && preAdaptSnapshot.trim()) {
-          setOriginalRawText(preAdaptSnapshot);
-        }
-        setAdaptedJsonCache(data.adaptedJson || '');
-        setShowingOriginal(false);
-        setRawText(data.adaptedJson || '');
-        setPreview(data.preview || null);
-        setResultMsg({
-          kind: 'ok',
-          text: `Adaptado al contrato D1 (6×12 y facetas) con ${data.engine === 'cloudflare-gemini-2.5-flash' ? 'Gemini 2.5 Flash directo' : 'Gemini Flash (Cloud Run)'}. Revisá la previsualización abajo.`
-        });
-      } else if (action === 'validate') {
-        setPreview(data);
-      } else if (action === 'ingest') {
-        const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
-        setResultMsg({
-          kind: 'ok',
-          text: `Ingesta aprobada en D1: ${data.nodesUpserted} nodos · ${data.edgesUpserted} aristas${evCount > 0 ? ` · ${evCount} captura(s) archivadas en el Vault privado` : ''}.`,
-          url: data.liveAtlasUrl
-        });
-      } else if (action === 'blueprint') {
-        const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
-        setResultMsg({
-          kind: 'ok',
-          text: `Blueprint guardado en el Vault privado: ${data.key}${evCount > 0 ? ` (+ ${evCount} captura(s) WebP)` : ''}${originalRawText ? ' con respaldo del texto original' : ''}. Descargable en IDE con npm run blueprints:pull.`
-        });
+      if (data.usedAi && inputSnapshot.trim()) {
+        setOriginalRawText(inputSnapshot);
+      } else {
+        setOriginalRawText(null);
+      }
+
+      const nextPreview: TriagePreview | null = data.preview || null;
+      setAdaptedJson(data.adaptedJson || '');
+      setTriageMeta({ usedAi: Boolean(data.usedAi), engine: String(data.engine || '') });
+      setPreview(nextPreview);
+
+      if (nextPreview) {
+        setRoomTitle(nextPreview.suggestedRoomTitle || nextPreview.stats?.puzzle_slug || '');
+        setCreateRoomIfMissing(!nextPreview.roomExists);
       }
     } catch (err: any) {
-      setResultMsg({ kind: 'err', text: err?.message || 'Error de red' });
+      setResultMsg({ kind: 'err', text: err?.message || 'Error de red durante el Triaje.' });
     } finally {
       setBusy('idle');
     }
   };
+
+  const revalidateManualJson = async () => {
+    if (!adaptedJson.trim()) return;
+    setBusy('validate');
+    setResultMsg(null);
+    try {
+      const res = await fetch('/api/v1/buzon-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'validate',
+          rawText: adaptedJson,
+          targetSala: targetSala === '__new__' ? '' : targetSala.trim()
+        })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) {
+        setResultMsg({ kind: 'err', text: data?.error || `Error HTTP ${res.status}` });
+        return;
+      }
+      setPreview(data);
+      if (data.suggestedRoomTitle && !roomTitle.trim()) {
+        setRoomTitle(data.suggestedRoomTitle);
+      }
+      setResultMsg({ kind: 'info', text: 'Edición manual re-validada contra el contrato D1.' });
+    } catch (err: any) {
+      setResultMsg({ kind: 'err', text: err?.message || 'Error de red al re-validar.' });
+    } finally {
+      setBusy('idle');
+    }
+  };
+
+  const runDecision = async (decision: 'ingest' | 'blueprint') => {
+    const payloadText = adaptedJson.trim() || rawText.trim();
+    if (!payloadText) return;
+
+    setBusy(decision);
+    setResultMsg(null);
+
+    try {
+      const payloadCaptures = captures.map((c) => ({
+        name: c.name,
+        mimeType: c.mimeType,
+        dataBase64: c.dataBase64
+      }));
+
+      const cleanTargetSala = targetSala === '__new__' ? '' : targetSala.trim();
+
+      const res = await fetch('/api/v1/buzon-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: decision,
+          rawText: payloadText,
+          targetSala: cleanTargetSala,
+          ...(decision === 'ingest'
+            ? {
+                createRoomIfMissing,
+                roomTitle: roomTitle.trim()
+              }
+            : {}),
+          ...(decision === 'blueprint' && originalRawText ? { originalRawText } : {}),
+          ...(payloadCaptures.length > 0 ? { captures: payloadCaptures } : {})
+        })
+      });
+
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) {
+        setResultMsg({ kind: 'err', text: data?.error || `Error HTTP ${res.status}` });
+        return;
+      }
+
+      if (decision === 'ingest') {
+        const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
+        const thumbs = Number(data.thumbsResolved || 0);
+        const parts = [
+          data.roomCreated ? 'Sala creada en D1' : 'Sala actualizada',
+          `${data.nodesUpserted} nodos`,
+          `${data.edgesUpserted} aristas`
+        ];
+        if (thumbs > 0) parts.push(`${thumbs} miniatura(s) 800px en R2`);
+        if (evCount > 0) parts.push(`${evCount} captura(s) en Vault privado`);
+
+        setResultMsg({
+          kind: 'ok',
+          text: `Publicado directo al Grafo: ${parts.join(' · ')}.`,
+          url: data.liveAtlasUrl
+        });
+        if (data.roomCreated) {
+          void fetchRooms();
+        }
+      } else {
+        const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
+        setResultMsg({
+          kind: 'ok',
+          text: `Dejado en espera (Blueprint) en el Vault privado: ${data.key}${evCount > 0 ? ` (+ ${evCount} captura(s) WebP)` : ''}.`
+        });
+      }
+    } catch (err: any) {
+      setResultMsg({ kind: 'err', text: err?.message || 'Error de red.' });
+    } finally {
+      setBusy('idle');
+    }
+  };
+
+  const canPublishDirect = Boolean(
+    preview &&
+      (preview.canDirectIngest ||
+        (preview.canIngestWithAutoRoom && createRoomIfMissing && roomTitle.trim().length > 0))
+  );
 
   return (
     <div className="min-h-screen bg-[#1B1C20] text-[#E6E3DC] px-3.5 sm:px-8 py-6 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif]">
@@ -487,13 +591,13 @@ export const BuzonIngestaPanel: React.FC = () => {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="space-y-1">
             <div className="text-[10.5px] uppercase tracking-[0.2em] text-[#8BB4E0] font-semibold">
-              PWA Multi-Ingesta · Protegido por Zero Trust
+              Triaje Rápido PWA · Protegido por Zero Trust
             </div>
             <h1 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[#F5F3EE]">
-              Buzón TGP · D1 &amp; Vault Privado
+              Buzón TGP · Ingesta en 1 Paso
             </h1>
             <p className="text-xs sm:text-sm text-[#9FA4AE]">
-              Pegá o compartí texto crudo, JSON libre o 1 a 10 capturas · Adaptá a conectores 6×12 con Flash, validá en D1 o guardá un Blueprint en el Vault privado.
+              Pegá o compartí texto crudo, JSON o capturas · El triaje decide solo entre validación $0 y Flash, y vos elegís publicar directo al Grafo o dejar en espera.
             </p>
           </div>
 
@@ -516,12 +620,12 @@ export const BuzonIngestaPanel: React.FC = () => {
           </div>
         </header>
 
+        {/* BLOQUE 1: ENTRADA DE INSUMO */}
         <section className="rounded-2xl bg-[#24262C] border border-white/10 p-4 sm:p-5 space-y-4 shadow-xl">
-          {/* Barra superior de archivos, capturas y selector de sala real D1 */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#8BB4E0] cursor-pointer transition-colors">
-                <span>📄 Subir .json / .md / .txt</span>
+                <span>📄 Archivo</span>
                 <input
                   type="file"
                   accept=".json,.md,.markdown,.txt,application/json,text/plain,text/markdown"
@@ -532,7 +636,7 @@ export const BuzonIngestaPanel: React.FC = () => {
 
               <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#E3C49A] cursor-pointer transition-colors">
                 <span>
-                  📷 Capturas WebP ({captures.length}/{MAX_CAPTURES})
+                  📷 Capturas ({captures.length}/{MAX_CAPTURES})
                 </span>
                 <input
                   type="file"
@@ -551,15 +655,15 @@ export const BuzonIngestaPanel: React.FC = () => {
                   setPreview(null);
                 }}
                 aria-label="Seleccionar sala destino"
-                className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[260px] truncate"
+                className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[240px] truncate"
               >
                 <option value="">Sala: Detectar automáticamente</option>
-                <option value="__new__">🆕 Nueva sala (Blueprint)</option>
+                <option value="__new__">🆕 Nueva sala</option>
                 {rooms.length > 0 && (
                   <optgroup label="Salas existentes en D1">
                     {rooms.map((r) => (
                       <option key={r.slug} value={r.slug}>
-                        {r.estado === 'publicado' ? '🌐' : '🔒'} {r.titulo || r.slug} ({r.slug})
+                        {r.estado === 'publicado' ? '🌐' : '🔒'} {r.titulo || r.slug}
                       </option>
                     ))}
                   </optgroup>
@@ -571,15 +675,34 @@ export const BuzonIngestaPanel: React.FC = () => {
                   )}
               </select>
 
-              {originalRawText && (
+              <div
+                className="inline-flex rounded-full bg-[#16171B] border border-white/15 p-0.5 text-[11px]"
+                role="group"
+                aria-label="Modo de salida"
+              >
                 <button
                   type="button"
-                  onClick={handleToggleOriginal}
-                  className="px-3 py-1.5 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-[#E3C49A]/35 text-xs text-[#E3C49A] cursor-pointer transition-colors"
+                  onClick={() => setMode('archivo')}
+                  className={`px-3 py-1 rounded-full cursor-pointer transition-colors ${
+                    mode === 'archivo'
+                      ? 'bg-[#8BB4E0] text-[#111827] font-semibold'
+                      : 'text-[#9FA4AE] hover:text-[#E6E3DC]'
+                  }`}
                 >
-                  {showingOriginal ? '↪️ Volver al JSON adaptado' : '↩️ Ver / restaurar original'}
+                  Archivo
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setMode('feed')}
+                  className={`px-3 py-1 rounded-full cursor-pointer transition-colors ${
+                    mode === 'feed'
+                      ? 'bg-[#E3C49A] text-[#1C160E] font-semibold'
+                      : 'text-[#9FA4AE] hover:text-[#E6E3DC]'
+                  }`}
+                >
+                  Feed 2 col
+                </button>
+              </div>
             </div>
 
             <span className="font-mono text-[11px] text-[#9FA4AE]">
@@ -593,9 +716,7 @@ export const BuzonIngestaPanel: React.FC = () => {
           {captures.length > 0 && (
             <div className="rounded-xl bg-[#1B1C20] border border-white/10 p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] text-[#9FA4AE]">
-                <span>
-                  Capturas comprimidas a WebP en cliente (máx. 1600px, sin recortes · se archivan en el Vault privado)
-                </span>
+                <span>Capturas WebP (máx. 1600px, sin recortes · se archivan en el Vault privado)</span>
                 <button
                   type="button"
                   onClick={clearAllCaptures}
@@ -640,55 +761,42 @@ export const BuzonIngestaPanel: React.FC = () => {
               setPreview(null);
             }}
             placeholder="Pegá acá texto crudo, informe de otra IA, JSON libre o JSON 6×12 (también podés pegar capturas con Ctrl+V o compartir desde Android)..."
-            rows={14}
+            rows={10}
             className="w-full rounded-xl bg-[#16171B] border border-white/10 focus:border-[#8BB4E0] p-3.5 sm:p-4 font-mono text-xs text-[#E6E3DC] outline-none resize-y leading-relaxed"
           />
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <button
               type="button"
               disabled={busy !== 'idle' || compressing}
-              onClick={() => callBuzon('adapt')}
-              title="Traduce texto crudo, JSON en formato libre o capturas al contrato exacto de D1 conservando verbos y ejes analíticos"
-              className="px-4 py-2 rounded-full bg-[#E3C49A] hover:bg-[#EED4B2] text-[#1C160E] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+              onClick={runTriage}
+              className="px-5 py-2.5 rounded-full bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-md"
             >
-              {busy === 'adapt' ? '✨ Adaptando con Flash...' : '✨ Adaptar con Flash'}
+              {busy === 'triage' ? '⏳ Analizando para Triaje...' : '⚡ Analizar para Triaje'}
             </button>
 
-            <button
-              type="button"
-              disabled={busy !== 'idle' || compressing}
-              onClick={() => callBuzon('validate')}
-              className="px-4 py-2 rounded-full bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              {busy === 'validate' ? 'Validando contra D1...' : 'Validar y previsualizar'}
-            </button>
-
-            <button
-              type="button"
-              disabled={busy !== 'idle' || compressing || !preview?.canDirectIngest}
-              onClick={() => callBuzon('ingest')}
-              title={
-                preview?.canDirectIngest
-                  ? 'Ingestar nodos y aristas en estado aprobado y archivar capturas en el Vault privado'
-                  : 'Primero validá o adaptá un lote cuya sala exista en D1 y cumpla 6×12 y fuentes'
-              }
-              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              {busy === 'ingest' ? 'Ingiriendo en D1...' : '⚡ Ingestar directo'}
-            </button>
-
-            <button
-              type="button"
-              disabled={busy !== 'idle' || compressing || !rawText.trim()}
-              onClick={() => callBuzon('blueprint')}
-              className="px-4 py-2 rounded-full bg-[#2E3139] hover:bg-[#383C46] border border-white/15 text-[#E6E3DC] text-xs font-medium cursor-pointer disabled:opacity-40 transition-colors"
-            >
-              {busy === 'blueprint' ? 'Guardando en R2...' : '📁 Guardar Blueprint'}
-            </button>
+            {(rawText.trim() || preview) && (
+              <button
+                type="button"
+                disabled={busy !== 'idle'}
+                onClick={() => {
+                  setRawText('');
+                  setAdaptedJson('');
+                  setOriginalRawText(null);
+                  setTriageMeta(null);
+                  setPreview(null);
+                  setResultMsg(null);
+                  setFileName('');
+                }}
+                className="px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2E3139] border border-white/10 text-xs text-[#9FA4AE] cursor-pointer transition-colors"
+              >
+                Limpiar bandeja
+              </button>
+            )}
           </div>
         </section>
 
+        {/* MENSAJE DE RESULTADO */}
         {resultMsg && (
           <div
             className={`p-4 rounded-2xl border text-xs ${
@@ -705,54 +813,281 @@ export const BuzonIngestaPanel: React.FC = () => {
                 href={resultMsg.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block mt-2 text-[#8BB4E0] underline"
+                className="inline-block mt-2 text-[#8BB4E0] font-semibold underline"
               >
-                Ver sala en vivo en Atlas ↗
+                Abrir sala publicada en Atlas ↗
               </a>
             )}
           </div>
         )}
 
+        {/* BLOQUE 2: FICHA DE TRIAJE LEGIBLE */}
         {preview && preview.stats && (
-          <section className="rounded-2xl bg-[#24262C] border border-white/10 p-5 space-y-3 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-              <div className="font-semibold text-sm text-[#F5F3EE]">
-                Auditoría D1 · Sala <code className="text-[#8BB4E0]">{preview.stats.puzzle_slug}</code>{' '}
-                {preview.roomExists ? '✅ existente' : '🆕 nueva (requiere Blueprint)'}
+          <section className="rounded-2xl bg-[#24262C] border border-white/10 p-5 space-y-5 shadow-xl">
+            {/* Encabezado de Ficha */}
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-['Gloock',serif] text-xl text-[#F5F3EE]">
+                    {preview.roomExists ? preview.roomMeta?.titulo || preview.stats.puzzle_slug : roomTitle || preview.suggestedRoomTitle || preview.stats.puzzle_slug}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#1B1C20] border border-white/10 text-[#8BB4E0]">
+                    {preview.stats.puzzle_slug}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                      preview.roomExists
+                        ? 'bg-emerald-950/60 border border-emerald-500/35 text-emerald-300'
+                        : 'bg-amber-950/60 border border-amber-500/35 text-amber-300'
+                    }`}
+                  >
+                    {preview.roomExists ? 'Sala existente' : 'Sala nueva'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#9FA4AE]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B1C20] border border-white/10">
+                    Dominio: {preview.stats.dominio || 'sin definir'}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B1C20] border border-white/10">
+                    Capa: {preview.stats.capa_editorial}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B1C20] border border-white/10">
+                    {preview.stats.nodesCount} nodos · {preview.stats.edgesCount} aristas
+                  </span>
+                </div>
               </div>
-              <span className="font-mono text-[11px] text-[#9FA4AE]">
-                {preview.stats.nodesCount} nodos · {preview.stats.edgesCount} aristas
-                {captures.length > 0 ? ` · ${captures.length} captura(s) WebP` : ''}
-              </span>
+
+              {triageMeta && (
+                <span
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border ${
+                    triageMeta.usedAi
+                      ? 'bg-[#E3C49A]/15 border-[#E3C49A]/35 text-[#E3C49A]'
+                      : 'bg-emerald-950/50 border-emerald-500/35 text-emerald-300'
+                  }`}
+                >
+                  {triageMeta.usedAi ? '✨ Adaptado con Gemini 2.5 Flash' : '⚡ Validación determinista · $0 tokens'}
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap gap-2 font-mono text-[11px]">
-              <span className="px-2.5 py-1 rounded-full bg-[#1B1C20] border border-white/10">
-                Dominio: {preview.stats.dominio || 'sin definir'}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#1B1C20] border border-white/10">
-                Capa: {preview.stats.capa_editorial}
-              </span>
-              <span className="px-2.5 py-1 rounded-full bg-[#1B1C20] border border-white/10">
-                Existentes D1: {preview.stats.existingBySlug.length} slug · {preview.stats.existingByQid.length} QID
-              </span>
-            </div>
-
-            {preview.canDirectIngest ? (
-              <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/35 text-emerald-200">
-                ✅ Pasa 100 % las restricciones reales de D1 (conectores 6×12, nivel de certeza, facetas y fuentes). Listo para{' '}
-                <b>⚡ Ingestar directo</b>.
+            {/* Toggle de auto-creación de sala cuando es nueva */}
+            {!preview.roomExists && (
+              <div className="rounded-xl bg-[#1B1C20] border border-[#8BB4E0]/30 p-3.5 space-y-2.5">
+                <label className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-[#F5F3EE] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={createRoomIfMissing}
+                    onChange={(e) => setCreateRoomIfMissing(e.target.checked)}
+                    className="w-4 h-4 accent-[#8BB4E0] cursor-pointer"
+                  />
+                  <span>🆕 Crear esta sala automáticamente en D1 al publicar</span>
+                </label>
+                {createRoomIfMissing && (
+                  <div className="pl-6.5 space-y-1">
+                    <label className="block text-[11px] text-[#9FA4AE]">
+                      Título visible de la sala en Atlas
+                    </label>
+                    <input
+                      type="text"
+                      value={roomTitle}
+                      onChange={(e) => setRoomTitle(e.target.value)}
+                      placeholder="Ej. Hespérides e Hiperbórea: Geografía del Mito"
+                      className="w-full sm:max-w-lg rounded-lg bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] px-3 py-2 text-xs text-[#F5F3EE] outline-none"
+                    />
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/35 text-amber-200 space-y-1">
-                <div className="font-semibold">⚠️ Ingesta directa bloqueada (usá 📁 Guardar Blueprint):</div>
-                <ul className="list-disc pl-5 space-y-0.5 max-h-56 overflow-y-auto">
-                  {(preview.blockReasons || []).map((r, i) => (
+            )}
+
+            {/* Tarjeta doble columna en modo Feed */}
+            {preview.feedDespacho && (
+              <div className="rounded-xl bg-[#1B1C20] border border-[#E3C49A]/30 p-4 space-y-3">
+                <div className="space-y-1">
+                  <div className="text-[10px] uppercase tracking-[0.18em] text-[#E3C49A] font-semibold">
+                    Despacho de Feed (Doble Columna)
+                  </div>
+                  {preview.feedDespacho.titular && (
+                    <h3 className="font-['Gloock',serif] text-lg text-[#F5F3EE]">
+                      {preview.feedDespacho.titular}
+                    </h3>
+                  )}
+                  {preview.feedDespacho.bajada && (
+                    <p className="text-xs text-[#C8C4BC]">{preview.feedDespacho.bajada}</p>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg bg-[#24262C] border border-white/10 p-3 space-y-1">
+                    <div className="text-[10px] uppercase tracking-wider text-[#8BB4E0] font-semibold">
+                      Hecho verificable
+                    </div>
+                    <p className="text-[#E6E3DC] leading-relaxed">
+                      {preview.feedDespacho.columna_izq_hecho || '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-[#24262C] border border-white/10 p-3 space-y-1">
+                    <div className="text-[10px] uppercase tracking-wider text-[#E3C49A] font-semibold">
+                      Lectura TGP
+                    </div>
+                    <p className="text-[#E6E3DC] leading-relaxed">
+                      {preview.feedDespacho.columna_der_lectura_tgp || '—'}
+                    </p>
+                  </div>
+                </div>
+                {preview.feedDespacho.fuente_principal && (
+                  <div className="text-[11px] text-[#9FA4AE]">
+                    Fuente principal: {preview.feedDespacho.fuente_principal}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Estado de validación */}
+            {preview.blockReasons && preview.blockReasons.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/35 text-amber-200 text-xs space-y-1.5">
+                <div className="font-semibold">⚠️ Observaciones que impiden publicación directa:</div>
+                <ul className="list-disc pl-5 space-y-0.5 max-h-48 overflow-y-auto">
+                  {preview.blockReasons.map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}
                 </ul>
               </div>
             )}
+
+            {/* Listas compactas legibles: Nodos y Aristas */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Nodos */}
+              <div className="rounded-xl bg-[#1B1C20] border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#F5F3EE]">
+                  <span>Nodos ({preview.nodesPreview?.length || 0})</span>
+                  <span className="text-[11px] font-normal text-[#9FA4AE]">
+                    {preview.stats.existingBySlug.length} ya en D1
+                  </span>
+                </div>
+                <ul className="space-y-1.5 max-h-64 overflow-y-auto pr-1 text-xs">
+                  {(preview.nodesPreview || []).map((n) => (
+                    <li
+                      key={n.slug}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[#24262C] border border-white/5 px-2.5 py-1.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-medium text-[#F5F3EE] truncate">{n.label}</div>
+                        <div className="text-[11px] text-[#9FA4AE] truncate">
+                          {n.epoch ? `${n.epoch} · ` : ''}
+                          {n.subtipo_entidad || n.type}
+                          {n.wikidata_qid ? ` · ${n.wikidata_qid}` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                          n.existsInD1
+                            ? 'bg-[#8BB4E0]/15 text-[#8BB4E0]'
+                            : 'bg-emerald-950/60 text-emerald-300'
+                        }`}
+                      >
+                        {n.existsInD1 ? 'En D1' : 'Nuevo'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Aristas */}
+              <div className="rounded-xl bg-[#1B1C20] border border-white/10 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#F5F3EE]">
+                  <span>Aristas ({preview.edgesPreview?.length || 0})</span>
+                  <span className="text-[11px] font-normal text-[#9FA4AE]">Ontología 6×12</span>
+                </div>
+                <ul className="space-y-1.5 max-h-64 overflow-y-auto pr-1 text-xs">
+                  {(preview.edgesPreview || []).map((e, idx) => (
+                    <li
+                      key={`${e.source_label}-${e.target_label}-${idx}`}
+                      className="rounded-lg bg-[#24262C] border border-white/5 px-2.5 py-2 space-y-1"
+                    >
+                      <div className="text-[#F5F3EE] leading-snug">
+                        <span className="font-medium">{e.source_label}</span>{' '}
+                        <span className="text-[#8BB4E0]">— [{e.relation_label || e.sub_arista}] →</span>{' '}
+                        <span className="font-medium">{e.target_label}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#9FA4AE]">
+                        <span className="font-mono">
+                          {e.relation_type} · {e.sub_arista}
+                        </span>
+                        <span className="truncate max-w-[210px]" title={e.fuente}>
+                          {e.fuente}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* JSON técnico colapsado */}
+            <details className="rounded-xl bg-[#1B1C20] border border-white/10 p-3 text-xs">
+              <summary className="cursor-pointer select-none font-medium text-[#9FA4AE] hover:text-[#E6E3DC]">
+                Ver / editar JSON técnico
+              </summary>
+              <div className="mt-3 space-y-2.5">
+                <textarea
+                  value={adaptedJson}
+                  onChange={(e) => setAdaptedJson(e.target.value)}
+                  rows={12}
+                  className="w-full rounded-lg bg-[#121316] border border-white/10 focus:border-[#8BB4E0] p-3 font-mono text-[11px] text-[#E6E3DC] outline-none resize-y"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy !== 'idle'}
+                    onClick={revalidateManualJson}
+                    className="px-3.5 py-1.5 rounded-full bg-[#24262C] hover:bg-[#2E3139] border border-white/15 text-xs text-[#8BB4E0] cursor-pointer disabled:opacity-50"
+                  >
+                    {busy === 'validate' ? 'Re-validando...' : 'Re-validar edición manual'}
+                  </button>
+                  {originalRawText && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawText(originalRawText);
+                        setResultMsg({
+                          kind: 'info',
+                          text: 'Texto original restaurado en la bandeja superior.'
+                        });
+                      }}
+                      className="px-3.5 py-1.5 rounded-full bg-[#24262C] hover:bg-[#2E3139] border border-[#E3C49A]/30 text-xs text-[#E3C49A] cursor-pointer"
+                    >
+                      ↩️ Restaurar original en bandeja
+                    </button>
+                  )}
+                </div>
+              </div>
+            </details>
+
+            {/* SOLO 2 BOTONES DE DECISIÓN FINAL */}
+            <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                disabled={busy !== 'idle' || compressing || !canPublishDirect}
+                onClick={() => runDecision('ingest')}
+                title={
+                  canPublishDirect
+                    ? 'Publicar nodos y aristas en D1, resolver miniaturas libres de 800px en R2 y archivar capturas en el Vault privado'
+                    : 'Revisá las observaciones arriba o activá la creación automática de sala'
+                }
+                className="px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-md"
+              >
+                {busy === 'ingest' ? '⏳ Publicando y resolviendo miniaturas...' : '⚡ Directo al Grafo'}
+              </button>
+
+              <button
+                type="button"
+                disabled={busy !== 'idle' || compressing}
+                onClick={() => runDecision('blueprint')}
+                className="px-5 py-2.5 rounded-full bg-[#2E3139] hover:bg-[#383C46] border border-white/15 text-[#E6E3DC] text-xs sm:text-sm font-medium cursor-pointer disabled:opacity-40 transition-colors"
+              >
+                {busy === 'blueprint' ? '⏳ Guardando en Vault...' : '📁 Dejar en espera (Blueprint)'}
+              </button>
+            </div>
           </section>
         )}
       </div>
