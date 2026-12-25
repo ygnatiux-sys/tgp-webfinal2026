@@ -244,13 +244,13 @@ const jsonLdString = JSON.stringify({
 		)}
 		{enableTgpAppPwa && !enablePlayroomPwa && (
 			<>
-				<link rel="manifest" href="/tgp-app.webmanifest" />
-				<meta name="theme-color" content="#1B1C20" />
+				<link rel="manifest" href="/tgp-app.webmanifest" crossorigin="use-credentials" />
+				<meta name="theme-color" content="#000000" />
 				<meta name="mobile-web-app-capable" content="yes" />
 				<meta name="apple-mobile-web-app-capable" content="yes" />
 				<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 				<meta name="apple-mobile-web-app-title" content="TGP Buzón" />
-				<link rel="apple-touch-icon" href="/icons/tgp-app-apple-180.png" />
+				<link rel="apple-touch-icon" href="/icons/tgp-app-180.png" />
 				<script is:inline>
 					if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 						window.addEventListener('load', function () {

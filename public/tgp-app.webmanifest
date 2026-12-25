@@ -2,14 +2,20 @@
   "id": "/tgp-app/buzon-ingesta",
   "name": "TGP Buzón Multi-Ingesta",
   "short_name": "TGP Buzón",
-  "description": "Buzón privado Multi-Ingesta de The Great Puzzle Project: adaptación a D1 (6×12), capturas WebP y Blueprints en R2.",
+  "description": "Buzón privado Multi-Ingesta de The Great Puzzle Project: adaptación a D1, capturas WebP y Blueprints en R2.",
   "start_url": "/tgp-app/buzon-ingesta",
   "scope": "/tgp-app/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1B1C20",
-  "theme_color": "#1B1C20",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
+    {
+      "src": "/icons/tgp-app-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icons/tgp-app-192.png",
       "sizes": "192x192",

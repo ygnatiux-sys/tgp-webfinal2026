@@ -1,11 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+interface RoomItem {
+  slug: string;
+  titulo: string;
+  estado: string;
+  dominio: string | null;
+}
+
 interface ValidateResponse {
   ok: boolean;
   error?: string;
   canDirectIngest?: boolean;
   roomExists?: boolean;
-  roomMeta?: { slug: string; titulo: string; estado: string; dominio: string | null } | null;
+  roomMeta?: RoomItem | null;
   blockReasons?: string[];
   errors?: string[];
   warnings?: string[];
@@ -168,6 +175,11 @@ async function consumePendingWebShare(): Promise<{
 
 export const BuzonIngestaPanel: React.FC = () => {
   const [rawText, setRawText] = useState<string>('');
+  const [originalRawText, setOriginalRawText] = useState<string | null>(null);
+  const [showingOriginal, setShowingOriginal] = useState<boolean>(false);
+  const [adaptedJsonCache, setAdaptedJsonCache] = useState<string | null>(null);
+
+  const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [targetSala, setTargetSala] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [captures, setCaptures] = useState<CaptureItem[]>([]);
@@ -187,6 +199,28 @@ export const BuzonIngestaPanel: React.FC = () => {
   useEffect(() => {
     return () => {
       capturesRef.current.forEach((c) => URL.revokeObjectURL(c.previewUrl));
+    };
+  }, []);
+
+  // Cargar salas reales registradas en D1
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/v1/buzon-ingest', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'rooms' })
+        });
+        const data = await res.json().catch(() => null);
+        if (!cancelled && res.ok && data?.ok && Array.isArray(data.rooms)) {
+          setRooms(data.rooms);
+        }
+      } catch {}
+    })();
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -215,6 +249,9 @@ export const BuzonIngestaPanel: React.FC = () => {
 
     if (textParts.length > 0) {
       setFileName(lastTextFileName);
+      setOriginalRawText(null);
+      setAdaptedJsonCache(null);
+      setShowingOriginal(false);
       setRawText((prev) => (prev.trim() ? `${prev.trim()}\n\n${textParts.join('\n\n')}` : textParts.join('\n\n')));
       setPreview(null);
     }
@@ -333,6 +370,27 @@ export const BuzonIngestaPanel: React.FC = () => {
     setCaptures([]);
   };
 
+  const handleToggleOriginal = () => {
+    if (!originalRawText) return;
+    if (!showingOriginal) {
+      setAdaptedJsonCache(rawText);
+      setRawText(originalRawText);
+      setShowingOriginal(true);
+      setPreview(null);
+      setResultMsg({
+        kind: 'info',
+        text: 'Texto crudo original restaurado en el editor. Podés editarlo o volver al JSON adaptado.'
+      });
+    } else if (adaptedJsonCache) {
+      setRawText(adaptedJsonCache);
+      setShowingOriginal(false);
+      setResultMsg({
+        kind: 'info',
+        text: 'JSON adaptado restaurado. Tocá Validar y previsualizar si hiciste cambios.'
+      });
+    }
+  };
+
   const handleInstallPwa = async () => {
     if (!installPromptEvent) return;
     installPromptEvent.prompt();
@@ -347,10 +405,13 @@ export const BuzonIngestaPanel: React.FC = () => {
         text:
           action === 'adapt'
             ? 'Pegá texto/JSON libre o adjuntá al menos 1 captura para adaptar con Flash.'
-            : 'Pegá un JSON/Markdown o usá primero "✨ Adaptar con Flash".'
+            : 'Pegá un JSON/Markdown o usá primero Adaptar con Flash.'
       });
       return;
     }
+
+    const preAdaptSnapshot =
+      action === 'adapt' ? (showingOriginal || !originalRawText ? rawText : originalRawText) : originalRawText;
 
     setBusy(action);
     setResultMsg(null);
@@ -373,6 +434,7 @@ export const BuzonIngestaPanel: React.FC = () => {
           action,
           rawText,
           targetSala: targetSala.trim(),
+          ...(action === 'blueprint' && originalRawText ? { originalRawText } : {}),
           ...(payloadCaptures && payloadCaptures.length > 0 ? { captures: payloadCaptures } : {})
         })
       });
@@ -385,11 +447,16 @@ export const BuzonIngestaPanel: React.FC = () => {
       }
 
       if (action === 'adapt') {
+        if (preAdaptSnapshot && preAdaptSnapshot.trim()) {
+          setOriginalRawText(preAdaptSnapshot);
+        }
+        setAdaptedJsonCache(data.adaptedJson || '');
+        setShowingOriginal(false);
         setRawText(data.adaptedJson || '');
         setPreview(data.preview || null);
         setResultMsg({
           kind: 'ok',
-          text: `Adaptado al contrato D1 (6×12 + facetas) con ${data.engine === 'cloudflare-gemini-2.5-flash' ? 'Gemini 2.5 Flash directo' : 'Gemini Flash (Cloud Run)'}. Revisá la previsualización abajo.`
+          text: `Adaptado al contrato D1 (6×12 y facetas) con ${data.engine === 'cloudflare-gemini-2.5-flash' ? 'Gemini 2.5 Flash directo' : 'Gemini Flash (Cloud Run)'}. Revisá la previsualización abajo.`
         });
       } else if (action === 'validate') {
         setPreview(data);
@@ -397,14 +464,14 @@ export const BuzonIngestaPanel: React.FC = () => {
         const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
         setResultMsg({
           kind: 'ok',
-          text: `Ingesta aprobada en D1: ${data.nodesUpserted} nodos · ${data.edgesUpserted} aristas${evCount > 0 ? ` · ${evCount} captura(s) archivadas en tgp-private-vault` : ''}.`,
+          text: `Ingesta aprobada en D1: ${data.nodesUpserted} nodos · ${data.edgesUpserted} aristas${evCount > 0 ? ` · ${evCount} captura(s) archivadas en el Vault privado` : ''}.`,
           url: data.liveAtlasUrl
         });
       } else if (action === 'blueprint') {
         const evCount = Array.isArray(data.evidenceKeys) ? data.evidenceKeys.length : 0;
         setResultMsg({
           kind: 'ok',
-          text: `Blueprint guardado en tgp-private-vault: ${data.key}${evCount > 0 ? ` (+ ${evCount} captura(s) WebP)` : ''}. Descargable en IDE con npm run blueprints:pull.`
+          text: `Blueprint guardado en el Vault privado: ${data.key}${evCount > 0 ? ` (+ ${evCount} captura(s) WebP)` : ''}${originalRawText ? ' con respaldo del texto original' : ''}. Descargable en IDE con npm run blueprints:pull.`
         });
       }
     } catch (err: any) {
@@ -426,7 +493,7 @@ export const BuzonIngestaPanel: React.FC = () => {
               Buzón TGP · D1 &amp; Vault Privado
             </h1>
             <p className="text-xs sm:text-sm text-[#9FA4AE]">
-              Pegá o compartí texto crudo, JSON libre o 1–10 capturas · Adaptá a `6×12` con Flash, validá en D1 o guardá Blueprint en `tgp-private-vault`.
+              Pegá o compartí texto crudo, JSON libre o 1 a 10 capturas · Adaptá a conectores 6×12 con Flash, validá en D1 o guardá un Blueprint en el Vault privado.
             </p>
           </div>
 
@@ -450,7 +517,7 @@ export const BuzonIngestaPanel: React.FC = () => {
         </header>
 
         <section className="rounded-2xl bg-[#24262C] border border-white/10 p-4 sm:p-5 space-y-4 shadow-xl">
-          {/* Barra superior de archivos, capturas y sala opcional */}
+          {/* Barra superior de archivos, capturas y selector de sala real D1 */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#8BB4E0] cursor-pointer transition-colors">
@@ -477,14 +544,42 @@ export const BuzonIngestaPanel: React.FC = () => {
                 />
               </label>
 
-              <input
-                type="text"
+              <select
                 value={targetSala}
-                onChange={(e) => setTargetSala(e.target.value)}
-                placeholder="Sala destino opcional (ej. tango)"
-                aria-label="Sala destino opcional"
-                className="px-3 py-1.5 rounded-full bg-[#16171B] border border-white/10 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] placeholder-[#7B808A] outline-none w-52 sm:w-60"
-              />
+                onChange={(e) => {
+                  setTargetSala(e.target.value);
+                  setPreview(null);
+                }}
+                aria-label="Seleccionar sala destino"
+                className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[260px] truncate"
+              >
+                <option value="">Sala: Detectar automáticamente</option>
+                <option value="__new__">🆕 Nueva sala (Blueprint)</option>
+                {rooms.length > 0 && (
+                  <optgroup label="Salas existentes en D1">
+                    {rooms.map((r) => (
+                      <option key={r.slug} value={r.slug}>
+                        {r.estado === 'publicado' ? '🌐' : '🔒'} {r.titulo || r.slug} ({r.slug})
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {targetSala &&
+                  targetSala !== '__new__' &&
+                  !rooms.some((r) => r.slug === targetSala) && (
+                    <option value={targetSala}>{targetSala}</option>
+                  )}
+              </select>
+
+              {originalRawText && (
+                <button
+                  type="button"
+                  onClick={handleToggleOriginal}
+                  className="px-3 py-1.5 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-[#E3C49A]/35 text-xs text-[#E3C49A] cursor-pointer transition-colors"
+                >
+                  {showingOriginal ? '↪️ Volver al JSON adaptado' : '↩️ Ver / restaurar original'}
+                </button>
+              )}
             </div>
 
             <span className="font-mono text-[11px] text-[#9FA4AE]">
@@ -499,8 +594,7 @@ export const BuzonIngestaPanel: React.FC = () => {
             <div className="rounded-xl bg-[#1B1C20] border border-white/10 p-3 space-y-2">
               <div className="flex items-center justify-between text-[11px] text-[#9FA4AE]">
                 <span>
-                  Capturas comprimidas a WebP en cliente (máx. 1600px, sin recortes · se archivan en{' '}
-                  <code>tgp-private-vault</code>)
+                  Capturas comprimidas a WebP en cliente (máx. 1600px, sin recortes · se archivan en el Vault privado)
                 </span>
                 <button
                   type="button"
@@ -555,7 +649,7 @@ export const BuzonIngestaPanel: React.FC = () => {
               type="button"
               disabled={busy !== 'idle' || compressing}
               onClick={() => callBuzon('adapt')}
-              title="Traduce texto crudo, JSON en formato libre o capturas al contrato exacto D1 (009 + 6×12)"
+              title="Traduce texto crudo, JSON en formato libre o capturas al contrato exacto de D1 conservando verbos y ejes analíticos"
               className="px-4 py-2 rounded-full bg-[#E3C49A] hover:bg-[#EED4B2] text-[#1C160E] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
             >
               {busy === 'adapt' ? '✨ Adaptando con Flash...' : '✨ Adaptar con Flash'}
@@ -576,8 +670,8 @@ export const BuzonIngestaPanel: React.FC = () => {
               onClick={() => callBuzon('ingest')}
               title={
                 preview?.canDirectIngest
-                  ? 'Ingestar nodos y aristas en estado aprobado + archivar capturas en tgp-private-vault'
-                  : 'Primero validá o adaptá un lote cuya sala exista en D1 y cumpla 6×12 + fuentes'
+                  ? 'Ingestar nodos y aristas en estado aprobado y archivar capturas en el Vault privado'
+                  : 'Primero validá o adaptá un lote cuya sala exista en D1 y cumpla 6×12 y fuentes'
               }
               className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
@@ -646,7 +740,7 @@ export const BuzonIngestaPanel: React.FC = () => {
 
             {preview.canDirectIngest ? (
               <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/35 text-emerald-200">
-                ✅ Pasa 100 % las restricciones reales de D1 (`6×12`, `nivel_certeza`, facetas y fuentes). Listo para{' '}
+                ✅ Pasa 100 % las restricciones reales de D1 (conectores 6×12, nivel de certeza, facetas y fuentes). Listo para{' '}
                 <b>⚡ Ingestar directo</b>.
               </div>
             ) : (

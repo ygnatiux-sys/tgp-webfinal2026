@@ -4,6 +4,7 @@
  * - Intercepta localmente el POST de Web Share Target (/tgp-app/buzon-ingesta) ANTES de salir a red.
  * - Guarda texto, URL y hasta 10 archivos/imágenes en IndexedDB local y redirige 303 a
  *   /tgp-app/buzon-ingesta?shared=1 (evitando pérdida de datos si Cloudflare Zero Trust pide re-login).
+ * - Incluye listener fetch válido pass-through con credenciales para cumplir instalabilidad PWA en Android.
  */
 
 const DB_NAME = 'tgp-buzon-share-db';
@@ -95,7 +96,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Handler estándar pass-through para cumplir instalabilidad PWA sin cachear endpoints privados
+  // Listener fetch pass-through para navegaciones y recursos bajo /tgp-app/
   if (req.method === 'GET' && url.origin === self.location.origin && url.pathname.startsWith('/tgp-app/')) {
     event.respondWith(fetch(req));
   }

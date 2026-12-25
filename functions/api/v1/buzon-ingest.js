@@ -4,12 +4,15 @@
  * Protegido con Zero Trust (cf-access-jwt-assertion en grafo/atlas) o Bearer COLAB_INGEST_TOKEN.
  *
  * Acciones:
+ *  - rooms:     devuelve la lista real de salas existentes en bento_puzzles_registry
  *  - adapt:     traduce texto crudo, JSON libre o 1-10 capturas al contrato estricto D1 (009 + 6x12 + CHECKs)
  *               usando Gemini 2.5 Flash (env.GEMINI_API_KEY directo, o proxy servidor-a-servidor a tgp-mind-alternative),
- *               preservando aclaracion_dialogo en metadata_json, y devuelve la previsualización D1 lista.
+ *               conservando capa_editorial="archivo_historico" por defecto, verbos exactos en relation_label y
+ *               ejes analíticos locales (mecanismo, legitimidad, nodo_confusion, aclaracion_dialogo, etc.) en metadata_json.
  *  - validate:  parsea, normaliza y audita contra D1 (bento_puzzles_registry + slug/QID + 6x12 + CHECKs)
  *  - ingest:    sube capturas WebP a R2_PRIVATE_VAULT e ingesta en estado 'grounded' / 'aprobado'
  *  - blueprint: sube capturas WebP y guarda propuesta-{sala}-{NNN}_{YYYY-MM-DD}_buzon.md en R2_PRIVATE_VAULT
+ *               (anexando también el texto crudo original si fue adaptado con Flash).
  */
 import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
 
@@ -83,6 +86,60 @@ const NIVEL_CERTEZA_ALIAS = {
   hipotesis_en_disputa: 'hipotesis_alternativa'
 };
 
+const STANDARD_NODE_KEYS = new Set([
+  'slug',
+  'id',
+  'label',
+  'nombre',
+  'etiqueta',
+  'type',
+  'tipo',
+  'subtipo_entidad',
+  'wikidata_qid',
+  'epoch',
+  'epoca',
+  'year_start',
+  'year_end',
+  'city_name',
+  'region',
+  'summary',
+  'ficha_resumen',
+  'resumen',
+  'primary_image_url',
+  'r2_thumb_key',
+  'dominio',
+  'capa_editorial',
+  'estatuto_epistemico',
+  'soporte_evidencia',
+  'metadata_json'
+]);
+
+const STANDARD_EDGE_KEYS = new Set([
+  'source_slug',
+  'source_ref',
+  'origen',
+  'source',
+  'target_slug',
+  'target_ref',
+  'destino',
+  'target',
+  'relation_type',
+  'conector_maestro',
+  'sub_arista',
+  'layer',
+  'capa',
+  'relation_label',
+  'relationLabel',
+  'relacion',
+  'nivel_certeza',
+  'fuente',
+  'book_or_source_title',
+  'citation',
+  'nota_breve',
+  'detalle',
+  'metadata_json'
+]);
+
 function slugify(text) {
   return String(text || '')
     .normalize('NFD')
@@ -133,19 +190,22 @@ function extractJsonFromText(rawText) {
   return { ok: false, error: 'No se encontró un bloque JSON válido en el texto o archivo.' };
 }
 
-function parseMetadataObject(n) {
+function parseMetadataObject(record, standardKeysSet) {
   let obj = {};
-  if (n.metadata_json && typeof n.metadata_json === 'object' && !Array.isArray(n.metadata_json)) {
-    obj = { ...n.metadata_json };
-  } else if (typeof n.metadata_json === 'string' && n.metadata_json.trim()) {
+  if (record.metadata_json && typeof record.metadata_json === 'object' && !Array.isArray(record.metadata_json)) {
+    obj = { ...record.metadata_json };
+  } else if (typeof record.metadata_json === 'string' && record.metadata_json.trim()) {
     try {
-      const p = JSON.parse(n.metadata_json);
+      const p = JSON.parse(record.metadata_json);
       if (p && typeof p === 'object' && !Array.isArray(p)) obj = p;
     } catch {}
   }
-  if (n.aclaracion_dialogo) obj.aclaracion_dialogo = String(n.aclaracion_dialogo).trim();
-  if (n.bando_o_equipo) obj.bando_o_equipo = String(n.bando_o_equipo).trim();
-  if (n.subsala) obj.subsala = String(n.subsala).trim();
+  // Preservar automáticamente cualquier eje analítico particular (mecanismo, legitimidad, nodo_confusion, aclaracion_dialogo, bando_o_equipo, subsala, etc.)
+  for (const [k, v] of Object.entries(record)) {
+    if (!standardKeysSet.has(k) && v !== undefined && v !== null && v !== '') {
+      obj[k] = v;
+    }
+  }
   return obj;
 }
 
@@ -155,8 +215,9 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
   const warnings = [];
   let proposesNewDomainOrFacet = false;
 
+  const explicitSala = fallbackSala && fallbackSala !== '__new__' ? slugify(fallbackSala) : '';
   const metaTitle = raw.metadata?.grafo ? slugify(raw.metadata.grafo).slice(0, 64) : '';
-  const puzzleSlug = slugify(raw.puzzle_slug || raw.sala_puzzle || fallbackSala || metaTitle || '');
+  const puzzleSlug = explicitSala || slugify(raw.puzzle_slug || raw.sala_puzzle || metaTitle || '');
   if (!puzzleSlug) {
     errors.push('Falta sala_puzzle / puzzle_slug.');
   }
@@ -251,7 +312,7 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
         ? Number(n.year_end)
         : null;
 
-    const metaObj = parseMetadataObject(n);
+    const metaObj = parseMetadataObject(n, STANDARD_NODE_KEYS);
 
     nodes.push({
       slug,
@@ -321,16 +382,19 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       continue;
     }
 
+    const edgeMeta = parseMetadataObject(e, STANDARD_EDGE_KEYS);
+
     edges.push({
       source_slug: srcSlug,
       target_slug: tgtSlug,
       relation_type: relType,
       sub_arista: subArista,
       layer,
-      relation_label: String(e.relation_label || e.relationLabel || relType).trim(),
+      relation_label: String(e.relation_label || e.relationLabel || e.relacion || relType).trim(),
       nivel_certeza: nivelCerteza,
       fuente,
-      nota_breve: e.nota_breve || e.detalle ? String(e.nota_breve || e.detalle).trim() : null
+      nota_breve: e.nota_breve || e.detalle ? String(e.nota_breve || e.detalle).trim() : null,
+      ...(Object.keys(edgeMeta).length > 0 ? { metadata_json: edgeMeta } : {})
     });
   }
 
@@ -351,7 +415,7 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
   };
 }
 
-async function auditAgainstD1(db, validation) {
+async function auditAgainstD1(db, validation, forceNewBlueprint = false) {
   const { normalized } = validation;
   const roomMeta = normalized.puzzle_slug
     ? await db
@@ -378,9 +442,11 @@ async function auditAgainstD1(db, validation) {
     }
   }
 
-  const roomExists = Boolean(roomMeta);
+  const roomExists = Boolean(roomMeta) && !forceNewBlueprint;
   const blockReasons = [];
-  if (!roomExists) {
+  if (forceNewBlueprint) {
+    blockReasons.push('Seleccionaste "Nueva sala (Blueprint)": el lote se guardará como propuesta en el Vault privado.');
+  } else if (!roomMeta) {
     blockReasons.push(`La sala "${normalized.puzzle_slug || 'sin-slug'}" no existe aún en D1 (requiere Blueprint).`);
   }
   if (validation.proposesNewDomainOrFacet) {
@@ -400,7 +466,7 @@ async function auditAgainstD1(db, validation) {
   return {
     ok: true,
     canDirectIngest,
-    roomExists,
+    roomExists: Boolean(roomMeta),
     roomMeta: roomMeta || null,
     blockReasons,
     errors: validation.errors,
@@ -418,9 +484,15 @@ async function auditAgainstD1(db, validation) {
 }
 
 function buildFlashAdaptPrompt(rawText, targetSala) {
-  const salaInstruction = targetSala
-    ? `Usa OBLIGATORIAMENTE "sala_puzzle": "${slugify(targetSala)}".`
-    : `Define un "sala_puzzle" en kebab-case (si corresponde a una sala existente como "tango", "gnosticismo", "erotica-oriente-occidente" o "epistemologia-de-la-clasificacion", usa ese slug exacto; si es un tema nuevo, propón un slug conciso).`;
+  const isForcedNew = targetSala === '__new__';
+  const cleanSala = !isForcedNew && targetSala ? slugify(targetSala) : '';
+  const salaInstruction = cleanSala
+    ? `Usa OBLIGATORIAMENTE "sala_puzzle": "${cleanSala}".`
+    : isForcedNew
+      ? `El usuario eligió crear una NUEVA SALA: define un "sala_puzzle" nuevo y descriptivo en kebab-case acorde al tema del informe.`
+      : `Define un "sala_puzzle" en kebab-case (si corresponde a una sala existente de D1, usa ese slug; si es un tema nuevo, propón un slug conciso).`;
+
+  const asksCanonExplicitly = /\bcanon[ _-]?tgp\b/i.test(rawText || '');
 
   return [
     'Eres el curador ontológico de The Great Puzzle Project (TGP).',
@@ -428,36 +500,42 @@ function buildFlashAdaptPrompt(rawText, targetSala) {
     '',
     salaInstruction,
     '',
-    'VALORES CERRADOS PERMITIDOS (PROHIBIDO INVENTAR OTROS):',
-    '1. "dominio" (elige 1): "mundo-antiguo-y-profundo" | "sistemas-de-sentido-y-creencia" | "poder-archivo-y-epistemologia" | "artes-musica-y-sensibilidad" | "ciencia-tecnica-y-soportes" | "anomalias-y-fronteras"',
-    '2. "capa_editorial": "archivo_historico" | "canon_tgp"',
-    '3. Nodos ("nodos"):',
-    '   - "slug": kebab-case limpio',
-    '   - "label": nombre canónico',
-    '   - "type": "autor" | "obra" | "concepto" | "acontecimiento"',
-    '   - "subtipo_entidad": "persona" | "obra" | "lugar" | "hecho" | "institucion" | "concepto_simbolo" | "periodo"',
-    '   - "wikidata_qid": "Q..." solo si tienes certeza absoluta, si no null',
-    '   - "epoch": string breve (ej. "Siglo XX", "1976-1983")',
-    '   - "year_start": entero o null, "year_end": entero o null',
-    '   - "city_name": string o null, "region": string o null',
-    '   - "summary": síntesis rigurosa verificable (máx 260 caracteres)',
-    '   - "estatuto_epistemico": "consenso_documentado" | "hipotesis_en_disputa" | "refutado_con_archivo" | "anomalia_abierta"',
-    '   - "soporte_evidencia": "pieza_de_museo" | "texto_primario" | "registro_sonoro_visual" | "sitio_arqueologico" | "tradicion_oral"',
-    '   - "metadata_json": objeto JSON donde DEBES preservar cualquier "aclaracion_dialogo", "bando_o_equipo", "subsala" o matiz extra del nodo original sin perderlo.',
-    '4. Aristas ("aristas") — CADA relación debe mapearse a uno de estos 6 Conectores Maestros y una de sus 2 sub_aristas exactas:',
-    '   - "SITUADO_EN" -> "marco_espacio_tiempo" | "pertenece_a"',
-    '   - "DERIVA_DE" -> "autoria_o_fuente" | "genealogia_o_influencia"',
-    '   - "DESMONTA_A" -> "refuta_o_corrige" | "rompe_o_polemiza"',
-    '   - "MUTA_EN" -> "metamorfosis_soporte" | "reemplaza_o_retoma"',
-    '   - "RESUENA_CON" -> "paralelo_mitico_simbolico" | "tecnica_convergente"',
-    '   - "ENCARNA_HIPOTESIS" -> "simboliza" | "sintoma_de"',
-    '   Campos obligatorios de cada arista:',
-    '   - "source_slug", "target_slug" (deben coincidir con slugs de "nodos")',
-    '   - "relation_type", "sub_arista"',
-    '   - "relation_label": verbo historiográfico breve y preciso',
-    '   - "nivel_certeza": "verificado" | "interpretacion" | "hipotesis_alternativa"',
-    '   - "fuente": referencia bibliográfica, judicial, archivística o hemerográfica verificable (NUNCA dejar vacío; si el insumo menciona el documento/obra/causa/programa, cítalo con precisión; solo usa "[CITAR FUENTE]" si es imposible respaldarla)',
-    '   - "nota_breve": detalle probatorio conciso',
+    'DIRECTIVAS EDITORIALES ESTRICTAS:',
+    `1. "capa_editorial" POR DEFECTO: usa SIEMPRE "archivo_historico" en la raíz y en todos los nodos${asksCanonExplicitly ? ' (salvo en el nodo puntual donde el texto pida explícitamente "canon_tgp")' : ' (NO uses "canon_tgp" porque el usuario no lo pidió explícitamente)'}.`,
+    '2. NO EMPOBRECER VERBOS ("relation_label"): conserva INTACTO el verbo o locución exacta y matizada del informe original en "relation_label" (ej. "historiza y critica", "relocaliza al norte", "sigue y depura", "racionaliza mito hesiódico", "desplazó de la conducción"), mientras usas "relation_type" y "sub_arista" únicamente para clasificar el riel ontológico global.',
+    '3. PRESERVAR EJES ANALÍTICOS LOCALES ("metadata_json"): cualquier atributo analítico particular del informe (por ejemplo: "mecanismo", "legitimidad", "nodo_confusion", "aclaracion_dialogo", "bando_o_equipo", "subsala", "linaje", "paradigma", etc.) DEBE guardarse intacto dentro del objeto "metadata_json" del nodo (o de la arista) correspondiente. Jamás descartes esos campos.',
+    '',
+    'VALORES CERRADOS PERMITIDOS EN D1 (PROHIBIDO INVENTAR OTROS FUERA DE METADATA_JSON):',
+    '- "dominio" (elige 1): "mundo-antiguo-y-profundo" | "sistemas-de-sentido-y-creencia" | "poder-archivo-y-epistemologia" | "artes-musica-y-sensibilidad" | "ciencia-tecnica-y-soportes" | "anomalias-y-fronteras"',
+    '- "capa_editorial": "archivo_historico" | "canon_tgp"',
+    '- Nodos ("nodos"):',
+    '  * "slug": kebab-case limpio',
+    '  * "label": nombre canónico',
+    '  * "type": "autor" | "obra" | "concepto" | "acontecimiento"',
+    '  * "subtipo_entidad": "persona" | "obra" | "lugar" | "hecho" | "institucion" | "concepto_simbolo" | "periodo"',
+    '  * "wikidata_qid": "Q..." solo si tienes certeza absoluta, si no null',
+    '  * "epoch": string breve (ej. "Siglo XX", "Antigüedad", "1976-1983")',
+    '  * "year_start": entero o null, "year_end": entero o null',
+    '  * "city_name": string o null, "region": string o null',
+    '  * "summary": síntesis rigurosa verificable (máx 260 caracteres)',
+    '  * "estatuto_epistemico": "consenso_documentado" | "hipotesis_en_disputa" | "refutado_con_archivo" | "anomalia_abierta"',
+    '  * "soporte_evidencia": "pieza_de_museo" | "texto_primario" | "registro_sonoro_visual" | "sitio_arqueologico" | "tradicion_oral"',
+    '  * "metadata_json": objeto JSON con todos los ejes analíticos locales del informe',
+    '- Aristas ("aristas") — rieles 6×12 obligatorios:',
+    '  * "SITUADO_EN" -> "marco_espacio_tiempo" | "pertenece_a"',
+    '  * "DERIVA_DE" -> "autoria_o_fuente" | "genealogia_o_influencia"',
+    '  * "DESMONTA_A" -> "refuta_o_corrige" | "rompe_o_polemiza"',
+    '  * "MUTA_EN" -> "metamorfosis_soporte" | "reemplaza_o_retoma"',
+    '  * "RESUENA_CON" -> "paralelo_mitico_simbolico" | "tecnica_convergente"',
+    '  * "ENCARNA_HIPOTESIS" -> "simboliza" | "sintoma_de"',
+    '  Campos obligatorios de cada arista:',
+    '  * "source_slug", "target_slug" (deben coincidir con slugs de "nodos")',
+    '  * "relation_type", "sub_arista"',
+    '  * "relation_label": verbo original rico del informe (sin empobrecer)',
+    '  * "nivel_certeza": "verificado" | "interpretacion" | "hipotesis_alternativa"',
+    '  * "fuente": referencia bibliográfica, primaria, judicial o archivística verificable (solo usa "[CITAR FUENTE]" si el texto advierte que aún no está verificada)',
+    '  * "nota_breve": detalle probatorio conciso',
+    '  * "metadata_json": opcional, para ejes locales de la arista',
     '',
     'Devuelve ÚNICAMENTE el objeto JSON válido (sin bloques markdown ni explicaciones).',
     rawText ? `\nINSUMO A TRADUCIR:\n${rawText}` : '\nExtrae las entidades y relaciones directamente de las capturas adjuntas.'
@@ -576,8 +654,23 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body?.action || 'validate').trim().toLowerCase();
+
+  // 0. ACCIÓN ROOMS: Listar salas reales registradas en D1
+  if (action === 'rooms') {
+    const { results } = await db
+      .prepare(
+        `SELECT slug, titulo, estado, dominio
+         FROM bento_puzzles_registry
+         ORDER BY CASE WHEN estado = 'publicado' THEN 0 ELSE 1 END, titulo ASC`
+      )
+      .all();
+    return jsonResponse({ ok: true, rooms: results || [] }, 200, true);
+  }
+
   const targetSala = String(body?.targetSala || '').trim();
+  const forceNewBlueprint = targetSala === '__new__';
   const captures = Array.isArray(body?.captures) ? body.captures.slice(0, 10) : [];
+  const originalRawText = String(body?.originalRawText || '').trim();
 
   // 1. ACCIÓN ADAPT: Traducir insumo crudo / JSON libre / capturas con Gemini Flash + auditar D1
   if (action === 'adapt') {
@@ -593,7 +686,7 @@ export async function onRequestPost({ request, env }) {
         targetSala
       );
       const validation = normalizeAndValidate(adaptedPayload, targetSala);
-      const preview = await auditAgainstD1(db, validation);
+      const preview = await auditAgainstD1(db, validation, forceNewBlueprint);
       const formattedPayload = {
         sala_puzzle: validation.normalized.puzzle_slug,
         dominio: validation.normalized.dominio,
@@ -645,7 +738,7 @@ export async function onRequestPost({ request, env }) {
 
   const validation = normalizeAndValidate(parsedPayload, targetSala);
   const { normalized } = validation;
-  const audit = await auditAgainstD1(db, validation);
+  const audit = await auditAgainstD1(db, validation, forceNewBlueprint);
 
   if (action === 'validate') {
     return jsonResponse(audit, 200, true);
@@ -671,7 +764,7 @@ export async function onRequestPost({ request, env }) {
     const seq = String(maxNum + 1).padStart(3, '0');
     const bpKey = `blueprints/pendientes/propuesta-${safeSala}-${seq}_${today}_buzon.md`;
 
-    const md = [
+    const mdSections = [
       `# Propuesta de Blueprint · Sala \`${safeSala}\``,
       '',
       `- **Fecha:** ${new Date().toISOString()}`,
@@ -687,14 +780,24 @@ export async function onRequestPost({ request, env }) {
         ? audit.blockReasons.map((r) => `- ${r}`).join('\n')
         : '- Validación completa (enviado a Blueprint por elección manual).',
       '',
-      '## JSON preservado',
+      '## JSON estructurado para D1',
       '```json',
       JSON.stringify(validation.rawInput, null, 2),
       '```',
       ''
-    ].join('\n');
+    ];
 
-    await bucket.put(bpKey, md, {
+    if (originalRawText && originalRawText !== String(body?.rawText || '').trim()) {
+      mdSections.push(
+        '## Respaldo del texto crudo original',
+        '```text',
+        originalRawText,
+        '```',
+        ''
+      );
+    }
+
+    await bucket.put(bpKey, mdSections.join('\n'), {
       httpMetadata: { contentType: 'text/markdown; charset=utf-8' }
     });
 
@@ -853,19 +956,21 @@ export async function onRequestPost({ request, env }) {
 
       const edgeId = `edge-buzon-${e.source_slug}-${e.relation_type.toLowerCase()}-${e.target_slug}`.slice(0, 120);
       const category = e.layer === 'analogica' ? 'ANALOGICA' : 'ANALITICA';
+      const edgeMetaStr = e.metadata_json ? JSON.stringify(e.metadata_json) : '{}';
 
       await db
         .prepare(
           `INSERT INTO bento_edges (
              id, source_id, target_id, layer, category, relation_type, sub_arista,
-             relation_label, nivel_certeza, book_or_source_title, evidence_note, estado_revision
-           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'aprobado')
+             relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'aprobado')
            ON CONFLICT(id) DO UPDATE SET
              sub_arista = excluded.sub_arista,
              relation_label = excluded.relation_label,
              nivel_certeza = excluded.nivel_certeza,
              book_or_source_title = excluded.book_or_source_title,
              evidence_note = COALESCE(excluded.evidence_note, bento_edges.evidence_note),
+             metadata_json = CASE WHEN excluded.metadata_json != '{}' THEN excluded.metadata_json ELSE bento_edges.metadata_json END,
              estado_revision = 'aprobado'`
         )
         .bind(
@@ -879,7 +984,8 @@ export async function onRequestPost({ request, env }) {
           e.relation_label,
           e.nivel_certeza,
           e.fuente,
-          e.nota_breve
+          e.nota_breve,
+          edgeMetaStr
         )
         .run();
 
