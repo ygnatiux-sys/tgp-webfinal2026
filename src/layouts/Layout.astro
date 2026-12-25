@@ -36,6 +36,7 @@ export interface Props {
   faq?: FaqItem[];
   includeDefaultFaq?: boolean;
   enablePlayroomPwa?: boolean;
+  enableTgpAppPwa?: boolean;
 }
 
 const {
@@ -49,7 +50,8 @@ const {
   breadcrumb,
   faq,
   includeDefaultFaq = false,
-  enablePlayroomPwa = false
+  enablePlayroomPwa = false,
+  enableTgpAppPwa = false
 } = Astro.props;
 
 const currentPath = Astro.url.pathname;
@@ -238,6 +240,28 @@ const jsonLdString = JSON.stringify({
 				<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 				<meta name="apple-mobile-web-app-title" content="Digitables" />
 				<link rel="apple-touch-icon" href="/icons/digitables-apple-touch-180.png" />
+			</>
+		)}
+		{enableTgpAppPwa && !enablePlayroomPwa && (
+			<>
+				<link rel="manifest" href="/tgp-app.webmanifest" />
+				<meta name="theme-color" content="#1B1C20" />
+				<meta name="mobile-web-app-capable" content="yes" />
+				<meta name="apple-mobile-web-app-capable" content="yes" />
+				<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+				<meta name="apple-mobile-web-app-title" content="TGP Buzón" />
+				<link rel="apple-touch-icon" href="/icons/tgp-app-apple-180.png" />
+				<script is:inline>
+					if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+						window.addEventListener('load', function () {
+							navigator.serviceWorker
+								.register('/tgp-app-sw.js', { scope: '/tgp-app/' })
+								.catch(function (err) {
+									console.warn('[TGP Buzon PWA] SW warn:', err);
+								});
+						});
+					}
+				</script>
 			</>
 		)}
 		
