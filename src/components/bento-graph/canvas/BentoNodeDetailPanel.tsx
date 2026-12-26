@@ -307,6 +307,13 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
               const layerBadge = e.layer === 'analogica' || norm.layer === 'analogica' ? '╌ Analógica' : '━ Analítica';
               const dossier = getCachedRelacionDossier(e.id);
               const isDossierOpen = expandedDossierEdgeId === e.id;
+              const rawSubArista = String((e as any).sub_arista || '');
+              const directionalTypeLabel =
+                norm.relationType === 'DERIVA_DE' && isSource
+                  ? rawSubArista === 'autoria_o_fuente'
+                    ? 'AUTORÍA / CREA'
+                    : 'INFLUYE / ORIGINA'
+                  : norm.relationType;
 
               return (
                 <div
@@ -315,7 +322,7 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
                 >
                   <div className="flex items-center justify-between gap-1.5">
                     <span className="px-2 py-0.5 rounded-full bg-[#1b1c20] border border-white/14 font-inter text-[9.5px] font-medium uppercase tracking-wider text-[#e6e4de] truncate">
-                      {dossier ? `${dossier.etiqueta_codigo}` : `${layerBadge} · ${norm.relationType}`}
+                      {dossier ? `${dossier.etiqueta_codigo}` : `${layerBadge} · ${directionalTypeLabel}`}
                     </span>
                     <span className="font-inter text-[10px] text-[#9fa4ae] shrink-0">
                       {weight.toFixed(1)} · ×{evCount}
