@@ -13,6 +13,7 @@ import { handleInboxIngest } from './handlers/inboxIngest.js';
 import { handleRunSoma } from './handlers/runSoma.js';
 import { handleSmartAssistant } from './handlers/smartAssistant.js';
 import { handleSyncTursoCounts } from './handlers/syncTursoCounts.js';
+import { handleRelacionDossiers } from './handlers/relacionDossiers.js';
 import { handleBodegaRoom } from './rooms/bodegaRoom.js';
 import { handleFileDistillerRoom } from './rooms/fileDistillerRoom.js';
 import { handleRepoHunterRoom } from './rooms/repoHunterRoom.js';
@@ -51,7 +52,8 @@ const ROUTE_HANDLERS = {
   'inbox-ingest': handleInboxIngest,
   'run-soma': handleRunSoma,
   'smart-assistant': handleSmartAssistant,
-  'sync-turso-counts': handleSyncTursoCounts
+  'sync-turso-counts': handleSyncTursoCounts,
+  'relacion-dossiers': handleRelacionDossiers
 };
 
 export async function onRequest(context) {

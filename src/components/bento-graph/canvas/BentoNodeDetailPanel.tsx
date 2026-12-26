@@ -10,6 +10,11 @@ import {
   extractLegacyRelationType,
   extractEvidenceRefs
 } from '../../../lib/graphOntology';
+import {
+  ensureRelacionDossiersLoaded,
+  getCachedRelacionDossier,
+  subscribeRelacionDossiers
+} from '../../../lib/relacionDossiersClient';
 
 interface BentoNodeDetailPanelProps {
   selectedEntity: VisualNode;
@@ -58,10 +63,17 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   onRunSomaPrompt
 }) => {
   const [isExpandedModalOpen, setIsExpandedModalOpen] = useState(initialExpanded);
+  const [expandedDossierEdgeId, setExpandedDossierEdgeId] = useState<string | null>(null);
+  const [, setDossierTick] = useState(0);
 
   useEffect(() => {
     if (initialExpanded) setIsExpandedModalOpen(true);
   }, [initialExpanded, selectedEntity.id]);
+
+  useEffect(() => {
+    ensureRelacionDossiersLoaded();
+    return subscribeRelacionDossiers(() => setDossierTick((t) => t + 1));
+  }, []);
 
   const entityEdges = edges.filter(
     (e) => e.source_id === selectedEntity.id || e.target_id === selectedEntity.id
@@ -293,6 +305,8 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
               const evCount = Math.max(1, Number(e.evidence_count || refs.length || 1));
               const book = e.book_or_source_title || e.evidence_book;
               const layerBadge = e.layer === 'analogica' || norm.layer === 'analogica' ? '╌ Analógica' : '━ Analítica';
+              const dossier = getCachedRelacionDossier(e.id);
+              const isDossierOpen = expandedDossierEdgeId === e.id;
 
               return (
                 <div
@@ -300,17 +314,28 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
                   className="p-3 rounded-xl bg-[#24262c] border border-white/10 text-xs flex flex-col gap-1.5"
                 >
                   <div className="flex items-center justify-between gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-[#1b1c20] border border-white/14 font-inter text-[9.5px] font-medium uppercase tracking-wider text-[#e6e4de]">
-                      {layerBadge} · {norm.relationType}
+                    <span className="px-2 py-0.5 rounded-full bg-[#1b1c20] border border-white/14 font-inter text-[9.5px] font-medium uppercase tracking-wider text-[#e6e4de] truncate">
+                      {dossier ? `${dossier.etiqueta_codigo}` : `${layerBadge} · ${norm.relationType}`}
                     </span>
-                    <span className="font-inter text-[10px] text-[#9fa4ae]">
+                    <span className="font-inter text-[10px] text-[#9fa4ae] shrink-0">
                       {weight.toFixed(1)} · ×{evCount}
                     </span>
                   </div>
-                  {legacyType && legacyType !== norm.relationType && (
-                    <div className="text-[10px] text-[#8bb4e0] font-mono">
-                      Matiz: «{legacyType}»
+                  {dossier?.etiqueta_temporal && (
+                    <div className="text-[10px] text-[#9fa4ae] font-mono">
+                      {dossier.etiqueta_humana} · {dossier.etiqueta_temporal}
                     </div>
+                  )}
+                  {dossier?.matiz_editorial ? (
+                    <div className="text-[10px] text-[#8bb4e0] font-mono">
+                      Matiz: {dossier.matiz_editorial}
+                    </div>
+                  ) : (
+                    legacyType && legacyType !== norm.relationType && (
+                      <div className="text-[10px] text-[#8bb4e0] font-mono">
+                        Matiz: «{legacyType}»
+                      </div>
+                    )
                   )}
                   <div className="text-[11.5px] text-[#e6e4de]/80 font-light">
                     {isSource ? '→ Hacia:' : '← Desde:'}{' '}
@@ -328,7 +353,64 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
                     )}
                   </div>
                   {book && (
-                    <div className="font-inter text-[10px] text-[#9fa4ae] italic">{book}</div>
+                    <div className="font-inter text-[10px] text-[#9fa4ae] italic">
+                      {dossier?.titulo_cruce || book}
+                    </div>
+                  )}
+                  {dossier && (
+                    <div className="pt-1 space-y-1.5">
+                      <p className="text-[11px] leading-relaxed text-[#e6e4de]/88">
+                        {dossier.resumen_nivel1}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedDossierEdgeId(isDossierOpen ? null : e.id)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1b1c20] hover:bg-[#2a2d35] border border-[#8bb4e0]/35 text-[10.5px] font-medium text-[#8bb4e0] cursor-pointer transition"
+                      >
+                        <span>
+                          {dossier.tiene_nota_critica ? '⚠ ' : ''}
+                          {isDossierOpen ? 'Ocultar nota crítica y fuentes' : 'Ver nota crítica y fuentes'}
+                        </span>
+                      </button>
+                      {isDossierOpen && (
+                        <div className="mt-1.5 p-3 rounded-xl bg-[#1b1c20] border border-white/12 space-y-2.5 text-[11px] leading-relaxed">
+                          {dossier.tiene_nota_critica && dossier.nota_critica && (
+                            <div className="p-2.5 rounded-lg bg-[#2a241b]/80 border border-amber-400/25 space-y-1">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                                {dossier.titulo_nota_critica || 'Nota crítica erudita'}
+                              </div>
+                              <p className="text-[#e6e4de]/90">{dossier.nota_critica}</p>
+                            </div>
+                          )}
+                          {dossier.brief_nivel2 && (
+                            <div className="space-y-1">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9fa4ae]">
+                                Contexto historiográfico
+                              </div>
+                              <p className="text-[#e6e4de]/85">{dossier.brief_nivel2}</p>
+                            </div>
+                          )}
+                          {dossier.fuentes_verificadas?.length > 0 && (
+                            <div className="space-y-1 pt-1 border-t border-white/10">
+                              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#9fa4ae]">
+                                Fuentes verificadas ({dossier.fuentes_verificadas.length})
+                              </div>
+                              <ul className="space-y-1 list-disc pl-4 text-[10.5px] text-[#c9ced8]">
+                                {dossier.fuentes_verificadas.map((f, fIdx) => (
+                                  <li key={fIdx}>
+                                    <strong className="font-medium text-[#f5f3ee]">{f.autor}</strong>,{' '}
+                                    <em>{f.titulo}</em>
+                                    {f.publicacion ? ` (${f.publicacion}` : ''}
+                                    {f.anio ? `${f.publicacion ? ', ' : ' ('}${f.anio})` : f.publicacion ? ')' : ''}
+                                    {f.detalle ? ` — ${f.detalle}` : ''}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                   {refs.length > 1 && (
                     <div className="font-inter text-[10px] text-[#8bb4e0]/90">
