@@ -25,6 +25,10 @@ const VALID_SUBTIPOS = new Set([
   'persona', 'obra', 'lugar', 'hecho', 'institucion', 'concepto_simbolo', 'periodo'
 ]);
 const SUBTIPO_ALIAS_MAP = {
+  artefacto: 'obra',
+  yacimiento: 'lugar',
+  texto_fuente: 'obra',
+  concepto: 'concepto_simbolo',
   sistema_conceptual: 'concepto_simbolo',
   dispositivo_tecnico: 'concepto_simbolo',
   metodo: 'concepto_simbolo',
@@ -34,6 +38,58 @@ const SUBTIPO_ALIAS_MAP = {
   evento: 'hecho',
   lugar_ccd: 'lugar'
 };
+const VALID_FUNCIONES_EDITORIALES = new Set([
+  'evidencia_material',
+  'recepcion_y_mentalidades',
+  'bisagra_genealogica',
+  'controversia_critica',
+  'contexto_filologico'
+]);
+const MATERIAL_ARTIFACT_RE =
+  /\b(artefactos?|dagas?|hachas?|puntas?|brazaletes?|cuentas?|tablillas?|papiros?|estelas?|colgantes?|herramientas?|hojas?|estatuas?|piezas?|vasijas?|monedas?|manuscritos?|c[oó]dices?)\b/i;
+const SOCIAL_PLATFORM_RE =
+  /\b(quora|tiktok|instagram|reddit|facebook|youtube|twitter|x\.com)\b/i;
+const MATCH_STOPWORDS = new Set([
+  'de', 'la', 'las', 'los', 'el', 'en', 'y', 'del', 'al', 'un', 'una', 'con', 'por', 'para',
+  'artefacto', 'artefactos', 'yacimiento', 'yacimientos', 'pieza', 'piezas', 'objeto', 'objetos',
+  'sobre', 'entre', 'desde', 'hacia', 'siglo', 'siglos'
+]);
+
+function significantTokens(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !MATCH_STOPWORDS.has(w));
+}
+
+function findPossibleExistingMatch(nodeLabel, nodeSlug, roomNodes) {
+  if (!Array.isArray(roomNodes) || roomNodes.length === 0) return null;
+  const tokens = significantTokens(nodeLabel);
+  if (tokens.length === 0) return null;
+  const tokenSet = new Set(tokens);
+
+  let best = null;
+  let bestScore = 0;
+  for (const rn of roomNodes) {
+    if (!rn?.slug || rn.slug === nodeSlug) continue;
+    const rTokens = significantTokens(rn.label);
+    if (rTokens.length === 0) continue;
+    const shared = rTokens.filter((t) => tokenSet.has(t));
+    if (shared.length === 0) continue;
+    const hasDistinctive = shared.some((t) => t.length >= 6);
+    if (shared.length >= 2 || hasDistinctive) {
+      const score = shared.length * 10 + shared.reduce((a, t) => a + t.length, 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { slug: rn.slug, label: rn.label };
+      }
+    }
+  }
+  return best;
+}
 const SUBTIPO_TO_TYPE = {
   persona: 'autor',
   obra: 'obra',
@@ -208,11 +264,13 @@ function parseMetadataObject(record, standardKeysSet) {
   return obj;
 }
 
-function normalizeAndValidate(rawInput, fallbackSala = '') {
+function normalizeAndValidate(rawInput, fallbackSala = '', opts = {}) {
   const raw = rawInput && typeof rawInput === 'object' ? rawInput : {};
   const errors = [];
   const warnings = [];
   let proposesNewDomainOrFacet = false;
+  const sourceTier = String(opts?.sourceTier || 'auto').trim().toLowerCase();
+  const rawInputText = String(opts?.rawText || '');
 
   const explicitSala = fallbackSala && fallbackSala !== '__new__' ? slugify(fallbackSala) : '';
   const metaTitle = raw.metadata?.grafo ? slugify(raw.metadata.grafo).slice(0, 64) : '';
@@ -261,11 +319,11 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
     }
 
     const rawSub = String(n.subtipo_entidad || n.tipo || 'concepto_simbolo').trim().toLowerCase();
-    const mappedSub = VALID_SUBTIPOS.has(rawSub)
+    let mappedSub = VALID_SUBTIPOS.has(rawSub)
       ? rawSub
       : SUBTIPO_ALIAS_MAP[rawSub] || 'concepto_simbolo';
     const rawType = String(n.type || '').trim().toLowerCase();
-    const mappedType = VALID_TYPES.has(rawType)
+    let mappedType = VALID_TYPES.has(rawType)
       ? rawType
       : SUBTIPO_TO_TYPE[mappedSub] || 'concepto';
 
@@ -324,11 +382,37 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
 
     const metaObj = parseMetadataObject(n, STANDARD_NODE_KEYS);
 
+    // Guardia determinista ($0): Objeto Material vs. Lugar (preservando lat/lng de procedencia)
+    let subtipoSem = String(metaObj.subtipo_sem || rawSub || mappedSub).trim().toLowerCase();
+    let finalSoporte = soporte;
+    if (MATERIAL_ARTIFACT_RE.test(label) || rawSub === 'artefacto' || subtipoSem === 'artefacto') {
+      mappedType = 'obra';
+      mappedSub = 'obra'; // D1 CHECK en bento_nodes.subtipo_entidad solo permite 'obra'
+      subtipoSem = 'artefacto';
+      metaObj.subtipo_sem = 'artefacto';
+      if (!finalSoporte) finalSoporte = 'pieza_de_museo';
+    } else if (['artefacto', 'persona', 'yacimiento', 'texto_fuente', 'hecho', 'concepto', 'institucion'].includes(subtipoSem)) {
+      metaObj.subtipo_sem = subtipoSem;
+    }
+
+    // Faceta editorial reutilizable (metadata_json.funcion_editorial)
+    const rawFunc = String(metaObj.funcion_editorial || n.funcion_editorial || '').trim().toLowerCase();
+    if (VALID_FUNCIONES_EDITORIALES.has(rawFunc)) {
+      metaObj.funcion_editorial = rawFunc;
+    } else if (metaObj.feed_despacho) {
+      metaObj.funcion_editorial = 'recepcion_y_mentalidades';
+    } else if (subtipoSem === 'artefacto' || finalSoporte === 'pieza_de_museo') {
+      metaObj.funcion_editorial = 'evidencia_material';
+    } else {
+      metaObj.funcion_editorial = 'bisagra_genealogica';
+    }
+
     nodes.push({
       slug,
       label,
       type: mappedType,
       subtipo_entidad: mappedSub,
+      subtipo_sem: subtipoSem,
       wikidata_qid: qid,
       epoch: n.epoch || n.epoca ? String(n.epoch || n.epoca).trim() : null,
       year_start: yearStart,
@@ -346,7 +430,7 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
       dominio,
       capa_editorial: capaEditorial,
       estatuto_epistemico: estatuto,
-      soporte_evidencia: soporte,
+      soporte_evidencia: finalSoporte,
       metadata_json: metaObj
     });
   }
@@ -444,9 +528,22 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
     }
   }
   if (feedDespacho) {
-    const nivel = String(feedDespacho.nivel_fuente || feedDespacho.escalon || 'divulgacion_secundaria')
+    let nivel = String(feedDespacho.nivel_fuente || feedDespacho.escalon || 'divulgacion_secundaria')
       .trim()
       .toLowerCase();
+    // Guardia determinista de Plataforma / Medio ($0): Quora/TikTok/Reddit/IG/FB/YT/X -> alternativo_o_refrito
+    if (sourceTier === 'auto') {
+      const platformHaystack = `${feedDespacho.medio || ''} ${feedDespacho.fuente_principal || ''} ${rawInputText}`;
+      if (SOCIAL_PLATFORM_RE.test(platformHaystack)) {
+        nivel = 'alternativo_o_refrito';
+      }
+    } else if (
+      sourceTier === 'primaria_academica' ||
+      sourceTier === 'divulgacion_secundaria' ||
+      sourceTier === 'alternativo_o_refrito'
+    ) {
+      nivel = sourceTier;
+    }
     const validNivel =
       nivel === 'primaria_academica' || nivel === 'divulgacion_secundaria' || nivel === 'alternativo_o_refrito'
         ? nivel
@@ -461,9 +558,27 @@ function normalizeAndValidate(rawInput, fallbackSala = '') {
     if (feedDespacho.lo_que_se_dice) {
       feedDespacho.lo_que_se_dice = String(feedDespacho.lo_que_se_dice).trim().slice(0, 260);
     }
+    if (feedDespacho.lectura_mentalidades) {
+      feedDespacho.lectura_mentalidades = String(feedDespacho.lectura_mentalidades).trim();
+    }
     // Asegurar que al menos el nodo principal conserve metadata_json.feed_despacho en D1
     if (nodes.length > 0 && !nodes.some((n) => n.metadata_json?.feed_despacho)) {
-      nodes[0].metadata_json = { ...(nodes[0].metadata_json || {}), feed_despacho: feedDespacho };
+      nodes[0].metadata_json = {
+        ...(nodes[0].metadata_json || {}),
+        feed_despacho: feedDespacho,
+        funcion_editorial: nodes[0].metadata_json?.funcion_editorial || 'recepcion_y_mentalidades'
+      };
+    } else {
+      for (const n of nodes) {
+        if (n.metadata_json?.feed_despacho) {
+          n.metadata_json.feed_despacho = {
+            ...n.metadata_json.feed_despacho,
+            nivel_fuente: validNivel,
+            escalon: validNivel,
+            ...(feedDespacho.lectura_mentalidades ? { lectura_mentalidades: feedDespacho.lectura_mentalidades } : {})
+          };
+        }
+      }
     }
   }
 
@@ -505,6 +620,24 @@ async function auditAgainstD1(db, validation, forceNewRoom = false) {
 
   const existingBySlug = [];
   const existingByQid = [];
+  let roomExistingNodes = [];
+  if (roomMeta && normalized.puzzle_slug) {
+    try {
+      const rnRes = await db
+        .prepare(
+          `SELECT DISTINCT n.slug, n.label
+           FROM bento_nodes n
+           JOIN bento_edges e ON (e.source_id = n.id OR e.target_id = n.id)
+           JOIN bento_edge_puzzles ep ON ep.edge_id = e.id
+           WHERE ep.puzzle_slug = ?1`
+        )
+        .bind(normalized.puzzle_slug)
+        .all();
+      roomExistingNodes = rnRes?.results || [];
+    } catch {
+      roomExistingNodes = [];
+    }
+  }
   for (const n of normalized.nodes) {
     const bySlug = await db
       .prepare(`SELECT id, slug FROM bento_nodes WHERE slug = ?1 LIMIT 1`)
@@ -553,15 +686,22 @@ async function auditAgainstD1(db, validation, forceNewRoom = false) {
     errors: validation.errors,
     warnings: validation.warnings,
     feedDespacho: normalized.feed_despacho || null,
-    nodesPreview: normalized.nodes.map((n) => ({
-      slug: n.slug,
-      label: n.label,
-      type: n.type,
-      subtipo_entidad: n.subtipo_entidad,
-      epoch: n.epoch || (n.year_start ? String(n.year_start) : ''),
-      wikidata_qid: n.wikidata_qid,
-      existsInD1: existingBySlug.includes(n.slug) || (n.wikidata_qid ? existingByQid.includes(n.wikidata_qid) : false)
-    })),
+    nodesPreview: normalized.nodes.map((n) => {
+      const existsInD1 =
+        existingBySlug.includes(n.slug) || (n.wikidata_qid ? existingByQid.includes(n.wikidata_qid) : false);
+      return {
+        slug: n.slug,
+        label: n.label,
+        type: n.type,
+        subtipo_entidad: n.subtipo_entidad,
+        subtipo_sem: n.subtipo_sem || n.metadata_json?.subtipo_sem || n.subtipo_entidad,
+        funcion_editorial: n.metadata_json?.funcion_editorial || 'bisagra_genealogica',
+        epoch: n.epoch || (n.year_start ? String(n.year_start) : ''),
+        wikidata_qid: n.wikidata_qid,
+        existsInD1,
+        possibleExistingMatch: existsInD1 ? null : findPossibleExistingMatch(n.label, n.slug, roomExistingNodes)
+      };
+    }),
     edgesPreview: displayEdges.map((e) => ({
       source_label: labelBySlug.get(e.source_slug) || e.source_slug,
       target_label: labelBySlug.get(e.target_slug) || e.target_slug,
@@ -614,9 +754,11 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo', existingRo
   const feedInstruction =
     mode === 'feed'
       ? [
-          '4. MODO FEED 2 COL ("feed_despacho") — REGLA DE SOBRIEDAD ESTRICTA:',
+          '4. MODO FEED 2 COL ("feed_despacho") — REGLA DE SOBRIEDAD Y HISTORIA DE LAS MENTALIDADES:',
           '   - PROHIBIDO validar titulares sensacionalistas, clickbait o de misterio (NUNCA escribas frases como "tensiona los límites de la cronología metalúrgica oficial" o "desafía a la ciencia").',
-          '   - Si el post de Quora, Reddit o redes exagera, "reencuadre_tgp" DEBE desarmar el clickbait con rigor histórico y material sobrio (ej. explicar que el hierro meteorítico martillado en frío es un fenómeno documentado de la Edad del Bronce, no una anomalía ni tecnología extraterrestre).',
+          '   - "reencuadre_tgp" DEBE aportar aclaración técnica/histórica sobria, SIN burla ni tono policíaco.',
+          '   - "lectura_mentalidades" (1–2 líneas): lee la afirmación viral o alternativa con respeto analítico como síntoma de Historia de las Mentalidades (qué matriz simbólica, intuición antigua o necesidad contemporánea de sentido activa esa interpretación).',
+          '   - Mantén "summary" de cada nodo 100 % limpio (solo síntesis verificable; NUNCA copies "lo_que_se_dice" dentro de "summary").',
           '   - Incluye "feed_despacho" en la raíz Y también dentro de "metadata_json.feed_despacho" del nodo principal, con TODOS estos campos exactos:',
           '     "feed_despacho": {',
           '       "nivel_fuente": "primaria_academica" | "divulgacion_secundaria" | "alternativo_o_refrito",',
@@ -625,7 +767,8 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo', existingRo
           '       "estado_temporal": "Actual | Viral reciclado | Estudio vigente | Refrito antiguo",',
           '       "lo_que_se_dice": "Cita literal exacta del titular o afirmación central entre comillas (máx. 250 caracteres)",',
           '       "nucleo_verificable": "Dato arqueológico, químico o documental estrictamente comprobable",',
-          '       "reencuadre_tgp": "Desarme sobrio del clickbait y encuadre historiográfico riguroso"',
+          '       "reencuadre_tgp": "Aclaración técnica/histórica sobria, sin burla ni tono policíaco",',
+          '       "lectura_mentalidades": "Lectura respetuosa desde la Historia de las Mentalidades (1–2 líneas)"',
           '     }'
         ].join('\n')
       : '4. Si el insumo ya trae un bloque "feed_despacho", presérvalo en la raíz y en "metadata_json.feed_despacho" del nodo principal.';
@@ -642,7 +785,8 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo', existingRo
     '3. PRESERVAR EJES ANALÍTICOS LOCALES ("metadata_json"): guarda cualquier atributo particular (ej. "mecanismo", "legitimidad", "nodo_confusion", "aclaracion_dialogo", "bando_o_equipo", "subsala") dentro de "metadata_json".',
     feedInstruction,
     '5. PROHIBICIÓN ABSOLUTA DE QIDs INVENTADOS: NUNCA adivines ni inventes "wikidata_qid" de memoria. Devuelve SIEMPRE "wikidata_qid": null, salvo que un código "Q..." aparezca escrito LITERALMENTE en el texto pegado por el usuario.',
-    '6. COORDENADAS GEOGRÁFICAS ("lat", "lng"): cuando un nodo represente un lugar, yacimiento, ciudad o artefacto con procedencia geográfica conocida (ej. Egipto, Anatolia, Sichuan/Sanxingdui, Suiza, Groenlandia, Buenos Aires), completa "lat" y "lng" aproximados en números decimales (ej. 30.99, 104.22) para habilitar automáticamente la vista Territorio en atlas.*.',
+    '6. COORDENADAS GEOGRÁFICAS ("lat", "lng") Y OBJETOS MATERIALES: cuando un nodo represente un lugar, yacimiento, ciudad o artefacto con procedencia geográfica conocida (ej. Egipto, Anatolia, Sichuan/Sanxingdui, Suiza, Groenlandia, Buenos Aires), completa "lat" y "lng" aproximados en números decimales (ej. 30.99, 104.22). REGLA TAXATIVA: tener coordenadas ("lat"/"lng") indica lugar de hallazgo o procedencia, NUNCA convierte un artefacto ni una persona en type: "lugar". Todo objeto/artefacto material lleva type: "obra" y metadata_json.subtipo_sem: "artefacto".',
+    '7. FACETA EDITORIAL ("metadata_json.funcion_editorial"): en TODOS los nodos, asigna en "metadata_json.funcion_editorial" exactamente uno de estos 5 valores: "evidencia_material" | "recepcion_y_mentalidades" | "bisagra_genealogica" | "controversia_critica" | "contexto_filologico".',
     '',
     'VALORES CERRADOS PERMITIDOS EN D1:',
     '- "dominio": "mundo-antiguo-y-profundo" | "sistemas-de-sentido-y-creencia" | "poder-archivo-y-epistemologia" | "artes-musica-y-sensibilidad" | "ciencia-tecnica-y-soportes" | "anomalias-y-fronteras"',
@@ -1025,7 +1169,10 @@ export async function onRequestPost({ request, env }) {
         mode,
         existingRooms
       );
-      const validation = normalizeAndValidate(adaptedPayload, targetSala);
+      const validation = normalizeAndValidate(adaptedPayload, targetSala, {
+        rawText,
+        sourceTier: body?.sourceTier || 'auto'
+      });
       const preview = await auditAgainstD1(db, validation, forceNewRoom);
 
       return jsonResponse(
@@ -1232,7 +1379,11 @@ export async function onRequestPost({ request, env }) {
         if (existing.metadata_json && metaJsonStr) {
           try {
             const prevObj = JSON.parse(existing.metadata_json);
-            finalMetaStr = JSON.stringify({ ...prevObj, ...mergedMeta });
+            const mergedObj = { ...prevObj, ...mergedMeta };
+            if (prevObj.feed_despacho && mergedMeta.feed_despacho) {
+              mergedObj.feed_despacho = { ...prevObj.feed_despacho, ...mergedMeta.feed_despacho };
+            }
+            finalMetaStr = JSON.stringify(mergedObj);
           } catch {}
         }
         await db

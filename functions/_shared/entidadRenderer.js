@@ -164,20 +164,31 @@ function formatDurationClock(sec) {
   return `${m}:${s}`;
 }
 
-function resolveSchemaType(node) {
+function resolveSchemaType(node, metaObj = null) {
+  const sem = String(metaObj?.subtipo_sem || '').toLowerCase();
   const key = String(node.subtipo_entidad || node.type || '').toLowerCase();
   const hay = `${node.label || ''} ${node.summary || ''} ${node.topics_json || ''}`.toLowerCase();
-  if (key === 'persona' || key === 'autor') return 'Person';
-  if (key === 'obra') {
+  if (
+    sem === 'artefacto' ||
+    node.soporte_evidencia === 'pieza_de_museo' ||
+    /\b(artefactos?|dagas?|hachas?|puntas?|brazaletes?|cuentas?|estelas?|colgantes?|estatuas?|vasijas?|monedas?)\b/i.test(node.label || '')
+  ) {
+    return 'VisualArtwork';
+  }
+  if (key === 'persona' || key === 'autor' || sem === 'persona') return 'Person';
+  if (key === 'lugar' || sem === 'yacimiento') return 'Place';
+  if (key === 'obra' || sem === 'texto_fuente') {
     if (/tango|canción|cancion|composición|composicion|milonga|valsa|música|musica|nonino|cumparsita/.test(hay)) {
       return 'MusicComposition';
     }
     return 'CreativeWork';
   }
-  if (key === 'lugar') return 'Place';
-  if (key === 'hecho' || key === 'acontecimiento') return 'Event';
-  if (key === 'institucion') return 'Organization';
-  return 'Thing';
+  if (key === 'hecho' || key === 'acontecimiento' || sem === 'hecho') return 'Event';
+  if (key === 'institucion' || sem === 'institucion') return 'Organization';
+  if (key === 'concepto_simbolo' || key === 'concepto' || key === 'periodo' || sem === 'concepto') {
+    return 'DefinedTerm';
+  }
+  return 'DefinedTerm';
 }
 
 function resolveWikidataUrl(node) {
@@ -560,7 +571,8 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
         `SELECT
           id, slug, label, type, subtipo_entidad, wikidata_qid, wikidata_url,
           primary_image_url, r2_thumb_key, img_autor, img_licencia,
-          summary, epoch, year_start, year_end, decade, region, city_name,
+          summary, epoch, year_start, year_end, decade, region, city_name, lat, lng,
+          soporte_evidencia, metadata_json,
           topics_json, alias_json, ecosystem_links_json, enriched_data,
           galeria_json, textos_primarios_json,
           alexa_script, audio_r2_key, audio_duration_sec, audio_status
@@ -724,17 +736,28 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
             .join('')}</nav>`
         : '';
 
-    // JSON-LD (Schema.org + sameAs + SpeakableSpecification + AudioObject condicional)
+    // JSON-LD proyectado al vuelo desde columnas limpias de D1 (NUNCA usa lo_que_se_dice)
+    const nodeMeta = safeJsonParse(node.metadata_json, {});
+    const cleanSummaryDesc = String(displaySummary || '').trim() || metaDesc;
     const entityLd = {
-      '@type': resolveSchemaType(node),
+      '@type': resolveSchemaType(node, nodeMeta),
       '@id': `${canonicalUrl}#entity`,
       name: displayTitle,
-      description: displayScript || displaySummary || metaDesc,
+      description: cleanSummaryDesc,
       url: canonicalUrl
     };
     if (imgUrl) entityLd.image = imgUrl;
     if (wikidataUrl) entityLd.sameAs = [wikidataUrl];
     if (Array.isArray(aliases) && aliases.length > 0) entityLd.alternateName = aliases;
+    const latNum = typeof node.lat === 'number' && Number.isFinite(node.lat) ? node.lat : null;
+    const lngNum = typeof node.lng === 'number' && Number.isFinite(node.lng) ? node.lng : null;
+    if (latNum !== null && lngNum !== null && (latNum !== 0 || lngNum !== 0)) {
+      entityLd.geo = {
+        '@type': 'GeoCoordinates',
+        latitude: latNum,
+        longitude: lngNum
+      };
+    }
 
     const webPageLd = {
       '@type': 'WebPage',

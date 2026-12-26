@@ -15,13 +15,16 @@ export type FeedEscalon =
   | 'alternativo_o_refrito';
 
 export interface FeedDespachoNodeMeta {
+  nivel_fuente?: FeedEscalon | string | null;
   escalon?: FeedEscalon | string | null;
   medio?: string | null;
+  fecha_publicacion?: string | null;
   fecha_real?: string | null;
   estado_temporal?: string | null;
   lo_que_se_dice?: string | null;
   nucleo_verificable?: string | null;
   reencuadre_tgp?: string | null;
+  lectura_mentalidades?: string | null;
   titular?: string | null;
   bajada?: string | null;
   columna_izq_hecho?: string | null;

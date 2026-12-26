@@ -20,7 +20,7 @@ const ESCALON_BADGE_MAP: Record<
     dotClass: 'bg-[#D6BE72]'
   },
   alternativo_o_refrito: {
-    label: 'Alternativo / Refrito',
+    label: 'Alternativo / Opinión pública',
     badgeClass: 'bg-[#382722] text-[#E8BFB3] border-[#B4705C]/55',
     dotClass: 'bg-[#D98A73]'
   }
@@ -41,19 +41,20 @@ export function normalizeFeedEscalon(raw?: string | null): string {
 }
 
 export const CriticalDispatchCard: React.FC<CriticalDispatchCardProps> = ({ dispatch }) => {
-  const escalonKey = normalizeFeedEscalon(dispatch.escalon);
+  const escalonKey = normalizeFeedEscalon(dispatch.nivel_fuente || dispatch.escalon);
   const badge = ESCALON_BADGE_MAP[escalonKey] || {
-    label: dispatch.escalon || 'Fuente en circulación',
+    label: dispatch.nivel_fuente || dispatch.escalon || 'Fuente en circulación',
     badgeClass: 'bg-[#2A2D20] text-[#D7D4C5] border-[#8E8B70]/45',
     dotClass: 'bg-[#C4BE95]'
   };
 
   const medio = dispatch.medio || dispatch.fuente_principal || null;
-  const fechaReal = dispatch.fecha_real || null;
+  const fechaReal = dispatch.fecha_publicacion || dispatch.fecha_real || null;
   const estadoTemporal = dispatch.estado_temporal || null;
   const loQueSeDice = dispatch.lo_que_se_dice || dispatch.titular || null;
   const nucleoVerificable = dispatch.nucleo_verificable || dispatch.columna_izq_hecho || null;
   const reencuadreTgp = dispatch.reencuadre_tgp || dispatch.columna_der_lectura_tgp || null;
+  const lecturaMentalidades = dispatch.lectura_mentalidades || null;
 
   return (
     <section
@@ -136,6 +137,17 @@ export const CriticalDispatchCard: React.FC<CriticalDispatchCardProps> = ({ disp
               {reencuadreTgp || 'Sin reencuadre editorial registrado.'}
             </p>
           </div>
+
+          {lecturaMentalidades && (
+            <div className="pt-3 border-t border-[#8E8B70]/25 space-y-1">
+              <div className="font-inter text-[10px] uppercase tracking-[0.14em] text-[#D5BFF5] font-semibold">
+                Lectura de mentalidades
+              </div>
+              <p className="text-[12.5px] leading-relaxed text-[#E3DFF0]">
+                {lecturaMentalidades}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </section>

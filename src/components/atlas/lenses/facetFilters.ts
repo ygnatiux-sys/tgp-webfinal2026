@@ -25,7 +25,7 @@ export const ESCALON_FILTER_OPTIONS: Array<{ id: string; label: string }> = [
   { id: 'todos', label: 'Todos' },
   { id: 'primaria_academica', label: 'Primaria' },
   { id: 'divulgacion_secundaria', label: 'Divulgación 2ª mano' },
-  { id: 'alternativo_o_refrito', label: 'Alternativo / Refrito' }
+  { id: 'alternativo_o_refrito', label: 'Alternativo / Opinión pública' }
 ];
 
 export const DOMINIO_LABELS: Record<string, string> = {

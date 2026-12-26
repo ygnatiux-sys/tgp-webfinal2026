@@ -12,9 +12,12 @@ interface NodePreviewItem {
   label: string;
   type: string;
   subtipo_entidad: string;
+  subtipo_sem?: string;
+  funcion_editorial?: string;
   epoch: string;
   wikidata_qid: string | null;
   existsInD1: boolean;
+  possibleExistingMatch?: { slug: string; label: string } | null;
 }
 
 interface EdgePreviewItem {
@@ -37,6 +40,7 @@ interface FeedDespacho {
   lo_que_se_dice?: string;
   nucleo_verificable?: string;
   reencuadre_tgp?: string;
+  lectura_mentalidades?: string;
   titular?: string;
   bajada?: string;
   columna_izq_hecho?: string;
@@ -81,6 +85,24 @@ interface CaptureItem {
   width: number;
   height: number;
 }
+
+const SUBTIPO_SEM_TO_D1: Record<string, string> = {
+  artefacto: 'obra',
+  persona: 'persona',
+  yacimiento: 'lugar',
+  texto_fuente: 'obra',
+  hecho: 'hecho',
+  concepto: 'concepto_simbolo',
+  institucion: 'institucion'
+};
+
+const FUNCION_EDITORIAL_OPTIONS: Array<{ id: string; label: string }> = [
+  { id: 'evidencia_material', label: 'Evidencia material' },
+  { id: 'recepcion_y_mentalidades', label: 'Recepción y mentalidades' },
+  { id: 'bisagra_genealogica', label: 'Bisagra genealógica' },
+  { id: 'controversia_critica', label: 'Controversia crítica' },
+  { id: 'contexto_filologico', label: 'Contexto filológico' }
+];
 
 const SHARE_DB_NAME = 'tgp-buzon-share-db';
 const SHARE_STORE_NAME = 'pending-shares';
@@ -563,6 +585,139 @@ export const BuzonIngestaPanel: React.FC = () => {
     }
   };
 
+  const updateNodeInDraft = (
+    nodeSlug: string,
+    patch: { type?: string; subtipo_sem?: string; funcion_editorial?: string }
+  ) => {
+    try {
+      const parsed = JSON.parse(adaptedJson || '{}');
+      const list = Array.isArray(parsed.nodos)
+        ? parsed.nodos
+        : Array.isArray(parsed.nodes)
+          ? parsed.nodes
+          : [];
+      for (const n of list) {
+        if (n && (n.slug === nodeSlug || n.id === nodeSlug)) {
+          if (patch.type) n.type = patch.type;
+          if (patch.subtipo_sem) {
+            n.subtipo_entidad = SUBTIPO_SEM_TO_D1[patch.subtipo_sem] || 'concepto_simbolo';
+            n.metadata_json = { ...(n.metadata_json || {}), subtipo_sem: patch.subtipo_sem };
+          }
+          if (patch.funcion_editorial) {
+            n.metadata_json = { ...(n.metadata_json || {}), funcion_editorial: patch.funcion_editorial };
+          }
+        }
+      }
+      setAdaptedJson(JSON.stringify(parsed, null, 2));
+    } catch {}
+
+    setPreview((prev) => {
+      if (!prev?.nodesPreview) return prev;
+      return {
+        ...prev,
+        nodesPreview: prev.nodesPreview.map((n) =>
+          n.slug === nodeSlug
+            ? {
+                ...n,
+                type: patch.type ?? n.type,
+                subtipo_sem: patch.subtipo_sem ?? n.subtipo_sem,
+                subtipo_entidad: patch.subtipo_sem
+                  ? SUBTIPO_SEM_TO_D1[patch.subtipo_sem] || n.subtipo_entidad
+                  : n.subtipo_entidad,
+                funcion_editorial: patch.funcion_editorial ?? n.funcion_editorial
+              }
+            : n
+        )
+      };
+    });
+  };
+
+  const mergeNodeWithExisting = (oldSlug: string, match: { slug: string; label: string }) => {
+    try {
+      const parsed = JSON.parse(adaptedJson || '{}');
+      const list = Array.isArray(parsed.nodos)
+        ? parsed.nodos
+        : Array.isArray(parsed.nodes)
+          ? parsed.nodes
+          : [];
+      for (const n of list) {
+        if (n && (n.slug === oldSlug || n.id === oldSlug)) {
+          n.slug = match.slug;
+          n.label = match.label;
+        }
+      }
+      const edges = Array.isArray(parsed.aristas)
+        ? parsed.aristas
+        : Array.isArray(parsed.edges)
+          ? parsed.edges
+          : [];
+      for (const e of edges) {
+        if (!e) continue;
+        if (e.source_slug === oldSlug) e.source_slug = match.slug;
+        if (e.target_slug === oldSlug) e.target_slug = match.slug;
+      }
+      setAdaptedJson(JSON.stringify(parsed, null, 2));
+    } catch {}
+
+    setPreview((prev) => {
+      if (!prev?.nodesPreview) return prev;
+      return {
+        ...prev,
+        nodesPreview: prev.nodesPreview.map((n) =>
+          n.slug === oldSlug
+            ? {
+                ...n,
+                slug: match.slug,
+                label: match.label,
+                existsInD1: true,
+                possibleExistingMatch: null
+              }
+            : n
+        )
+      };
+    });
+    setResultMsg({
+      kind: 'info',
+      text: `Nodo fusionado con "${match.label}" (${match.slug}). Al publicar se enriquecerá sin duplicarlo.`
+    });
+  };
+
+  const updateFeedNivelInDraft = (
+    newNivel: 'primaria_academica' | 'divulgacion_secundaria' | 'alternativo_o_refrito'
+  ) => {
+    try {
+      const parsed = JSON.parse(adaptedJson || '{}');
+      if (parsed.feed_despacho && typeof parsed.feed_despacho === 'object') {
+        parsed.feed_despacho.nivel_fuente = newNivel;
+        parsed.feed_despacho.escalon = newNivel;
+      }
+      const list = Array.isArray(parsed.nodos)
+        ? parsed.nodos
+        : Array.isArray(parsed.nodes)
+          ? parsed.nodes
+          : [];
+      for (const n of list) {
+        if (n?.metadata_json?.feed_despacho) {
+          n.metadata_json.feed_despacho.nivel_fuente = newNivel;
+          n.metadata_json.feed_despacho.escalon = newNivel;
+        }
+      }
+      setAdaptedJson(JSON.stringify(parsed, null, 2));
+    } catch {}
+
+    setPreview((prev) => {
+      if (!prev?.feedDespacho) return prev;
+      return {
+        ...prev,
+        feedDespacho: {
+          ...prev.feedDespacho,
+          nivel_fuente: newNivel,
+          escalon: newNivel
+        }
+      };
+    });
+  };
+
   const runDecision = async (decision: 'ingest' | 'blueprint') => {
     const payloadText = adaptedJson.trim() || rawText.trim();
     if (!payloadText) return;
@@ -1030,21 +1185,38 @@ export const BuzonIngestaPanel: React.FC = () => {
               )}
             </div>
 
-            {/* Tarjeta doble columna en modo Feed (fiel a Despacho Crítico) */}
+            {/* Tarjeta doble columna en modo Feed (fiel a Despacho Crítico + Historia de las Mentalidades) */}
             {preview.feedDespacho && (() => {
               const fd = preview.feedDespacho;
               const nivel = String(fd.nivel_fuente || fd.escalon || 'divulgacion_secundaria').toLowerCase();
-              const badge =
-                nivel === 'primaria_academica'
-                  ? { label: 'Primaria académica', cls: 'bg-[#2C3321] text-[#D2DFB8] border-[#6F8451]/55' }
-                  : nivel === 'alternativo_o_refrito'
-                    ? { label: 'Alternativo / Refrito', cls: 'bg-[#382722] text-[#E8BFB3] border-[#B4705C]/55' }
-                    : { label: 'Divulgación 2ª mano', cls: 'bg-[#332F1E] text-[#E6D7A8] border-[#A89355]/55' };
               const medio = fd.medio || fd.fuente_principal || '';
               const fecha = fd.fecha_publicacion || fd.fecha_real || '';
               const cita = fd.lo_que_se_dice || fd.titular || '';
               const nucleo = fd.nucleo_verificable || fd.columna_izq_hecho || '';
               const reencuadre = fd.reencuadre_tgp || fd.columna_der_lectura_tgp || '';
+              const mentalidades = fd.lectura_mentalidades || '';
+
+              const tierButtons: Array<{
+                id: 'primaria_academica' | 'divulgacion_secundaria' | 'alternativo_o_refrito';
+                label: string;
+                activeCls: string;
+              }> = [
+                {
+                  id: 'primaria_academica',
+                  label: 'Primaria / Académica',
+                  activeCls: 'bg-[#2C3321] text-[#D2DFB8] border-[#6F8451]/70 font-semibold'
+                },
+                {
+                  id: 'divulgacion_secundaria',
+                  label: 'Divulgación 2ª mano',
+                  activeCls: 'bg-[#332F1E] text-[#E6D7A8] border-[#A89355]/70 font-semibold'
+                },
+                {
+                  id: 'alternativo_o_refrito',
+                  label: 'Alternativo / Opinión pública',
+                  activeCls: 'bg-[#382722] text-[#E8BFB3] border-[#B4705C]/70 font-semibold'
+                }
+              ];
 
               return (
                 <div className="rounded-2xl bg-[#222413] border border-[#8E8B70]/35 overflow-hidden">
@@ -1052,9 +1224,22 @@ export const BuzonIngestaPanel: React.FC = () => {
                     <span className="text-[10px] uppercase tracking-[0.18em] text-[#C4BE95] font-semibold">
                       Despacho Crítico · Feed 2 col
                     </span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium border ${badge.cls}`}>
-                      {badge.label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Escalón de fuente">
+                      {tierButtons.map((tb) => (
+                        <button
+                          key={tb.id}
+                          type="button"
+                          onClick={() => updateFeedNivelInDraft(tb.id)}
+                          className={`px-2.5 py-0.5 rounded-full text-[10.5px] border cursor-pointer transition-colors ${
+                            nivel === tb.id
+                              ? tb.activeCls
+                              : 'bg-transparent border-[#8E8B70]/25 text-[#A5A28E] hover:text-[#ECE9DF]'
+                          }`}
+                        >
+                          {tb.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#8E8B70]/25 text-xs">
                     <div className="p-4 space-y-2.5">
@@ -1102,6 +1287,14 @@ export const BuzonIngestaPanel: React.FC = () => {
                         </div>
                         <p className="text-[#DDD9CC] leading-relaxed">{reencuadre || '—'}</p>
                       </div>
+                      {mentalidades && (
+                        <div className="pt-2.5 border-t border-[#8E8B70]/25 space-y-1">
+                          <div className="text-[10px] uppercase tracking-[0.14em] text-[#D5BFF5] font-semibold">
+                            Lectura de mentalidades
+                          </div>
+                          <p className="text-[#E3DFF0] leading-relaxed">{mentalidades}</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1130,29 +1323,83 @@ export const BuzonIngestaPanel: React.FC = () => {
                     {preview.stats.existingBySlug.length} ya en D1
                   </span>
                 </div>
-                <ul className="space-y-1.5 max-h-64 overflow-y-auto pr-1 text-xs">
+                <ul className="space-y-2 max-h-80 overflow-y-auto pr-1 text-xs">
                   {(preview.nodesPreview || []).map((n) => (
                     <li
                       key={n.slug}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-[#24262C] border border-white/5 px-2.5 py-1.5"
+                      className="rounded-lg bg-[#24262C] border border-white/5 px-2.5 py-2 space-y-2"
                     >
-                      <div className="min-w-0">
-                        <div className="font-medium text-[#F5F3EE] truncate">{n.label}</div>
-                        <div className="text-[11px] text-[#9FA4AE] truncate">
-                          {n.epoch ? `${n.epoch} · ` : ''}
-                          {n.subtipo_entidad || n.type}
-                          {n.wikidata_qid ? ` · ${n.wikidata_qid}` : ''}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#F5F3EE] truncate">{n.label}</div>
+                          <div className="text-[11px] text-[#9FA4AE] truncate">
+                            {n.epoch ? `${n.epoch} · ` : ''}
+                            {n.slug}
+                            {n.wikidata_qid ? ` · ${n.wikidata_qid}` : ''}
+                          </div>
                         </div>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                            n.existsInD1
+                              ? 'bg-[#8BB4E0]/15 text-[#8BB4E0]'
+                              : 'bg-emerald-950/60 text-emerald-300'
+                          }`}
+                        >
+                          {n.existsInD1 ? 'En D1' : 'Nuevo'}
+                        </span>
                       </div>
-                      <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                          n.existsInD1
-                            ? 'bg-[#8BB4E0]/15 text-[#8BB4E0]'
-                            : 'bg-emerald-950/60 text-emerald-300'
-                        }`}
-                      >
-                        {n.existsInD1 ? 'En D1' : 'Nuevo'}
-                      </span>
+
+                      {n.possibleExistingMatch && (
+                        <button
+                          type="button"
+                          onClick={() => mergeNodeWithExisting(n.slug, n.possibleExistingMatch!)}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg bg-[#8BB4E0]/12 hover:bg-[#8BB4E0]/22 border border-[#8BB4E0]/40 text-[11px] text-[#A8C7FA] font-medium cursor-pointer transition-colors"
+                        >
+                          🔗 Fusionar con existente: {n.possibleExistingMatch.label}
+                        </button>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                        <select
+                          aria-label={`Tipo D1 de ${n.label}`}
+                          value={n.type}
+                          onChange={(e) => updateNodeInDraft(n.slug, { type: e.target.value })}
+                          className="px-2 py-1 rounded bg-[#16171B] border border-white/10 text-[#E6E3DC] outline-none cursor-pointer"
+                        >
+                          <option value="obra">obra</option>
+                          <option value="autor">autor</option>
+                          <option value="concepto">concepto</option>
+                          <option value="acontecimiento">acontecimiento</option>
+                        </select>
+
+                        <select
+                          aria-label={`Subtipo de ${n.label}`}
+                          value={n.subtipo_sem || n.subtipo_entidad}
+                          onChange={(e) => updateNodeInDraft(n.slug, { subtipo_sem: e.target.value })}
+                          className="px-2 py-1 rounded bg-[#16171B] border border-white/10 text-[#E6E3DC] outline-none cursor-pointer"
+                        >
+                          <option value="artefacto">artefacto</option>
+                          <option value="persona">persona</option>
+                          <option value="yacimiento">yacimiento</option>
+                          <option value="texto_fuente">texto_fuente</option>
+                          <option value="hecho">hecho</option>
+                          <option value="concepto">concepto</option>
+                          <option value="institucion">institucion</option>
+                        </select>
+
+                        <select
+                          aria-label={`Función editorial de ${n.label}`}
+                          value={n.funcion_editorial || 'bisagra_genealogica'}
+                          onChange={(e) => updateNodeInDraft(n.slug, { funcion_editorial: e.target.value })}
+                          className="px-2 py-1 rounded bg-[#16171B] border border-white/10 text-[#C4BE95] outline-none cursor-pointer"
+                        >
+                          {FUNCION_EDITORIAL_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </li>
                   ))}
                 </ul>
