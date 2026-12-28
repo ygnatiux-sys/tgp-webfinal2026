@@ -7,10 +7,20 @@
 //   * 0.5–1.0: tarjetas compactas con retrato y nombre
 //   * > 1.0: ficha ampliada con fechas, rol y descripción breve
 
-import React from 'react';
+import React, { useState } from 'react';
 import type { ClusterContainer, VisualNode } from '../layouts/mindmapLayout';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 import { resolveCityAnchor } from '../../../lib/geoCoordinates';
+
+function getNodeMonogram(label: string): string {
+  const words = String(label || 'TG')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 2 || w.length === 1);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return String(label || 'TG').slice(0, 2).toUpperCase();
+}
 
 interface BentoGraphNodesLayerProps {
   visualNodes: VisualNode[];
@@ -47,6 +57,16 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
   onHoverNode,
   onToggleCollapse
 }) => {
+  const [brokenImgIds, setBrokenImgIds] = useState<Set<string>>(() => new Set());
+  const markImageBroken = (id: string) => {
+    setBrokenImgIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  };
+
   const semanticLevel: 'far' | 'mid' | 'near' =
     zoomScale < 0.5 ? 'far' : zoomScale <= 1.0 ? 'mid' : 'near';
 
@@ -54,36 +74,50 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
 
   return (
     <>
-      {/* CONTENEDORES SUTILES POR CLÚSTER / EJE TEMÁTICO */}
+      {/* CONTENEDORES SUTILES POR CLÚSTER / EJE TEMÁTICO (con clipPath para cero desborde) */}
       {viewMode === 'mindmap' &&
-        clusterContainers.map((box) => (
-          <g key={box.id} pointerEvents="none">
-            <rect
-              x={box.x}
-              y={box.y}
-              width={box.width}
-              height={box.height}
-              rx={16}
-              fill={box.color}
-              fillOpacity={semanticLevel === 'far' ? 0.08 : 0.035}
-              stroke={box.color}
-              strokeOpacity={semanticLevel === 'far' ? 0.35 : 0.16}
-              strokeWidth={1}
-              strokeDasharray={semanticLevel === 'far' ? 'none' : '4 4'}
-            />
-            <text
-              x={box.x + 14}
-              y={box.y + 18}
-              fill={box.color}
-              fillOpacity={semanticLevel === 'far' ? 0.95 : 0.72}
-              fontSize={semanticLevel === 'far' ? 18 : 10.5}
-              fontWeight={semanticLevel === 'far' ? 600 : 500}
-              letterSpacing="0.06em"
-            >
-              {box.title.toUpperCase()} {box.era ? `· ${box.era}` : ''} ({box.count})
-            </text>
-          </g>
-        ))}
+        clusterContainers.map((box) => {
+          const isEmptyBox = box.count === 0;
+          if (isEmptyBox && selectionBehavior === 'hide') return null;
+          const rawHeader = `${box.title.toUpperCase()}${box.era ? ` · ${box.era}` : ''} (${box.count})`;
+          const maxChars = Math.max(24, Math.floor((box.width - 32) / (semanticLevel === 'far' ? 10.5 : 6.4)));
+          const safeHeader = rawHeader.length > maxChars ? `${rawHeader.slice(0, maxChars - 1)}…` : rawHeader;
+          const clipId = `cluster-title-clip-${box.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+          return (
+            <g key={box.id} pointerEvents="none" opacity={isEmptyBox ? 0.35 : 1}>
+              <defs>
+                <clipPath id={clipId}>
+                  <rect x={box.x + 10} y={box.y} width={Math.max(60, box.width - 20)} height={28} />
+                </clipPath>
+              </defs>
+              <rect
+                x={box.x}
+                y={box.y}
+                width={box.width}
+                height={box.height}
+                rx={16}
+                fill={box.color}
+                fillOpacity={semanticLevel === 'far' ? 0.08 : 0.035}
+                stroke={box.color}
+                strokeOpacity={semanticLevel === 'far' ? 0.35 : 0.16}
+                strokeWidth={1}
+                strokeDasharray={semanticLevel === 'far' ? 'none' : '4 4'}
+              />
+              <text
+                x={box.x + 14}
+                y={box.y + 18}
+                clipPath={`url(#${clipId})`}
+                fill={box.color}
+                fillOpacity={semanticLevel === 'far' ? 0.95 : 0.78}
+                fontSize={semanticLevel === 'far' ? 17 : 10.5}
+                fontWeight={semanticLevel === 'far' ? 600 : 500}
+                letterSpacing="0.05em"
+              >
+                {safeHeader}
+              </text>
+            </g>
+          );
+        })}
 
       {visualNodes.map((vn, idx) => {
         const isSelected = selectedEntity?.id === vn.id;
@@ -178,33 +212,62 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
               />
             )}
 
-            {/* Avatar a la izquierda */}
-            {vn.imageUrl ? (
+            {/* Avatar a la izquierda con fallback automático Folio/Monograma (cero íconos rotos) */}
+            {vn.imageUrl && !brokenImgIds.has(vn.id) ? (
               <g transform="translate(10, 10)">
                 <clipPath id={`avatar-clip-${vn.id}-${idx}`}>
                   <rect width={44} height={44} rx={7} />
                 </clipPath>
+                <rect width={44} height={44} rx={7} fill="#141518" />
                 <image
                   href={vn.imageUrl}
                   width={44}
                   height={44}
                   preserveAspectRatio="xMidYMid slice"
                   clipPath={`url(#avatar-clip-${vn.id}-${idx})`}
+                  onError={() => markImageBroken(vn.id)}
                 />
               </g>
             ) : (
-              <rect x={10} y={10} width={44} height={44} rx={7} fill="#141518" />
+              <g transform="translate(10, 10)">
+                <rect
+                  width={44}
+                  height={44}
+                  rx={7}
+                  fill="#181B22"
+                  stroke={commColor}
+                  strokeOpacity={0.35}
+                  strokeWidth={1}
+                />
+                <text
+                  x={22}
+                  y={27}
+                  textAnchor="middle"
+                  fill={commColor}
+                  fontSize={13}
+                  fontWeight={600}
+                  letterSpacing="0.04em"
+                >
+                  {getNodeMonogram(vn.label)}
+                </text>
+              </g>
             )}
 
             {/* Texto: Nombre + Época + Descripción en Zoom Cercano (> 1.0) */}
             <g transform="translate(64, 24)">
               <text fill="#FFFFFF" fontSize={12} fontWeight={500} letterSpacing="0.01em">
-                {vn.label.length > 22 ? `${vn.label.slice(0, 20)}…` : vn.label}
+                {(() => {
+                  const maxT = Math.max(18, Math.floor((vn.width - 96) / 6.8));
+                  return vn.label.length > maxT ? `${vn.label.slice(0, maxT - 1)}…` : vn.label;
+                })()}
               </text>
               {!isLODMode && (
                 <text y={16} fill="#9AA0A6" fontSize={9.5} fontWeight={400} letterSpacing="0.02em">
-                  {cityName ? `${cityName} · ` : ''}
-                  {vn.epoch ? (vn.epoch.length > 18 ? `${vn.epoch.slice(0, 16)}…` : vn.epoch) : vn.type.toUpperCase()}
+                  {(() => {
+                    const rawSub = `${cityName ? `${cityName} · ` : ''}${vn.epoch || vn.type.toUpperCase()}`;
+                    const maxS = Math.max(20, Math.floor((vn.width - 96) / 5.4));
+                    return rawSub.length > maxS ? `${rawSub.slice(0, maxS - 1)}…` : rawSub;
+                  })()}
                 </text>
               )}
               {semanticLevel === 'near' && vn.summary && vn.type !== 'root' && (

@@ -86,7 +86,8 @@ export function computeMindmapLayout(
   edges: BentoEdge[],
   collapsedIds: Set<string>,
   activeHubId?: string,
-  subLayout: MindmapSubLayout = 'compact'
+  subLayout: MindmapSubLayout = 'compact',
+  options?: { hideEmptyHubs?: boolean; hasActiveFilters?: boolean }
 ): { visualNodes: VisualNode[]; visualEdges: VisualEdge[]; clusterContainers: ClusterContainer[] } {
   const visualNodes: VisualNode[] = [];
   const visualEdges: VisualEdge[] = [];
@@ -103,18 +104,26 @@ export function computeMindmapLayout(
   const COL_GAP = 24;
   const ROW_GAP = 16;
 
-  // Mapear hijos por hub
+  // Mapear hijos por hub (soporta tanto hub_id directo como relación M:N en hub_ids)
   const hubNodesMap = new Map<string, BentoNode[]>();
+  const assignedIds = new Set<string>();
   for (const h of targetHubs) {
-    hubNodesMap.set(
-      h.id,
-      nodes.filter((n) => n.hub_id === h.id)
+    const matched = nodes.filter(
+      (n) =>
+        !assignedIds.has(n.id) &&
+        (n.hub_id === h.id || (Array.isArray(n.hub_ids) && n.hub_ids.includes(h.id)))
     );
+    matched.forEach((n) => assignedIds.add(n.id));
+    hubNodesMap.set(h.id, matched);
   }
 
+  // Si hay filtros activos y el usuario eligió ocultar resto, omitir hubs con 0 nodos visibles
+  const visibleHubs =
+    options?.hasActiveFilters && options?.hideEmptyHubs
+      ? targetHubs.filter((h) => (hubNodesMap.get(h.id)?.length || 0) > 0)
+      : targetHubs;
+
   // Nodos huérfanos o sin hub coincidente
-  const assignedIds = new Set<string>();
-  for (const list of hubNodesMap.values()) list.forEach((n) => assignedIds.add(n.id));
   const orphanNodes = nodes.filter((n) => !assignedIds.has(n.id));
 
   const rootNode: VisualNode = {
@@ -135,11 +144,11 @@ export function computeMindmapLayout(
     // ── LAYOUT GRILLA BENTO: Contenedores modulares en 2 columnas balanceadas ──
     const CONTAINER_PAD = 22;
     const HEADER_H = 54;
-    const BENTO_COLS = targetHubs.length <= 2 ? 1 : 2;
+    const BENTO_COLS = visibleHubs.length <= 2 ? 1 : 2;
     const colY = new Array(BENTO_COLS).fill(40);
     const colWidth = NODE_W * 2 + COL_GAP + CONTAINER_PAD * 2 + 24;
 
-    targetHubs.forEach((hub, hIdx) => {
+    visibleHubs.forEach((hub, hIdx) => {
       const color = CLUSTER_PALETTE[hIdx % CLUSTER_PALETTE.length];
       const children = hubNodesMap.get(hub.id) || [];
       const isCollapsed = collapsedIds.has(hub.id);

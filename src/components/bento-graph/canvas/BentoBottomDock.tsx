@@ -28,6 +28,8 @@ interface BentoBottomDockProps {
   setShowAnalogicaLayer: React.Dispatch<React.SetStateAction<boolean>>;
   categoryFilter: EdgeCategory | 'ALL';
   setCategoryFilter: (cat: EdgeCategory | 'ALL') => void;
+  selectedRelationType?: string | null;
+  setSelectedRelationType?: (code: string | null) => void;
   isRelationsMenuOpen: boolean;
   setIsRelationsMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   relationsMenuRef: React.RefObject<HTMLDivElement | null>;
@@ -41,6 +43,7 @@ interface BentoBottomDockProps {
   setRoomFilters?: React.Dispatch<React.SetStateAction<RoomFilterState>>;
   dynamicRoomFacets?: DynamicRoomFacets;
   activeRoomFiltersCount?: number;
+  isolatedCount?: number;
   onClearRoomFilters?: () => void;
   onOpenRelationScene?: (relationCode: string) => void;
   onOpenCategoryScene?: (cat: EdgeCategory) => void;
@@ -60,6 +63,8 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
   setShowAnalogicaLayer,
   categoryFilter,
   setCategoryFilter,
+  selectedRelationType = null,
+  setSelectedRelationType,
   isRelationsMenuOpen,
   setIsRelationsMenuOpen,
   relationsMenuRef,
@@ -73,6 +78,7 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
   setRoomFilters,
   dynamicRoomFacets,
   activeRoomFiltersCount = 0,
+  isolatedCount = 0,
   onClearRoomFilters,
   onOpenRelationScene,
   onOpenCategoryScene
@@ -96,21 +102,22 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
 
   return (
     <div className="absolute bottom-5 left-4 z-20 max-w-[calc(100vw-2rem)]">
-      <div className="flex flex-wrap items-center gap-0.5 px-2 py-1 rounded-full bg-[#141517]/88 backdrop-blur-md border border-white/[0.10] shadow-2xl">
-        {/* Capa Analítica */}
+      <div className="flex flex-wrap items-center gap-1 px-2 py-1 rounded-full bg-[#141517]/88 backdrop-blur-md border border-white/[0.10] shadow-2xl">
+        {/* Capa Analítica (estado activo/inactivo inequívoco, sin depender de :focus) */}
         <button
           type="button"
+          aria-pressed={showAnaliticaLayer}
           onClick={() => setShowAnaliticaLayer((v) => !v)}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition border focus:outline-none ${
             showAnaliticaLayer
-              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
-              : 'text-[#747775] hover:text-[#9AA0A6]'
+              ? 'bg-[#E5C158]/16 border-[#E5C158]/45 text-white font-semibold'
+              : 'bg-transparent border-transparent text-[#747775] hover:text-[#B0B4BC]'
           }`}
           title="Capa Analítica (hechos, cronología y archivo · trazo continuo)"
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
-              showAnaliticaLayer ? 'bg-[#E5C158]' : 'bg-white/20'
+            className={`w-2 h-2 rounded-full shrink-0 transition ${
+              showAnaliticaLayer ? 'bg-[#E5C158] shadow-[0_0_6px_rgba(229,193,88,0.7)]' : 'bg-white/18'
             }`}
           />
           <span>Analítica</span>
@@ -119,17 +126,18 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
         {/* Capa Analógica */}
         <button
           type="button"
+          aria-pressed={showAnalogicaLayer}
           onClick={() => setShowAnalogicaLayer((v) => !v)}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition border focus:outline-none ${
             showAnalogicaLayer
-              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
-              : 'text-[#747775] hover:text-[#9AA0A6]'
+              ? 'bg-[#2DD4BF]/16 border-[#2DD4BF]/45 text-white font-semibold'
+              : 'bg-transparent border-transparent text-[#747775] hover:text-[#B0B4BC]'
           }`}
           title="Capa Analógica (resonancias y puentes de sentido TGP · trazo punteado)"
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
-              showAnalogicaLayer ? 'bg-[#2DD4BF]' : 'bg-white/20'
+            className={`w-2 h-2 rounded-full shrink-0 transition ${
+              showAnalogicaLayer ? 'bg-[#2DD4BF] shadow-[0_0_6px_rgba(45,212,191,0.7)]' : 'bg-white/18'
             }`}
           />
           <span>Analógica</span>
@@ -138,113 +146,157 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
         {/* Clústeres Louvain */}
         <button
           type="button"
+          aria-pressed={showClusterHulls}
           onClick={() => setShowClusterHulls((v) => !v)}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition border focus:outline-none ${
             showClusterHulls
-              ? 'text-[#E3E3E3] hover:bg-white/[0.06]'
-              : 'text-[#747775] hover:text-[#9AA0A6]'
+              ? 'bg-[#A8C7FA]/16 border-[#A8C7FA]/45 text-white font-semibold'
+              : 'bg-transparent border-transparent text-[#747775] hover:text-[#B0B4BC]'
           }`}
-          title="Mostrar u ocultar envolventes de movimientos consolidados (Louvain)"
+          title="Mostrar u ocultar envolventes de comunidades (Louvain)"
         >
           <span
-            className={`w-1.5 h-1.5 rounded-full shrink-0 transition ${
-              showClusterHulls ? 'bg-[#A8C7FA]' : 'bg-white/20'
+            className={`w-2 h-2 rounded-full shrink-0 transition ${
+              showClusterHulls ? 'bg-[#A8C7FA] shadow-[0_0_6px_rgba(168,199,250,0.7)]' : 'bg-white/18'
             }`}
           />
           <span>Clústeres ({clustersCount})</span>
         </button>
 
-        <span className="w-px h-3.5 bg-white/[0.10] mx-1 shrink-0" />
+        <span className="w-px h-3.5 bg-white/[0.10] mx-0.5 shrink-0" />
 
-        {/* Desplegable de Conexiones / Categorías Historiográficas */}
+        {/* Selector ÚNICO de Relaciones / Tipos de vínculo + botón Escena */}
         <div ref={relationsMenuRef} className="relative">
           <button
             type="button"
             onClick={() => setIsRelationsMenuOpen((v) => !v)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition ${
-              categoryFilter !== 'ALL'
-                ? 'bg-white/[0.08] text-white font-medium'
-                : 'text-[#C4C7CE] hover:bg-white/[0.06] hover:text-white'
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs cursor-pointer transition border focus:outline-none ${
+              selectedRelationType || categoryFilter !== 'ALL'
+                ? 'bg-[#8BB4E0]/18 border-[#8BB4E0]/45 text-white font-semibold'
+                : 'border-transparent text-[#C4C7CE] hover:bg-white/[0.06] hover:text-white'
             }`}
-            title="Filtrar por categoría de relación historiográfica"
+            title="Filtrar por tipo de vínculo o abrir Escena"
           >
-            {categoryFilter !== 'ALL' && (
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: EDGE_CATEGORY_META[categoryFilter]?.color }}
-              />
+            {(selectedRelationType || categoryFilter !== 'ALL') && (
+              <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#8BB4E0]" />
             )}
-            <span>
-              {categoryFilter === 'ALL'
-                ? 'Conexiones'
-                : EDGE_CATEGORY_META[categoryFilter]?.shortLabel}
+            <span className="max-w-[130px] truncate">
+              {selectedRelationType
+                ? selectedRelationType
+                : categoryFilter !== 'ALL'
+                  ? EDGE_CATEGORY_META[categoryFilter]?.shortLabel
+                  : 'Conexiones'}
             </span>
-            <span className="text-[9px] opacity-60">{isRelationsMenuOpen ? '▲' : '▼'}</span>
+            <span className="text-[9px] opacity-65">{isRelationsMenuOpen ? '▲' : '▼'}</span>
           </button>
 
           {isRelationsMenuOpen && (
-            <div className="absolute bottom-full mb-2.5 left-0 w-56 bg-[#18191C]/98 backdrop-blur-xl border border-white/[0.12] rounded-xl p-1.5 shadow-2xl z-50 space-y-0.5">
+            <div
+              data-grafo-surface="popover"
+              className="absolute bottom-full mb-2.5 left-0 w-72 max-h-80 overflow-y-auto bg-[#18191C]/98 backdrop-blur-xl border border-white/[0.14] rounded-xl p-1.5 shadow-2xl z-50 space-y-0.5"
+            >
               <button
                 type="button"
                 onClick={() => {
+                  setSelectedRelationType?.(null);
                   setCategoryFilter('ALL');
                   setIsRelationsMenuOpen(false);
                 }}
-                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition ${
-                  categoryFilter === 'ALL'
-                    ? 'bg-white/[0.10] text-white font-medium'
-                    : 'text-[#9AA0A6] hover:bg-white/[0.05] hover:text-white'
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition focus:outline-none ${
+                  !selectedRelationType && categoryFilter === 'ALL'
+                    ? 'bg-[#B3D9FF] text-[#0C2340] font-semibold'
+                    : 'text-[#C4C7CE] hover:bg-white/[0.06] hover:text-white'
                 }`}
               >
                 Todas las relaciones
               </button>
-              {(['FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION', 'CRUCE_IA'] as EdgeCategory[]).map((cat) => {
-                const meta = EDGE_CATEGORY_META[cat];
-                const isAct = categoryFilter === cat;
-                return (
-                  <div
-                    key={cat}
-                    className={`w-full px-1.5 py-1 rounded-lg text-xs flex items-center justify-between gap-1.5 transition ${
-                      isAct ? 'bg-white/[0.10] text-white font-medium' : 'text-[#C4C7CE] hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCategoryFilter(cat);
-                        setIsRelationsMenuOpen(false);
-                      }}
-                      className="flex items-center gap-2 flex-1 min-w-0 text-left px-1 py-0.5 cursor-pointer"
+
+              {dynamicRoomFacets && dynamicRoomFacets.relationTypes.length > 0 ? (
+                dynamicRoomFacets.relationTypes.map((rt) => {
+                  const isAct = selectedRelationType === rt.code;
+                  return (
+                    <div
+                      key={rt.code}
+                      className={`w-full px-1.5 py-1 rounded-lg text-xs flex items-center justify-between gap-1.5 transition ${
+                        isAct ? 'bg-white/[0.12] text-white font-semibold' : 'text-[#C4C7CE] hover:bg-white/[0.05]'
+                      }`}
                     >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full shrink-0"
-                        style={{ backgroundColor: meta.color }}
-                      />
-                      <span className="truncate">{meta.shortLabel}</span>
-                      {isAct && <span className="text-[10px] text-[#A8C7FA]">✓</span>}
-                    </button>
-                    {onOpenCategoryScene && (
                       <button
                         type="button"
                         onClick={() => {
+                          setSelectedRelationType?.(isAct ? null : rt.code);
+                          setCategoryFilter('ALL');
                           setIsRelationsMenuOpen(false);
-                          onOpenCategoryScene(cat);
                         }}
-                        className="px-2 py-0.5 rounded-full bg-white/[0.07] hover:bg-[#B3D9FF] hover:text-[#0C2340] text-[10px] font-medium text-[#A8C7FA] cursor-pointer transition shrink-0"
-                        title={`Ver escena de ${meta.shortLabel}`}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left px-1 py-0.5 cursor-pointer focus:outline-none"
                       >
-                        Escena
+                        <span className="truncate font-mono text-[11px]">{rt.code}</span>
+                        <span className="text-[10px] text-[#9AA0A6] shrink-0">({rt.count})</span>
+                        {isAct && <span className="text-[10px] text-[#8BB4E0]">✓</span>}
                       </button>
-                    )}
-                  </div>
-                );
-              })}
+                      {onOpenRelationScene && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsRelationsMenuOpen(false);
+                            onOpenRelationScene(rt.code);
+                          }}
+                          className="px-2 py-0.5 rounded-full bg-white/[0.08] hover:bg-[#B3D9FF] hover:text-[#0C2340] text-[10px] font-medium text-[#A8C7FA] cursor-pointer transition shrink-0 focus:outline-none"
+                          title={`Ver escena de ${rt.code}`}
+                        >
+                          Escena
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                (['FILIACION', 'TENSION', 'RED_SOCIAL', 'PRODUCCION', 'CRUCE_IA'] as EdgeCategory[]).map((cat) => {
+                  const meta = EDGE_CATEGORY_META[cat];
+                  const isAct = categoryFilter === cat;
+                  return (
+                    <div
+                      key={cat}
+                      className={`w-full px-1.5 py-1 rounded-lg text-xs flex items-center justify-between gap-1.5 transition ${
+                        isAct ? 'bg-white/[0.10] text-white font-medium' : 'text-[#C4C7CE] hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategoryFilter(cat);
+                          setIsRelationsMenuOpen(false);
+                        }}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left px-1 py-0.5 cursor-pointer focus:outline-none"
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: meta.color }}
+                        />
+                        <span className="truncate">{meta.shortLabel}</span>
+                      </button>
+                      {onOpenCategoryScene && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsRelationsMenuOpen(false);
+                            onOpenCategoryScene(cat);
+                          }}
+                          className="px-2 py-0.5 rounded-full bg-white/[0.07] hover:bg-[#B3D9FF] hover:text-[#0C2340] text-[10px] font-medium text-[#A8C7FA] cursor-pointer transition shrink-0 focus:outline-none"
+                        >
+                          Escena
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           )}
         </div>
 
-        {/* Menú flotante compacto "Filtros ▼" (sin llenar la barra de pills) */}
-        {setIsFiltersMenuOpen && roomFilters && setRoomFilters && dynamicRoomFacets && onClearRoomFilters && onOpenRelationScene && (
+        {/* Menú flotante compacto "Filtros ▼" (sin duplicar tipos de vínculo) */}
+        {setIsFiltersMenuOpen && roomFilters && setRoomFilters && dynamicRoomFacets && onClearRoomFilters && (
           <BentoFiltersPopover
             isOpen={isFiltersMenuOpen}
             setIsOpen={setIsFiltersMenuOpen}
@@ -252,8 +304,8 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
             setFilters={setRoomFilters}
             facets={dynamicRoomFacets}
             activeCount={activeRoomFiltersCount}
+            isolatedCount={isolatedCount}
             onClearAll={onClearRoomFilters}
-            onOpenRelationScene={onOpenRelationScene}
           />
         )}
 

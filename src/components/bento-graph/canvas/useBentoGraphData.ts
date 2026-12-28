@@ -35,9 +35,72 @@ import {
 import type { CanvasViewMode } from '../BentoGraphCanvas';
 import {
   DEFAULT_ROOM_FILTERS,
+  OTHER_REGIONS_KEY,
   type DynamicRoomFacets,
   type RoomFilterState
 } from './BentoFiltersPopover';
+
+function resolveEpochBand(node: BentoNode): { label: string; sortKey: number } | null {
+  const rawEp = String(node.epoch || '')
+    .replace(/\([^)]*\)/g, '')
+    .trim();
+  let yr: number | null =
+    typeof node.year_start === 'number' && Number.isFinite(node.year_start) ? node.year_start : null;
+  if (yr === null && rawEp) {
+    const neg = rawEp.match(/(-?\d{3,4})\s*(a\.?\s*c\.?|bce)/i);
+    if (neg) yr = -Math.abs(parseInt(neg[1], 10));
+    else {
+      const m = rawEp.match(/\b(1[0-9]{3}|20[0-2][0-9])\b/);
+      if (m) yr = parseInt(m[1], 10);
+    }
+  }
+  if (yr !== null) {
+    if (yr <= -3000) return { label: 'Predinástico / Neolítico', sortKey: -3500 };
+    if (yr <= -1200) return { label: 'Edad del Bronce', sortKey: -2000 };
+    if (yr < 500) return { label: 'Antigüedad / Edad del Hierro', sortKey: -500 };
+    if (yr < 1500) return { label: 'Edad Media (s. V–XV)', sortKey: 1200 };
+    if (yr < 1700) return { label: 'Siglos XVI–XVII', sortKey: 1600 };
+    if (yr < 1800) return { label: 'Siglo XVIII (Ilustración)', sortKey: 1750 };
+    if (yr < 1900) return { label: 'Siglo XIX', sortKey: 1850 };
+    if (yr < 2000) return { label: 'Siglo XX', sortKey: 1950 };
+    return { label: 'Siglo XXI / Presente', sortKey: 2015 };
+  }
+  if (!rawEp) return null;
+  if (/predin[aá]stic|neol[ií]tic/i.test(rawEp)) return { label: 'Predinástico / Neolítico', sortKey: -3500 };
+  if (/bronce|shang|sanxingdui|fara[oó]nic/i.test(rawEp)) return { label: 'Edad del Bronce', sortKey: -2000 };
+  if (/hierro|woodland|antig[uü]edad|cl[aá]sic/i.test(rawEp)) return { label: 'Antigüedad / Edad del Hierro', sortKey: -500 };
+  if (/media|medieval/i.test(rawEp)) return { label: 'Edad Media (s. V–XV)', sortKey: 1200 };
+  if (/moderna|renacimiento|barroco|thule/i.test(rawEp)) return { label: 'Siglos XVI–XVII', sortKey: 1600 };
+  return { label: rawEp.slice(0, 28), sortKey: 9000 };
+}
+
+function normalizeRegionName(raw?: string | null): string {
+  const first = String(raw || '')
+    .split(/[/,;·]/)
+    .map((s) => s.trim())
+    .find(Boolean);
+  if (!first) return '';
+  const low = first.toLowerCase().replace(/\./g, '').trim();
+  if (low === 'ee uu' || low === 'eeuu' || low === 'usa' || low === 'us' || low === 'united states' || low === 'estados unidos') {
+    return 'Estados Unidos';
+  }
+  if (low === 'uk' || low === 'reino unido' || low === 'inglaterra' || low === 'gran bretaña' || low === 'escocia' || low === 'británico') {
+    return 'Reino Unido';
+  }
+  if (low === 'mexico' || low === 'méxico') return 'México';
+  if (low === 'peru' || low === 'perú') return 'Perú';
+  if (low === 'italia' || low === 'italy') return 'Italia';
+  if (low === 'francia' || low === 'france') return 'Francia';
+  if (low === 'alemania' || low === 'germany') return 'Alemania';
+  if (low === 'egipto' || low === 'egypt') return 'Egipto';
+  if (low === 'rusia' || low === 'russia') return 'Rusia';
+  if (low === 'españa' || low === 'spain') return 'España';
+  if (low === 'suecia' || low === 'sweden') return 'Suecia';
+  if (low === 'suiza' || low === 'switzerland') return 'Suiza';
+  if (low === 'argentina') return 'Argentina';
+  if (low === 'china' || low === 'sichuan') return 'China';
+  return first;
+}
 
 export interface PuzzleScopeOverride {
   slug: string;
@@ -131,6 +194,7 @@ export function useBentoGraphData({
 
   // Filtros semánticos, Capas Encendibles (Analítica / Analógica) y Clústeres
   const [categoryFilter, setCategoryFilter] = useState<EdgeCategory | 'ALL'>('ALL');
+  const [selectedRelationType, setSelectedRelationType] = useState<string | null>(null);
   const [showAnaliticaLayer, setShowAnaliticaLayer] = useState<boolean>(true);
   const [showAnalogicaLayer, setShowAnalogicaLayer] = useState<boolean>(true);
   const [showClusterHulls, setShowClusterHulls] = useState<boolean>(true);
@@ -224,6 +288,7 @@ export function useBentoGraphData({
     setIsolatedNodeIds(null);
     setFocusedEdgeId(null);
     setCategoryFilter('ALL');
+    setSelectedRelationType(null);
   }, [effectiveHubId]);
 
   const clearRoomFilters = () => {
@@ -231,7 +296,10 @@ export function useBentoGraphData({
     setIsolatedNodeIds(null);
     setFocusedEdgeId(null);
     setCategoryFilter('ALL');
+    setSelectedRelationType(null);
     setSelectedTopics([]);
+    setShowAnaliticaLayer(true);
+    setShowAnalogicaLayer(true);
   };
 
   const hubScopedNodes = useMemo(() => {
@@ -253,7 +321,7 @@ export function useBentoGraphData({
     [baseEdges, hubScopedNodeIds]
   );
 
-  // Facetas dinámicas derivadas de los datos reales de la sala actual
+  // Facetas dinámicas derivadas de los datos reales de la sala actual (épocas agrupadas + regiones normalizadas)
   const dynamicRoomFacets = useMemo<DynamicRoomFacets>(() => {
     const relMap = new Map<string, number>();
     const weightSet = new Set<number>();
@@ -263,25 +331,37 @@ export function useBentoGraphData({
       const w = Number(e.weight ?? 1);
       if (Number.isFinite(w)) weightSet.add(Number(w.toFixed(1)));
     }
-    const epochMap = new Map<string, number>();
+    const epochMap = new Map<string, { count: number; sortKey: number }>();
     const regionMap = new Map<string, number>();
     for (const n of hubScopedNodes) {
-      const ep = String(n.epoch || '').trim();
-      if (ep) epochMap.set(ep, (epochMap.get(ep) || 0) + 1);
-      const rg = String(n.region || n.city_name || '').trim();
+      const band = resolveEpochBand(n);
+      if (band) {
+        const prev = epochMap.get(band.label);
+        epochMap.set(band.label, { count: (prev?.count || 0) + 1, sortKey: band.sortKey });
+      }
+      const rg = normalizeRegionName(n.region || n.city_name);
       if (rg) regionMap.set(rg, (regionMap.get(rg) || 0) + 1);
     }
+
+    const allRegions = Array.from(regionMap.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
+
+    // Mostrar primero regiones con >= 2 nodos; si hay muchas únicas (> 3), agrupar las de 1 nodo en "Otras regiones"
+    const multiRegions = allRegions.filter((r) => r.count >= 2);
+    const singleRegions = allRegions.filter((r) => r.count === 1);
+    const collapseSingles = multiRegions.length > 0 && singleRegions.length > 3;
+
     return {
       relationTypes: Array.from(relMap.entries())
         .map(([code, count]) => ({ code, count }))
         .sort((a, b) => b.count - a.count),
       uniqueWeights: Array.from(weightSet).sort((a, b) => a - b),
       epochs: Array.from(epochMap.entries())
-        .map(([label, count]) => ({ label, count }))
-        .sort((a, b) => b.count - a.count),
-      regions: Array.from(regionMap.entries())
-        .map(([label, count]) => ({ label, count }))
-        .sort((a, b) => b.count - a.count)
+        .map(([label, meta]) => ({ label, count: meta.count, sortKey: meta.sortKey }))
+        .sort((a, b) => a.sortKey - b.sortKey),
+      regions: collapseSingles ? multiRegions : allRegions,
+      otherRegionLabels: collapseSingles ? singleRegions.map((r) => r.label) : []
     };
   }, [hubScopedNodes, hubScopedEdges]);
 
@@ -300,11 +380,11 @@ export function useBentoGraphData({
     return { degree, citedNodes };
   }, [hubScopedEdges]);
 
+  // Contador EXCLUSIVO de filtros dentro del popover Filtros (sin mezclar el selector externo Conexiones)
   const activeRoomFiltersCount = useMemo(() => {
     let c = 0;
     if (roomFilters.selectionBehavior === 'hide') c++;
     if (roomFilters.hideEdgeLabelsAtRest) c++;
-    if (roomFilters.selectedRelationTypes.length > 0) c += roomFilters.selectedRelationTypes.length;
     if (roomFilters.minWeight !== null) c++;
     if (roomFilters.onlyBridgeOrCentral) c++;
     if (roomFilters.selectedEpochs.length > 0) c += roomFilters.selectedEpochs.length;
@@ -328,16 +408,19 @@ export function useBentoGraphData({
       .sort((a, b) => b.count - a.count);
   }, [hubScopedNodes]);
 
-  // Primero filtramos aristas por tipo de vínculo y peso mínimo (para acotar nodos participantes si se seleccionó tipo)
+  // Primero filtramos aristas por capa (Analítica / Analógica), tipo de vínculo (Conexiones) y peso mínimo
   const preFilteredEdges = useMemo(() => {
     return hubScopedEdges.filter((e) => {
       const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
       const edgeLayer = e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica';
       if (edgeLayer === 'analitica' && !showAnaliticaLayer) return false;
       if (edgeLayer === 'analogica' && !showAnalogicaLayer) return false;
-      if (roomFilters.selectedRelationTypes.length > 0) {
+      if (selectedRelationType) {
         const code = String(e.relation_type || 'DERIVA_DE').toUpperCase();
-        if (!roomFilters.selectedRelationTypes.includes(code)) return false;
+        if (code !== selectedRelationType) return false;
+      }
+      if (categoryFilter !== 'ALL' && norm.category !== categoryFilter) {
+        return false;
       }
       if (roomFilters.minWeight !== null) {
         const w = Number(e.weight ?? 1);
@@ -345,7 +428,21 @@ export function useBentoGraphData({
       }
       return true;
     });
-  }, [hubScopedEdges, showAnaliticaLayer, showAnalogicaLayer, roomFilters.selectedRelationTypes, roomFilters.minWeight]);
+  }, [
+    hubScopedEdges,
+    showAnaliticaLayer,
+    showAnalogicaLayer,
+    selectedRelationType,
+    categoryFilter,
+    roomFilters.minWeight
+  ]);
+
+  const hasEdgeFilterActive =
+    !showAnaliticaLayer ||
+    !showAnalogicaLayer ||
+    Boolean(selectedRelationType) ||
+    categoryFilter !== 'ALL' ||
+    roomFilters.minWeight !== null;
 
   const filteredNodes = useMemo(() => {
     let result = hubScopedNodes;
@@ -362,7 +459,8 @@ export function useBentoGraphData({
       });
     }
 
-    if (roomFilters.selectedRelationTypes.length > 0 || roomFilters.minWeight !== null) {
+    // Al apagar Analítica/Analógica o elegir relación/peso, acotar también nodos participantes (afecta Árbol, Radial y Bento)
+    if (hasEdgeFilterActive) {
       const connectedByAllowedEdges = new Set<string>();
       for (const e of preFilteredEdges) {
         connectedByAllowedEdges.add(e.source_id);
@@ -372,13 +470,21 @@ export function useBentoGraphData({
     }
 
     if (roomFilters.selectedEpochs.length > 0) {
-      result = result.filter((n) => roomFilters.selectedEpochs.includes(String(n.epoch || '').trim()));
+      result = result.filter((n) => {
+        const b = resolveEpochBand(n);
+        return Boolean(b && roomFilters.selectedEpochs.includes(b.label));
+      });
     }
 
     if (roomFilters.selectedRegions.length > 0) {
-      result = result.filter((n) =>
-        roomFilters.selectedRegions.includes(String(n.region || n.city_name || '').trim())
-      );
+      const otherSet = new Set(dynamicRoomFacets.otherRegionLabels);
+      result = result.filter((n) => {
+        const rg = normalizeRegionName(n.region || n.city_name);
+        if (!rg) return false;
+        if (roomFilters.selectedRegions.includes(rg)) return true;
+        if (roomFilters.selectedRegions.includes(OTHER_REGIONS_KEY) && otherSet.has(rg)) return true;
+        return false;
+      });
     }
 
     if (roomFilters.onlyWithImage) {
@@ -401,8 +507,10 @@ export function useBentoGraphData({
     hubScopedNodes,
     isolatedNodeIds,
     selectedTopics,
-    roomFilters,
+    hasEdgeFilterActive,
     preFilteredEdges,
+    roomFilters,
+    dynamicRoomFacets.otherRegionLabels,
     roomNodeStats
   ]);
 
@@ -567,7 +675,11 @@ export function useBentoGraphData({
       filteredEdges,
       collapsedIds,
       effectiveHubId,
-      mindmapSubLayout
+      mindmapSubLayout,
+      {
+        hideEmptyHubs: roomFilters.selectionBehavior === 'hide',
+        hasActiveFilters: activeRoomFiltersCount > 0 || hasEdgeFilterActive
+      }
     );
     visualNodes = res.visualNodes;
     visualEdges = res.visualEdges;
@@ -725,6 +837,8 @@ export function useBentoGraphData({
     relationsMenuRef,
     categoryFilter,
     setCategoryFilter,
+    selectedRelationType,
+    setSelectedRelationType,
     showAnaliticaLayer,
     setShowAnaliticaLayer,
     showAnalogicaLayer,
