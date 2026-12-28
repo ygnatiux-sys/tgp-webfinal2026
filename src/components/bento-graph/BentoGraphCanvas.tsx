@@ -641,6 +641,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     if (sel.type === 'hub' || sel.type === 'root') {
       const layers = new Set(roomEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
       setActiveScene({
+        salaId: activePuzzleSlug || 'red-global-tgp',
         title: sel.label,
         subtitle: `${roomNodes.length} piezas en esta sala`,
         anchorNode: sel.rawNode || null,
@@ -659,6 +660,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     const sceneNodes = roomNodes.filter((n) => idSet.has(n.id));
     const layers = new Set(connectedEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
     setActiveScene({
+      salaId: activePuzzleSlug || 'red-global-tgp',
       title: sel.label,
       subtitle: sel.epoch || undefined,
       anchorNode: sel.rawNode || null,
@@ -666,7 +668,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       nodes: sceneNodes.length > 0 ? sceneNodes : sel.rawNode ? [sel.rawNode] : [],
       edges: connectedEdges
     });
-  }, [g.selectedEntity, g.hubScopedNodes, g.hubScopedEdges]);
+  }, [activePuzzleSlug, g.selectedEntity, g.hubScopedNodes, g.hubScopedEdges]);
 
   const openRelationScene = useCallback(
     (relationCode: string) => {
@@ -682,6 +684,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       const sceneNodes = g.hubScopedNodes.filter((n) => idSet.has(n.id));
       const layers = new Set(matchedEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
       setActiveScene({
+        salaId: activePuzzleSlug || 'red-global-tgp',
         title: `Vínculos · ${code}`,
         subtitle: `${matchedEdges.length} conexiones registradas en la sala actual`,
         relationCode: code,
@@ -690,7 +693,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
         edges: matchedEdges
       });
     },
-    [g.hubScopedNodes, g.hubScopedEdges]
+    [activePuzzleSlug, g.hubScopedNodes, g.hubScopedEdges]
   );
 
   const openCategoryScene = useCallback(
@@ -707,6 +710,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       const sceneNodes = g.hubScopedNodes.filter((n) => idSet.has(n.id));
       const meta = EDGE_CATEGORY_META[cat];
       setActiveScene({
+        salaId: activePuzzleSlug || 'red-global-tgp',
         title: `Relaciones · ${meta?.shortLabel || cat}`,
         subtitle: meta?.description,
         relationCode: cat,
@@ -715,7 +719,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
         edges: matchedEdges
       });
     },
-    [g.hubScopedNodes, g.hubScopedEdges]
+    [activePuzzleSlug, g.hubScopedNodes, g.hubScopedEdges]
   );
 
   return (

@@ -1,0 +1,177 @@
+{
+  "clave_canonica": "red-global-tgp|analogica|MUTA_EN|node-charles-berlitz,node-david-hatcher-childress,node-erich-von-daniken,node-immanuel-velikovsky,node-michael-cremo",
+  "sala_id": "red-global-tgp",
+  "capa": "analogica",
+  "relacion_tipo": "MUTA_EN",
+  "titulo": "Arqueología Prohibida y Catastrofismo s. XX: del choque planetario al filtro de conocimiento",
+  "rango_anios_obras": "1950-1993",
+  "rango_anios_biograficos": "1895-2026",
+  "escala_temporal": "Siglo XX (posguerra a posguerra fría)",
+  "clasificacion_009": {
+    "dominio": "historiografia_heterodoxa",
+    "capa_editorial": "analogica",
+    "estatuto_epistemico": "genealogia_cultural_de_hipotesis_no_academicas",
+    "soporte_evidencia": "bibliografia_primaria_verificada_sin_cruce_turso",
+    "maestro": "MUTA_EN",
+    "sub_arista": "metamorfosis_soporte"
+  },
+  "nodos_ordenados": [
+    {
+      "nodo_id": "node-immanuel-velikovsky",
+      "nombre": "Immanuel Velikovsky",
+      "anio_nacimiento": 1895,
+      "anio_muerte": 1979,
+      "anio_obra_ancla": 1950,
+      "obra_ancla": "Worlds in Collision",
+      "editorial": "Macmillan / Doubleday (1950)",
+      "rol_en_linaje": "Catastrofismo cósmico y lectura literal de mitos antiguos"
+    },
+    {
+      "nodo_id": "node-erich-von-daniken",
+      "nombre": "Erich von Däniken",
+      "anio_nacimiento": 1935,
+      "anio_muerte": 2026,
+      "anio_obra_ancla": 1968,
+      "obra_ancla": "Erinnerungen an die Zukunft",
+      "editorial": "Primera edición alemana (1968)",
+      "rol_en_linaje": "Paleoastronáutica y salto al best-seller masivo"
+    },
+    {
+      "nodo_id": "node-charles-berlitz",
+      "nombre": "Charles Berlitz",
+      "anio_nacimiento": 1914,
+      "anio_muerte": 2003,
+      "anio_obra_ancla": 1974,
+      "obra_ancla": "The Bermuda Triangle (y The Mystery of Atlantis, 1969)",
+      "editorial": "Edición comercial masiva (1969 / 1974)",
+      "rol_en_linaje": "Formato de expediente de misterio y difusión masiva"
+    },
+    {
+      "nodo_id": "node-david-hatcher-childress",
+      "nombre": "David Hatcher Childress",
+      "anio_nacimiento": 1957,
+      "anio_muerte": null,
+      "anio_obra_ancla": 1988,
+      "obra_ancla": "Lost Cities of Ancient Lemuria & the Pacific",
+      "editorial": "Serie editorial de viaje y anomalías (1988)",
+      "rol_en_linaje": "Crónica itinerante de ciudades perdidas y difusión seriada"
+    },
+    {
+      "nodo_id": "node-michael-cremo",
+      "nombre": "Michael A. Cremo",
+      "anio_nacimiento": 1948,
+      "anio_muerte": null,
+      "anio_obra_ancla": 1993,
+      "obra_ancla": "Forbidden Archeology: The Hidden History of the Human Race",
+      "editorial": "Bhaktivedanta Institute, San Diego (1993, con Richard L. Thompson)",
+      "rol_en_linaje": "Giro epistemológico: tesis del filtro de conocimiento institucional"
+    }
+  ],
+  "escena_resumen": "Entre 1950 y 1993, cinco autores desplazaron el foco del misterio antiguo desde las catástrofes planetarias (Velikovsky) y los antiguos astronautas (von Däniken) hacia la crónica comercial de anomalías (Berlitz, Childress) y la crítica al llamado filtro de conocimiento académico (Cremo). La relación es analógica: documenta la mutación de un formato editorial, no una escuela académica ni pruebas empíricas validadas.",
+  "informe_estructurado": {
+    "tesis": "Entre 1950 y 1993 el ensayo heterodoxo muta desde la especulación cósmico-mítica hacia una industria editorial global y, finalmente, hacia una teoría del sesgo institucional sobre la evidencia arqueológica.",
+    "secuencia_comentada": [
+      {
+        "nodo_id": "node-immanuel-velikovsky",
+        "hito": "1950 · Worlds in Collision",
+        "funcion": "Establece el molde de posguerra: cruzar mitología comparada con hipótesis físicas rechazadas por el consenso científico."
+      },
+      {
+        "nodo_id": "node-erich-von-daniken",
+        "hito": "1968 · Erinnerungen an die Zukunft",
+        "funcion": "Reemplaza el agente astronómico por intervención extraterrestre y convierte el género en fenómeno editorial planetario."
+      },
+      {
+        "nodo_id": "node-charles-berlitz",
+        "hito": "1969-1974 · The Mystery of Atlantis / The Bermuda Triangle",
+        "funcion": "Estandariza el libro de anomalías geográficas y mitos atlantistas para consumo de masas."
+      },
+      {
+        "nodo_id": "node-david-hatcher-childress",
+        "hito": "1988 · Lost Cities of Ancient Lemuria & the Pacific",
+        "funcion": "Consolida la crónica de viaje alternativa y el inventario seriado de sitios y ciudades perdidas."
+      },
+      {
+        "nodo_id": "node-michael-cremo",
+        "hito": "1993 · Forbidden Archeology",
+        "funcion": "Desplaza el eje hacia la sociología de la ciencia, proponiendo un 'filtro de conocimiento' para defender una antigüedad humana extrema alineada con fuentes védicas."
+      }
+    ],
+    "limite_de_prueba": "Este recorte analógico no prueba herencia directa obligada entre los cinco autores ni valida sus hipótesis frente a la astronomía, la geología o la paleoantropología. Tampoco contiene todavía citas textuales paginadas desde Turso."
+  },
+  "notas_rag": [
+    {
+      "id": "rag-velikovsky-1950-01",
+      "nodo_id": "node-immanuel-velikovsky",
+      "orden": 1,
+      "autor": "Immanuel Velikovsky",
+      "obra": "Worlds in Collision",
+      "anio": 1950,
+      "editorial_o_contexto": "Macmillan (abril 1950) / Doubleday, Nueva York",
+      "cita_o_sintesis": "En el prefacio formula un programa de catástrofes celestes ocurridas en tiempos históricos basadas en tradiciones míticas y registros antiguos de distintos pueblos.",
+      "tipo_nota": "fuente_primaria",
+      "turso_libro_id": null,
+      "turso_fragmento_id": null,
+      "estado_verificacion": "pendiente_cruce_turso"
+    },
+    {
+      "id": "rag-daniken-1968-01",
+      "nodo_id": "node-erich-von-daniken",
+      "orden": 2,
+      "autor": "Erich von Däniken",
+      "obra": "Erinnerungen an die Zukunft (Chariots of the Gods?)",
+      "anio": 1968,
+      "editorial_o_contexto": "Primera edición 1968; autor fallecido el 10/01/2026 (90 años)",
+      "cita_o_sintesis": "Populariza la hipótesis de los antiguos astronautas en monumentos y trazados como Nazca; obra eje de la paleoastronáutica de masas.",
+      "tipo_nota": "fuente_primaria",
+      "turso_libro_id": null,
+      "turso_fragmento_id": null,
+      "estado_verificacion": "pendiente_cruce_turso"
+    },
+    {
+      "id": "rag-berlitz-1974-01",
+      "nodo_id": "node-charles-berlitz",
+      "orden": 3,
+      "autor": "Charles Berlitz",
+      "obra": "The Bermuda Triangle / The Mystery of Atlantis",
+      "anio": 1974,
+      "editorial_o_contexto": "1969 (Atlantis, ed. rev. 1976) y 1974 (Bermuda Triangle)",
+      "cita_o_sintesis": "Articula la transición entre la atlantología clásica y el expediente de misterio geográfico contemporáneo de circulación masiva.",
+      "tipo_nota": "fuente_primaria",
+      "turso_libro_id": null,
+      "turso_fragmento_id": null,
+      "estado_verificacion": "pendiente_cruce_turso"
+    },
+    {
+      "id": "rag-childress-1988-01",
+      "nodo_id": "node-david-hatcher-childress",
+      "orden": 4,
+      "autor": "David Hatcher Childress",
+      "obra": "Lost Cities of Ancient Lemuria & the Pacific",
+      "anio": 1988,
+      "editorial_o_contexto": "Serie Lost Cities (1988)",
+      "cita_o_sintesis": "Compila relatos de exploración y teorías de continentes perdidos en clave de narrativa de viaje alternativa.",
+      "tipo_nota": "fuente_primaria",
+      "turso_libro_id": null,
+      "turso_fragmento_id": null,
+      "estado_verificacion": "pendiente_cruce_turso"
+    },
+    {
+      "id": "rag-cremo-1993-01",
+      "nodo_id": "node-michael-cremo",
+      "orden": 5,
+      "autor": "Michael A. Cremo y Richard L. Thompson",
+      "obra": "Forbidden Archeology: The Hidden History of the Human Race",
+      "anio": 1993,
+      "editorial_o_contexto": "Bhaktivedanta Institute, San Diego (1993)",
+      "cita_o_sintesis": "Propone el concepto de 'knowledge filter' (filtro de conocimiento) para explicar el descarte académico de registros anómalos en paleoantropología.",
+      "tipo_nota": "fuente_primaria",
+      "turso_libro_id": null,
+      "turso_fragmento_id": null,
+      "estado_verificacion": "pendiente_cruce_turso"
+    }
+  ],
+  "hash_fuentes": "seed-arqueologia-prohibida-v1",
+  "modelo_generador": "manual_verificado_v1",
+  "estado": "publicado"
+}

@@ -14,6 +14,7 @@ import { handleRunSoma } from './handlers/runSoma.js';
 import { handleSmartAssistant } from './handlers/smartAssistant.js';
 import { handleSyncTursoCounts } from './handlers/syncTursoCounts.js';
 import { handleRelacionDossiers } from './handlers/relacionDossiers.js';
+import { handleEscenaInforme, handleMacroSalas } from './handlers/escenaInforme.js';
 import { handleBodegaRoom } from './rooms/bodegaRoom.js';
 import { handleFileDistillerRoom } from './rooms/fileDistillerRoom.js';
 import { handleRepoHunterRoom } from './rooms/repoHunterRoom.js';
@@ -53,7 +54,9 @@ const ROUTE_HANDLERS = {
   'run-soma': handleRunSoma,
   'smart-assistant': handleSmartAssistant,
   'sync-turso-counts': handleSyncTursoCounts,
-  'relacion-dossiers': handleRelacionDossiers
+  'relacion-dossiers': handleRelacionDossiers,
+  'escena-informe': handleEscenaInforme,
+  'macro-salas': handleMacroSalas
 };
 
 export async function onRequest(context) {

@@ -38,6 +38,7 @@ export interface PuzzleApiEdgeInput {
   sub_arista?: string | null;
   verbo_llano?: string | null;
   relation_label?: string | null;
+  weight?: number | null;
   fuente?: string | null;
   nota_breve?: string | null;
 }
@@ -71,14 +72,19 @@ export function adaptPuzzleNodeForDissection(node: PuzzleApiNodeInput): Dissecti
 }
 
 export function adaptPuzzleEdgeForDissection(edge: PuzzleApiEdgeInput): DissectionEdge {
+  const realWeight =
+    typeof edge.weight === 'number' && Number.isFinite(edge.weight) && edge.weight > 0
+      ? edge.weight
+      : 4;
   return {
     id: edge.id,
     source_id: edge.source_id,
     target_id: edge.target_id,
     layer: edge.layer || 'analitica',
     relation_type: edge.conector_maestro || edge.sub_arista || undefined,
+    sub_arista: edge.sub_arista || undefined,
     relation_label: edge.verbo_llano || edge.relation_label || undefined,
-    weight: 4,
+    weight: realWeight,
     book_or_source_title: edge.fuente || undefined,
     evidence_book: edge.fuente || undefined,
     evidence_note: edge.nota_breve || undefined

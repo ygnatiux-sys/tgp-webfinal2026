@@ -95,23 +95,29 @@ const PERIOD_CHRONO_MAP: Array<[RegExp, number]> = [
 
 /**
  * Clave de orden cronológico ascendente (más antiguo → más reciente):
- * 1) Primer año numérico detectado en `epoch` (soporta a. C. / BCE como negativo).
- * 2) Si `epoch` no trae año, usa `year_start` numérico.
- * 3) Si tampoco existe, mapea el período textual histórico (y "Presente" -> 2025).
- * 4) Sin fecha ni período reconocible -> 99999 (al final, orden alfabético).
+ * Prioriza la historia editorial (obra ancla) sobre el año de nacimiento:
+ * 1) `anio_obra_ancla` si viene enriquecido, o `year_start` numérico (en D1 guarda el año de la obra ancla).
+ * 2) Año dentro de paréntesis en `epoch` (ej. "(Worlds in Collision, 1950)" -> 1950).
+ * 3) Primer año numérico de `epoch` (soporta a. C. / BCE como negativo).
+ * 4) Período textual histórico ("Presente" -> 2025).
+ * 5) Sin fecha ni período reconocible -> 99999 (orden alfabético al final).
  */
 export function extractChronoSortKey(node: BentoNode): number {
-  const ep = String(node.epoch || '').trim();
-  if (ep) {
-    const bceMatch = ep.match(/(-?\d{1,4})\s*(a\.?\s*c\.?|bce)/i);
-    if (bceMatch) return -Math.abs(parseInt(bceMatch[1], 10));
-    const firstYearMatch = ep.match(/\b(\d{3,4})\b/);
-    if (firstYearMatch) return parseInt(firstYearMatch[1], 10);
+  const obraAncla = (node as any).anio_obra_ancla;
+  if (typeof obraAncla === 'number' && Number.isFinite(obraAncla)) {
+    return obraAncla;
   }
   if (typeof node.year_start === 'number' && Number.isFinite(node.year_start)) {
     return node.year_start;
   }
+  const ep = String(node.epoch || '').trim();
   if (ep) {
+    const parenMatch = ep.match(/\([^)]*?(\d{3,4})[^)]*\)/);
+    if (parenMatch) return parseInt(parenMatch[1], 10);
+    const bceMatch = ep.match(/(-?\d{1,4})\s*(a\.?\s*c\.?|bce)/i);
+    if (bceMatch) return -Math.abs(parseInt(bceMatch[1], 10));
+    const firstYearMatch = ep.match(/\b(\d{3,4})\b/);
+    if (firstYearMatch) return parseInt(firstYearMatch[1], 10);
     for (const [rx, approx] of PERIOD_CHRONO_MAP) {
       if (rx.test(ep)) return approx;
     }
