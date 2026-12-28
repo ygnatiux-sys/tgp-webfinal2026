@@ -55,6 +55,15 @@ const MATCH_STOPWORDS = new Set([
   'sobre', 'entre', 'desde', 'hacia', 'siglo', 'siglos'
 ]);
 
+function normalizeLabelKey(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function significantTokens(text) {
   return String(text || '')
     .normalize('NFD')
@@ -1329,19 +1338,43 @@ export async function onRequestPost({ request, env }) {
     // Resolver qué nodos necesitan miniatura pública en tgp-storage (sin frenar la ingesta)
     const nodesNeedingThumb = [];
     const existingRowBySlug = new Map();
+    const nodesByTypeCache = new Map();
+
+    async function findExistingByNormalizedLabel(label, type) {
+      const targetKey = normalizeLabelKey(label);
+      if (!targetKey || !type) return null;
+      let rows = nodesByTypeCache.get(type);
+      if (!rows) {
+        const res = await db
+          .prepare(
+            `SELECT id, slug, label, metadata_json, r2_thumb_key, primary_image_url
+             FROM bento_nodes
+             WHERE type = ?1`
+          )
+          .bind(type)
+          .all();
+        rows = res?.results || [];
+        nodesByTypeCache.set(type, rows);
+      }
+      return rows.find((r) => normalizeLabelKey(r.label) === targetKey) || null;
+    }
+
     for (const n of normalized.nodes) {
       let existing = null;
       if (n.wikidata_qid) {
         existing = await db
-          .prepare(`SELECT id, metadata_json, r2_thumb_key, primary_image_url FROM bento_nodes WHERE wikidata_qid = ?1 LIMIT 1`)
+          .prepare(`SELECT id, slug, metadata_json, r2_thumb_key, primary_image_url FROM bento_nodes WHERE wikidata_qid = ?1 LIMIT 1`)
           .bind(n.wikidata_qid)
           .first();
       }
       if (!existing) {
         existing = await db
-          .prepare(`SELECT id, metadata_json, r2_thumb_key, primary_image_url FROM bento_nodes WHERE slug = ?1 LIMIT 1`)
+          .prepare(`SELECT id, slug, metadata_json, r2_thumb_key, primary_image_url FROM bento_nodes WHERE slug = ?1 LIMIT 1`)
           .bind(n.slug)
           .first();
+      }
+      if (!existing) {
+        existing = await findExistingByNormalizedLabel(n.label, n.type);
       }
       if (existing) existingRowBySlug.set(n.slug, existing);
       const hasThumb = Boolean(n.r2_thumb_key || n.primary_image_url || existing?.r2_thumb_key || existing?.primary_image_url);
@@ -1353,6 +1386,7 @@ export async function onRequestPost({ request, env }) {
     const fetchedThumbs = await resolveThumbsInBatches(nodesNeedingThumb, env.R2_BENTO_MEDIA, 4);
 
     const resolvedIdBySlug = new Map();
+    const canonicalSlugByInput = new Map();
     let nodesUpserted = 0;
     let edgesUpserted = 0;
     let thumbsResolved = 0;
@@ -1363,6 +1397,8 @@ export async function onRequestPost({ request, env }) {
       if (thumb) thumbsResolved++;
 
       const nodeId = existing?.id || `node-buzon-${n.slug}`;
+      const canonicalSlug = existing?.slug || n.slug;
+      canonicalSlugByInput.set(n.slug, canonicalSlug);
       const finalR2Key = n.r2_thumb_key || thumb?.r2Key || null;
       const finalImgUrl = n.primary_image_url || thumb?.publicUrl || null;
       const hasAnyThumb = Boolean(finalR2Key || finalImgUrl || existing?.r2_thumb_key || existing?.primary_image_url);
@@ -1389,26 +1425,26 @@ export async function onRequestPost({ request, env }) {
         await db
           .prepare(
             `UPDATE bento_nodes
-             SET label = COALESCE(?2, label),
-                 summary = COALESCE(?3, summary),
-                 epoch = COALESCE(?4, epoch),
-                 year_start = COALESCE(?5, year_start),
-                 year_end = COALESCE(?6, year_end),
-                 city_name = COALESCE(?7, city_name),
-                 region = COALESCE(?8, region),
-                 dominio = COALESCE(?9, dominio),
-                 capa_editorial = COALESCE(?10, capa_editorial),
-                 estatuto_epistemico = COALESCE(?11, estatuto_epistemico),
-                 soporte_evidencia = COALESCE(?12, soporte_evidencia),
-                 evidencia_r2_key = COALESCE(?13, evidencia_r2_key),
+             SET label = COALESCE(NULLIF(TRIM(label), ''), ?2),
+                 summary = COALESCE(NULLIF(TRIM(summary), ''), ?3),
+                 epoch = COALESCE(NULLIF(TRIM(epoch), ''), ?4),
+                 year_start = COALESCE(year_start, ?5),
+                 year_end = COALESCE(year_end, ?6),
+                 city_name = COALESCE(NULLIF(TRIM(city_name), ''), ?7),
+                 region = COALESCE(NULLIF(TRIM(region), ''), ?8),
+                 dominio = COALESCE(NULLIF(TRIM(dominio), ''), ?9),
+                 capa_editorial = COALESCE(NULLIF(TRIM(capa_editorial), ''), ?10),
+                 estatuto_epistemico = COALESCE(NULLIF(TRIM(estatuto_epistemico), ''), ?11),
+                 soporte_evidencia = COALESCE(NULLIF(TRIM(soporte_evidencia), ''), ?12),
+                 evidencia_r2_key = COALESCE(NULLIF(TRIM(evidencia_r2_key), ''), ?13),
                  metadata_json = COALESCE(?14, metadata_json),
-                 r2_thumb_key = COALESCE(r2_thumb_key, ?15),
-                 primary_image_url = COALESCE(primary_image_url, ?16),
-                 img_autor = COALESCE(img_autor, ?17),
-                 img_licencia = COALESCE(img_licencia, ?18),
-                 imagen_requiere_curaduria = ?19,
-                 lat = COALESCE(?20, lat),
-                 lng = COALESCE(?21, lng),
+                 r2_thumb_key = COALESCE(NULLIF(TRIM(r2_thumb_key), ''), ?15),
+                 primary_image_url = COALESCE(NULLIF(TRIM(primary_image_url), ''), ?16),
+                 img_autor = COALESCE(NULLIF(TRIM(img_autor), ''), ?17),
+                 img_licencia = COALESCE(NULLIF(TRIM(img_licencia), ''), ?18),
+                 imagen_requiere_curaduria = CASE WHEN COALESCE(NULLIF(TRIM(r2_thumb_key), ''), NULLIF(TRIM(primary_image_url), ''), ?15, ?16) IS NOT NULL THEN 0 ELSE imagen_requiere_curaduria END,
+                 lat = COALESCE(lat, ?19),
+                 lng = COALESCE(lng, ?20),
                  status = 'grounded',
                  actualizado_en = datetime('now')
              WHERE id = ?1`
@@ -1432,7 +1468,6 @@ export async function onRequestPost({ request, env }) {
             finalImgUrl,
             thumb?.author || null,
             thumb?.license || null,
-            needsCuraduria,
             n.lat ?? null,
             n.lng ?? null
           )
@@ -1501,7 +1536,9 @@ export async function onRequestPost({ request, env }) {
       }
       if (!sourceId || !targetId) continue;
 
-      const edgeId = `edge-buzon-${e.source_slug}-${e.relation_type.toLowerCase()}-${e.target_slug}`.slice(0, 120);
+      const srcSlugCanonical = canonicalSlugByInput.get(e.source_slug) || e.source_slug;
+      const tgtSlugCanonical = canonicalSlugByInput.get(e.target_slug) || e.target_slug;
+      const edgeId = `edge-buzon-${srcSlugCanonical}-${e.relation_type.toLowerCase()}-${tgtSlugCanonical}`.slice(0, 120);
       const category = e.layer === 'analogica' ? 'ANALOGICA' : 'ANALITICA';
       const edgeMetaStr = e.metadata_json ? JSON.stringify(e.metadata_json) : '{}';
 
@@ -1518,7 +1555,7 @@ export async function onRequestPost({ request, env }) {
              book_or_source_title = excluded.book_or_source_title,
              evidence_note = COALESCE(excluded.evidence_note, bento_edges.evidence_note),
              metadata_json = CASE WHEN excluded.metadata_json != '{}' THEN excluded.metadata_json ELSE bento_edges.metadata_json END,
-             estado_revision = 'aprobado'`
+             estado_revision = CASE WHEN bento_edges.estado_revision = 'aprobado' THEN 'aprobado' ELSE excluded.estado_revision END`
         )
         .bind(
           edgeId,
