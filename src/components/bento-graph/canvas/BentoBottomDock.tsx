@@ -85,7 +85,97 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
 }) => {
   const [glossaryPinned, setGlossaryPinned] = useState(false);
   const [glossaryHover, setGlossaryHover] = useState(false);
+  const [dockVisible, setDockVisible] = useState(true);
+  const [dockManualLock, setDockManualLock] = useState(false);
+  const [dockHovered, setDockHovered] = useState(false);
+  const [dockFocusWithin, setDockFocusWithin] = useState(false);
   const glossaryRef = useRef<HTMLDivElement | null>(null);
+  const dockLeaveTimerRef = useRef<number | null>(null);
+  const initialHideTimerRef = useRef<number | null>(null);
+
+  const hasOpenOverlay =
+    isRelationsMenuOpen || isFiltersMenuOpen || showTimeFilter || glossaryPinned || glossaryHover;
+  const totalActiveIndicator =
+    activeRoomFiltersCount +
+    (selectedRelationType ? 1 : 0) +
+    (categoryFilter !== 'ALL' ? 1 : 0) +
+    (!showAnaliticaLayer ? 1 : 0) +
+    (!showAnalogicaLayer ? 1 : 0);
+
+  const clearDockTimers = () => {
+    if (dockLeaveTimerRef.current !== null) {
+      window.clearTimeout(dockLeaveTimerRef.current);
+      dockLeaveTimerRef.current = null;
+    }
+    if (initialHideTimerRef.current !== null) {
+      window.clearTimeout(initialHideTimerRef.current);
+      initialHideTimerRef.current = null;
+    }
+  };
+
+  // Auto-ocultado inicial tras 400ms de inactividad (si no hay interacción ni menús abiertos)
+  useEffect(() => {
+    initialHideTimerRef.current = window.setTimeout(() => {
+      setDockVisible(false);
+    }, 400);
+    return clearDockTimers;
+  }, []);
+
+  // Ocultar apenas el usuario hace scroll/drag sobre el lienzo (si no está bloqueado por menú/hover/foco)
+  useEffect(() => {
+    const onCanvasInteract = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('[data-grafo-bottom-dock="true"]')) return;
+      if (!hasOpenOverlay && !dockHovered && !dockFocusWithin) {
+        setDockManualLock(false);
+        setDockVisible(false);
+      }
+    };
+    window.addEventListener('wheel', onCanvasInteract, { passive: true });
+    window.addEventListener('pointerdown', onCanvasInteract, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onCanvasInteract);
+      window.removeEventListener('pointerdown', onCanvasInteract);
+    };
+  }, [hasOpenOverlay, dockHovered, dockFocusWithin]);
+
+  // Atajo de teclado C o H para alternar mostrar/ocultar la barra inferior
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target as HTMLElement | null)?.isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'c' || e.key === 'C' || e.key === 'h' || e.key === 'H') {
+        e.preventDefault();
+        clearDockTimers();
+        setDockVisible((prev) => {
+          const next = !prev;
+          setDockManualLock(next);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Mantener visible mientras haya menú abierto o foco interno; al cerrarse, ocultar tras 280ms
+  useEffect(() => {
+    if (hasOpenOverlay || dockFocusWithin || dockHovered || dockManualLock) {
+      clearDockTimers();
+      setDockVisible(true);
+      return;
+    }
+    dockLeaveTimerRef.current = window.setTimeout(() => {
+      setDockVisible(false);
+    }, 280);
+    return () => {
+      if (dockLeaveTimerRef.current !== null) {
+        window.clearTimeout(dockLeaveTimerRef.current);
+        dockLeaveTimerRef.current = null;
+      }
+    };
+  }, [hasOpenOverlay, dockFocusWithin, dockHovered, dockManualLock]);
 
   useEffect(() => {
     if (!glossaryPinned) return;
@@ -99,9 +189,104 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
   }, [glossaryPinned]);
 
   const glossaryOpen = glossaryPinned || glossaryHover;
+  const isDockShown = dockVisible || hasOpenOverlay || dockFocusWithin || dockHovered || dockManualLock;
+
+  const revealDockNow = () => {
+    clearDockTimers();
+    setDockVisible(true);
+  };
 
   return (
-    <div className="absolute bottom-5 left-4 z-20 max-w-[calc(100vw-2rem)]">
+    <>
+      <style>{`
+        .tgp-bottom-dock-shell {
+          will-change: transform, opacity;
+          transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .tgp-bottom-dock-shell[data-visible="true"] {
+          transform: translate3d(0, 0, 0);
+          opacity: 1;
+          pointer-events: auto;
+          transition-duration: 160ms;
+        }
+        .tgp-bottom-dock-shell[data-visible="false"] {
+          transform: translate3d(0, calc(100% + 16px), 0);
+          opacity: 0;
+          pointer-events: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .tgp-bottom-dock-shell,
+          .tgp-bottom-dock-shell[data-visible="true"],
+          .tgp-bottom-dock-shell[data-visible="false"] {
+            transform: none !important;
+            transition: opacity 150ms linear !important;
+          }
+        }
+      `}</style>
+
+      {/* Franja invisible fija en el borde inferior (~56px) para activar la barra con hover/mousemove */}
+      {!isDockShown && (
+        <div
+          aria-hidden="true"
+          onMouseEnter={revealDockNow}
+          onMouseMove={revealDockNow}
+          className="fixed inset-x-0 bottom-0 h-[56px] z-20 pointer-events-auto"
+        />
+      )}
+
+      {/* Pestaña/asa compacta centrada abajo (<= 28px) para táctil/móvil/teclado + aviso de filtros activos */}
+      {!isDockShown && (
+        <div
+          data-grafo-bottom-dock="true"
+          className="fixed bottom-2 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              clearDockTimers();
+              setDockManualLock(true);
+              setDockVisible(true);
+            }}
+            onMouseEnter={revealDockNow}
+            aria-label="Mostrar controles inferiores (tecla C o H)"
+            title="Mostrar barra de controles (C / H)"
+            className="h-[26px] max-h-[28px] px-3 rounded-full bg-[#141517]/82 hover:bg-[#1E2026]/95 border border-white/[0.14] backdrop-blur-md shadow-lg flex items-center gap-1.5 text-[11px] font-medium text-[#C4C7CE] hover:text-white cursor-pointer transition focus:outline-none"
+          >
+            <span className="w-4 h-0.5 rounded-full bg-white/35" />
+            <span>
+              {totalActiveIndicator > 0 ? `Controles · ${totalActiveIndicator}` : 'Controles'}
+            </span>
+            {totalActiveIndicator > 0 && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#8BB4E0]" />
+            )}
+          </button>
+        </div>
+      )}
+
+      <div
+        data-grafo-bottom-dock="true"
+        data-visible={isDockShown ? 'true' : 'false'}
+        onMouseEnter={() => {
+          clearDockTimers();
+          setDockHovered(true);
+          setDockVisible(true);
+        }}
+        onMouseLeave={() => {
+          setDockHovered(false);
+          setDockManualLock(false);
+        }}
+        onFocusCapture={() => {
+          clearDockTimers();
+          setDockFocusWithin(true);
+          setDockVisible(true);
+        }}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setDockFocusWithin(false);
+          }
+        }}
+        className="tgp-bottom-dock-shell absolute bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[calc(100vw-2rem)]"
+      >
       <div className="flex flex-wrap items-center gap-1 px-2 py-1 rounded-full bg-[#141517]/88 backdrop-blur-md border border-white/[0.10] shadow-2xl">
         {/* Capa Analítica (estado activo/inactivo inequívoco, sin depender de :focus) */}
         <button
@@ -421,6 +606,7 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 };

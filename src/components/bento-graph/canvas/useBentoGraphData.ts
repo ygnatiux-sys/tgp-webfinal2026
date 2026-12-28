@@ -625,13 +625,13 @@ export function useBentoGraphData({
     }
 
     const contentW = Math.max(120, maxX - minX);
-    const contentH = Math.max(120, maxY - minY);
-    const pad = 0.15;
+    const contentH = Math.max(120, maxY - minY + 56);
+    const pad = 0.14;
     const availW = rect.width * (1 - pad * 2);
-    const availH = rect.height * (1 - pad * 2);
+    const availH = (rect.height - 44) * (1 - pad * 2);
     const scale = Math.min(1.15, Math.max(0.22, Math.min(availW / contentW, availH / contentH)));
     const tx = rect.width / 2 - (minX + contentW / 2) * scale;
-    const ty = rect.height / 2 - (minY + contentH / 2) * scale;
+    const ty = (rect.height - 32) / 2 - (minY + contentH / 2) * scale;
 
     d3.select(svgRef.current)
       .transition()

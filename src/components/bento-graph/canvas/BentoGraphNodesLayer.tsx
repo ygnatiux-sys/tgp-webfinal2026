@@ -79,7 +79,16 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
         clusterContainers.map((box) => {
           const isEmptyBox = box.count === 0;
           if (isEmptyBox && selectionBehavior === 'hide') return null;
-          const rawHeader = `${box.title.toUpperCase()}${box.era ? ` · ${box.era}` : ''} (${box.count})`;
+          // Evitar duplicar el rango de fechas si box.title ya incluye box.era (ej. "(1950–1993) · 1950 - 1993")
+          const normDigits = (s?: string) => String(s || '').replace(/[–—-]/g, '-').replace(/\s+/g, '').toLowerCase();
+          const titleNorm = normDigits(box.title);
+          const eraNorm = normDigits(box.era);
+          const eraYearPairs = String(box.era || '').match(/\d{3,4}/g) || [];
+          const eraAlreadyInTitle =
+            !eraNorm ||
+            titleNorm.includes(eraNorm) ||
+            (eraYearPairs.length >= 2 && eraYearPairs.every((y) => titleNorm.includes(y)));
+          const rawHeader = `${box.title.toUpperCase()}${!eraAlreadyInTitle && box.era ? ` · ${box.era}` : ''} (${box.count})`;
           const maxChars = Math.max(24, Math.floor((box.width - 32) / (semanticLevel === 'far' ? 10.5 : 6.4)));
           const safeHeader = rawHeader.length > maxChars ? `${rawHeader.slice(0, maxChars - 1)}…` : rawHeader;
           const clipId = `cluster-title-clip-${box.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;

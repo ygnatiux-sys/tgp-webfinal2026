@@ -797,6 +797,16 @@ html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#141517]"] {
   border-color: var(--border-subtle) !important;
 }
 
+/* Asa inferior compacta ("Controles") y barra inferior progresiva en modos diurnos */
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-bottom-dock="true"] > button,
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-bottom-dock="true"] > button,
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-bottom-dock="true"] > button {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14) !important;
+}
+
 /* Panel Cinemático "Escena" en modos diurnos (Cielo, Pizarra, Cozy) */
 html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-scene="overlay"],
 html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-scene="overlay"],

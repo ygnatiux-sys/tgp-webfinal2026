@@ -70,6 +70,55 @@ const CLUSTER_PALETTE = [
   '#34D399'
 ];
 
+const PERIOD_CHRONO_MAP: Array<[RegExp, number]> = [
+  [/paleol[ií]tic/i, -12000],
+  [/neol[ií]tic/i, -6000],
+  [/predin[aá]stic/i, -3200],
+  [/bronce\s+antiguo|bronce\s+temprano/i, -2400],
+  [/dinast[ií]a\s+shang/i, -1400],
+  [/egipto\s+fara[oó]nico|reino\s+nuevo/i, -1350],
+  [/sanxingdui/i, -1200],
+  [/bronce\s+tard[ií]o|bronce\s+final/i, -1100],
+  [/edad\s+del\s+bronce/i, -2000],
+  [/edad\s+del\s+hierro/i, -750],
+  [/woodland|hopewell/i, -200],
+  [/antig[uü]edad|cl[aá]sic/i, -300],
+  [/edad\s+media|medieval/i, 1100],
+  [/renacimiento/i, 1500],
+  [/barroco/i, 1650],
+  [/ilustraci[oó]n/i, 1760],
+  [/thule|edad\s+moderna/i, 1550],
+  [/siglo\s+xix/i, 1850],
+  [/siglo\s+xx\b/i, 1950],
+  [/siglo\s+xxi|contempor[aá]ne|presente/i, 2025]
+];
+
+/**
+ * Clave de orden cronológico ascendente (más antiguo → más reciente):
+ * 1) Primer año numérico detectado en `epoch` (soporta a. C. / BCE como negativo).
+ * 2) Si `epoch` no trae año, usa `year_start` numérico.
+ * 3) Si tampoco existe, mapea el período textual histórico (y "Presente" -> 2025).
+ * 4) Sin fecha ni período reconocible -> 99999 (al final, orden alfabético).
+ */
+export function extractChronoSortKey(node: BentoNode): number {
+  const ep = String(node.epoch || '').trim();
+  if (ep) {
+    const bceMatch = ep.match(/(-?\d{1,4})\s*(a\.?\s*c\.?|bce)/i);
+    if (bceMatch) return -Math.abs(parseInt(bceMatch[1], 10));
+    const firstYearMatch = ep.match(/\b(\d{3,4})\b/);
+    if (firstYearMatch) return parseInt(firstYearMatch[1], 10);
+  }
+  if (typeof node.year_start === 'number' && Number.isFinite(node.year_start)) {
+    return node.year_start;
+  }
+  if (ep) {
+    for (const [rx, approx] of PERIOD_CHRONO_MAP) {
+      if (rx.test(ep)) return approx;
+    }
+  }
+  return 99999;
+}
+
 function makeCurve(sx: number, sy: number, tx: number, ty: number): { path: string; midX: number; midY: number } {
   const midX = (sx + tx) / 2;
   const midY = (sy + ty) / 2;
@@ -105,14 +154,22 @@ export function computeMindmapLayout(
   const ROW_GAP = 16;
 
   // Mapear hijos por hub (soporta tanto hub_id directo como relación M:N en hub_ids)
+  // Orden cronológico ascendente dentro de cada grupo (más antiguo arriba/izquierda → más reciente abajo/derecha)
   const hubNodesMap = new Map<string, BentoNode[]>();
   const assignedIds = new Set<string>();
   for (const h of targetHubs) {
-    const matched = nodes.filter(
-      (n) =>
-        !assignedIds.has(n.id) &&
-        (n.hub_id === h.id || (Array.isArray(n.hub_ids) && n.hub_ids.includes(h.id)))
-    );
+    const matched = nodes
+      .filter(
+        (n) =>
+          !assignedIds.has(n.id) &&
+          (n.hub_id === h.id || (Array.isArray(n.hub_ids) && n.hub_ids.includes(h.id)))
+      )
+      .sort((a, b) => {
+        const ka = extractChronoSortKey(a);
+        const kb = extractChronoSortKey(b);
+        if (ka !== kb) return ka - kb;
+        return a.label.localeCompare(b.label, 'es');
+      });
     matched.forEach((n) => assignedIds.add(n.id));
     hubNodesMap.set(h.id, matched);
   }
