@@ -851,6 +851,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
           onSelectGrafoTheme={setGrafoTheme}
           grafoScale={grafoScale}
           onSelectGrafoScale={setGrafoScale}
+          estatutoMode={g.estatutoMode}
+          onSelectEstatutoMode={g.setEstatutoMode}
         />
         </div>
 
@@ -988,6 +990,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                 }}
                 onRunSomaPrompt={handleRunSoma}
                 onOpenScene={openNodeScene}
+                onPromoteNode={(nodeId) => g.promoteEntity('node', nodeId)}
               />
             </div>
           )}
@@ -1121,6 +1124,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     currentHubId={g.effectiveHubId}
                     onRefreshGraph={activePuzzleSlug ? () => loadPuzzleInGrafo(activePuzzleSlug) : g.reloadGraph}
                     onSelectNode={selectNodeToDetail}
+                    onPromoteEntity={g.promoteEntity}
                   />
                 ) : g.viewMode === 'map' ? (
                   <BentoLeafletMap

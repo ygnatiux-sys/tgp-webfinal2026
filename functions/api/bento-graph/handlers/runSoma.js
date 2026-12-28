@@ -23,8 +23,8 @@ export async function handleRunSoma(request, env, jsonHeaders) {
   let edges = [];
   if (db) {
     const [nR, eR] = await Promise.all([
-      db.prepare('SELECT * FROM bento_nodes ORDER BY created_at DESC').all(),
-      db.prepare('SELECT * FROM bento_edges ORDER BY weight DESC, created_at DESC').all()
+      db.prepare("SELECT * FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY created_at DESC").all(),
+      db.prepare("SELECT * FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY weight DESC, created_at DESC").all()
     ]);
     nodes = nR.results || [];
     edges = (eR.results || []).map((e) => {

@@ -448,8 +448,8 @@ export async function handleCompileChapter(db, env, body, jsonHeaders) {
   }
 
   const [allNodesR, allEdgesR, allGroundingR] = await Promise.all([
-    db.prepare(`SELECT * FROM bento_nodes`).all(),
-    db.prepare(`SELECT * FROM bento_edges ORDER BY weight DESC`).all(),
+    db.prepare(`SELECT * FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico'`).all(),
+    db.prepare(`SELECT * FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY weight DESC`).all(),
     db.prepare(`SELECT * FROM node_grounding_corpus`).all()
   ]);
 

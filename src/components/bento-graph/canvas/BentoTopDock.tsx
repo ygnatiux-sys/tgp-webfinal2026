@@ -54,6 +54,8 @@ interface BentoTopDockProps {
   onSelectGrafoTheme?: (theme: 'dark' | 'cielo' | 'pizarra' | 'cozy') => void;
   grafoScale?: 'normal' | 'medium' | 'large';
   onSelectGrafoScale?: (scale: 'normal' | 'medium' | 'large') => void;
+  estatutoMode?: 'canonico' | 'semilla_chat' | 'todos';
+  onSelectEstatutoMode?: (mode: 'canonico' | 'semilla_chat' | 'todos') => void;
 }
 
 const MODE_TITLES: Record<CanvasViewMode | 'gallery', string> = {
@@ -107,7 +109,9 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
   grafoTheme = 'dark',
   onSelectGrafoTheme,
   grafoScale = 'normal',
-  onSelectGrafoScale
+  onSelectGrafoScale,
+  estatutoMode = 'canonico',
+  onSelectEstatutoMode
 }) => {
   return (
     <header
@@ -328,6 +332,42 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Selector de Carril Vivero (Oficial · Vivero · Fantasmas) */}
+        {onSelectEstatutoMode && (
+          <div
+            className="inline-flex items-center rounded-full p-0.5 border border-white/12 bg-[#1E1F20]/90 text-[11px]"
+            role="group"
+            aria-label="Modo de estatuto del grafo"
+            title="Alternar entre grafo Oficial (canónico), Vivero (semillas de chats) y Fantasmas (ambos)"
+          >
+            {([
+              { id: 'canonico', label: 'Oficial', title: 'Solo nodos y aristas canónicos (métricas limpias)' },
+              { id: 'semilla_chat', label: 'Vivero', title: 'Solo semillas de chats + nodos ancla' },
+              { id: 'todos', label: 'Fantasmas', title: 'Oficial + semillas translúcidas superpuestas' }
+            ] as const).map((opt) => {
+              const active = estatutoMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onSelectEstatutoMode(opt.id)}
+                  aria-pressed={active}
+                  title={opt.title}
+                  className={`px-2.5 py-1 rounded-full cursor-pointer transition font-semibold ${
+                    active
+                      ? opt.id === 'canonico'
+                        ? 'bg-[#B3D9FF] text-[#0C2340]'
+                        : 'bg-[#38BDF8]/25 text-[#7DD3FC] border border-[#38BDF8]/40'
+                      : 'text-[#C4C7C5] hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
           </div>
         )}
 

@@ -24,12 +24,36 @@ export async function handleNodes(request, env, jsonHeaders) {
       });
     }
 
+    const url = new URL(request.url);
+    const rawEstatuto = String(url.searchParams.get('estatuto') || 'canonico').trim().toLowerCase();
+    const estatutoMode =
+      rawEstatuto === 'semilla_chat' || rawEstatuto === 'todos' ? rawEstatuto : 'canonico';
+
+    let nodesQuery;
+    let edgesQuery;
+    if (estatutoMode === 'canonico') {
+      nodesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE status = 'grounded' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico' AND id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC";
+      edgesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC";
+    } else if (estatutoMode === 'semilla_chat') {
+      edgesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' ORDER BY created_at DESC";
+      nodesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' OR id IN (SELECT source_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' UNION SELECT target_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat') ORDER BY created_at DESC";
+    } else {
+      nodesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE (status = 'grounded' AND id IN (SELECT node_id FROM bento_hub_nodes)) OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' OR id IN (SELECT source_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' UNION SELECT target_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat') ORDER BY created_at DESC";
+      edgesQuery =
+        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE (COALESCE(estado_revision, 'aprobado') = 'aprobado' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes)) OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' ORDER BY created_at DESC";
+    }
+
     const [salasR, hubsR, nodesR, linksR, edgesR, reportsR] = await Promise.all([
       db.prepare('SELECT * FROM bento_salas ORDER BY orden ASC, created_at ASC').all(),
       db.prepare('SELECT * FROM bento_hubs ORDER BY created_at ASC').all(),
-      db.prepare("SELECT * FROM bento_nodes WHERE status = 'grounded' AND id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC").all(),
+      db.prepare(nodesQuery).all(),
       db.prepare('SELECT * FROM bento_hub_nodes').all(),
-      db.prepare("SELECT * FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC").all(),
+      db.prepare(edgesQuery).all(),
       db.prepare('SELECT * FROM bento_reports ORDER BY created_at DESC LIMIT 50').all()
     ]);
 
@@ -59,8 +83,11 @@ export async function handleNodes(request, env, jsonHeaders) {
           ragBooksPreview = JSON.parse(n.rag_books_preview_json);
         } catch {}
       }
+      const estatuto = n.estatuto_grafo || 'canonico';
       return {
         ...n,
+        estatuto_grafo: estatuto,
+        ...(estatutoMode === 'semilla_chat' && estatuto === 'canonico' ? { is_vivero_anchor: true } : {}),
         hub_ids: hubMap.get(n.id) || [],
         ecosystem_links: safeParseLinks(n.ecosystem_links_json),
         rag_books_count: Number(n.rag_books_count || 0),
@@ -79,6 +106,7 @@ export async function handleNodes(request, env, jsonHeaders) {
       }
       return {
         ...e,
+        estatuto_grafo: e.estatuto_grafo || 'canonico',
         layer: e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica',
         category: norm.category,
         relation_type: norm.relationType,
@@ -93,6 +121,7 @@ export async function handleNodes(request, env, jsonHeaders) {
     return new Response(
       JSON.stringify({
         ok: true,
+        estatuto: estatutoMode,
         salas,
         hubs: rawHubs,
         nodes,

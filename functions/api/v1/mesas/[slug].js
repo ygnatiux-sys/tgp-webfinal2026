@@ -79,9 +79,9 @@ export async function onRequestGet({ params, request, env }) {
       const ph = salas.map(() => `?${paramIdx++}`).join(', ');
       whereClauses.push(
         `n.id IN (
-          SELECT e.source_id FROM bento_edges e JOIN bento_edge_puzzles ep ON ep.edge_id = e.id WHERE ep.puzzle_slug IN (${ph})
+          SELECT e.source_id FROM bento_edges e JOIN bento_edge_puzzles ep ON ep.edge_id = e.id WHERE ep.puzzle_slug IN (${ph}) AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
           UNION
-          SELECT e.target_id FROM bento_edges e JOIN bento_edge_puzzles ep ON ep.edge_id = e.id WHERE ep.puzzle_slug IN (${ph})
+          SELECT e.target_id FROM bento_edges e JOIN bento_edge_puzzles ep ON ep.edge_id = e.id WHERE ep.puzzle_slug IN (${ph}) AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
         )`
       );
       binds.push(...salas, ...salas);
@@ -95,6 +95,7 @@ export async function onRequestGet({ params, request, env }) {
           n.region, n.city_name, n.dominio, n.capa_editorial, n.estatuto_epistemico, n.soporte_evidencia
         FROM bento_nodes n
         WHERE ${whereClauses.join(' AND ')}
+          AND COALESCE(n.estatuto_grafo, 'canonico') = 'canonico'
         ORDER BY COALESCE(n.year_start, 9999) ASC, n.label ASC`
       )
       .bind(...binds)
@@ -134,8 +135,9 @@ export async function onRequestGet({ params, request, env }) {
           COALESCE(NULLIF(TRIM(e.book_or_source_title), ''), e.evidence_book) AS fuente,
           e.evidence_note AS nota_breve
         FROM bento_edges e
-        WHERE e.source_id IN (SELECT id FROM bento_nodes n WHERE ${whereClauses.join(' AND ')})
-          AND e.target_id IN (SELECT id FROM bento_nodes n WHERE ${whereClauses.join(' AND ')})
+        WHERE COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
+          AND e.source_id IN (SELECT id FROM bento_nodes n WHERE ${whereClauses.join(' AND ')} AND COALESCE(n.estatuto_grafo, 'canonico') = 'canonico')
+          AND e.target_id IN (SELECT id FROM bento_nodes n WHERE ${whereClauses.join(' AND ')} AND COALESCE(n.estatuto_grafo, 'canonico') = 'canonico')
         ORDER BY e.id ASC`
       )
       .bind(...binds)

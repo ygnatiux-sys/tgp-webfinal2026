@@ -25,6 +25,7 @@ interface Props {
   currentHubId?: string;
   onRefreshGraph?: () => void;
   onSelectNode: (node: BentoNode) => void;
+  onPromoteEntity?: (entityType: 'node' | 'edge', id: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 type CyLayoutMode = 'cose' | 'concentric' | 'breadthfirst';
@@ -63,7 +64,8 @@ export const BentoCytoscapeView: React.FC<Props> = ({
   setShowAnalogicaLayer,
   currentHubId,
   onRefreshGraph,
-  onSelectNode
+  onSelectNode,
+  onPromoteEntity
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<any>(null);
@@ -78,6 +80,8 @@ export const BentoCytoscapeView: React.FC<Props> = ({
 
   // Inspector de Arista Seleccionada (muestra legacy_relation_type + evidence_refs_json + peso sináptico)
   const [selectedEdge, setSelectedEdge] = useState<BentoEdge | null>(null);
+  const [promotingEdgeId, setPromotingEdgeId] = useState<string | null>(null);
+  const [promoteFeedback, setPromoteFeedback] = useState<string | null>(null);
 
   // Hover Card flotante tipo Notion al pasar el cursor sobre cualquier retrato circular
   const [hoveredNodeCard, setHoveredNodeCard] = useState<{
@@ -246,6 +250,10 @@ export const BentoCytoscapeView: React.FC<Props> = ({
       for (const n of nodes) {
         validIds.add(n.id);
         const hasImg = Boolean(n.primary_image_url && /^https?:\/\//i.test(n.primary_image_url));
+        const isSemilla = n.estatuto_grafo === 'semilla_chat';
+        const nodeClasses = [hasImg ? 'portrait-node' : 'concept-node', isSemilla ? 'node-semilla' : '']
+          .filter(Boolean)
+          .join(' ');
         elements.push({
           data: {
             id: n.id,
@@ -254,9 +262,10 @@ export const BentoCytoscapeView: React.FC<Props> = ({
             epoch: n.epoch || (n.year_start ? String(n.year_start) : ''),
             img: hasImg ? n.primary_image_url : '',
             degree: degreeMap.get(n.id) || 0,
-            isSeed: false
+            isSeed: false,
+            estatuto_grafo: n.estatuto_grafo || 'canonico'
           },
-          classes: hasImg ? 'portrait-node' : 'concept-node'
+          classes: nodeClasses
         });
       }
 
@@ -270,6 +279,13 @@ export const BentoCytoscapeView: React.FC<Props> = ({
         const edgeLayer = e.layer === 'analogica' || connMeta.layer === 'analogica' ? 'analogica' : 'analitica';
         const legacy = extractLegacyRelationType(e);
         const displayLabel = legacy && legacy !== connKey ? `${connKey} (${legacy})` : connKey;
+        const isSemillaEdge = e.estatuto_grafo === 'semilla_chat';
+        const edgeClasses = [
+          edgeLayer === 'analogica' ? 'edge-analogica' : 'edge-analitica',
+          isSemillaEdge ? 'edge-semilla' : ''
+        ]
+          .filter(Boolean)
+          .join(' ');
 
         elements.push({
           data: {
@@ -279,9 +295,10 @@ export const BentoCytoscapeView: React.FC<Props> = ({
             label: displayLabel,
             layer: edgeLayer,
             color: connMeta.color,
-            strokeWidth: getEdgeStrokeWidth(e.weight)
+            strokeWidth: getEdgeStrokeWidth(e.weight),
+            estatuto_grafo: e.estatuto_grafo || 'canonico'
           },
-          classes: edgeLayer === 'analogica' ? 'edge-analogica' : 'edge-analitica'
+          classes: edgeClasses
         });
       }
 
@@ -403,11 +420,30 @@ export const BentoCytoscapeView: React.FC<Props> = ({
             }
           },
           {
+            selector: 'node.node-semilla',
+            style: {
+              opacity: 0.58,
+              'border-style': 'dashed',
+              'border-color': '#38BDF8',
+              'border-width': 2.5
+            }
+          },
+          {
             selector: 'edge.edge-analogica',
             style: {
               'line-style': 'dashed',
               'line-dash-pattern': [7, 5],
               opacity: 0.86
+            }
+          },
+          {
+            selector: 'edge.edge-semilla',
+            style: {
+              opacity: 0.58,
+              'line-style': 'dashed',
+              'line-dash-pattern': [6, 5],
+              'line-color': '#38BDF8',
+              'target-arrow-color': '#38BDF8'
             }
           },
           {
@@ -621,6 +657,33 @@ export const BentoCytoscapeView: React.FC<Props> = ({
             <p className="text-[11px] text-zinc-300 leading-relaxed border-t border-white/10 pt-2">
               {selectedEdge.evidence_note}
             </p>
+          )}
+
+          {selectedEdge.estatuto_grafo === 'semilla_chat' && onPromoteEntity && (
+            <div className="pt-2 border-t border-white/10 space-y-1.5">
+              <button
+                type="button"
+                disabled={promotingEdgeId === selectedEdge.id}
+                onClick={async () => {
+                  setPromotingEdgeId(selectedEdge.id);
+                  setPromoteFeedback(null);
+                  const res = await onPromoteEntity('edge', selectedEdge.id);
+                  setPromotingEdgeId(null);
+                  if (res.ok) {
+                    setSelectedEdge((prev) => (prev ? { ...prev, estatuto_grafo: 'canonico' } : null));
+                    setPromoteFeedback('✅ Ascendida a Oficial (con sus nodos extremos).');
+                  } else {
+                    setPromoteFeedback(`❌ ${res.error || 'No se pudo ascender.'}`);
+                  }
+                }}
+                className="w-full py-2 rounded-lg bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/50 text-[#7DD3FC] font-semibold text-xs cursor-pointer transition disabled:opacity-50"
+              >
+                {promotingEdgeId === selectedEdge.id ? 'Ascendiendo...' : '⬆ Ascender a Oficial'}
+              </button>
+              {promoteFeedback && (
+                <div className="text-[11px] text-[#E3E5E8]">{promoteFeedback}</div>
+              )}
+            </div>
           )}
         </div>
       )}

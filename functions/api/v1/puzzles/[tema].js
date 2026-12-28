@@ -114,8 +114,11 @@ export async function onRequestGet({ params, request, env }) {
         JOIN bento_nodes nt ON nt.id = e.target_id
         WHERE ep.puzzle_slug = ?1
           AND e.estado_revision = 'aprobado'
+          AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
           AND ns.status = 'grounded'
+          AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
           AND nt.status = 'grounded'
+          AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
           AND (?2 = 1 OR e.nivel_certeza IN ('verificado', 'interpretacion'))
         ORDER BY COALESCE(e.anio_inicio, '9999') ASC, e.id ASC`
       )
@@ -155,7 +158,9 @@ export async function onRequestGet({ params, request, env }) {
           topics_json, alias_json, rag_books_count, rag_books_preview_json,
           galeria_json, textos_primarios_json
         FROM bento_nodes
-        WHERE status = 'grounded' AND id IN (${placeholders})
+        WHERE status = 'grounded'
+          AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'
+          AND id IN (${placeholders})
         ORDER BY COALESCE(year_start, 9999) ASC, label ASC`
       )
       .bind(...nodeIds)

@@ -25,7 +25,7 @@ export async function onRequestGet({ params, env }) {
           topics_json, alias_json, ecosystem_links_json,
           enriched_data, enriched_at
         FROM bento_nodes
-        WHERE slug = ?1 AND status = 'grounded'
+        WHERE slug = ?1 AND status = 'grounded' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'
         LIMIT 1`
       )
       .bind(slug)
@@ -54,8 +54,11 @@ export async function onRequestGet({ params, env }) {
           JOIN bento_nodes nt ON nt.id = e.target_id
           WHERE (e.source_id = ?1 OR e.target_id = ?1)
             AND e.estado_revision = 'aprobado'
+            AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
             AND ns.status = 'grounded'
+            AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
             AND nt.status = 'grounded'
+            AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
           ORDER BY COALESCE(e.anio_inicio, '9999') ASC, e.id ASC`
         )
         .bind(node.id)
@@ -67,6 +70,7 @@ export async function onRequestGet({ params, env }) {
           JOIN bento_edges e ON e.id = ep.edge_id
           WHERE (e.source_id = ?1 OR e.target_id = ?1)
             AND e.estado_revision = 'aprobado'
+            AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
           ORDER BY ep.puzzle_slug ASC`
         )
         .bind(node.id)

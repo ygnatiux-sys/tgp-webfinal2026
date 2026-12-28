@@ -577,7 +577,7 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
           galeria_json, textos_primarios_json,
           alexa_script, audio_r2_key, audio_duration_sec, audio_status
         FROM bento_nodes
-        WHERE slug = ?1 AND status = 'grounded'
+        WHERE slug = ?1 AND status = 'grounded' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'
         LIMIT 1`
       )
       .bind(slug)
@@ -608,8 +608,11 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
           JOIN bento_nodes nt ON nt.id = e.target_id
           WHERE (e.source_id = ?1 OR e.target_id = ?1)
             AND e.estado_revision = 'aprobado'
+            AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
             AND ns.status = 'grounded'
+            AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
             AND nt.status = 'grounded'
+            AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
           ORDER BY COALESCE(e.anio_inicio, '9999') ASC, e.id ASC
           LIMIT 36`
         )
@@ -623,6 +626,7 @@ export async function renderEntidadPage({ params, request, env, lang = 'es' }) {
           LEFT JOIN bento_puzzles_registry r ON r.slug = ep.puzzle_slug
           WHERE (e.source_id = ?1 OR e.target_id = ?1)
             AND e.estado_revision = 'aprobado'
+            AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
           ORDER BY ep.puzzle_slug ASC`
         )
         .bind(node.id)

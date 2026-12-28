@@ -102,6 +102,8 @@ function normalizeRegionName(raw?: string | null): string {
   return first;
 }
 
+export type GrafoEstatutoMode = 'canonico' | 'semilla_chat' | 'todos';
+
 export interface PuzzleScopeOverride {
   slug: string;
   title: string;
@@ -229,15 +231,25 @@ export function useBentoGraphData({
   const gRef = useRef<SVGGElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
+  // Carril Vivero (Oficial | Vivero | Fantasmas)
+  const [estatutoMode, setEstatutoModeState] = useState<GrafoEstatutoMode>('canonico');
+
   // Cargar datos en vivo + función reutilizable tras plantar en Aduana IA
-  const reloadGraph = () => {
-    fetch('/api/bento-graph/nodes')
+  const reloadGraph = (overrideEstatuto?: GrafoEstatutoMode) => {
+    const mode = overrideEstatuto || estatutoMode;
+    fetch(`/api/bento-graph/nodes?estatuto=${encodeURIComponent(mode)}`, { credentials: 'include' })
       .then((r) => r.json())
       .then((data) => {
-        if (data.ok && ((data.nodes && data.nodes.length > 0) || (data.hubs && data.hubs.length > 0))) {
-          if (Array.isArray(data.salas) && data.salas.length > 0) {
-            setSalas(data.salas);
-          }
+        if (!data.ok) return;
+        if (Array.isArray(data.salas) && data.salas.length > 0) {
+          setSalas(data.salas);
+        }
+        if (mode === 'semilla_chat') {
+          setHubs(data.hubs?.length ? data.hubs : SEED_HUBS);
+          setNodes(Array.isArray(data.nodes) ? data.nodes : []);
+          setEdges(Array.isArray(data.edges) ? data.edges : []);
+          setReports(data.reports || []);
+        } else if ((data.nodes && data.nodes.length > 0) || (data.hubs && data.hubs.length > 0)) {
           setHubs(data.hubs?.length ? data.hubs : SEED_HUBS);
           setNodes(data.nodes?.length ? data.nodes : SEED_NODES);
           setEdges(data.edges?.length ? data.edges : SEED_EDGES);
@@ -247,8 +259,56 @@ export function useBentoGraphData({
       .catch(console.error);
   };
 
+  const setEstatutoMode = (nextMode: GrafoEstatutoMode) => {
+    setEstatutoModeState(nextMode);
+    setSelectedEntity(null);
+    reloadGraph(nextMode);
+  };
+
+  const promoteEntity = async (
+    entityType: 'node' | 'edge',
+    id: string
+  ): Promise<{ ok: boolean; error?: string; promotedNodeIds?: string[] }> => {
+    try {
+      const res = await fetch('/api/bento-graph/promote', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entityType, id })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (!res.ok || !data?.ok) {
+        return { ok: false, error: data?.error || `Error HTTP ${res.status}` };
+      }
+
+      const promotedNodes = new Set<string>(Array.isArray(data.promotedNodeIds) ? data.promotedNodeIds : []);
+      if (entityType === 'node') promotedNodes.add(id);
+
+      setNodes((prev) =>
+        prev.map((n) =>
+          promotedNodes.has(n.id) ? { ...n, estatuto_grafo: 'canonico', status: 'grounded' } : n
+        )
+      );
+      if (entityType === 'edge') {
+        setEdges((prev) =>
+          prev.map((e) => (e.id === id ? { ...e, estatuto_grafo: 'canonico' } : e))
+        );
+      }
+      setSelectedEntity((prev) => {
+        if (!prev || !promotedNodes.has(prev.id)) return prev;
+        return {
+          ...prev,
+          rawNode: prev.rawNode ? { ...prev.rawNode, estatuto_grafo: 'canonico', status: 'grounded' } : prev.rawNode
+        };
+      });
+      return { ok: true, promotedNodeIds: Array.from(promotedNodes) };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Error de red al ascender entidad.' };
+    }
+  };
+
   useEffect(() => {
-    reloadGraph();
+    reloadGraph('canonico');
   }, []);
 
   // Sincronización con barra superior
@@ -843,6 +903,9 @@ export function useBentoGraphData({
     setShowAnaliticaLayer,
     showAnalogicaLayer,
     setShowAnalogicaLayer,
+    estatutoMode,
+    setEstatutoMode,
+    promoteEntity,
     reloadGraph,
     showClusterHulls,
     setShowClusterHulls,

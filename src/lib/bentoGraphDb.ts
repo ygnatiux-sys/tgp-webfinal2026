@@ -62,6 +62,8 @@ export interface BentoNode {
   lng?: number | null;
   topics_json?: string; // JSON stringified string[]
   status: 'grounded' | 'auto_soma_pending';
+  estatuto_grafo?: 'canonico' | 'semilla_chat' | string;
+  is_vivero_anchor?: boolean;
   metadata_json?: string;
   external_sync_id?: string | null;
   created_at?: string;
@@ -93,6 +95,7 @@ export interface BentoEdge {
   edge_image_url?: string;
   edge_images_array_json?: string;
   evidence_note?: string;
+  estatuto_grafo?: 'canonico' | 'semilla_chat' | string;
   metadata_json?: string;
   created_at?: string;
 }
@@ -806,9 +809,13 @@ export async function fetchFullBentoGraph(locals: any, hubFilter?: string) {
   await ensureBentoSchema(db);
 
   const hubsRes = await db.prepare('SELECT * FROM bento_hubs ORDER BY created_at ASC').all();
-  const nodesRes = await db.prepare('SELECT * FROM bento_nodes ORDER BY created_at DESC').all();
+  const nodesRes = await db
+    .prepare("SELECT * FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY created_at DESC")
+    .all();
   const hubNodesRes = await db.prepare('SELECT * FROM bento_hub_nodes').all();
-  const edgesRes = await db.prepare('SELECT * FROM bento_edges ORDER BY created_at DESC').all();
+  const edgesRes = await db
+    .prepare("SELECT * FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY created_at DESC")
+    .all();
   const reportsRes = await db.prepare('SELECT * FROM bento_reports ORDER BY created_at DESC LIMIT 50').all();
 
   const hubs: BentoHub[] = hubsRes.results || [];

@@ -59,7 +59,9 @@ export async function onRequestGet({ env }) {
           COUNT(*) AS total_nodos,
           SUM(CASE WHEN capa_editorial = 'canon_tgp' THEN 1 ELSE 0 END) AS canon_nodos
         FROM bento_nodes
-        WHERE status = 'grounded' AND dominio IS NOT NULL
+        WHERE status = 'grounded'
+          AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'
+          AND dominio IS NOT NULL
         GROUP BY dominio`
       )
       .all();
@@ -85,6 +87,8 @@ export async function onRequestGet({ env }) {
             JOIN bento_edge_puzzles bep ON bep.edge_id = be.id
             WHERE bep.puzzle_slug = r.slug
               AND be.estado_revision = 'aprobado'
+              AND COALESCE(be.estatuto_grafo, 'canonico') = 'canonico'
+              AND COALESCE(bn.estatuto_grafo, 'canonico') = 'canonico'
               AND (bn.r2_thumb_key IS NOT NULL OR bn.primary_image_url IS NOT NULL)
             LIMIT 1
           ) AS fallback_cover_url
@@ -93,12 +97,12 @@ export async function onRequestGet({ env }) {
           SELECT ep.puzzle_slug, e.source_id AS n_id
           FROM bento_edge_puzzles ep
           JOIN bento_edges e ON e.id = ep.edge_id
-          WHERE e.estado_revision = 'aprobado'
+          WHERE e.estado_revision = 'aprobado' AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
           UNION
           SELECT ep.puzzle_slug, e.target_id AS n_id
           FROM bento_edge_puzzles ep
           JOIN bento_edges e ON e.id = ep.edge_id
-          WHERE e.estado_revision = 'aprobado'
+          WHERE e.estado_revision = 'aprobado' AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
         ) u ON u.puzzle_slug = r.slug
         WHERE r.estado = 'publicado' AND r.dominio IS NOT NULL
         GROUP BY r.slug, r.titulo, r.descripcion, r.categoria_hub, r.hero_r2_key, r.dominio
@@ -114,17 +118,18 @@ export async function onRequestGet({ env }) {
           COUNT(*) AS nodos_sin_sala
         FROM bento_nodes n
         WHERE n.status = 'grounded'
+          AND COALESCE(n.estatuto_grafo, 'canonico') = 'canonico'
           AND n.dominio IS NOT NULL
           AND n.id NOT IN (
             SELECT e.source_id FROM bento_edges e
             JOIN bento_edge_puzzles ep ON ep.edge_id = e.id
             JOIN bento_puzzles_registry r ON r.slug = ep.puzzle_slug
-            WHERE e.estado_revision = 'aprobado' AND r.estado = 'publicado'
+            WHERE e.estado_revision = 'aprobado' AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico' AND r.estado = 'publicado'
             UNION
             SELECT e.target_id FROM bento_edges e
             JOIN bento_edge_puzzles ep ON ep.edge_id = e.id
             JOIN bento_puzzles_registry r ON r.slug = ep.puzzle_slug
-            WHERE e.estado_revision = 'aprobado' AND r.estado = 'publicado'
+            WHERE e.estado_revision = 'aprobado' AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico' AND r.estado = 'publicado'
           )
         GROUP BY n.dominio`
       )
@@ -143,6 +148,9 @@ export async function onRequestGet({ env }) {
         JOIN bento_nodes nt ON nt.id = e.target_id
         WHERE ns.status = 'grounded'
           AND nt.status = 'grounded'
+          AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
+          AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
+          AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
           AND ns.dominio IS NOT NULL
           AND nt.dominio IS NOT NULL
           AND ns.dominio != nt.dominio

@@ -22,8 +22,8 @@ export async function handleTesinasQuery(request, env, jsonHeaders) {
     db.prepare(`SELECT * FROM thesis_notebooks ORDER BY created_at ASC`).all(),
     db.prepare(`SELECT * FROM ingestion_threads ORDER BY sort_order ASC, ing_id ASC`).all(),
     db.prepare(`SELECT * FROM thesis_compiled_chapters ORDER BY chapter_number ASC, created_at DESC`).all(),
-    db.prepare(`SELECT * FROM bento_nodes ORDER BY year_start ASC, label ASC`).all(),
-    db.prepare(`SELECT * FROM bento_edges ORDER BY weight DESC`).all(),
+    db.prepare(`SELECT * FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY year_start ASC, label ASC`).all(),
+    db.prepare(`SELECT * FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'canonico' ORDER BY weight DESC`).all(),
     db.prepare(`SELECT * FROM node_grounding_corpus`).all()
   ]);
 

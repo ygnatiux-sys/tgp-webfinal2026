@@ -9,6 +9,7 @@ import { handleSalas } from './shared/salas.js';
 import { handleSearchDual } from './handlers/searchDual.js';
 import { handleNodes } from './handlers/nodes.js';
 import { handleEdges } from './handlers/edges.js';
+import { handlePromote } from './handlers/promote.js';
 import { handleInboxIngest } from './handlers/inboxIngest.js';
 import { handleRunSoma } from './handlers/runSoma.js';
 import { handleSmartAssistant } from './handlers/smartAssistant.js';
@@ -50,6 +51,7 @@ const ROUTE_HANDLERS = {
   'salas': handleSalas,
   'nodes': handleNodes,
   'edges': handleEdges,
+  'promote': handlePromote,
   'inbox-ingest': handleInboxIngest,
   'run-soma': handleRunSoma,
   'smart-assistant': handleSmartAssistant,

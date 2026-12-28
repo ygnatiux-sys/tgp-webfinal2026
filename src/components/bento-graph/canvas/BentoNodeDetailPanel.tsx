@@ -42,6 +42,7 @@ interface BentoNodeDetailPanelProps {
   onSelectNodeById?: (nodeId: string) => void;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
   onOpenScene?: () => void;
+  onPromoteNode?: (nodeId: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
@@ -62,11 +63,16 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   onClose,
   onSelectNodeById,
   onRunSomaPrompt,
-  onOpenScene
+  onOpenScene,
+  onPromoteNode
 }) => {
   const [isExpandedModalOpen, setIsExpandedModalOpen] = useState(initialExpanded);
   const [expandedDossierEdgeId, setExpandedDossierEdgeId] = useState<string | null>(null);
   const [, setDossierTick] = useState(0);
+  const [promotingNode, setPromotingNode] = useState(false);
+  const [promoteMsg, setPromoteMsg] = useState<string | null>(null);
+
+  const isSemillaNode = selectedEntity.rawNode?.estatuto_grafo === 'semilla_chat';
 
   useEffect(() => {
     if (initialExpanded) setIsExpandedModalOpen(true);
@@ -77,7 +83,11 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
     return subscribeRelacionDossiers(() => setDossierTick((t) => t + 1));
   }, []);
 
-  const entityEdges = edges.filter(
+      useEffect(() => {
+        setPromoteMsg(null);
+      }, [selectedEntity.id]);
+
+      const entityEdges = edges.filter(
     (e) => e.source_id === selectedEntity.id || e.target_id === selectedEntity.id
   );
 
@@ -100,6 +110,26 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
           <span>Expediente</span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {isSemillaNode && onPromoteNode && (
+            <button
+              type="button"
+              disabled={promotingNode}
+              onClick={async () => {
+                setPromotingNode(true);
+                setPromoteMsg(null);
+                const res = await onPromoteNode(selectedEntity.id);
+                setPromotingNode(false);
+                setPromoteMsg(res.ok ? '✅ Ascendido a Oficial' : `❌ ${res.error || 'Error'}`);
+              }}
+              className="px-2.5 py-1 rounded-full bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/50 text-[10.5px] font-semibold text-[#7DD3FC] cursor-pointer transition disabled:opacity-50"
+              title="Ascender esta semilla de chat al grafo canónico oficial"
+            >
+              {promotingNode ? 'Ascendiendo...' : '⬆ Ascender a Oficial'}
+            </button>
+          )}
+          {promoteMsg && (
+            <span className="text-[10.5px] text-emerald-300 font-medium">{promoteMsg}</span>
+          )}
           {onOpenScene && (
             <button
               type="button"

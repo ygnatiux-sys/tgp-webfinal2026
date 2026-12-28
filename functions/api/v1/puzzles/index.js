@@ -32,8 +32,11 @@ export async function onRequestGet({ request, env }) {
           JOIN bento_nodes nt ON nt.id = e.target_id
           WHERE r.estado = 'publicado'
             AND e.estado_revision = 'aprobado'
+            AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
             AND ns.status = 'grounded'
+            AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
             AND nt.status = 'grounded'
+            AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
           GROUP BY r.slug
           ORDER BY r.slug ASC`
         )
@@ -59,9 +62,9 @@ export async function onRequestGet({ request, env }) {
           END) AS total_edges
         FROM bento_puzzles_registry r
         LEFT JOIN bento_edge_puzzles ep ON ep.puzzle_slug = r.slug
-        LEFT JOIN bento_edges e ON e.id = ep.edge_id AND e.estado_revision = 'aprobado'
-        LEFT JOIN bento_nodes ns ON ns.id = e.source_id AND ns.status = 'grounded'
-        LEFT JOIN bento_nodes nt ON nt.id = e.target_id AND nt.status = 'grounded'
+        LEFT JOIN bento_edges e ON e.id = ep.edge_id AND e.estado_revision = 'aprobado' AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
+        LEFT JOIN bento_nodes ns ON ns.id = e.source_id AND ns.status = 'grounded' AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
+        LEFT JOIN bento_nodes nt ON nt.id = e.target_id AND nt.status = 'grounded' AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
         GROUP BY r.slug
         ORDER BY CASE WHEN r.estado = 'publicado' THEN 0 ELSE 1 END, r.slug ASC`
       )
