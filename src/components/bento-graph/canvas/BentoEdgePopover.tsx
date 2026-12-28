@@ -24,6 +24,21 @@ interface BentoEdgePopoverProps {
   } | null;
 }
 
+const SUB_ARISTA_LABELS: Record<string, string> = {
+  autoria_o_fuente: 'Fuente material / Autoría',
+  genealogia_o_influencia: 'Genealogía / Influencia',
+  refuta_o_corrige: 'Refuta o corrige',
+  rompe_o_polemiza: 'Rompe o polemiza',
+  metamorfosis_soporte: 'Metamorfosis de soporte',
+  reemplaza_o_retoma: 'Reemplaza o retoma',
+  paralelo_mitico_simbolico: 'Paralelo mítico-simbólico',
+  tecnica_convergente: 'Técnica convergente',
+  marco_espacio_tiempo: 'Marco espacio-tiempo',
+  pertenece_a: 'Pertenece a',
+  simboliza: 'Simboliza',
+  sintoma_de: 'Síntoma de'
+};
+
 export const BentoEdgePopover: React.FC<BentoEdgePopoverProps> = ({ hoveredEdge }) => {
   const [, setTick] = useState(0);
 
@@ -40,6 +55,8 @@ export const BentoEdgePopover: React.FC<BentoEdgePopoverProps> = ({ hoveredEdge 
   const edgeId = rawEdge?.id || hoveredEdge.edge.id;
   const dossier = getCachedRelacionDossier(edgeId);
   const legacyType = extractLegacyRelationType(rawEdge);
+  const rawSubArista = String((rawEdge as any)?.sub_arista || '');
+  const subAristaHuman = rawSubArista ? SUB_ARISTA_LABELS[rawSubArista] || rawSubArista : '';
   const evidenceRefs = extractEvidenceRefs(rawEdge);
   const evidenceCount = Math.max(1, Number(rawEdge?.evidence_count || evidenceRefs.length || 1));
   const layerLabel =
@@ -112,6 +129,11 @@ export const BentoEdgePopover: React.FC<BentoEdgePopoverProps> = ({ hoveredEdge 
           </>
         ) : (
           <>
+            {subAristaHuman && (
+              <div className="text-[10px] text-[#DFBE82] font-medium">
+                Faceta: {subAristaHuman}
+              </div>
+            )}
             {legacyType && legacyType !== hoveredEdge.relationType && (
               <div className="text-[10px] text-[#A8C7FA] font-mono">
                 Matiz original: «{legacyType}»

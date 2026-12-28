@@ -321,10 +321,14 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
               const isDossierOpen = expandedDossierEdgeId === e.id;
               const rawSubArista = String((e as any).sub_arista || '');
               const directionalTypeLabel =
-                norm.relationType === 'DERIVA_DE' && isSource
+                norm.relationType === 'DERIVA_DE'
                   ? rawSubArista === 'autoria_o_fuente'
-                    ? 'AUTORÍA / CREA'
-                    : 'INFLUYE / ORIGINA'
+                    ? isSource
+                      ? 'FUENTE / AUTORÍA'
+                      : 'FUENTE MATERIAL'
+                    : isSource
+                      ? 'INFLUYE / ORIGINA'
+                      : norm.relationType
                   : norm.relationType;
 
               return (

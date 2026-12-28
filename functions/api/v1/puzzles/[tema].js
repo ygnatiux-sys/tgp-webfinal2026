@@ -100,6 +100,7 @@ export async function onRequestGet({ params, request, env }) {
           e.layer,
           e.relation_type AS conector_maestro,
           e.sub_arista,
+          e.weight,
           e.relation_label,
           e.matiz_tecnico,
           e.nivel_certeza,
