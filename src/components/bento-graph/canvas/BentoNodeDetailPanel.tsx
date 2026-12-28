@@ -41,6 +41,7 @@ interface BentoNodeDetailPanelProps {
   onClose: () => void;
   onSelectNodeById?: (nodeId: string) => void;
   onRunSomaPrompt?: (prompt: string, hubId?: string) => void;
+  onOpenScene?: () => void;
 }
 
 export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
@@ -60,7 +61,8 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
   initialExpanded = false,
   onClose,
   onSelectNodeById,
-  onRunSomaPrompt
+  onRunSomaPrompt,
+  onOpenScene
 }) => {
   const [isExpandedModalOpen, setIsExpandedModalOpen] = useState(initialExpanded);
   const [expandedDossierEdgeId, setExpandedDossierEdgeId] = useState<string | null>(null);
@@ -97,7 +99,17 @@ export const BentoNodeDetailPanel: React.FC<BentoNodeDetailPanelProps> = ({
           <span className="w-1.5 h-1.5 rounded-full bg-[#8bb4e0]" />
           <span>Expediente</span>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenScene && (
+            <button
+              type="button"
+              onClick={onOpenScene}
+              className="px-2.5 py-1 rounded-full bg-[#24262c] hover:bg-[#B3D9FF] border border-[#8bb4e0]/35 text-[10.5px] font-medium text-[#8bb4e0] hover:text-[#0C2340] cursor-pointer transition"
+              title="Abrir vista cinemática de escena (hasta 5 cartas cronológicas)"
+            >
+              Ver escena
+            </button>
+          )}
           <span className="hidden sm:inline font-inter text-[10.5px] text-[#9fa4ae]">
             Esc para cerrar
           </span>

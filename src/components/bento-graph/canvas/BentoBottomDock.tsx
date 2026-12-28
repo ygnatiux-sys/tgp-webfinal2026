@@ -8,6 +8,11 @@ import {
   type EdgeCategory
 } from '../../../lib/graphOntology';
 import type { MindmapSubLayout } from '../layouts/mindmapLayout';
+import {
+  BentoFiltersPopover,
+  type DynamicRoomFacets,
+  type RoomFilterState
+} from './BentoFiltersPopover';
 
 interface BentoBottomDockProps {
   viewMode?: string;
@@ -30,6 +35,15 @@ interface BentoBottomDockProps {
   setShowTimeFilter: React.Dispatch<React.SetStateAction<boolean>>;
   timeMinYear: number;
   timeMaxYear: number;
+  isFiltersMenuOpen?: boolean;
+  setIsFiltersMenuOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  roomFilters?: RoomFilterState;
+  setRoomFilters?: React.Dispatch<React.SetStateAction<RoomFilterState>>;
+  dynamicRoomFacets?: DynamicRoomFacets;
+  activeRoomFiltersCount?: number;
+  onClearRoomFilters?: () => void;
+  onOpenRelationScene?: (relationCode: string) => void;
+  onOpenCategoryScene?: (cat: EdgeCategory) => void;
 }
 
 export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
@@ -52,7 +66,16 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
   showTimeFilter,
   setShowTimeFilter,
   timeMinYear,
-  timeMaxYear
+  timeMaxYear,
+  isFiltersMenuOpen = false,
+  setIsFiltersMenuOpen,
+  roomFilters,
+  setRoomFilters,
+  dynamicRoomFacets,
+  activeRoomFiltersCount = 0,
+  onClearRoomFilters,
+  onOpenRelationScene,
+  onOpenCategoryScene
 }) => {
   const [glossaryPinned, setGlossaryPinned] = useState(false);
   const [glossaryHover, setGlossaryHover] = useState(false);
@@ -179,31 +202,60 @@ export const BentoBottomDock: React.FC<BentoBottomDockProps> = ({
                 const meta = EDGE_CATEGORY_META[cat];
                 const isAct = categoryFilter === cat;
                 return (
-                  <button
+                  <div
                     key={cat}
-                    type="button"
-                    onClick={() => {
-                      setCategoryFilter(cat);
-                      setIsRelationsMenuOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
+                    className={`w-full px-1.5 py-1 rounded-lg text-xs flex items-center justify-between gap-1.5 transition ${
                       isAct ? 'bg-white/[0.10] text-white font-medium' : 'text-[#C4C7CE] hover:bg-white/[0.05]'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategoryFilter(cat);
+                        setIsRelationsMenuOpen(false);
+                      }}
+                      className="flex items-center gap-2 flex-1 min-w-0 text-left px-1 py-0.5 cursor-pointer"
+                    >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{ backgroundColor: meta.color }}
                       />
-                      <span>{meta.shortLabel}</span>
-                    </div>
-                    {isAct && <span className="text-[10px] text-[#A8C7FA]">✓</span>}
-                  </button>
+                      <span className="truncate">{meta.shortLabel}</span>
+                      {isAct && <span className="text-[10px] text-[#A8C7FA]">✓</span>}
+                    </button>
+                    {onOpenCategoryScene && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRelationsMenuOpen(false);
+                          onOpenCategoryScene(cat);
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-white/[0.07] hover:bg-[#B3D9FF] hover:text-[#0C2340] text-[10px] font-medium text-[#A8C7FA] cursor-pointer transition shrink-0"
+                        title={`Ver escena de ${meta.shortLabel}`}
+                      >
+                        Escena
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
           )}
         </div>
+
+        {/* Menú flotante compacto "Filtros ▼" (sin llenar la barra de pills) */}
+        {setIsFiltersMenuOpen && roomFilters && setRoomFilters && dynamicRoomFacets && onClearRoomFilters && onOpenRelationScene && (
+          <BentoFiltersPopover
+            isOpen={isFiltersMenuOpen}
+            setIsOpen={setIsFiltersMenuOpen}
+            filters={roomFilters}
+            setFilters={setRoomFilters}
+            facets={dynamicRoomFacets}
+            activeCount={activeRoomFiltersCount}
+            onClearAll={onClearRoomFilters}
+            onOpenRelationScene={onOpenRelationScene}
+          />
+        )}
 
         {/* Filtro Temporal Diacrónico */}
         <button

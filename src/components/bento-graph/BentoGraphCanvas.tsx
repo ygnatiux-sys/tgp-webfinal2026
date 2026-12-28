@@ -28,6 +28,8 @@ import { BentoViewRail, type ProtagonistMargin } from './canvas/BentoViewRail';
 import { BentoSmartAssistantDrawer } from './canvas/BentoSmartAssistantDrawer';
 import { BentoGalleryEmbedded } from './canvas/BentoGalleryEmbedded';
 import { BentoPresentationOverlay, BentoMirrorStage } from './canvas/BentoPresentationOverlay';
+import { BentoSceneOverlay, type ScenePayload } from './canvas/BentoSceneOverlay';
+import { EDGE_CATEGORY_META, normalizeConnectorAndCategory, type EdgeCategory } from '../../lib/graphOntology';
 import { BentoSalasLobby, BentoSalaDetailView, BentoMembersGate } from './canvas/BentoSalasViews';
 import { HubAmbientBackdrop, type AmbientCollectionImage } from '../puzzles/HubAmbientBackdrop';
 import { resolveEffectiveAccessMode, isHubLocked } from '../../lib/grafoAccessConfig';
@@ -108,6 +110,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const [isGalleryView, setIsGalleryView] = useState(false);
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [isPresenting, setIsPresenting] = useState(false);
+  const [activeScene, setActiveScene] = useState<ScenePayload | null>(null);
   const [initialVersus, setInitialVersus] = useState(false);
   const [presentationFocusId, setPresentationFocusId] = useState<string | null>(null);
   const [isMirrorStage, setIsMirrorStage] = useState(false);
@@ -181,7 +184,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   const hideTimerRef = useRef<number | null>(null);
   const revealTimerRef = useRef<number | null>(null);
 
-  const hasOpenChromeOverlay = isAssistantOpen || isSearchOpen || g.isTopicsMenuOpen || isPresenting || Boolean(g.selectedEntity);
+  const hasOpenChromeOverlay = isAssistantOpen || isSearchOpen || g.isTopicsMenuOpen || g.isFiltersMenuOpen || isPresenting || Boolean(activeScene) || Boolean(g.selectedEntity);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -630,6 +633,91 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     return out;
   }, [activePuzzleSlug, activePuzzleNodes, g.filteredNodes]);
 
+  const openNodeScene = useCallback(() => {
+    const sel = g.selectedEntity;
+    if (!sel) return;
+    const roomNodes = g.hubScopedNodes;
+    const roomEdges = g.hubScopedEdges;
+    if (sel.type === 'hub' || sel.type === 'root') {
+      const layers = new Set(roomEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
+      setActiveScene({
+        title: sel.label,
+        subtitle: `${roomNodes.length} piezas en esta sala`,
+        anchorNode: sel.rawNode || null,
+        layer: layers.size > 1 ? 'mixta' : layers.has('analogica') ? 'analogica' : 'analitica',
+        nodes: roomNodes,
+        edges: roomEdges
+      });
+      return;
+    }
+    const connectedEdges = roomEdges.filter((e) => e.source_id === sel.id || e.target_id === sel.id);
+    const idSet = new Set<string>([sel.id]);
+    for (const e of connectedEdges) {
+      idSet.add(e.source_id);
+      idSet.add(e.target_id);
+    }
+    const sceneNodes = roomNodes.filter((n) => idSet.has(n.id));
+    const layers = new Set(connectedEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
+    setActiveScene({
+      title: sel.label,
+      subtitle: sel.epoch || undefined,
+      anchorNode: sel.rawNode || null,
+      layer: layers.size > 1 ? 'mixta' : layers.has('analogica') ? 'analogica' : 'analitica',
+      nodes: sceneNodes.length > 0 ? sceneNodes : sel.rawNode ? [sel.rawNode] : [],
+      edges: connectedEdges
+    });
+  }, [g.selectedEntity, g.hubScopedNodes, g.hubScopedEdges]);
+
+  const openRelationScene = useCallback(
+    (relationCode: string) => {
+      const code = relationCode.toUpperCase();
+      const matchedEdges = g.hubScopedEdges.filter(
+        (e) => String(e.relation_type || 'DERIVA_DE').toUpperCase() === code
+      );
+      const idSet = new Set<string>();
+      for (const e of matchedEdges) {
+        idSet.add(e.source_id);
+        idSet.add(e.target_id);
+      }
+      const sceneNodes = g.hubScopedNodes.filter((n) => idSet.has(n.id));
+      const layers = new Set(matchedEdges.map((e) => (e.layer === 'analogica' ? 'analogica' : 'analitica')));
+      setActiveScene({
+        title: `Vínculos · ${code}`,
+        subtitle: `${matchedEdges.length} conexiones registradas en la sala actual`,
+        relationCode: code,
+        layer: layers.size > 1 ? 'mixta' : layers.has('analogica') ? 'analogica' : 'analitica',
+        nodes: sceneNodes,
+        edges: matchedEdges
+      });
+    },
+    [g.hubScopedNodes, g.hubScopedEdges]
+  );
+
+  const openCategoryScene = useCallback(
+    (cat: EdgeCategory) => {
+      const matchedEdges = g.hubScopedEdges.filter((e) => {
+        const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
+        return norm.category === cat;
+      });
+      const idSet = new Set<string>();
+      for (const e of matchedEdges) {
+        idSet.add(e.source_id);
+        idSet.add(e.target_id);
+      }
+      const sceneNodes = g.hubScopedNodes.filter((n) => idSet.has(n.id));
+      const meta = EDGE_CATEGORY_META[cat];
+      setActiveScene({
+        title: `Relaciones · ${meta?.shortLabel || cat}`,
+        subtitle: meta?.description,
+        relationCode: cat,
+        layer: meta?.layer === 'analogica' ? 'analogica' : 'analitica',
+        nodes: sceneNodes,
+        edges: matchedEdges
+      });
+    },
+    [g.hubScopedNodes, g.hubScopedEdges]
+  );
+
   return (
     <div className="relative w-full h-screen flex overflow-hidden bg-[#1b1c20] text-[#e6e4de] select-none">
       {/* Sensores de borde para Progressive Reveal cuando las barras están ocultas */}
@@ -895,6 +983,7 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                   if (found) selectNodeToDetail(found, openFullBleedDirectly);
                 }}
                 onRunSomaPrompt={handleRunSoma}
+                onOpenScene={openNodeScene}
               />
             </div>
           )}
@@ -952,6 +1041,15 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     setShowTimeFilter={g.setShowTimeFilter}
                     timeMinYear={g.timeMinYear}
                     timeMaxYear={g.timeMaxYear}
+                    isFiltersMenuOpen={g.isFiltersMenuOpen}
+                    setIsFiltersMenuOpen={g.setIsFiltersMenuOpen}
+                    roomFilters={g.roomFilters}
+                    setRoomFilters={g.setRoomFilters}
+                    dynamicRoomFacets={g.dynamicRoomFacets}
+                    activeRoomFiltersCount={g.activeRoomFiltersCount}
+                    onClearRoomFilters={g.clearRoomFilters}
+                    onOpenRelationScene={openRelationScene}
+                    onOpenCategoryScene={openCategoryScene}
                   />
                 )}
 
@@ -1070,11 +1168,36 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                       );
                     })()}
 
+                    {/* ESTADO VACÍO CLARO SI UNA COMBINACIÓN DE FILTROS DEJA 0 NODOS VISIBLES */}
+                    {g.filteredNodes.length === 0 && g.hubScopedNodes.length > 0 && (
+                      <div className="absolute inset-0 z-20 flex items-center justify-center p-6 pointer-events-none">
+                        <div
+                          data-grafo-surface="popover"
+                          className="pointer-events-auto max-w-sm w-full rounded-2xl bg-[#1b1c20]/94 border border-white/14 p-6 text-center shadow-2xl backdrop-blur-xl space-y-3"
+                        >
+                          <div className="font-gloock text-xl text-[#f5f3ee]">
+                            Sin nodos visibles con estos filtros
+                          </div>
+                          <p className="text-xs text-[#9fa4ae] leading-relaxed">
+                            La combinación actual de filtros dejó 0 fichas en esta sala. Limpiá los filtros para volver a ver la constelación completa.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={g.clearRoomFilters}
+                            className="px-4 py-2 rounded-full bg-[#B3D9FF] hover:bg-[#96CAFF] text-[#0C2340] text-xs font-semibold cursor-pointer transition"
+                          >
+                            Limpiar filtros
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <svg
                       ref={g.svgRef}
                       onClick={(ev) => {
-                        if (ev.target === g.svgRef.current && g.selectedEntity) {
-                          g.setSelectedEntity(null);
+                        if (ev.target === g.svgRef.current) {
+                          if (g.selectedEntity) g.setSelectedEntity(null);
+                          if (g.focusedEdgeId) g.setFocusedEdgeId(null);
                         }
                       }}
                       className="relative z-10 w-full h-full cursor-grab active:cursor-grabbing transition-colors duration-500"
@@ -1098,6 +1221,15 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                           nodeYearMap={g.nodeYearMap}
                           isLODMode={g.isLODMode}
                           svgRef={g.svgRef}
+                          hideEdgeLabelsAtRest={g.roomFilters.hideEdgeLabelsAtRest}
+                          selectionBehavior={g.roomFilters.selectionBehavior}
+                          focusConnectedIds={g.focusConnectedIds}
+                          focusedEdgeId={g.focusedEdgeId}
+                          onClickEdge={(edge) => {
+                            const id = edge.rawEdge?.id || edge.id;
+                            g.setFocusedEdgeId((prev) => (prev === id ? null : id));
+                            g.setSelectedEntity(null);
+                          }}
                         />
 
                         <BentoGraphNodesLayer
@@ -1108,10 +1240,12 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                           selectedEntity={g.selectedEntity}
                           hoveredNodeId={g.hoveredNodeId}
                           focusConnectedIds={g.focusConnectedIds}
+                          selectionBehavior={g.roomFilters.selectionBehavior}
                           networkAnalysis={g.networkAnalysis}
                           nodeYearMap={g.nodeYearMap}
                           isLODMode={g.isLODMode}
                           onSelectNode={(vn) => {
+                            g.setFocusedEdgeId(null);
                             g.setSelectedEntity(vn);
                             g.setActiveCarouselIdx(0);
                             if (vn.type === 'hub') g.setGeoFocusHubId(vn.id);
@@ -1141,6 +1275,20 @@ export const BentoGraphCanvas: React.FC<Props> = ({
                     if (g.viewMode === 'map') {
                       selectNodeToDetail(node);
                     }
+                  }}
+                />
+                {/* PANEL CINEMÁTICO "ESCENA" (HASTA 5 CARTAS CRONOLÓGICAS + HILO COMÚN SIN IA) */}
+                <BentoSceneOverlay
+                  isOpen={Boolean(activeScene)}
+                  scene={activeScene}
+                  onClose={() => setActiveScene(null)}
+                  onIsolateGroup={(ids) => {
+                    g.setIsolatedNodeIds(ids);
+                    g.setFocusedEdgeId(null);
+                  }}
+                  onSelectNode={(node) => {
+                    setActiveScene(null);
+                    selectNodeToDetail(node);
                   }}
                 />
               </>

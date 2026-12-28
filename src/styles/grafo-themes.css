@@ -797,6 +797,29 @@ html[data-grafo-theme="cozy"] #bento-material-root [class*="bg-[#141517]"] {
   border-color: var(--border-subtle) !important;
 }
 
+/* Panel Cinemático "Escena" en modos diurnos (Cielo, Pizarra, Cozy) */
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-scene="overlay"],
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-scene="overlay"],
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-scene="overlay"] {
+  background-color: rgba(15, 23, 42, 0.36) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-scene="panel"],
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-scene="panel"],
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-scene="panel"] {
+  background-color: var(--bg-canvas) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
+}
+
+html[data-grafo-theme="cielo"] #bento-material-root [data-grafo-scene="thread"],
+html[data-grafo-theme="pizarra"] #bento-material-root [data-grafo-scene="thread"],
+html[data-grafo-theme="cozy"] #bento-material-root [data-grafo-scene="thread"] {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+
 /* ── 8. GRAFO SVG (+40): ARISTAS GRADUADAS (2.2px - 2.6px) Y NODOS NÍTIDOS ── */
 html[data-grafo-theme="cielo"] #bento-material-root main > svg path,
 html[data-grafo-theme="pizarra"] #bento-material-root main > svg path,

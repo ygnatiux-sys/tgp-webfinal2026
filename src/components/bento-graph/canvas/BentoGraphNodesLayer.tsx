@@ -20,6 +20,7 @@ interface BentoGraphNodesLayerProps {
   selectedEntity: VisualNode | null;
   hoveredNodeId?: string | null;
   focusConnectedIds?: Set<string> | null;
+  selectionBehavior?: 'dim' | 'hide';
   networkAnalysis: {
     nodeMetrics: Record<string, any>;
   };
@@ -38,6 +39,7 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
   selectedEntity,
   hoveredNodeId = null,
   focusConnectedIds = null,
+  selectionBehavior = 'dim',
   networkAnalysis,
   nodeYearMap,
   isLODMode,
@@ -92,7 +94,10 @@ export const BentoGraphNodesLayer: React.FC<BentoGraphNodesLayerProps> = ({
         const isTimeDimmed = Boolean(nodeYearMap.get(vn.id));
         const isFocusDimmed =
           hasActiveFocus && !isSelected && !isHovered && !focusConnectedIds!.has(vn.id);
-        const opacity = isTimeDimmed ? 0.12 : isFocusDimmed ? 0.25 : 1;
+        if (isFocusDimmed && selectionBehavior === 'hide' && vn.type !== 'root' && vn.type !== 'hub') {
+          return null;
+        }
+        const opacity = isTimeDimmed ? 0.12 : isFocusDimmed ? 0.22 : 1;
         const cityName = vn.rawNode ? resolveCityAnchor(vn.rawNode).cityName : null;
 
         // ZOOM LEJANO (< 0.5): Píldoras limpias de color + etiquetas grandes de ejes principales

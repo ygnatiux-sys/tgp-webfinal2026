@@ -31,6 +31,11 @@ interface BentoGraphEdgesLayerProps {
   nodeYearMap: Map<string, boolean>;
   isLODMode: boolean;
   svgRef: React.RefObject<SVGSVGElement | null>;
+  hideEdgeLabelsAtRest?: boolean;
+  selectionBehavior?: 'dim' | 'hide';
+  focusConnectedIds?: Set<string> | null;
+  focusedEdgeId?: string | null;
+  onClickEdge?: (edge: VisualEdge) => void;
 }
 
 export const BentoGraphEdgesLayer: React.FC<BentoGraphEdgesLayerProps> = ({
@@ -45,8 +50,14 @@ export const BentoGraphEdgesLayer: React.FC<BentoGraphEdgesLayerProps> = ({
   showTimeFilter,
   nodeYearMap,
   isLODMode,
-  svgRef
+  svgRef,
+  hideEdgeLabelsAtRest = false,
+  selectionBehavior = 'dim',
+  focusConnectedIds = null,
+  focusedEdgeId = null,
+  onClickEdge
 }) => {
+  const hasActiveFocus = Boolean(focusConnectedIds && focusConnectedIds.size > 0);
   return (
     <>
       {/* MARCADORES DE FLECHA DIRECCIONALES POR CATEGORÍA SEMÁNTICA */}
@@ -131,28 +142,83 @@ export const BentoGraphEdgesLayer: React.FC<BentoGraphEdgesLayerProps> = ({
           ? 1.35
           : edgeWeightScale(weight) || getEdgeStrokeWidth(weight);
         const isHovered = hoveredEdge?.edge.id === edge.id;
+        const isFocusedEdge =
+          Boolean(focusedEdgeId) && (focusedEdgeId === edge.id || focusedEdgeId === edge.rawEdge?.id);
+        const isConnectedToFocus =
+          hasActiveFocus &&
+          focusConnectedIds!.has(edge.sourceId) &&
+          focusConnectedIds!.has(edge.targetId);
+        const isFocusDimmed = hasActiveFocus && !isConnectedToFocus && !isFocusedEdge && !isHovered;
         const isEdgeDimmed = showTimeFilter && (
           Boolean(nodeYearMap.get(edge.sourceId)) ||
           Boolean(nodeYearMap.get(edge.targetId))
         );
+
+        if (isFocusDimmed && selectionBehavior === 'hide') {
+          return null;
+        }
+
+        const showBadge =
+          !isStructural &&
+          !isLODMode &&
+          !isEdgeDimmed &&
+          (!hideEdgeLabelsAtRest || isHovered || isFocusedEdge || isConnectedToFocus);
 
         return (
           <g key={edge.id} className="group/edge">
             <path
               d={edge.path}
               fill="none"
-              stroke={isHovered ? '#FFFFFF' : catMeta.color}
-              strokeOpacity={isEdgeDimmed ? 0.05 : isStructural ? 0.28 : isHovered ? 1 : 0.78}
-              strokeWidth={isHovered ? computedWidth + 1.5 : computedWidth}
+              stroke={isHovered || isFocusedEdge ? '#FFFFFF' : catMeta.color}
+              strokeOpacity={
+                isEdgeDimmed
+                  ? 0.05
+                  : isFocusDimmed
+                    ? 0.12
+                    : isStructural
+                      ? 0.28
+                      : isHovered || isFocusedEdge
+                        ? 1
+                        : 0.78
+              }
+              strokeWidth={isHovered || isFocusedEdge ? computedWidth + 1.5 : computedWidth}
               strokeDasharray={catMeta.dashArray}
-              markerEnd={isStructural || isEdgeDimmed ? undefined : `url(#arrow-${norm.category})`}
-              className="transition-all duration-200"
+              markerEnd={isStructural || isEdgeDimmed || isFocusDimmed ? undefined : `url(#arrow-${norm.category})`}
+              onClick={(e) => {
+                if (!isStructural && onClickEdge) {
+                  e.stopPropagation();
+                  onClickEdge(edge);
+                }
+              }}
+              onMouseEnter={(e) => {
+                if (isStructural) return;
+                const rect = svgRef.current?.getBoundingClientRect();
+                setHoveredEdge({
+                  edge,
+                  category: norm.category,
+                  relationType: norm.relationType,
+                  weight,
+                  x: e.clientX - (rect?.left || 0),
+                  y: e.clientY - (rect?.top || 0)
+                });
+              }}
+              onMouseLeave={() => {
+                if (!isStructural) setHoveredEdge(null);
+              }}
+              className={`transition-all duration-200 ${!isStructural ? 'cursor-pointer' : ''}`}
             />
 
             {/* Badge central interactivo en aristas historiográficas */}
-            {!isStructural && !isLODMode && !isEdgeDimmed && (
+            {showBadge && (
               <g
                 transform={`translate(${edge.midX}, ${edge.midY})`}
+                opacity={isFocusDimmed ? 0.16 : 1}
+                onClick={(e) => {
+                  if (onClickEdge) {
+                    e.stopPropagation();
+                    onClickEdge(edge);
+                  }
+                }}
                 onMouseEnter={(e) => {
                   const rect = svgRef.current?.getBoundingClientRect();
                   setHoveredEdge({

@@ -33,6 +33,11 @@ import {
   computeClusterHulls
 } from '../../../lib/graphAnalyzer';
 import type { CanvasViewMode } from '../BentoGraphCanvas';
+import {
+  DEFAULT_ROOM_FILTERS,
+  type DynamicRoomFacets,
+  type RoomFilterState
+} from './BentoFiltersPopover';
 
 export interface PuzzleScopeOverride {
   slug: string;
@@ -104,6 +109,10 @@ export function useBentoGraphData({
   // Menús desplegables
   const [isTopicsMenuOpen, setIsTopicsMenuOpen] = useState<boolean>(false);
   const [isRelationsMenuOpen, setIsRelationsMenuOpen] = useState<boolean>(false);
+  const [isFiltersMenuOpen, setIsFiltersMenuOpen] = useState<boolean>(false);
+  const [roomFilters, setRoomFilters] = useState<RoomFilterState>(DEFAULT_ROOM_FILTERS);
+  const [isolatedNodeIds, setIsolatedNodeIds] = useState<string[] | null>(null);
+  const [focusedEdgeId, setFocusedEdgeId] = useState<string | null>(null);
   const topicsMenuRef = useRef<HTMLDivElement | null>(null);
   const relationsMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -205,6 +214,26 @@ export function useBentoGraphData({
   const puzzleVirtualHubId = puzzleScope ? `hub-puzzle-${puzzleScope.slug}` : undefined;
   const effectiveHubId = puzzleVirtualHubId || currentHubId;
 
+  // Al cambiar de sala/puzzle, reiniciar filtros específicos de sala para evitar pantalla vacía
+  useEffect(() => {
+    setRoomFilters((prev) => ({
+      ...DEFAULT_ROOM_FILTERS,
+      selectionBehavior: prev.selectionBehavior,
+      hideEdgeLabelsAtRest: prev.hideEdgeLabelsAtRest
+    }));
+    setIsolatedNodeIds(null);
+    setFocusedEdgeId(null);
+    setCategoryFilter('ALL');
+  }, [effectiveHubId]);
+
+  const clearRoomFilters = () => {
+    setRoomFilters(DEFAULT_ROOM_FILTERS);
+    setIsolatedNodeIds(null);
+    setFocusedEdgeId(null);
+    setCategoryFilter('ALL');
+    setSelectedTopics([]);
+  };
+
   const hubScopedNodes = useMemo(() => {
     if (puzzleScope && puzzleVirtualHubId) {
       return puzzleScope.nodes.map((n) => ({
@@ -216,6 +245,75 @@ export function useBentoGraphData({
     if (!currentHubId) return nodes;
     return nodes.filter((n) => n.hub_id === currentHubId || (Array.isArray(n.hub_ids) && n.hub_ids.includes(currentHubId)));
   }, [puzzleScope, puzzleVirtualHubId, nodes, currentHubId]);
+
+  const hubScopedNodeIds = useMemo(() => new Set(hubScopedNodes.map((n) => n.id)), [hubScopedNodes]);
+  const baseEdges = puzzleScope ? puzzleScope.edges : edges;
+  const hubScopedEdges = useMemo(
+    () => baseEdges.filter((e) => hubScopedNodeIds.has(e.source_id) && hubScopedNodeIds.has(e.target_id)),
+    [baseEdges, hubScopedNodeIds]
+  );
+
+  // Facetas dinámicas derivadas de los datos reales de la sala actual
+  const dynamicRoomFacets = useMemo<DynamicRoomFacets>(() => {
+    const relMap = new Map<string, number>();
+    const weightSet = new Set<number>();
+    for (const e of hubScopedEdges) {
+      const code = String(e.relation_type || 'DERIVA_DE').toUpperCase();
+      relMap.set(code, (relMap.get(code) || 0) + 1);
+      const w = Number(e.weight ?? 1);
+      if (Number.isFinite(w)) weightSet.add(Number(w.toFixed(1)));
+    }
+    const epochMap = new Map<string, number>();
+    const regionMap = new Map<string, number>();
+    for (const n of hubScopedNodes) {
+      const ep = String(n.epoch || '').trim();
+      if (ep) epochMap.set(ep, (epochMap.get(ep) || 0) + 1);
+      const rg = String(n.region || n.city_name || '').trim();
+      if (rg) regionMap.set(rg, (regionMap.get(rg) || 0) + 1);
+    }
+    return {
+      relationTypes: Array.from(relMap.entries())
+        .map(([code, count]) => ({ code, count }))
+        .sort((a, b) => b.count - a.count),
+      uniqueWeights: Array.from(weightSet).sort((a, b) => a - b),
+      epochs: Array.from(epochMap.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count),
+      regions: Array.from(regionMap.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count)
+    };
+  }, [hubScopedNodes, hubScopedEdges]);
+
+  // Grados y nodos con cita/fuente en la sala actual
+  const roomNodeStats = useMemo(() => {
+    const degree = new Map<string, number>();
+    const citedNodes = new Set<string>();
+    for (const e of hubScopedEdges) {
+      degree.set(e.source_id, (degree.get(e.source_id) || 0) + 1);
+      degree.set(e.target_id, (degree.get(e.target_id) || 0) + 1);
+      if ((e.book_or_source_title || e.evidence_book || e.evidence_note || '').trim()) {
+        citedNodes.add(e.source_id);
+        citedNodes.add(e.target_id);
+      }
+    }
+    return { degree, citedNodes };
+  }, [hubScopedEdges]);
+
+  const activeRoomFiltersCount = useMemo(() => {
+    let c = 0;
+    if (roomFilters.selectionBehavior === 'hide') c++;
+    if (roomFilters.hideEdgeLabelsAtRest) c++;
+    if (roomFilters.selectedRelationTypes.length > 0) c += roomFilters.selectedRelationTypes.length;
+    if (roomFilters.minWeight !== null) c++;
+    if (roomFilters.onlyBridgeOrCentral) c++;
+    if (roomFilters.selectedEpochs.length > 0) c += roomFilters.selectedEpochs.length;
+    if (roomFilters.selectedRegions.length > 0) c += roomFilters.selectedRegions.length;
+    if (roomFilters.onlyWithImage) c++;
+    if (roomFilters.onlyWithCitation) c++;
+    if (isolatedNodeIds && isolatedNodeIds.length > 0) c++;
+    return c;
+  }, [roomFilters, isolatedNodeIds]);
 
   const availableTopics = useMemo(() => {
     const counts = new Map<string, number>();
@@ -230,31 +328,92 @@ export function useBentoGraphData({
       .sort((a, b) => b.count - a.count);
   }, [hubScopedNodes]);
 
+  // Primero filtramos aristas por tipo de vínculo y peso mínimo (para acotar nodos participantes si se seleccionó tipo)
+  const preFilteredEdges = useMemo(() => {
+    return hubScopedEdges.filter((e) => {
+      const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
+      const edgeLayer = e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica';
+      if (edgeLayer === 'analitica' && !showAnaliticaLayer) return false;
+      if (edgeLayer === 'analogica' && !showAnalogicaLayer) return false;
+      if (roomFilters.selectedRelationTypes.length > 0) {
+        const code = String(e.relation_type || 'DERIVA_DE').toUpperCase();
+        if (!roomFilters.selectedRelationTypes.includes(code)) return false;
+      }
+      if (roomFilters.minWeight !== null) {
+        const w = Number(e.weight ?? 1);
+        if (w < roomFilters.minWeight) return false;
+      }
+      return true;
+    });
+  }, [hubScopedEdges, showAnaliticaLayer, showAnalogicaLayer, roomFilters.selectedRelationTypes, roomFilters.minWeight]);
+
   const filteredNodes = useMemo(() => {
     let result = hubScopedNodes;
+
+    if (isolatedNodeIds && isolatedNodeIds.length > 0) {
+      const isoSet = new Set(isolatedNodeIds);
+      result = result.filter((n) => isoSet.has(n.id));
+    }
+
     if (selectedTopics.length > 0) {
       result = result.filter((node) => {
         const nodeT = parseNodeTopics(node);
         return selectedTopics.some((st) => nodeT.includes(st));
       });
     }
+
+    if (roomFilters.selectedRelationTypes.length > 0 || roomFilters.minWeight !== null) {
+      const connectedByAllowedEdges = new Set<string>();
+      for (const e of preFilteredEdges) {
+        connectedByAllowedEdges.add(e.source_id);
+        connectedByAllowedEdges.add(e.target_id);
+      }
+      result = result.filter((n) => connectedByAllowedEdges.has(n.id));
+    }
+
+    if (roomFilters.selectedEpochs.length > 0) {
+      result = result.filter((n) => roomFilters.selectedEpochs.includes(String(n.epoch || '').trim()));
+    }
+
+    if (roomFilters.selectedRegions.length > 0) {
+      result = result.filter((n) =>
+        roomFilters.selectedRegions.includes(String(n.region || n.city_name || '').trim())
+      );
+    }
+
+    if (roomFilters.onlyWithImage) {
+      result = result.filter((n) => Boolean(n.primary_image_url && String(n.primary_image_url).trim()));
+    }
+
+    if (roomFilters.onlyWithCitation) {
+      result = result.filter((n) => roomNodeStats.citedNodes.has(n.id));
+    }
+
+    if (roomFilters.onlyBridgeOrCentral) {
+      const degrees = result.map((n) => roomNodeStats.degree.get(n.id) || 0);
+      const maxDeg = degrees.length ? Math.max(...degrees) : 0;
+      const threshold = maxDeg >= 3 ? 2 : 1;
+      result = result.filter((n) => (roomNodeStats.degree.get(n.id) || 0) >= threshold);
+    }
+
     return result;
-  }, [hubScopedNodes, selectedTopics]);
+  }, [
+    hubScopedNodes,
+    isolatedNodeIds,
+    selectedTopics,
+    roomFilters,
+    preFilteredEdges,
+    roomNodeStats
+  ]);
 
   const filteredNodeIds = useMemo(() => new Set(filteredNodes.map((n) => n.id)), [filteredNodes]);
 
-  const baseEdges = puzzleScope ? puzzleScope.edges : edges;
   const filteredEdges = useMemo(
     () =>
-      baseEdges.filter((e) => {
-        if (!filteredNodeIds.has(e.source_id) || !filteredNodeIds.has(e.target_id)) return false;
-        const norm = normalizeConnectorAndCategory(e.relation_type, e.layer || e.category, e.relation_label);
-        const edgeLayer = e.layer === 'analogica' || norm.layer === 'analogica' ? 'analogica' : 'analitica';
-        if (edgeLayer === 'analitica' && !showAnaliticaLayer) return false;
-        if (edgeLayer === 'analogica' && !showAnalogicaLayer) return false;
-        return true;
-      }),
-    [baseEdges, filteredNodeIds, showAnaliticaLayer, showAnalogicaLayer]
+      preFilteredEdges.filter(
+        (e) => filteredNodeIds.has(e.source_id) && filteredNodeIds.has(e.target_id)
+      ),
+    [preFilteredEdges, filteredNodeIds]
   );
 
   const filteredHubs = useMemo(() => {
@@ -471,8 +630,14 @@ export function useBentoGraphData({
     return () => window.removeEventListener('keydown', onKey);
   }, [viewMode, visualNodes.length]);
 
-  // Focus + Context: conjunto de IDs conectados al nodo en hover o seleccionado
+  // Focus + Context: conjunto de IDs conectados al nodo en hover, nodo/hub seleccionado o arista enfocada
   const focusConnectedIds = useMemo(() => {
+    if (focusedEdgeId) {
+      const fe = visualEdges.find((ve) => ve.id === focusedEdgeId || ve.rawEdge?.id === focusedEdgeId);
+      if (fe) {
+        return new Set<string>([fe.sourceId, fe.targetId]);
+      }
+    }
     const activeId = hoveredNodeId || selectedEntity?.id || null;
     if (!activeId) return null;
     const set = new Set<string>([activeId]);
@@ -481,7 +646,7 @@ export function useBentoGraphData({
       if (ve.targetId === activeId) set.add(ve.sourceId);
     }
     return set;
-  }, [hoveredNodeId, selectedEntity?.id, visualEdges]);
+  }, [focusedEdgeId, hoveredNodeId, selectedEntity?.id, visualEdges]);
 
   const isLODMode = zoomScale < 0.45;
 
@@ -544,6 +709,18 @@ export function useBentoGraphData({
     setIsTopicsMenuOpen,
     isRelationsMenuOpen,
     setIsRelationsMenuOpen,
+    isFiltersMenuOpen,
+    setIsFiltersMenuOpen,
+    roomFilters,
+    setRoomFilters,
+    dynamicRoomFacets,
+    activeRoomFiltersCount,
+    clearRoomFilters,
+    isolatedNodeIds,
+    setIsolatedNodeIds,
+    focusedEdgeId,
+    setFocusedEdgeId,
+    hubScopedEdges,
     topicsMenuRef,
     relationsMenuRef,
     categoryFilter,
