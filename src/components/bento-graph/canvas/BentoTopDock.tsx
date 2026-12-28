@@ -457,6 +457,22 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
           </button>
         )}
 
+        {/* Enlace discreto al Rasero Editorial dedicado */}
+        <a
+          href={
+            activePuzzleSlug
+              ? `/tgp-app/rasero?sala=${encodeURIComponent(activePuzzleSlug)}`
+              : '/tgp-app/rasero'
+          }
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#1E1F20] hover:bg-[#282A2C] border border-white/[0.08] text-xs font-medium text-[#A8C7FA] no-underline transition"
+          title="Abrir Mesa de Cosecha / Rasero Editorial en página dedicada"
+        >
+          <span>Rasero</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+
         {/* Botón Pill Estilo Gemini App: ✨ Asistente */}
         <button
           type="button"
