@@ -138,6 +138,7 @@ export const RaseroStudioPanel: React.FC = () => {
   const [soloPuentes, setSoloPuentes] = useState<boolean>(false);
   const [selectedFunciones, setSelectedFunciones] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<'peso' | 'cronologico'>('peso');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'tarjetas' | 'espinazo'>('tarjetas');
 
   const [nodes, setNodes] = useState<RaseroNode[]>([]);
@@ -399,7 +400,7 @@ export const RaseroStudioPanel: React.FC = () => {
       setGenStats(data.stats || null);
       setStatusBanner({
         kind: 'ok',
-        text: `Borrador generado con Gemini 2.5 Flash (${data.stats?.nodesUsed || selectedNodesList.length} nodos · ${data.stats?.edgesUsed || 0} aristas).`
+        text: `Borrador generado (${data.stats?.nodesUsed || selectedNodesList.length} entidades · ${data.stats?.edgesUsed || 0} vínculos).`
       });
     } catch (err: any) {
       setStatusBanner({ kind: 'err', text: err?.message || 'Error de red al generar borrador.' });
@@ -459,10 +460,10 @@ export const RaseroStudioPanel: React.FC = () => {
       }
       setStatusBanner({
         kind: 'ok',
-        text: `Borrador archivado en el Vault privado: ${data.key}`
+        text: `Borrador guardado en archivo privado.`
       });
     } catch (err: any) {
-      setStatusBanner({ kind: 'err', text: err?.message || 'Error al guardar en Vault privado.' });
+      setStatusBanner({ kind: 'err', text: err?.message || 'No se pudo guardar el borrador.' });
     } finally {
       setSavingDraft(false);
     }
@@ -495,17 +496,17 @@ export const RaseroStudioPanel: React.FC = () => {
   return (
     <div className={`min-h-screen transition-colors duration-200 ${surfaceBg} font-['Plus_Jakarta_Sans',sans-serif]`}>
       <div className="max-w-[1440px] mx-auto px-4 sm:px-7 py-6 space-y-5">
-        {/* CABECERA SOBRIA MATERIAL YOU */}
+        {/* CABECERA SOBRIA */}
         <header className={`flex flex-wrap items-center justify-between gap-4 pb-4 border-b ${isDia ? 'border-[#DCD6C9]' : 'border-white/[0.09]'}`}>
           <div className="space-y-1">
             <div className={`font-['Inter',sans-serif] text-[10.5px] uppercase tracking-[0.2em] font-semibold ${accentText}`}>
-              Mesa de Cosecha · Protegido por Zero Trust
+              Mesa de Cosecha
             </div>
             <h1 className={`font-['Gloock',serif] text-2xl sm:text-3xl tracking-tight ${strongText}`}>
-              Rasero Editorial TGP
+              Rasero Editorial
             </h1>
             <p className={`text-xs sm:text-sm ${mutedText}`}>
-              Filtrá los nodos de mayor peso documental en D1, revisá su espinazo causal y redactá borradores trazables con Gemini 2.5 Flash.
+              Filtrá entidades por sala, revisá su espinazo de vínculos y redactá borradores editoriales.
             </p>
           </div>
 
@@ -523,19 +524,13 @@ export const RaseroStudioPanel: React.FC = () => {
               href="https://grafo.thegreatpuzzleproject.com/"
               className={`px-3.5 py-2 rounded-lg border text-xs font-medium no-underline transition-colors ${subtleBtn}`}
             >
-              Grafo ↗
-            </a>
-            <a
-              href="/tgp-app"
-              className={`px-3.5 py-2 rounded-lg border text-xs font-medium no-underline transition-colors ${subtleBtn}`}
-            >
-              ← TGP-App
+              Ver en Grafo ↗
             </a>
           </div>
         </header>
 
-        {/* BARRA DE RASERO (FILTROS SOBRIOS $0) */}
-        <section className={`rounded-2xl border p-4 space-y-3.5 ${cardBg}`}>
+        {/* BARRA DE RASERO DESPEJADA */}
+        <section className={`rounded-2xl border p-4 space-y-3 ${cardBg}`}>
           <div className="flex flex-wrap items-center gap-3">
             {/* Selector de Salas */}
             <div className="flex items-center gap-2">
@@ -549,28 +544,27 @@ export const RaseroStudioPanel: React.FC = () => {
                 className={`px-3 py-1.5 rounded-lg border text-xs outline-none cursor-pointer max-w-[260px] truncate ${subSurfaceBg} ${strongText}`}
               >
                 <option value="">
-                  {selectedSalas.length === 0 ? 'Todas las salas D1' : '+ Agregar otra sala...'}
+                  {selectedSalas.length === 0 ? 'Todas las salas' : '+ Agregar sala...'}
                 </option>
                 {rooms.map((r) => (
                   <option key={r.slug} value={r.slug}>
-                    {r.estado === 'publicado' ? '🌐' : '🔒'} {r.titulo || r.slug}
+                    {r.titulo || r.slug}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Segmentado Carril */}
-            <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ${subSurfaceBg}`} role="group" aria-label="Carril de estatuto">
+            {/* Conmutador rápido Oficial / Todo */}
+            <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ${subSurfaceBg}`} role="group" aria-label="Alcance">
               {([
                 { id: 'canonico', label: 'Oficial' },
-                { id: 'todos', label: 'Oficial + Vivero' },
-                { id: 'semilla_chat', label: 'Solo Vivero' }
+                { id: 'todos', label: 'Todo' }
               ] as const).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   onClick={() => setEstatuto(opt.id)}
-                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                  className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
                     estatuto === opt.id ? activeSeg : idleSeg
                   }`}
                 >
@@ -579,62 +573,24 @@ export const RaseroStudioPanel: React.FC = () => {
               ))}
             </div>
 
-            {/* Segmentado Peso mínimo */}
-            <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ${subSurfaceBg}`} role="group" aria-label="Peso mínimo">
-              {([
-                { val: 0, label: 'Todos' },
-                { val: 2, label: '≥ 2 vínc.' },
-                { val: 4, label: '≥ 4 peces gordos' }
-              ] as const).map((opt) => (
-                <button
-                  key={opt.val}
-                  type="button"
-                  onClick={() => setMinDegree(opt.val)}
-                  className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                    minDegree === opt.val ? activeSeg : idleSeg
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Toggle Solo Puentes */}
-            <label className={`inline-flex items-center gap-2 text-xs cursor-pointer select-none px-2.5 py-1.5 rounded-lg border ${subSurfaceBg}`}>
-              <input
-                type="checkbox"
-                checked={soloPuentes}
-                onChange={(e) => setSoloPuentes(e.target.checked)}
-                className="accent-[#8BB4E0] cursor-pointer"
-              />
-              <span>Solo puentes (≥ 2 salas)</span>
-            </label>
-
-            {/* Orden */}
-            <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ml-auto ${subSurfaceBg}`} role="group" aria-label="Orden de lista">
-              <button
-                type="button"
-                onClick={() => setSortBy('peso')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  sortBy === 'peso' ? activeSeg : idleSeg
-                }`}
-              >
-                Por peso ↓
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortBy('cronologico')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  sortBy === 'cronologico' ? activeSeg : idleSeg
-                }`}
-              >
-                Cronológico
-              </button>
-            </div>
+            {/* Botón desplegable Filtros ▾ */}
+            <button
+              type="button"
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              className={`ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                showAdvancedFilters || minDegree > 0 || soloPuentes || selectedFunciones.length > 0 || estatuto === 'semilla_chat'
+                  ? isDia
+                    ? 'bg-[#E2E9E4] border-[#1F5144]/40 text-[#1F5144]'
+                    : 'bg-[#1E2E44] border-[#3B5374] text-[#A8C7FA]'
+                  : subtleBtn
+              }`}
+            >
+              <span>Filtros</span>
+              <span aria-hidden="true">{showAdvancedFilters ? '▴' : '▾'}</span>
+            </button>
           </div>
 
-          {/* Salas activas + Función editorial */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/[0.06]">
+          {selectedSalas.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {selectedSalas.map((slug) => {
                 const roomObj = rooms.find((r) => r.slug === slug);
@@ -654,36 +610,106 @@ export const RaseroStudioPanel: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+          )}
 
-              <span className={`font-['Inter',sans-serif] text-[10.5px] uppercase tracking-wider ml-1 ${mutedText}`}>
-                Función:
-              </span>
-              {FUNCION_OPTIONS.map((fn) => {
-                const active = selectedFunciones.includes(fn.id);
-                return (
+          {/* Panel desplegable de filtros avanzados */}
+          {showAdvancedFilters && (
+            <div className="space-y-3 pt-3 border-t border-white/[0.08]">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ${subSurfaceBg}`} role="group" aria-label="Peso mínimo">
+                  {([
+                    { val: 0, label: 'Todos' },
+                    { val: 2, label: '≥ 2 vínc.' },
+                    { val: 4, label: '≥ 4 clave' }
+                  ] as const).map((opt) => (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      onClick={() => setMinDegree(opt.val)}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                        minDegree === opt.val ? activeSeg : idleSeg
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className={`inline-flex items-center gap-2 text-xs cursor-pointer select-none px-2.5 py-1.5 rounded-lg border ${subSurfaceBg}`}>
+                  <input
+                    type="checkbox"
+                    checked={soloPuentes}
+                    onChange={(e) => setSoloPuentes(e.target.checked)}
+                    className="accent-[#8BB4E0] cursor-pointer"
+                  />
+                  <span>Solo puentes (≥ 2 salas)</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setEstatuto(estatuto === 'semilla_chat' ? 'todos' : 'semilla_chat')}
+                  className={`px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                    estatuto === 'semilla_chat' ? activeSeg : `${subSurfaceBg} ${mutedText}`
+                  }`}
+                >
+                  Solo Vivero
+                </button>
+
+                <div className={`inline-flex items-center rounded-lg border p-0.5 text-xs ml-auto ${subSurfaceBg}`} role="group" aria-label="Orden de lista">
                   <button
-                    key={fn.id}
                     type="button"
-                    onClick={() => toggleFuncion(fn.id)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] border cursor-pointer transition-colors ${
-                      active
-                        ? isDia
-                          ? 'bg-[#1F5144] border-[#1F5144] text-[#FAF8F4] font-medium'
-                          : 'bg-[#1E433A] border-[#3C7E6C] text-[#9BE2CB] font-medium'
-                        : `${subSurfaceBg} ${mutedText} hover:opacity-90`
+                    onClick={() => setSortBy('peso')}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                      sortBy === 'peso' ? activeSeg : idleSeg
                     }`}
                   >
-                    {fn.label}
+                    Por peso ↓
                   </button>
-                );
-              })}
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('cronologico')}
+                    className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                      sortBy === 'cronologico' ? activeSeg : idleSeg
+                    }`}
+                  >
+                    Cronológico
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={`font-['Inter',sans-serif] text-[10.5px] uppercase tracking-wider mr-1 ${mutedText}`}>
+                  Función:
+                </span>
+                {FUNCION_OPTIONS.map((fn) => {
+                  const active = selectedFunciones.includes(fn.id);
+                  return (
+                    <button
+                      key={fn.id}
+                      type="button"
+                      onClick={() => toggleFuncion(fn.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] border cursor-pointer transition-colors ${
+                        active
+                          ? isDia
+                            ? 'bg-[#1F5144] border-[#1F5144] text-[#FAF8F4] font-medium'
+                            : 'bg-[#1E433A] border-[#3C7E6C] text-[#9BE2CB] font-medium'
+                          : `${subSurfaceBg} ${mutedText} hover:opacity-90`
+                      }`}
+                    >
+                      {fn.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+          )}
 
             {/* Contador vivo del canasto */}
-            <div className="flex flex-wrap items-center gap-2 font-['Inter',sans-serif] text-xs">
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06] font-['Inter',sans-serif] text-xs">
               <span className={`font-medium ${strongText}`}>
-                Seleccionados: <strong className={accentText}>{selectedNodesList.length}</strong> nodos ·{' '}
-                <strong className={accentText}>{selectedEdgesList.length}</strong> aristas
+                Seleccionados: <strong className={accentText}>{selectedNodesList.length}</strong> entidades ·{' '}
+                <strong className={accentText}>{selectedEdgesList.length}</strong> vínculos
               </span>
               <button
                 type="button"
@@ -702,7 +728,6 @@ export const RaseroStudioPanel: React.FC = () => {
                 Limpiar
               </button>
             </div>
-          </div>
 
           {selectedNodesList.length > 30 && (
             <div
@@ -712,7 +737,7 @@ export const RaseroStudioPanel: React.FC = () => {
                   : 'bg-[#2C281E] border-[#78653A] text-[#E6D4A4]'
               }`}
             >
-              Sugerencia editorial: seleccionaste {selectedNodesList.length} nodos. Para máxima precisión con Flash se envían hasta 35 nodos; recortar a 12–25 «peces gordos» suele dar mejor densidad.
+              Sugerencia editorial: seleccionaste {selectedNodesList.length} entidades. Para mayor densidad se envían hasta 35; recortar a 12–25 suele dar mejor resultado.
             </div>
           )}
         </section>
@@ -750,7 +775,7 @@ export const RaseroStudioPanel: React.FC = () => {
               </div>
 
               <span className={`font-['Inter',sans-serif] text-[11px] ${mutedText}`}>
-                {loadingQuery ? 'Consultando D1...' : `${sortedNodes.length} nodos · ${edges.length} aristas visibles`}
+                {loadingQuery ? 'Cargando entidades...' : `${sortedNodes.length} entidades · ${edges.length} vínculos`}
               </span>
             </div>
 
@@ -903,10 +928,10 @@ export const RaseroStudioPanel: React.FC = () => {
           <section className={`lg:col-span-5 rounded-2xl border p-4 sm:p-5 space-y-4 ${cardBg}`}>
             <div className="space-y-1">
               <h2 className={`text-base font-semibold ${strongText}`}>
-                Salida Editorial · Gemini 2.5 Flash
+                Salida Editorial
               </h2>
               <p className={`text-xs ${mutedText}`}>
-                Elegí un molde. Flash redacta usando únicamente las fuentes y datos del canasto tildado.
+                Elegí un molde para redactar usando únicamente las fuentes y datos seleccionados.
               </p>
             </div>
 
@@ -958,8 +983,8 @@ export const RaseroStudioPanel: React.FC = () => {
               className={`w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${primaryBtn}`}
             >
               {generating
-                ? '⏳ Redactando borrador con Gemini 2.5 Flash...'
-                : `✨ Generar borrador con Flash (${selectedNodesList.length} nodos)`}
+                ? 'Redactando borrador...'
+                : `Generar borrador (${selectedNodesList.length} entidades)`}
             </button>
 
             {statusBanner && (
@@ -1010,7 +1035,7 @@ export const RaseroStudioPanel: React.FC = () => {
                     onClick={handleSaveToVault}
                     className={`px-2.5 py-1 rounded-md border text-[11px] cursor-pointer disabled:opacity-40 ${subtleBtn}`}
                   >
-                    {savingDraft ? 'Guardando...' : '💾 Guardar en Vault privado'}
+                    {savingDraft ? 'Guardando...' : 'Guardar borrador'}
                   </button>
                 </div>
               </div>
@@ -1019,7 +1044,7 @@ export const RaseroStudioPanel: React.FC = () => {
                 value={markdownOut}
                 onChange={(e) => setMarkdownOut(e.target.value)}
                 rows={16}
-                placeholder="El borrador en Markdown aparecerá aquí, listo para copiar, descargar o guardar en tgp-private-vault..."
+                placeholder="El borrador aparecerá aquí, listo para copiar, descargar o guardar..."
                 className={`w-full rounded-xl border p-3.5 font-mono text-xs leading-relaxed outline-none resize-y ${subSurfaceBg} ${strongText}`}
               />
             </div>
