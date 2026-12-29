@@ -1078,6 +1078,230 @@ function buildFormattedJson(validation) {
   );
 }
 
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&laquo;/gi, '«')
+    .replace(/&raquo;/gi, '»')
+    .replace(/&mdash;/gi, '—')
+    .replace(/&ndash;/gi, '–')
+    .replace(/&#(\d+);/g, (_, num) => {
+      const code = Number(num);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+    });
+}
+
+function stripHtmlToCleanText(html) {
+  return decodeHtmlEntities(
+    String(html || '')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg|nav|footer|header|aside|iframe|form|button)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(br|\/p|\/div|\/h[1-6]|\/li|\/section|\/article)[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function extractMetaContent(html, attrName, attrVal) {
+  const esc = attrVal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re1 = new RegExp(`<meta[^>]+${attrName}=["']${esc}["'][^>]+content=["']([^"']+)["']`, 'i');
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+${attrName}=["']${esc}["']`, 'i');
+  const m = html.match(re1) || html.match(re2);
+  return m ? decodeHtmlEntities(m[1]).trim() : '';
+}
+
+function extractJsonLdArticle(html) {
+  const scripts = [...String(html || '').matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
+  const candidates = [];
+
+  const collectObjects = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(collectObjects);
+      return;
+    }
+    if (Array.isArray(node['@graph'])) {
+      node['@graph'].forEach(collectObjects);
+    }
+    const rawType = node['@type'];
+    const types = Array.isArray(rawType) ? rawType : [rawType];
+    if (types.some((t) => /Article|NewsArticle|ReportageNewsArticle|BlogPosting/i.test(String(t || '')))) {
+      candidates.push(node);
+    }
+  };
+
+  for (const m of scripts) {
+    try {
+      const parsed = JSON.parse(m[1].trim());
+      collectObjects(parsed);
+    } catch {}
+  }
+
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => String(b.articleBody || '').length - String(a.articleBody || '').length);
+  const best = candidates[0];
+
+  let imageUrl = '';
+  const img = best.image;
+  if (typeof img === 'string') imageUrl = img;
+  else if (Array.isArray(img) && img.length > 0) {
+    imageUrl = typeof img[0] === 'string' ? img[0] : String(img[0]?.url || '');
+  } else if (img && typeof img === 'object') {
+    imageUrl = String(img.url || img.contentUrl || '');
+  }
+
+  const publisher =
+    typeof best.publisher === 'string'
+      ? best.publisher
+      : String(best.publisher?.name || (Array.isArray(best.author) ? best.author[0]?.name : best.author?.name) || '').trim();
+
+  return {
+    headline: decodeHtmlEntities(best.headline || best.name || '').trim(),
+    description: decodeHtmlEntities(best.description || '').trim(),
+    articleBody: decodeHtmlEntities(best.articleBody || '').trim(),
+    imageUrl: imageUrl.trim(),
+    publisher,
+    datePublished: String(best.datePublished || '').slice(0, 10)
+  };
+}
+
+function detectStandaloneOrPrimaryUrl(rawText) {
+  const txt = String(rawText || '').trim();
+  if (!txt) return null;
+  const match = txt.match(/https?:\/\/[^\s"'<>]+/i);
+  if (!match) return null;
+  const urlStr = match[0].replace(/[),.;]+$/, '');
+  const withoutUrl = txt.replace(match[0], '').trim();
+  // Si el usuario pegó solo una URL (o una URL + nota muy corta < 400 chars), debemos leer el artículo real
+  if (withoutUrl.length < 400) {
+    return { url: urlStr, userNote: withoutUrl };
+  }
+  return null;
+}
+
+async function fetchAndExtractArticleFromUrl(urlStr) {
+  let domain = 'el sitio';
+  try {
+    domain = new URL(urlStr).hostname.replace(/^www\./i, '');
+  } catch {
+    return { ok: false, domain, reason: 'URL inválida', charsRead: 0 };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8500);
+  try {
+    const res = await fetch(urlStr, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8'
+      }
+    });
+
+    if (!res.ok) {
+      const reason =
+        res.status === 401 || res.status === 403
+          ? `acceso bloqueado (HTTP ${res.status})`
+          : res.status === 429
+            ? 'límite de solicitudes del sitio (HTTP 429)'
+            : `error HTTP ${res.status}`;
+      return { ok: false, domain, reason, charsRead: 0 };
+    }
+
+    const html = await res.text();
+    const isAntiBot =
+      /cf-browser-verification|Just a moment\.\.\.|Checking your browser|captcha-delivery|Access Denied|enable javascript and cookies/i.test(
+        html.slice(0, 6000)
+      );
+
+    const ld = extractJsonLdArticle(html);
+    const ogTitle = extractMetaContent(html, 'property', 'og:title') || extractMetaContent(html, 'name', 'twitter:title');
+    const ogDesc =
+      extractMetaContent(html, 'property', 'og:description') ||
+      extractMetaContent(html, 'name', 'description') ||
+      extractMetaContent(html, 'name', 'twitter:description');
+    const ogImage =
+      extractMetaContent(html, 'property', 'og:image') ||
+      extractMetaContent(html, 'name', 'twitter:image');
+    const ogSite = extractMetaContent(html, 'property', 'og:site_name');
+    const ogDate = extractMetaContent(html, 'property', 'article:published_time').slice(0, 10);
+
+    const title = ld?.headline || ogTitle || (html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || '').trim();
+    const description = ld?.description || ogDesc || '';
+    const publisher = ld?.publisher || ogSite || domain;
+    const datePublished = ld?.datePublished || ogDate || '';
+    const editorialImageUrl = ld?.imageUrl || ogImage || '';
+
+    let bodyText = ld?.articleBody || '';
+    if (bodyText.length < 400) {
+      const articleMatch = html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+      const mainMatch = html.match(/<main[^>]*>([\s\S]*?)<\/main>/i);
+      const targetHtml = articleMatch?.[1] || mainMatch?.[1] || html;
+      const pMatches = [...targetHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
+        .map((m) => stripHtmlToCleanText(m[1]))
+        .filter((p) => p.length >= 35);
+      const joinedP = pMatches.join('\n\n');
+      const fallbackClean = joinedP.length >= 250 ? joinedP : stripHtmlToCleanText(targetHtml);
+      if (fallbackClean.length > bodyText.length) {
+        bodyText = fallbackClean;
+      }
+    }
+
+    const combinedText = [
+      title ? `Título: ${title}` : '',
+      publisher ? `Medio: ${publisher} (${domain})` : `Fuente: ${domain}`,
+      datePublished ? `Fecha: ${datePublished}` : '',
+      `URL: ${urlStr}`,
+      description && !bodyText.includes(description.slice(0, 60)) ? `Bajada: ${description}` : '',
+      '',
+      bodyText
+    ]
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+
+    const cleanBodyChars = bodyText.trim().length;
+    if (cleanBodyChars < 400) {
+      const reason = isAntiBot
+        ? 'acceso bloqueado / protección anti-bot'
+        : `texto insuficiente (${cleanBodyChars} caracteres extraídos)`;
+      return { ok: false, domain, reason, charsRead: cleanBodyChars };
+    }
+
+    return {
+      ok: true,
+      domain,
+      publisher,
+      title,
+      datePublished,
+      editorialImageUrl: editorialImageUrl && /^https?:\/\//i.test(editorialImageUrl) ? editorialImageUrl : '',
+      extractedText: combinedText.slice(0, 14000),
+      charsRead: cleanBodyChars
+    };
+  } catch (err) {
+    const reason = err?.name === 'AbortError' ? 'tiempo de espera agotado' : 'no se pudo conectar al sitio';
+    return { ok: false, domain, reason, charsRead: 0 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function findTopCandidateRoomsViaVectorize(env, rawText, allRooms) {
   const macroRooms = (allRooms || []).filter((r) => r.slug && r.slug !== 'semillero-transito');
   if (!macroRooms.length) return [];
@@ -1236,11 +1460,40 @@ export async function onRequestPost({ request, env }) {
   let usedAiInAuto = false;
   let engineUsedInAuto = 'deterministic-zero-cost';
   let allExistingRooms = [];
+  let effectiveRawText = String(body?.rawText || '').trim();
+  let articleReadMeta = null;
 
   if (isAutoPublish) {
-    const rawText = String(body?.rawText || '').trim();
-    if (!rawText && captures.length === 0) {
-      return jsonResponse({ ok: false, error: 'Pegá un enlace, texto o adjuntá al menos una imagen.' }, 400, true);
+    if (!effectiveRawText && captures.length === 0) {
+      return jsonResponse({ ok: false, semaforo: 'rojo', error: 'Pegá un enlace, texto o adjuntá al menos una imagen.' }, 400, true);
+    }
+
+    // FASE 1B-FIX: Si el insumo es una URL (sin texto largo pegado), leer HTML real ANTES de llamar a IA
+    const detectedUrlObj = captures.length === 0 ? detectStandaloneOrPrimaryUrl(effectiveRawText) : null;
+    if (detectedUrlObj) {
+      const fetched = await fetchAndExtractArticleFromUrl(detectedUrlObj.url);
+      if (!fetched.ok) {
+        return jsonResponse(
+          {
+            ok: false,
+            semaforo: 'rojo',
+            error: `No pude leer el contenido de ${fetched.domain} (${fetched.reason}). No se guardó nada en el grafo. Copiá y pegá el texto de la nota.`,
+            fetchStats: { domain: fetched.domain, charsRead: fetched.charsRead, reason: fetched.reason }
+          },
+          422,
+          true
+        );
+      }
+      effectiveRawText = detectedUrlObj.userNote
+        ? `${detectedUrlObj.userNote}\n\n${fetched.extractedText}`
+        : fetched.extractedText;
+      articleReadMeta = {
+        domain: fetched.domain,
+        publisher: fetched.publisher,
+        charsRead: fetched.charsRead,
+        editorialImageUrl: fetched.editorialImageUrl,
+        hasEditorialPhoto: Boolean(fetched.editorialImageUrl)
+      };
     }
 
     const roomsRes = await db
@@ -1252,8 +1505,8 @@ export async function onRequestPost({ request, env }) {
       .all();
     allExistingRooms = roomsRes?.results || [];
 
-    if (!parsedPayload && captures.length === 0 && rawText) {
-      const ext = extractJsonFromText(rawText);
+    if (!parsedPayload && captures.length === 0 && effectiveRawText) {
+      const ext = extractJsonFromText(effectiveRawText);
       if (ext.ok) {
         const detVal = normalizeAndValidate(ext.payload, targetSala);
         if (detVal.ok && !detVal.proposesNewDomainOrFacet) {
@@ -1266,10 +1519,10 @@ export async function onRequestPost({ request, env }) {
       try {
         const candidateRooms = targetSala
           ? allExistingRooms.filter((r) => r.slug === targetSala)
-          : await findTopCandidateRoomsViaVectorize(env, rawText, allExistingRooms);
+          : await findTopCandidateRoomsViaVectorize(env, effectiveRawText, allExistingRooms);
         const { payload: adaptedPayload, engine } = await adaptWithGeminiFlash(
           env,
-          rawText,
+          effectiveRawText,
           captures,
           targetSala,
           mode,
@@ -1280,7 +1533,7 @@ export async function onRequestPost({ request, env }) {
         engineUsedInAuto = engine || 'cloudflare-fast';
       } catch (err) {
         return jsonResponse(
-          { ok: false, error: `No se pudo procesar el contenido: ${err?.message || 'error interno'}` },
+          { ok: false, semaforo: 'rojo', error: `No se pudo procesar el contenido: ${err?.message || 'error interno'}` },
           500,
           true
         );
@@ -1438,9 +1691,19 @@ export async function onRequestPost({ request, env }) {
 
     let evidenceKeys = [];
     const mediosLicencia = [];
+    if (articleReadMeta?.editorialImageUrl) {
+      mediosLicencia.push({
+        url: articleReadMeta.editorialImageUrl,
+        fuente_credito: articleReadMeta.publisher || articleReadMeta.domain,
+        estado_licencia: 'prensa_restringida',
+        visibilidad_maxima: 'solo_privada'
+      });
+    }
     try {
       evidenceKeys = await uploadCapturesToPrivateVault(env.R2_PRIVATE_VAULT, captures, batchId);
-      const pressCredit = String(parsedPayload?.feed_despacho?.medio || 'Prensa / Captura privada').trim();
+      const pressCredit = String(
+        articleReadMeta?.publisher || parsedPayload?.feed_despacho?.medio || 'Prensa / Captura privada'
+      ).trim();
       for (const evKey of evidenceKeys) {
         mediosLicencia.push({
           key: evKey,
@@ -1778,6 +2041,55 @@ export async function onRequestPost({ request, env }) {
         persistedEdgeIds.push(edgeId);
         edgesUpserted++;
       }
+
+      // PROHIBIR ENTIDADES HUÉRFANAS INVISIBLES EN RASERO (0 vínculos en la sala)
+      if (isAutoPublish && edgesUpserted === 0 && persistedNodeIds.length > 0) {
+        let anchorSrc = persistedNodeIds[0];
+        let anchorTgt = persistedNodeIds.length >= 2 ? persistedNodeIds[1] : null;
+        let anchorLabel = 'se vincula en la nota con';
+
+        if (!anchorTgt) {
+          const roomHub = await db
+            .prepare(
+              `SELECT e.source_id AS nid, COUNT(*) AS deg
+               FROM bento_edge_puzzles ep
+               JOIN bento_edges e ON e.id = ep.edge_id
+               WHERE ep.puzzle_slug = ?1 AND e.source_id != ?2
+               GROUP BY e.source_id
+               ORDER BY deg DESC
+               LIMIT 1`
+            )
+            .bind(normalized.puzzle_slug, anchorSrc)
+            .first();
+          if (roomHub?.nid) {
+            anchorTgt = roomHub.nid;
+            anchorLabel = 'se asocia temáticamente en la sala con';
+          }
+        }
+
+        if (anchorSrc && anchorTgt && anchorSrc !== anchorTgt) {
+          const anchorEdgeId = `edge-buzon-anchor-${slugify(anchorSrc).slice(0, 42)}-${slugify(anchorTgt).slice(0, 42)}`.slice(0, 120);
+          const fuenteAnchor = articleReadMeta?.publisher || articleReadMeta?.domain || 'Nota ingresada';
+          await db
+            .prepare(
+              `INSERT INTO bento_edges (
+                 id, source_id, target_id, layer, category, relation_type, sub_arista,
+                 relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision, estatuto_grafo
+               ) VALUES (?1, ?2, ?3, 'analogica', 'ANALOGICA', 'RESUENA_CON', 'paralelo_mitico_simbolico', ?4, 'interpretacion', ?5, 'Vínculo automático de anclaje en sala.', '{}', 'aprobado', 'semilla_chat')
+               ON CONFLICT(id) DO NOTHING`
+            )
+            .bind(anchorEdgeId, anchorSrc, anchorTgt, anchorLabel, fuenteAnchor)
+            .run();
+          await db
+            .prepare(`INSERT OR IGNORE INTO bento_edge_puzzles (edge_id, puzzle_slug) VALUES (?1, ?2)`)
+            .bind(anchorEdgeId, normalized.puzzle_slug)
+            .run();
+          persistedEdgeIds.push(anchorEdgeId);
+          edgesUpserted++;
+        } else {
+          ingestWarnings.push('La entidad quedó sola en la sala; agregá una segunda entidad para enlazarla.');
+        }
+      }
     } catch (sqlErr) {
       sqlFailureMsg = sqlErr?.message || String(sqlErr);
       ingestWarnings.push(`Error SQL durante la escritura en D1: ${sqlFailureMsg}`);
@@ -1966,7 +2278,43 @@ export async function onRequestPost({ request, env }) {
       semaforo = 'rojo';
     }
 
+    // Upsert automático en Vectorize para nodos nuevos (no bloqueante)
+    if (!sqlFailureMsg && isAutoPublish && env.VECTORIZE_GRAFO && persistedNodesMeta.length > 0) {
+      try {
+        const toEmbed = persistedNodesMeta.slice(0, 10);
+        const vectors = [];
+        for (const nm of toEmbed) {
+          const vecText = `${nm.label} (${nm.type}${nm.epoch ? `, ${nm.epoch}` : ''}). Sala: ${normalized.puzzle_slug}. ${nm.summary || ''}`;
+          const values = await embedText768(env, vecText, 'RETRIEVAL_DOCUMENT', 6000);
+          if (values) {
+            vectors.push({
+              id: `node:${nm.id}`,
+              values,
+              metadata: {
+                kind: 'node',
+                node_id: nm.id,
+                slug: nm.slug || '',
+                label: String(nm.label || '').slice(0, 120),
+                type: nm.type || 'concepto',
+                dominio: normalized.dominio || '',
+                salas: normalized.puzzle_slug
+              }
+            });
+          }
+        }
+        if (vectors.length > 0) {
+          await env.VECTORIZE_GRAFO.upsert(vectors);
+        }
+      } catch {
+        ingestWarnings.push('Indexación vectorial diferida para los nodos nuevos.');
+      }
+    }
+
     const firstNodeId = firstNode?.id || '';
+    const readSummary = articleReadMeta
+      ? `Leídos ${articleReadMeta.charsRead.toLocaleString('es-AR')} caracteres de ${articleReadMeta.domain} · Foto: ${articleReadMeta.hasEditorialPhoto ? 'privada' : 'sin foto'}`
+      : null;
+
     const informePayload = {
       id: informeId,
       slug: informeSlug,
@@ -1984,6 +2332,7 @@ export async function onRequestPost({ request, env }) {
       warnings: ingestWarnings,
       medios_licencia: mediosLicencia,
       engine: engineUsedInAuto,
+      readSummary,
       firstNodeId,
       links: {
         informePrivado: `/tgp-app/informes/${encodeURIComponent(informeSlug)}`,

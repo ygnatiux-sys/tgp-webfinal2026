@@ -288,9 +288,13 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     } catch {}
   };
 
-  const loadPuzzleInGrafo = async (slug: string) => {
+  const loadPuzzleInGrafo = async (slug: string, overrideEstatuto?: string) => {
     try {
-      const res = await fetch(`/api/v1/puzzles/${encodeURIComponent(slug)}`, { cache: 'no-store' });
+      const mode = overrideEstatuto || g.estatutoMode || 'canonico';
+      const res = await fetch(
+        `/api/v1/puzzles/${encodeURIComponent(slug)}?estatuto=${encodeURIComponent(mode)}&hipotesis=1`,
+        { cache: 'no-store', credentials: 'include' }
+      );
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.ok) return;
       const adapted = adaptPuzzleDataForDissection(data.nodes || [], data.edges || []);
@@ -309,7 +313,6 @@ export const BentoGraphCanvas: React.FC<Props> = ({
       g.setSelectedEntity(null);
       setRouteMode('taller');
       setIsGalleryView(false);
-      // Adopta el aspecto nativo por defecto (Mapa Mental) como las demás salas, en lugar de forzar Mesa de Disección
       if (g.viewMode === 'dissection') {
         g.setViewMode('mindmap');
       }
@@ -345,11 +348,18 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     try {
       const qs = new URLSearchParams(window.location.search);
       const pSlug = qs.get('puzzle') || ((qs.get('node') || qs.get('estatuto')) ? qs.get('sala') : null);
+      const est = (qs.get('estatuto') || '').trim().toLowerCase() || undefined;
       if (pSlug) {
-        loadPuzzleInGrafo(pSlug.toLowerCase());
+        loadPuzzleInGrafo(pSlug.toLowerCase(), est);
       }
     } catch {}
   }, []);
+
+  useEffect(() => {
+    if (activePuzzleSlug) {
+      loadPuzzleInGrafo(activePuzzleSlug, g.estatutoMode);
+    }
+  }, [g.estatutoMode]);
 
   const navigateRoute = (nextMode: GraphRouteMode, opts?: { salaSlug?: string; hubId?: string }) => {
     setRouteMode(nextMode);

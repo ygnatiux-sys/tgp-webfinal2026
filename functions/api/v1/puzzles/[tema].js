@@ -78,10 +78,26 @@ export async function onRequestGet({ params, request, env }) {
   const authorized = isAuthorizedGrafoRequest(request, env);
   const url = new URL(request.url);
   const incluirAlternativas = url.searchParams.get('hipotesis') === '1' ? 1 : 0;
+  const rawEstatuto = String(url.searchParams.get('estatuto') || 'canonico').trim().toLowerCase();
+  const estatutoMode = authorized && (rawEstatuto === 'todos' || rawEstatuto === 'semilla_chat') ? rawEstatuto : 'canonico';
   const incluirLiminal = authorized && url.searchParams.get('incluir_liminal') === '1';
   const liminalClause = incluirLiminal
     ? ''
     : " AND COALESCE(json_extract(e.metadata_json, '$.capa'), '') != 'liminal'";
+  const edgeEstatutoClause =
+    estatutoMode === 'todos'
+      ? ''
+      : estatutoMode === 'semilla_chat'
+        ? " AND COALESCE(e.estatuto_grafo, 'canonico') = 'semilla_chat'"
+        : " AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'";
+  const nodeEstatutoClause =
+    estatutoMode === 'canonico'
+      ? " AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico' AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'"
+      : '';
+  const selectNodeEstatutoClause =
+    estatutoMode === 'canonico'
+      ? " AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'"
+      : '';
 
   try {
     const regRow = await db
@@ -111,18 +127,16 @@ export async function onRequestGet({ params, request, env }) {
           e.anio_inicio,
           e.anio_fin,
           COALESCE(NULLIF(TRIM(e.book_or_source_title), ''), e.evidence_book) AS fuente,
-          e.evidence_note AS nota_breve
+          e.evidence_note AS nota_breve,
+          COALESCE(e.estatuto_grafo, 'canonico') AS estatuto_grafo
         FROM bento_edge_puzzles ep
         JOIN bento_edges e ON e.id = ep.edge_id
         JOIN bento_nodes ns ON ns.id = e.source_id
         JOIN bento_nodes nt ON nt.id = e.target_id
         WHERE ep.puzzle_slug = ?1
-          AND e.estado_revision = 'aprobado'
-          AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'${liminalClause}
-          AND ns.status = 'grounded'
-          AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
-          AND nt.status = 'grounded'
-          AND COALESCE(nt.estatuto_grafo, 'canonico') = 'canonico'
+          AND (e.estado_revision = 'aprobado' OR COALESCE(e.estatuto_grafo, 'canonico') = 'semilla_chat')${edgeEstatutoClause}${liminalClause}
+          AND (ns.status = 'grounded' OR COALESCE(ns.estatuto_grafo, 'canonico') = 'semilla_chat')
+          AND (nt.status = 'grounded' OR COALESCE(nt.estatuto_grafo, 'canonico') = 'semilla_chat')${nodeEstatutoClause}
           AND (?2 = 1 OR e.nivel_certeza IN ('verificado', 'interpretacion'))
         ORDER BY COALESCE(e.anio_inicio, '9999') ASC, e.id ASC`
       )
@@ -159,11 +173,11 @@ export async function onRequestGet({ params, request, env }) {
           summary, epoch, year_start, year_end, region, city_name, lat, lng,
           dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
           metadata_json,
+          COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo,
           topics_json, alias_json, rag_books_count, rag_books_preview_json,
           galeria_json, textos_primarios_json
         FROM bento_nodes
-        WHERE status = 'grounded'
-          AND COALESCE(estatuto_grafo, 'canonico') = 'canonico'
+        WHERE (status = 'grounded' OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat')${selectNodeEstatutoClause}
           AND id IN (${placeholders})
         ORDER BY COALESCE(year_start, 9999) ASC, label ASC`
       )

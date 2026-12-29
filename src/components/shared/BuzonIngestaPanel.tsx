@@ -30,6 +30,7 @@ interface InformeReceipt {
   aristas_esperadas: number;
   aristas_guardadas: number;
   warnings: string[];
+  readSummary?: string | null;
   links: {
     informePrivado: string;
     informePublico: string;
@@ -370,7 +371,7 @@ export const BuzonIngestaPanel: React.FC = () => {
         setReceipt(data.informe);
       }
 
-      if (!res.ok || !data?.ok) {
+      if (!res.ok || !data?.ok || data?.semaforo === 'rojo' || data?.informe?.semaforo === 'rojo') {
         setErrorMsg(data?.error || 'No se pudo publicar el contenido.');
         return;
       }
@@ -534,7 +535,7 @@ export const BuzonIngestaPanel: React.FC = () => {
               onClick={handlePublishOneClick}
               className="px-5 py-2.5 rounded-full bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-md"
             >
-              {publishing ? 'Procesando y publicando...' : 'Procesar y publicar'}
+              {publishing ? 'Leyendo artículo y ubicando en el grafo…' : 'Procesar y publicar'}
             </button>
 
             {rawText.trim() && (
@@ -562,6 +563,10 @@ export const BuzonIngestaPanel: React.FC = () => {
                 · {receipt.nodos_guardados} entidades · {receipt.aristas_guardadas} vínculos
               </span>
             </div>
+
+            {receipt.readSummary && (
+              <div className="text-xs text-[#9CA3AF]">{receipt.readSummary}</div>
+            )}
 
             {receipt.semaforo === 'rojo' && receipt.warnings?.length > 0 && (
               <ul className="list-disc pl-5 text-xs text-rose-200 space-y-1">
@@ -618,8 +623,9 @@ export const BuzonIngestaPanel: React.FC = () => {
         )}
 
         {errorMsg && (
-          <div className="p-3.5 rounded-xl border border-rose-500/40 bg-rose-950/50 text-xs text-rose-200">
-            {errorMsg}
+          <div className="p-4 rounded-2xl border-2 border-rose-500/70 bg-[#2E1418] text-xs sm:text-sm text-rose-100 shadow-lg flex items-start gap-2.5">
+            <span className="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-rose-400" />
+            <div>{errorMsg}</div>
           </div>
         )}
       </div>
