@@ -8,6 +8,7 @@
  *  - PATCH /api/v1/informes                         -> actualiza es_compartible (0 | 1) de un informe
  */
 import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse, safeJsonParse } from './_utils.js';
+import { onRequestPost as buzonIngestPost } from './buzon-ingest.js';
 
 const BLUEPRINTS_PREFIX = 'blueprints/pendientes/';
 
@@ -210,4 +211,87 @@ export async function onRequestPatch({ request, env }) {
     .first();
 
   return jsonResponse({ ok: true, informe: mapInformeRow(row) }, 200, true);
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!isAuthorizedGrafoRequest(request, env)) {
+    return jsonResponse({ ok: false, error: 'Sesión no autorizada.' }, 401, true);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Solicitud inválida.' }, 400, true);
+  }
+
+  const action = String(body?.action || '').trim().toLowerCase();
+  if (action !== 'publish-blueprint') {
+    return jsonResponse({ ok: false, error: 'Acción no soportada.' }, 400, true);
+  }
+
+  const bucket = env.R2_PRIVATE_VAULT;
+  if (!bucket) {
+    return jsonResponse({ ok: false, error: 'Almacenamiento de pendientes no disponible.' }, 500, true);
+  }
+
+  const key = String(body?.key || '').trim();
+  if (!key || !key.startsWith(BLUEPRINTS_PREFIX) || key.includes('..')) {
+    return jsonResponse({ ok: false, error: 'Elemento pendiente inválido.' }, 400, true);
+  }
+
+  const obj = await bucket.get(key);
+  if (!obj) {
+    return jsonResponse({ ok: false, error: 'El pendiente ya no existe en la cola.' }, 404, true);
+  }
+
+  const content = await obj.text();
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const cfJwt = request.headers.get('cf-access-jwt-assertion');
+  const auth = request.headers.get('authorization');
+  if (cfJwt) headers.set('cf-access-jwt-assertion', cfJwt);
+  if (auth) headers.set('authorization', auth);
+
+  const syntheticReq = new Request(new URL('/api/v1/buzon-ingest', request.url).toString(), {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      action: 'publish_auto',
+      rawText: content,
+      createRoomIfMissing: true
+    })
+  });
+
+  const ingestRes = await buzonIngestPost({ request: syntheticReq, env });
+  const ingestData = await ingestRes.json().catch(() => ({ ok: false, error: 'Error procesando el pendiente.' }));
+
+  if (!ingestRes.ok || !ingestData?.ok || ingestData?.informe?.semaforo === 'rojo') {
+    return jsonResponse(
+      {
+        ok: false,
+        error: ingestData?.error || 'No se pudo publicar el pendiente en el Grafo.',
+        informe: ingestData?.informe || null
+      },
+      ingestRes.status >= 400 ? ingestRes.status : 500,
+      true
+    );
+  }
+
+  let deletedFromQueue = false;
+  try {
+    await bucket.delete(key);
+    deletedFromQueue = true;
+  } catch {}
+
+  return jsonResponse(
+    {
+      ok: true,
+      action: 'publish-blueprint',
+      key,
+      deletedFromQueue,
+      informe: ingestData.informe
+    },
+    200,
+    true
+  );
 }

@@ -1199,13 +1199,60 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
-  // 2. ACCIONES SOBRE JSON YA ESTRUCTURADO: validate | blueprint | ingest
+  // 2. ACCIONES SOBRE JSON YA ESTRUCTURADO O CORRIDA ÚNICA 1-CLIC: publish_auto | validate | blueprint | ingest
+  const isAutoPublish = action === 'publish_auto';
   let parsedPayload = body?.payload || null;
-  if (!parsedPayload && body?.rawText) {
+  let usedAiInAuto = false;
+
+  if (isAutoPublish) {
+    const rawText = String(body?.rawText || '').trim();
+    if (!rawText && captures.length === 0) {
+      return jsonResponse({ ok: false, error: 'Pegá un enlace, texto o adjuntá al menos una imagen.' }, 400, true);
+    }
+
+    if (!parsedPayload && captures.length === 0 && rawText) {
+      const ext = extractJsonFromText(rawText);
+      if (ext.ok) {
+        const detVal = normalizeAndValidate(ext.payload, targetSala);
+        if (detVal.ok && !detVal.proposesNewDomainOrFacet) {
+          parsedPayload = ext.payload;
+        }
+      }
+    }
+
+    if (!parsedPayload) {
+      try {
+        const roomsRes = await db
+          .prepare(
+            `SELECT slug, titulo, dominio
+             FROM bento_puzzles_registry
+             ORDER BY CASE WHEN estado = 'publicado' THEN 0 ELSE 1 END, titulo ASC`
+          )
+          .all();
+        const existingRooms = roomsRes?.results || [];
+        const { payload: adaptedPayload } = await adaptWithGeminiFlash(
+          env,
+          rawText,
+          captures,
+          targetSala,
+          mode,
+          existingRooms
+        );
+        parsedPayload = adaptedPayload;
+        usedAiInAuto = true;
+      } catch (err) {
+        return jsonResponse(
+          { ok: false, error: `No se pudo procesar el contenido: ${err?.message || 'error interno'}` },
+          500,
+          true
+        );
+      }
+    }
+  } else if (!parsedPayload && body?.rawText) {
     const ext = extractJsonFromText(body.rawText);
     if (!ext.ok) {
       return jsonResponse(
-        { ok: false, error: `${ext.error} Tocá "⚡ Analizar para Triaje" primero.` },
+        { ok: false, error: `${ext.error} Usá "Procesar y publicar" para analizar texto libre.` },
         400,
         true
       );
@@ -1213,10 +1260,13 @@ export async function onRequestPost({ request, env }) {
     parsedPayload = ext.payload;
   }
   if (!parsedPayload) {
-    return jsonResponse({ ok: false, error: 'Debes enviar rawText o payload JSON.' }, 400, true);
+    return jsonResponse({ ok: false, error: 'Ingresá un texto o contenido válido.' }, 400, true);
   }
 
-  const validation = normalizeAndValidate(parsedPayload, targetSala);
+  const validation = normalizeAndValidate(parsedPayload, targetSala, {
+    rawText: String(body?.rawText || ''),
+    sourceTier: body?.sourceTier || 'auto'
+  });
   const { normalized } = validation;
   const audit = await auditAgainstD1(db, validation, forceNewRoom);
 
@@ -1278,15 +1328,16 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: true, action: 'blueprint', key: bpKey, evidenceKeys }, 200, true);
   }
 
-  if (action === 'ingest') {
-    const createRoomIfMissing = Boolean(body?.createRoomIfMissing);
+  if (action === 'ingest' || isAutoPublish) {
+    const createRoomIfMissing = isAutoPublish ? true : Boolean(body?.createRoomIfMissing);
+    const newRoomEstado = isAutoPublish ? 'borrador' : 'publicado';
     const customRoomTitle = String(body?.roomTitle || normalized.suggestedRoomTitle || humanizeSlug(normalized.puzzle_slug)).trim();
 
     if (!validation.ok || validation.proposesNewDomainOrFacet) {
       return jsonResponse(
         {
           ok: false,
-          error: 'El lote tiene errores de validación 6×12 o facetas fuera de esquema.',
+          error: 'No se pudo publicar: faltan datos obligatorios o la estructura contiene errores.',
           blockReasons: audit.blockReasons
         },
         400,
@@ -1298,7 +1349,7 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse(
         {
           ok: false,
-          error: `La sala "${normalized.puzzle_slug}" no existe en D1. Activá la creación automática o guardalo como Blueprint.`
+          error: `La sala "${normalized.puzzle_slug}" todavía no existe.`
         },
         400,
         true
@@ -1307,7 +1358,7 @@ export async function onRequestPost({ request, env }) {
 
     if (!Array.isArray(normalized.nodes) || normalized.nodes.length === 0) {
       return jsonResponse(
-        { ok: false, error: 'El lote no contiene nodos válidos para persistir en D1.' },
+        { ok: false, error: 'No se detectaron entidades válidas para publicar.' },
         400,
         true
       );
@@ -1321,30 +1372,34 @@ export async function onRequestPost({ request, env }) {
     let evidenceKeys = [];
     try {
       evidenceKeys = await uploadCapturesToPrivateVault(env.R2_PRIVATE_VAULT, captures, batchId);
-    } catch (r2Err) {
-      ingestWarnings.push(`No se pudieron archivar capturas en R2_PRIVATE_VAULT: ${r2Err?.message || 'error R2'}`);
+    } catch {
+      ingestWarnings.push('No se pudieron adjuntar las imágenes originales.');
     }
     const primaryEvidenceKey = evidenceKeys[0] || null;
 
     let roomCreated = false;
-    let roomEstado = 'publicado';
+    let roomEstado = newRoomEstado;
     if (!audit.roomExists && createRoomIfMissing) {
       const categoriaHub = DOMINIO_TO_CATEGORIA_HUB[normalized.dominio || ''] || 'Historia de las Ideas';
       await db
         .prepare(
           `INSERT OR IGNORE INTO bento_puzzles_registry (
              slug, titulo, descripcion, categoria_hub, estado, vista_sugerida, dominio, updated_at
-           ) VALUES (?1, ?2, ?3, ?4, 'publicado', 'mapa_mental', ?5, datetime('now'))`
+           ) VALUES (?1, ?2, ?3, ?4, ?5, 'mapa_mental', ?6, datetime('now'))`
         )
         .bind(
           normalized.puzzle_slug,
           customRoomTitle,
-          `Sala creada desde Triaje TGP (${normalized.nodes.length} entidades).`,
+          `Sala creada automáticamente (${normalized.nodes.length} entidades).`,
           categoriaHub,
+          newRoomEstado,
           normalized.dominio
         )
         .run();
       roomCreated = true;
+      if (newRoomEstado === 'borrador') {
+        ingestWarnings.push(`Sala nueva "${customRoomTitle}" creada en borrador.`);
+      }
     } else {
       const roomRow = await db
         .prepare(`SELECT estado, titulo FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1`)
@@ -1352,9 +1407,7 @@ export async function onRequestPost({ request, env }) {
         .first();
       if (roomRow?.estado) roomEstado = roomRow.estado;
       if (roomEstado === 'borrador') {
-        ingestWarnings.push(
-          `La sala "${normalized.puzzle_slug}" está en estado borrador (visible en Grafo/Rasero privado; oculta en Atlas público hasta publicarla).`
-        );
+        ingestWarnings.push(`La sala "${normalized.puzzle_slug}" está en borrador.`);
       }
     }
 
@@ -1668,11 +1721,11 @@ export async function onRequestPost({ request, env }) {
           }
         }
         if (thumbsPending > 0) {
-          ingestWarnings.push(`${thumbsPending} nodo(s) quedaron sin miniatura automática (imagen_requiere_curaduria = 1).`);
+          ingestWarnings.push(`${thumbsPending} entidad(es) quedaron sin imagen automática.`);
         }
-      } catch (thumbErr) {
+      } catch {
         thumbsPending = nodesNeedingThumb.length;
-        ingestWarnings.push(`Thumbnails diferidos (${thumbErr?.message || 'timeout Wikimedia'}); ${thumbsPending} nodo(s) con imagen_requiere_curaduria = 1.`);
+        ingestWarnings.push(`Imágenes en espera (${thumbsPending} entidad(es) sin miniatura automática).`);
       }
     }
 

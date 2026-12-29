@@ -112,7 +112,7 @@ export async function onRequestGet({ params, env, request }) {
 </head>
 <body>
   <nav class="nav">
-    <a href="/tgp-app/informes/">← Volver al Índice de Informes</a>
+    <a href="/tgp-app/informes/">← Volver a Informes</a>
     <div style="display:flex;gap:14px">
       <a href="/tgp-app/buzon-ingesta/">Buzón</a>
       <a href="${grafoUrl}">Grafo</a>
@@ -122,28 +122,28 @@ export async function onRequestGet({ params, env, request }) {
   <main class="wrap">
     <article class="card">
       <div class="top">
-        <span class="pill" style="${badgeStyle}">Semáforo: ${esc(row.semaforo)}</span>
+        <span class="pill" style="${badgeStyle}">${esc(row.semaforo)}</span>
         <span class="pill" style="background:#20242C;border-color:#343A46;color:#C7D2E0">Sala: ${esc(row.sala_slug)}</span>
-        <span id="shareBadge" class="pill" style="background:#1A2433;border-color:#334B6E;color:#A8C7FA">${esCompartible ? 'Público compartible' : 'Solo privado'}</span>
+        <span id="shareBadge" class="pill" style="background:#1A2433;border-color:#334B6E;color:#A8C7FA">${esCompartible ? 'Público' : 'Privado'}</span>
       </div>
       <h1>${esc(row.titulo)}</h1>
-      <div class="meta">Slug: <code>${esc(row.slug)}</code> · Creado: ${esc(row.created_at)}</div>
+      <div class="meta">${esc(String(row.created_at || '').slice(0, 16))}</div>
       <p class="summary">${esc(row.resumen_editorial || 'Sin resumen editorial.')}</p>
       <div class="grid">
-        <div class="stat"><small>Nodos (D1 real)</small><strong>${Number(row.nodos_guardados)} / ${Number(row.nodos_esperados)}</strong></div>
-        <div class="stat"><small>Aristas (D1 real)</small><strong>${Number(row.aristas_guardadas)} / ${Number(row.aristas_esperadas)}</strong></div>
+        <div class="stat"><small>Entidades</small><strong>${Number(row.nodos_guardados)} / ${Number(row.nodos_esperados)}</strong></div>
+        <div class="stat"><small>Vínculos</small><strong>${Number(row.aristas_guardadas)} / ${Number(row.aristas_esperadas)}</strong></div>
       </div>
       <div class="links">
-        <a class="btn" href="${grafoUrl}">Ver en Grafo (Oficial + Vivero) →</a>
-        <a class="btn" href="${raseroUrl}">Ver en Rasero (Oficial + Vivero) →</a>
-        <button id="btnToggleShare" class="btn btn-ghost" type="button">${esCompartible ? 'Desactivar link público' : 'Hacer compartible'}</button>
+        <a class="btn" href="${grafoUrl}">Ver en Grafo</a>
+        <a class="btn" href="${raseroUrl}">Ver en Rasero</a>
+        <button id="btnToggleShare" class="btn btn-ghost" type="button">${esCompartible ? 'Hacer privado' : 'Hacer público'}</button>
         <button id="btnCopyPublic" class="btn btn-ghost" type="button">Copiar link público</button>
-        ${esCompartible ? `<a class="btn btn-ghost" href="${publicUrl}" target="_blank" rel="noopener">Abrir lámina pública ↗</a>` : ''}
+        ${esCompartible ? `<a class="btn btn-ghost" href="${publicUrl}" target="_blank" rel="noopener">Abrir público ↗</a>` : ''}
       </div>
       <div id="shareMsg"></div>
       ${
         warnings.length > 0
-          ? `<div class="warn"><strong>Avisos / Warnings de triaje (${warnings.length}):</strong><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`
+          ? `<div class="warn"><strong>Notas (${warnings.length}):</strong><ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>`
           : ''
       }
       <h2>Entidades de 1.º grado (${primerGrado.length})</h2>

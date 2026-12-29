@@ -17,7 +17,6 @@ interface InformeItem {
     segundo_grado?: Array<{ id: string; slug: string; label: string; type?: string; epoch?: string | null }>;
   };
   warnings: string[];
-  payload_crudo_r2_key?: string | null;
   created_at: string;
 }
 
@@ -25,18 +24,32 @@ interface RoomOption {
   slug: string;
   titulo: string;
   estado: string;
-  dominio?: string | null;
 }
 
-interface R2BlueprintItem {
+interface PendingItem {
   key: string;
   filename: string;
   size: number;
   uploaded: string | null;
 }
 
+interface PublishedReceipt {
+  slug: string;
+  titulo: string;
+  sala_slug: string;
+  semaforo: 'verde' | 'amarillo' | 'rojo';
+  nodos_guardados: number;
+  aristas_guardadas: number;
+  links: {
+    informePrivado: string;
+    informePublico: string;
+    grafo: string;
+    rasero: string;
+  };
+}
+
 export default function InformesIndexPanel() {
-  const [activeTab, setActiveTab] = useState<'informes' | 'rescate'>('informes');
+  const [activeTab, setActiveTab] = useState<'informes' | 'pendientes'>('informes');
   const [informes, setInformes] = useState<InformeItem[]>([]);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,12 +58,14 @@ export default function InformesIndexPanel() {
   const [salaFilter, setSalaFilter] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
 
-  // Rescate R2
-  const [blueprints, setBlueprints] = useState<R2BlueprintItem[]>([]);
-  const [loadingR2, setLoadingR2] = useState(false);
-  const [r2Error, setR2Error] = useState<string | null>(null);
-  const [selectedBp, setSelectedBp] = useState<{ key: string; filename: string; content: string } | null>(null);
-  const [loadingBpContent, setLoadingBpContent] = useState(false);
+  // Pendientes (cola de rescate en 1 clic)
+  const [pendientes, setPendientes] = useState<PendingItem[]>([]);
+  const [loadingPendientes, setLoadingPendientes] = useState(false);
+  const [pendientesError, setPendientesError] = useState<string | null>(null);
+  const [selectedPending, setSelectedPending] = useState<{ key: string; filename: string; content: string } | null>(null);
+  const [loadingContent, setLoadingContent] = useState(false);
+  const [publishingKey, setPublishingKey] = useState<string | null>(null);
+  const [lastPublishedReceipt, setLastPublishedReceipt] = useState<PublishedReceipt | null>(null);
 
   const flashToast = (msg: string) => {
     setToast(msg);
@@ -67,35 +82,35 @@ export default function InformesIndexPanel() {
       const res = await fetch(`/api/v1/informes${qs.toString() ? `?${qs.toString()}` : ''}`, {
         credentials: 'include'
       });
-      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      const data = await res.json().catch(() => ({ ok: false, error: `Error ${res.status}` }));
       if (!res.ok || !data?.ok) {
-        setError(data?.error || `Error HTTP ${res.status}`);
+        setError(data?.error || 'No se pudieron cargar los informes.');
         return;
       }
       setInformes(Array.isArray(data.informes) ? data.informes : []);
       if (Array.isArray(data.rooms)) setRooms(data.rooms);
-    } catch (err: any) {
-      setError(err?.message || 'Error de red cargando informes.');
+    } catch {
+      setError('No se pudo conectar para cargar los informes.');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadBlueprints = async () => {
-    setLoadingR2(true);
-    setR2Error(null);
+  const loadPendientes = async () => {
+    setLoadingPendientes(true);
+    setPendientesError(null);
     try {
       const res = await fetch('/api/v1/informes?action=r2-blueprints', { credentials: 'include' });
-      const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      const data = await res.json().catch(() => ({ ok: false, error: `Error ${res.status}` }));
       if (!res.ok || !data?.ok) {
-        setR2Error(data?.error || `Error HTTP ${res.status}`);
+        setPendientesError(data?.error || 'No se pudo cargar la bandeja de pendientes.');
         return;
       }
-      setBlueprints(Array.isArray(data.items) ? data.items : []);
-    } catch (err: any) {
-      setR2Error(err?.message || 'Error consultando R2_PRIVATE_VAULT.');
+      setPendientes(Array.isArray(data.items) ? data.items : []);
+    } catch {
+      setPendientesError('No se pudo conectar con la bandeja de pendientes.');
     } finally {
-      setLoadingR2(false);
+      setLoadingPendientes(false);
     }
   };
 
@@ -104,8 +119,8 @@ export default function InformesIndexPanel() {
   }, [semaforoFilter, salaFilter]);
 
   useEffect(() => {
-    if (activeTab === 'rescate' && blueprints.length === 0 && !loadingR2) {
-      loadBlueprints();
+    if (activeTab === 'pendientes' && pendientes.length === 0 && !loadingPendientes) {
+      loadPendientes();
     }
   }, [activeTab]);
 
@@ -120,16 +135,16 @@ export default function InformesIndexPanel() {
       });
       const data = await res.json().catch(() => ({ ok: false }));
       if (!res.ok || !data?.ok) {
-        flashToast(data?.error || 'No se pudo actualizar es_compartible.');
+        flashToast(data?.error || 'No se pudo actualizar el enlace público.');
         return false;
       }
       setInformes((prev) =>
         prev.map((x) => (x.slug === item.slug ? { ...x, es_compartible: Boolean(data.informe?.es_compartible) } : x))
       );
-      flashToast(nextVal ? `Habilitado link público para ${item.slug}` : `Informe vuelto a solo privado.`);
+      flashToast(nextVal ? 'Enlace público activado.' : 'Informe vuelto a privado.');
       return true;
     } catch {
-      flashToast('Error de red al cambiar estado compartible.');
+      flashToast('No se pudo actualizar el estado.');
       return false;
     }
   };
@@ -142,35 +157,64 @@ export default function InformesIndexPanel() {
     const url = `https://atlas.thegreatpuzzleproject.com/informes/${encodeURIComponent(item.slug)}`;
     try {
       await navigator.clipboard.writeText(url);
-      flashToast(`Link público copiado: ${url}`);
+      flashToast(`Enlace copiado: ${url}`);
     } catch {
-      flashToast(`Link público: ${url}`);
+      flashToast(`Enlace público: ${url}`);
     }
   };
 
-  const openBlueprint = async (bp: R2BlueprintItem) => {
-    setLoadingBpContent(true);
+  const openPending = async (item: PendingItem) => {
+    setLoadingContent(true);
     try {
-      const res = await fetch(`/api/v1/informes?action=r2-blueprint-read&key=${encodeURIComponent(bp.key)}`, {
+      const res = await fetch(`/api/v1/informes?action=r2-blueprint-read&key=${encodeURIComponent(item.key)}`, {
         credentials: 'include'
       });
       const data = await res.json().catch(() => ({ ok: false }));
       if (!res.ok || !data?.ok) {
-        flashToast(data?.error || 'No se pudo leer el archivo .md');
+        flashToast(data?.error || 'No se pudo abrir el pendiente.');
         return;
       }
-      setSelectedBp({ key: bp.key, filename: bp.filename, content: data.content || '' });
+      setSelectedPending({ key: item.key, filename: item.filename, content: data.content || '' });
     } catch {
-      flashToast('Error leyendo blueprint desde R2.');
+      flashToast('Error leyendo el archivo pendiente.');
     } finally {
-      setLoadingBpContent(false);
+      setLoadingContent(false);
     }
   };
 
-  const semaforoBadge = (s: InformeItem['semaforo']) => {
-    if (s === 'verde') return 'bg-[#163327] text-[#74C69D] border-[#2D6A4F]';
-    if (s === 'rojo') return 'bg-[#3B191E] text-[#F5A3AC] border-[#7F2933]';
-    return 'bg-[#3A2E14] text-[#F2C96B] border-[#7A5E21]';
+  const publishPendingDirect = async (item: PendingItem) => {
+    setPublishingKey(item.key);
+    setPendientesError(null);
+    setLastPublishedReceipt(null);
+    try {
+      const res = await fetch('/api/v1/informes', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'publish-blueprint', key: item.key })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo publicar el pendiente.' }));
+      if (!res.ok || !data?.ok) {
+        setPendientesError(data?.error || 'No se pudo publicar en el Grafo.');
+        return;
+      }
+      setPendientes((prev) => prev.filter((p) => p.key !== item.key));
+      if (selectedPending?.key === item.key) setSelectedPending(null);
+      if (data.informe) {
+        setLastPublishedReceipt(data.informe);
+      }
+      void loadInformes();
+    } catch {
+      setPendientesError('Error de red al publicar el pendiente.');
+    } finally {
+      setPublishingKey(null);
+    }
+  };
+
+  const dotColor = (s: 'verde' | 'amarillo' | 'rojo') => {
+    if (s === 'verde') return 'bg-emerald-400';
+    if (s === 'rojo') return 'bg-rose-400';
+    return 'bg-amber-400';
   };
 
   return (
@@ -187,24 +231,24 @@ export default function InformesIndexPanel() {
           <button
             type="button"
             onClick={() => setActiveTab('informes')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
               activeTab === 'informes'
                 ? 'bg-[#25364C] text-[#CBE0FF]'
                 : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
             }`}
           >
-            Informes verificados ({informes.length})
+            Informes ({informes.length})
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('rescate')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-              activeTab === 'rescate'
+            onClick={() => setActiveTab('pendientes')}
+            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'pendientes'
                 ? 'bg-[#3A2E14] text-[#F2C96B]'
                 : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
             }`}
           >
-            Rescate R2 (Blueprints pendientes{blueprints.length ? ` · ${blueprints.length}` : ''})
+            Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
           </button>
         </div>
 
@@ -212,13 +256,12 @@ export default function InformesIndexPanel() {
           href="/tgp-app/buzon-ingesta/"
           className="rounded-lg border border-[#3B5374] bg-[#1E2E44] px-3 py-1.5 text-xs font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
         >
-          + Nueva ingesta en Buzón
+          + Nuevo en Buzón
         </a>
       </div>
 
       {activeTab === 'informes' ? (
         <div className="space-y-4">
-          {/* Filtros */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-0.5 text-xs">
               {(['todos', 'verde', 'amarillo', 'rojo'] as const).map((st) => (
@@ -226,7 +269,7 @@ export default function InformesIndexPanel() {
                   key={st}
                   type="button"
                   onClick={() => setSemaforoFilter(st)}
-                  className={`rounded-md px-2.5 py-1 capitalize transition ${
+                  className={`rounded-md px-2.5 py-1 capitalize transition cursor-pointer ${
                     semaforoFilter === st
                       ? 'bg-[#2A2E37] font-semibold text-[#F3F4F6]'
                       : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
@@ -245,7 +288,7 @@ export default function InformesIndexPanel() {
               <option value="">Todas las salas</option>
               {rooms.map((r) => (
                 <option key={r.slug} value={r.slug}>
-                  {r.titulo} ({r.estado})
+                  {r.titulo}
                 </option>
               ))}
             </select>
@@ -253,7 +296,7 @@ export default function InformesIndexPanel() {
             <button
               type="button"
               onClick={loadInformes}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730]"
+              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
             >
               Actualizar
             </button>
@@ -265,15 +308,11 @@ export default function InformesIndexPanel() {
 
           {loading ? (
             <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
-              Cargando informes desde D1...
+              Cargando informes...
             </div>
           ) : informes.length === 0 ? (
             <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
-              Todavía no hay informes registrados para este filtro. Apenas publiques una ingesta en el{' '}
-              <a href="/tgp-app/buzon-ingesta/" className="text-[#A8C7FA] underline">
-                Buzón
-              </a>
-              , quedará trazada aquí con su semáforo y enlaces verificados.
+              Todavía no hay informes publicados para este filtro.
             </div>
           ) : (
             <div className="space-y-3">
@@ -294,17 +333,12 @@ export default function InformesIndexPanel() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${semaforoBadge(item.semaforo)}`}
-                          >
-                            {item.semaforo}
-                          </span>
+                          <span className={`inline-block h-2.5 w-2.5 rounded-full ${dotColor(item.semaforo)}`} />
                           <span className="rounded-md bg-[#232730] px-2 py-0.5 text-[11px] text-[#CBD5E1]">
                             {item.sala_slug}
                           </span>
                           <span className="text-[11px] text-[#8E98A8]">
-                            {item.nodos_guardados}/{item.nodos_esperados} nodos · {item.aristas_guardadas}/
-                            {item.aristas_esperadas} aristas
+                            {item.nodos_guardados} entidades · {item.aristas_guardadas} vínculos
                           </span>
                           <span className="text-[11px] text-[#6B7280]">{String(item.created_at || '').slice(0, 16)}</span>
                         </div>
@@ -322,44 +356,44 @@ export default function InformesIndexPanel() {
                         <button
                           type="button"
                           onClick={() => toggleCompartible(item)}
-                          className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                             item.es_compartible
                               ? 'border-[#2D6A4F] bg-[#163327] text-[#74C69D]'
                               : 'border-[#333944] bg-[#15181D] text-[#9CA3AF]'
                           }`}
                         >
-                          {item.es_compartible ? 'Compartible: SÍ' : 'Compartible: NO'}
+                          {item.es_compartible ? 'Público' : 'Privado'}
                         </button>
                         <button
                           type="button"
                           onClick={() => copyPublicLink(item)}
-                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
+                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57] cursor-pointer"
                         >
-                          Copiar link público
+                          Copiar link
                         </button>
                       </div>
                     </div>
 
                     {item.warnings && item.warnings.length > 0 && (
                       <div className="mt-2.5 rounded-lg border border-[#6B501B] bg-[#2B2210] px-3 py-2 text-[11px] text-[#F7D78B]">
-                        <strong>Avisos ({item.warnings.length}):</strong> {item.warnings.join(' · ')}
+                        {item.warnings.join(' · ')}
                       </div>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#262A33] pt-2.5 text-xs font-medium">
+                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[#262A33] pt-2.5 text-xs font-medium">
                       <a href={privateUrl} className="text-[#A8C7FA] hover:underline">
-                        Ver Informe privado →
+                        Ver Informe
                       </a>
                       {item.es_compartible && (
                         <a href={publicUrl} target="_blank" rel="noopener" className="text-[#93C5FD] hover:underline">
-                          Lámina pública ↗
+                          Abrir público ↗
                         </a>
                       )}
                       <a href={grafoUrl} className="text-[#A8C7FA] hover:underline">
-                        Ver en Grafo (Oficial + Vivero) →
+                        Ver en Grafo
                       </a>
                       <a href={raseroUrl} className="text-[#A8C7FA] hover:underline">
-                        Ver en Rasero (Oficial + Vivero) →
+                        Ver en Rasero
                       </a>
                     </div>
                   </article>
@@ -370,66 +404,96 @@ export default function InformesIndexPanel() {
         </div>
       ) : (
         <div className="space-y-4">
+          {lastPublishedReceipt && (
+            <div className="rounded-xl border border-[#2D6A4F]/70 bg-[#14251E] p-4 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#E5E7EB]">
+                <span className={`inline-block h-2.5 w-2.5 rounded-full ${dotColor(lastPublishedReceipt.semaforo)}`} />
+                <strong className="text-sm text-[#F5F3EE]">{lastPublishedReceipt.titulo}</strong>
+                <span className="text-[#9CA3AF]">
+                  · {lastPublishedReceipt.nodos_guardados} entidades · {lastPublishedReceipt.aristas_guardadas} vínculos
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
+                <a href={lastPublishedReceipt.links.informePrivado} className="text-[#A8C7FA] hover:underline">
+                  Ver Informe
+                </a>
+                <a
+                  href={lastPublishedReceipt.links.grafo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#A8C7FA] hover:underline"
+                >
+                  Ver en Grafo
+                </a>
+                <a href={lastPublishedReceipt.links.rasero} className="text-[#A8C7FA] hover:underline">
+                  Ver en Rasero
+                </a>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-[#9CA3AF]">
-              Archivos <code className="text-[#E5E7EB]">.md</code> guardados en{' '}
-              <code className="text-[#E5E7EB]">R2_PRIVATE_VAULT/blueprints/pendientes/</code> que todavía no se
-              inyectaron a D1.
+              Material en espera listo para publicar directamente en el grafo con un solo clic.
             </p>
             <button
               type="button"
-              onClick={loadBlueprints}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730]"
+              onClick={loadPendientes}
+              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
             >
-              Refrescar R2
+              Actualizar
             </button>
           </div>
 
-          {r2Error && (
-            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">{r2Error}</div>
+          {pendientesError && (
+            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">
+              {pendientesError}
+            </div>
           )}
 
-          {loadingR2 ? (
+          {loadingPendientes ? (
             <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
-              Listando blueprints en R2_PRIVATE_VAULT...
+              Cargando pendientes...
             </div>
-          ) : blueprints.length === 0 ? (
+          ) : pendientes.length === 0 ? (
             <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
-              No hay archivos pendientes en <code>blueprints/pendientes/</code>.
+              No hay elementos pendientes en la cola.
             </div>
           ) : (
             <div className="grid gap-4 lg:grid-cols-2">
               <div className="space-y-2">
-                {blueprints.map((bp) => (
+                {pendientes.map((item) => (
                   <div
-                    key={bp.key}
+                    key={item.key}
                     className={`rounded-xl border p-3.5 transition ${
-                      selectedBp?.key === bp.key
+                      selectedPending?.key === item.key
                         ? 'border-[#3B5374] bg-[#1B2533]'
                         : 'border-[#2D323B] bg-[#1B1E23] hover:border-[#3E4654]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#F3F4F6] break-all">{bp.filename}</div>
+                        <div className="text-xs font-semibold text-[#F3F4F6] break-all">{item.filename}</div>
                         <div className="mt-0.5 text-[11px] text-[#8E98A8]">
-                          {(bp.size / 1024).toFixed(1)} KB · {bp.uploaded ? bp.uploaded.slice(0, 16) : 'sin fecha'}
+                          {(item.size / 1024).toFixed(1)} KB · {item.uploaded ? item.uploaded.slice(0, 16) : 'sin fecha'}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => openBlueprint(bp)}
-                          className="rounded-md border border-[#333944] bg-[#15181D] px-2.5 py-1 text-[11px] text-[#CBD5E1] hover:bg-[#222730]"
+                          onClick={() => openPending(item)}
+                          className="rounded-md border border-[#333944] bg-[#15181D] px-2.5 py-1 text-[11px] text-[#CBD5E1] hover:bg-[#222730] cursor-pointer"
                         >
                           Leer
                         </button>
-                        <a
-                          href={`/tgp-app/buzon-ingesta/?blueprintKey=${encodeURIComponent(bp.key)}`}
-                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
+                        <button
+                          type="button"
+                          disabled={publishingKey !== null}
+                          onClick={() => publishPendingDirect(item)}
+                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57] disabled:opacity-50 cursor-pointer"
                         >
-                          Pasar al Buzón →
-                        </a>
+                          {publishingKey === item.key ? 'Publicando...' : 'Publicar en el Grafo'}
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -437,27 +501,35 @@ export default function InformesIndexPanel() {
               </div>
 
               <div className="rounded-xl border border-[#2D323B] bg-[#14171B] p-4">
-                {loadingBpContent ? (
-                  <div className="text-xs text-[#9CA3AF]">Leyendo archivo desde R2...</div>
-                ) : selectedBp ? (
+                {loadingContent ? (
+                  <div className="text-xs text-[#9CA3AF]">Abriendo contenido...</div>
+                ) : selectedPending ? (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b border-[#262A33] pb-2">
-                      <span className="text-xs font-semibold text-[#E5E7EB] break-all">{selectedBp.filename}</span>
-                      <a
-                        href={`/tgp-app/buzon-ingesta/?blueprintKey=${encodeURIComponent(selectedBp.key)}`}
-                        className="shrink-0 rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA]"
+                      <span className="text-xs font-semibold text-[#E5E7EB] break-all">{selectedPending.filename}</span>
+                      <button
+                        type="button"
+                        disabled={publishingKey !== null}
+                        onClick={() =>
+                          publishPendingDirect({
+                            key: selectedPending.key,
+                            filename: selectedPending.filename,
+                            size: selectedPending.content.length,
+                            uploaded: null
+                          })
+                        }
+                        className="shrink-0 rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] disabled:opacity-50 cursor-pointer"
                       >
-                        Abrir en Buzón →
-                      </a>
+                        {publishingKey === selectedPending.key ? 'Publicando...' : 'Publicar en el Grafo'}
+                      </button>
                     </div>
                     <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-[#CBD5E1]">
-                      {selectedBp.content}
+                      {selectedPending.content}
                     </pre>
                   </div>
                 ) : (
                   <div className="text-xs text-[#8E98A8]">
-                    Elegí un blueprint de la lista para leer su contenido completo o pasarlo directo al Buzón para
-                    rescatarlo en D1.
+                    Seleccioná un pendiente para leerlo o tocá «Publicar en el Grafo» para incorporarlo en un paso.
                   </div>
                 )}
               </div>
