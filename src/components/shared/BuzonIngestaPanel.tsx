@@ -262,6 +262,26 @@ export const BuzonIngestaPanel: React.FC = () => {
     url?: string;
     grafoUrl?: string;
   } | null>(null);
+  const [verifiedReceipt, setVerifiedReceipt] = useState<{
+    id: string;
+    slug: string;
+    titulo: string;
+    sala_slug: string;
+    semaforo: 'verde' | 'amarillo' | 'rojo';
+    es_compartible: boolean;
+    nodos_esperados: number;
+    nodos_guardados: number;
+    aristas_esperadas: number;
+    aristas_guardadas: number;
+    warnings: string[];
+    links: {
+      informePrivado: string;
+      informePublico: string;
+      grafo: string;
+      rasero: string;
+    };
+  } | null>(null);
+  const [receiptShareFeedback, setReceiptShareFeedback] = useState<string | null>(null);
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
 
   const capturesRef = useRef<CaptureItem[]>([]);
@@ -362,6 +382,29 @@ export const BuzonIngestaPanel: React.FC = () => {
     const salaParam = (params.get('sala') || params.get('puzzle') || '').trim().toLowerCase();
     if (salaParam) {
       setTargetSala(salaParam);
+    }
+
+    const blueprintKey = (params.get('blueprintKey') || '').trim();
+    if (blueprintKey) {
+      (async () => {
+        try {
+          const r = await fetch(`/api/v1/informes?action=r2-blueprint-read&key=${encodeURIComponent(blueprintKey)}`, {
+            credentials: 'include'
+          });
+          const d = await r.json().catch(() => null);
+          if (r.ok && d?.ok && typeof d.content === 'string') {
+            setRawText(d.content);
+            setResultMsg({
+              kind: 'info',
+              text: `Blueprint rescatado desde R2 (${d.filename}). Tocá "⚡ Analizar para Triaje" para inyectarlo en D1.`
+            });
+          } else {
+            setResultMsg({ kind: 'err', text: d?.error || 'No se pudo cargar el blueprint desde R2.' });
+          }
+        } catch {
+          setResultMsg({ kind: 'err', text: 'Error de red cargando blueprint desde R2.' });
+        }
+      })();
     }
 
     (async () => {
@@ -754,6 +797,10 @@ export const BuzonIngestaPanel: React.FC = () => {
       });
 
       const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+      if (decision === 'ingest' && data?.informe) {
+        setVerifiedReceipt(data.informe);
+        setReceiptShareFeedback(null);
+      }
       if (!res.ok || !data?.ok) {
         setResultMsg({ kind: 'err', text: data?.error || `Error HTTP ${res.status}` });
         return;
@@ -770,21 +817,11 @@ export const BuzonIngestaPanel: React.FC = () => {
         if (thumbs > 0) parts.push(`${thumbs} miniatura(s) 800px en R2`);
         if (evCount > 0) parts.push(`${evCount} captura(s) en Vault privado`);
 
-        const publishedSlug =
-          preview?.stats?.puzzle_slug ||
-          String(data.liveAtlasUrl || '')
-            .split('/sala/')
-            .pop()
-            ?.replace(/\/+$/, '') ||
-          cleanTargetSala;
-
         setResultMsg({
           kind: 'ok',
-          text: `Publicado directo al Grafo: ${parts.join(' · ')}.`,
+          text: `Publicado y verificado en D1: ${parts.join(' · ')}.`,
           url: data.liveAtlasUrl,
-          grafoUrl: publishedSlug
-            ? `https://grafo.thegreatpuzzleproject.com/?puzzle=${encodeURIComponent(publishedSlug)}`
-            : undefined
+          grafoUrl: data.informe?.links?.grafo
         });
         if (data.roomCreated) {
           void fetchRooms();
@@ -1019,6 +1056,108 @@ export const BuzonIngestaPanel: React.FC = () => {
             )}
           </div>
         </section>
+
+        {/* RECIBO VERIFICADO EN D1 (PERSISTENTE) */}
+        {verifiedReceipt && (
+          <section
+            className={`rounded-2xl border p-5 space-y-3.5 shadow-xl ${
+              verifiedReceipt.semaforo === 'verde'
+                ? 'bg-[#14251E] border-[#2D6A4F]/70'
+                : verifiedReceipt.semaforo === 'rojo'
+                  ? 'bg-[#2B1418] border-[#7F2933]/80'
+                  : 'bg-[#292111] border-[#7A5E21]/80'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                    verifiedReceipt.semaforo === 'verde'
+                      ? 'bg-[#163327] text-[#74C69D] border-[#2D6A4F]'
+                      : verifiedReceipt.semaforo === 'rojo'
+                        ? 'bg-[#3B191E] text-[#F5A3AC] border-[#7F2933]'
+                        : 'bg-[#3A2E14] text-[#F2C96B] border-[#7A5E21]'
+                  }`}
+                >
+                  Semáforo: {verifiedReceipt.semaforo}
+                </span>
+                <span className="text-xs font-mono text-[#E5E7EB]">
+                  {verifiedReceipt.nodos_guardados}/{verifiedReceipt.nodos_esperados} nodos ·{' '}
+                  {verifiedReceipt.aristas_guardadas}/{verifiedReceipt.aristas_esperadas} aristas (D1 real)
+                </span>
+              </div>
+              <a
+                href="/tgp-app/informes/"
+                className="text-[11px] font-semibold text-[#A8C7FA] hover:underline"
+              >
+                Todos los informes →
+              </a>
+            </div>
+
+            <div className="text-sm font-semibold text-[#F5F3EE]">{verifiedReceipt.titulo}</div>
+
+            {verifiedReceipt.warnings && verifiedReceipt.warnings.length > 0 && (
+              <ul className="list-disc pl-5 text-xs text-[#F7D78B] space-y-1">
+                {verifiedReceipt.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <a
+                href={verifiedReceipt.links.informePrivado}
+                className="px-3 py-1.5 rounded-lg border border-[#3B5374] bg-[#1E2E44] text-xs font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
+              >
+                1. Ver Informe →
+              </a>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const nextShare = !verifiedReceipt.es_compartible;
+                    if (nextShare || !verifiedReceipt.es_compartible) {
+                      const r = await fetch('/api/v1/informes', {
+                        method: 'PATCH',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ slug: verifiedReceipt.slug, es_compartible: true })
+                      });
+                      const d = await r.json().catch(() => null);
+                      if (r.ok && d?.ok) {
+                        setVerifiedReceipt((prev) => (prev ? { ...prev, es_compartible: true } : prev));
+                      }
+                    }
+                    await navigator.clipboard.writeText(verifiedReceipt.links.informePublico);
+                    setReceiptShareFeedback(`Link público copiado: ${verifiedReceipt.links.informePublico}`);
+                  } catch {
+                    setReceiptShareFeedback(`Link público: ${verifiedReceipt.links.informePublico}`);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg border border-[#2D6A4F] bg-[#163327] text-xs font-semibold text-[#8FD3BE] hover:bg-[#1E4434] cursor-pointer"
+              >
+                Compartir (copiar link público)
+              </button>
+              <a
+                href={verifiedReceipt.links.grafo}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg border border-[#3B5374] bg-[#1E2E44] text-xs font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
+              >
+                2. Ver en Grafo →
+              </a>
+              <a
+                href={verifiedReceipt.links.rasero}
+                className="px-3 py-1.5 rounded-lg border border-[#3B5374] bg-[#1E2E44] text-xs font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
+              >
+                3. Ver en Rasero →
+              </a>
+            </div>
+            {receiptShareFeedback && (
+              <div className="text-[11px] font-mono text-[#8FD3BE] break-all">{receiptShareFeedback}</div>
+            )}
+          </section>
+        )}
 
         {/* MENSAJE DE RESULTADO */}
         {resultMsg && (

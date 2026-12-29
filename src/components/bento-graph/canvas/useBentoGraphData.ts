@@ -231,8 +231,13 @@ export function useBentoGraphData({
   const gRef = useRef<SVGGElement | null>(null);
   const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
 
-  // Carril Vivero (Oficial | Vivero | Fantasmas)
-  const [estatutoMode, setEstatutoModeState] = useState<GrafoEstatutoMode>('canonico');
+  // Carril Vivero (Oficial | Vivero | Fantasmas) — inicializado desde ?estatuto=
+  const [estatutoMode, setEstatutoModeState] = useState<GrafoEstatutoMode>(() => {
+    if (typeof window === 'undefined') return 'canonico';
+    const raw = (new URLSearchParams(window.location.search).get('estatuto') || '').trim().toLowerCase();
+    if (raw === 'todos' || raw === 'semilla_chat' || raw === 'canonico') return raw;
+    return 'canonico';
+  });
 
   // Cargar datos en vivo + función reutilizable tras plantar en Aduana IA
   const reloadGraph = (overrideEstatuto?: GrafoEstatutoMode) => {

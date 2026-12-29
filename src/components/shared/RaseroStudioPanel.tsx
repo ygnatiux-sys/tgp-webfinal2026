@@ -128,7 +128,12 @@ export const RaseroStudioPanel: React.FC = () => {
     return s ? [s] : [];
   });
 
-  const [estatuto, setEstatuto] = useState<EstatutoFilter>('canonico');
+  const [estatuto, setEstatuto] = useState<EstatutoFilter>(() => {
+    if (typeof window === 'undefined') return 'canonico';
+    const raw = (new URLSearchParams(window.location.search).get('estatuto') || '').trim().toLowerCase();
+    if (raw === 'todos' || raw === 'semilla_chat' || raw === 'canonico') return raw;
+    return 'canonico';
+  });
   const [minDegree, setMinDegree] = useState<number>(0);
   const [soloPuentes, setSoloPuentes] = useState<boolean>(false);
   const [selectedFunciones, setSelectedFunciones] = useState<string[]>([]);

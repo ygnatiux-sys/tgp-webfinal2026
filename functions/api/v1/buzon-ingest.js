@@ -1305,7 +1305,29 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
+    if (!Array.isArray(normalized.nodes) || normalized.nodes.length === 0) {
+      return jsonResponse(
+        { ok: false, error: 'El lote no contiene nodos válidos para persistir en D1.' },
+        400,
+        true
+      );
+    }
+
+    const batchId = randomShortId();
+    const ingestWarnings = [];
+    const nodosEsperados = normalized.nodes.length;
+    const aristasEsperadas = Array.isArray(normalized.edges) ? normalized.edges.length : 0;
+
+    let evidenceKeys = [];
+    try {
+      evidenceKeys = await uploadCapturesToPrivateVault(env.R2_PRIVATE_VAULT, captures, batchId);
+    } catch (r2Err) {
+      ingestWarnings.push(`No se pudieron archivar capturas en R2_PRIVATE_VAULT: ${r2Err?.message || 'error R2'}`);
+    }
+    const primaryEvidenceKey = evidenceKeys[0] || null;
+
     let roomCreated = false;
+    let roomEstado = 'publicado';
     if (!audit.roomExists && createRoomIfMissing) {
       const categoriaHub = DOMINIO_TO_CATEGORIA_HUB[normalized.dominio || ''] || 'Historia de las Ideas';
       await db
@@ -1323,13 +1345,20 @@ export async function onRequestPost({ request, env }) {
         )
         .run();
       roomCreated = true;
+    } else {
+      const roomRow = await db
+        .prepare(`SELECT estado, titulo FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1`)
+        .bind(normalized.puzzle_slug)
+        .first();
+      if (roomRow?.estado) roomEstado = roomRow.estado;
+      if (roomEstado === 'borrador') {
+        ingestWarnings.push(
+          `La sala "${normalized.puzzle_slug}" está en estado borrador (visible en Grafo/Rasero privado; oculta en Atlas público hasta publicarla).`
+        );
+      }
     }
 
-    const batchId = randomShortId();
-    const evidenceKeys = await uploadCapturesToPrivateVault(env.R2_PRIVATE_VAULT, captures, batchId);
-    const primaryEvidenceKey = evidenceKeys[0] || null;
-
-    // Resolver qué nodos necesitan miniatura pública en tgp-storage (sin frenar la ingesta)
+    // FASE 1A: Resolver deduplicación y guardar PRIMERO en D1 (100% desacoplado de thumbnails Wikimedia)
     const nodesNeedingThumb = [];
     const existingRowBySlug = new Map();
     const nodesByTypeCache = new Map();
@@ -1377,201 +1406,443 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    const fetchedThumbs = await resolveThumbsInBatches(nodesNeedingThumb, env.R2_BENTO_MEDIA, 4);
-
     const resolvedIdBySlug = new Map();
+    const resolvedIdByCleanSlug = new Map();
+    const resolvedIdByNormLabel = new Map();
     const canonicalSlugByInput = new Map();
+    const persistedNodeIds = [];
+    const persistedEdgeIds = [];
+    const persistedNodesMeta = [];
     let nodesUpserted = 0;
     let edgesUpserted = 0;
-    let thumbsResolved = 0;
+    let sqlFailureMsg = '';
 
-    for (const n of normalized.nodes) {
-      const existing = existingRowBySlug.get(n.slug) || null;
-      const thumb = fetchedThumbs.get(n.slug) || null;
-      if (thumb) thumbsResolved++;
+    try {
+      for (const n of normalized.nodes) {
+        const existing = existingRowBySlug.get(n.slug) || null;
+        const nodeId = existing?.id || `node-buzon-${n.slug}`;
+        const canonicalSlug = existing?.slug || n.slug;
+        canonicalSlugByInput.set(n.slug, canonicalSlug);
 
-      const nodeId = existing?.id || `node-buzon-${n.slug}`;
-      const canonicalSlug = existing?.slug || n.slug;
-      canonicalSlugByInput.set(n.slug, canonicalSlug);
-      const finalR2Key = n.r2_thumb_key || thumb?.r2Key || null;
-      const finalImgUrl = n.primary_image_url || thumb?.publicUrl || null;
-      const hasAnyThumb = Boolean(finalR2Key || finalImgUrl || existing?.r2_thumb_key || existing?.primary_image_url);
-      const needsCuraduria = hasAnyThumb ? 0 : 1;
+        const initialR2Key = n.r2_thumb_key || null;
+        const initialImgUrl = n.primary_image_url || null;
+        const hasAnyThumb = Boolean(initialR2Key || initialImgUrl || existing?.r2_thumb_key || existing?.primary_image_url);
+        const needsCuraduria = hasAnyThumb ? 0 : 1;
 
-      const mergedMeta = { ...(n.metadata_json || {}) };
-      if (evidenceKeys.length > 1) {
-        mergedMeta.evidencia_r2_keys = evidenceKeys;
-      }
-      const metaJsonStr = Object.keys(mergedMeta).length > 0 ? JSON.stringify(mergedMeta) : null;
-
-      if (existing) {
-        let finalMetaStr = metaJsonStr;
-        if (existing.metadata_json && metaJsonStr) {
-          try {
-            const prevObj = JSON.parse(existing.metadata_json);
-            const mergedObj = { ...prevObj, ...mergedMeta };
-            if (prevObj.feed_despacho && mergedMeta.feed_despacho) {
-              mergedObj.feed_despacho = { ...prevObj.feed_despacho, ...mergedMeta.feed_despacho };
-            }
-            finalMetaStr = JSON.stringify(mergedObj);
-          } catch {}
+        const mergedMeta = { ...(n.metadata_json || {}) };
+        if (evidenceKeys.length > 1) {
+          mergedMeta.evidencia_r2_keys = evidenceKeys;
         }
-        await db
-          .prepare(
-            `UPDATE bento_nodes
-             SET label = COALESCE(NULLIF(TRIM(label), ''), ?2),
-                 summary = COALESCE(NULLIF(TRIM(summary), ''), ?3),
-                 epoch = COALESCE(NULLIF(TRIM(epoch), ''), ?4),
-                 year_start = COALESCE(year_start, ?5),
-                 year_end = COALESCE(year_end, ?6),
-                 city_name = COALESCE(NULLIF(TRIM(city_name), ''), ?7),
-                 region = COALESCE(NULLIF(TRIM(region), ''), ?8),
-                 dominio = COALESCE(NULLIF(TRIM(dominio), ''), ?9),
-                 capa_editorial = COALESCE(NULLIF(TRIM(capa_editorial), ''), ?10),
-                 estatuto_epistemico = COALESCE(NULLIF(TRIM(estatuto_epistemico), ''), ?11),
-                 soporte_evidencia = COALESCE(NULLIF(TRIM(soporte_evidencia), ''), ?12),
-                 evidencia_r2_key = COALESCE(NULLIF(TRIM(evidencia_r2_key), ''), ?13),
-                 metadata_json = COALESCE(?14, metadata_json),
-                 r2_thumb_key = COALESCE(NULLIF(TRIM(r2_thumb_key), ''), ?15),
-                 primary_image_url = COALESCE(NULLIF(TRIM(primary_image_url), ''), ?16),
-                 img_autor = COALESCE(NULLIF(TRIM(img_autor), ''), ?17),
-                 img_licencia = COALESCE(NULLIF(TRIM(img_licencia), ''), ?18),
-                 imagen_requiere_curaduria = CASE WHEN COALESCE(NULLIF(TRIM(r2_thumb_key), ''), NULLIF(TRIM(primary_image_url), ''), ?15, ?16) IS NOT NULL THEN 0 ELSE imagen_requiere_curaduria END,
-                 lat = COALESCE(lat, ?19),
-                 lng = COALESCE(lng, ?20),
-                 status = 'grounded',
-                 actualizado_en = datetime('now')
-             WHERE id = ?1`
-          )
-          .bind(
-            nodeId,
-            n.label,
-            n.summary,
-            n.epoch,
-            n.year_start,
-            n.year_end,
-            n.city_name,
-            n.region,
-            n.dominio,
-            n.capa_editorial,
-            n.estatuto_epistemico,
-            n.soporte_evidencia,
-            primaryEvidenceKey,
-            finalMetaStr,
-            finalR2Key,
-            finalImgUrl,
-            thumb?.author || null,
-            thumb?.license || null,
-            n.lat ?? null,
-            n.lng ?? null
-          )
-          .run();
-      } else {
-        await db
-          .prepare(
-            `INSERT INTO bento_nodes (
-               id, slug, label, type, subtipo_entidad, wikidata_qid,
-               summary, epoch, year_start, year_end, city_name, region, lat, lng,
-               dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
-               evidencia_r2_key, metadata_json, r2_thumb_key, primary_image_url,
-               img_autor, img_licencia, imagen_requiere_curaduria, status, actualizado_en
-             ) VALUES (
-               ?1, ?2, ?3, ?4, ?5, ?6,
-               ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
-               ?15, ?16, ?17, ?18,
-               ?19, ?20, ?21, ?22,
-               ?23, ?24, ?25, 'grounded', datetime('now')
-             )`
-          )
-          .bind(
-            nodeId,
-            n.slug,
-            n.label,
-            n.type,
-            n.subtipo_entidad,
-            n.wikidata_qid,
-            n.summary,
-            n.epoch,
-            n.year_start,
-            n.year_end,
-            n.city_name,
-            n.region,
-            n.lat ?? null,
-            n.lng ?? null,
-            n.dominio,
-            n.capa_editorial,
-            n.estatuto_epistemico,
-            n.soporte_evidencia,
-            primaryEvidenceKey,
-            metaJsonStr || '{}',
-            finalR2Key,
-            finalImgUrl,
-            thumb?.author || null,
-            thumb?.license || null,
-            needsCuraduria
-          )
-          .run();
+        const metaJsonStr = Object.keys(mergedMeta).length > 0 ? JSON.stringify(mergedMeta) : null;
+
+        if (existing) {
+          let finalMetaStr = metaJsonStr;
+          if (existing.metadata_json && metaJsonStr) {
+            try {
+              const prevObj = JSON.parse(existing.metadata_json);
+              const mergedObj = { ...prevObj, ...mergedMeta };
+              if (prevObj.feed_despacho && mergedMeta.feed_despacho) {
+                mergedObj.feed_despacho = { ...prevObj.feed_despacho, ...mergedMeta.feed_despacho };
+              }
+              finalMetaStr = JSON.stringify(mergedObj);
+            } catch {}
+          }
+          await db
+            .prepare(
+              `UPDATE bento_nodes
+               SET label = COALESCE(NULLIF(TRIM(label), ''), ?2),
+                   summary = COALESCE(NULLIF(TRIM(summary), ''), ?3),
+                   epoch = COALESCE(NULLIF(TRIM(epoch), ''), ?4),
+                   year_start = COALESCE(year_start, ?5),
+                   year_end = COALESCE(year_end, ?6),
+                   city_name = COALESCE(NULLIF(TRIM(city_name), ''), ?7),
+                   region = COALESCE(NULLIF(TRIM(region), ''), ?8),
+                   dominio = COALESCE(NULLIF(TRIM(dominio), ''), ?9),
+                   capa_editorial = COALESCE(NULLIF(TRIM(capa_editorial), ''), ?10),
+                   estatuto_epistemico = COALESCE(NULLIF(TRIM(estatuto_epistemico), ''), ?11),
+                   soporte_evidencia = COALESCE(NULLIF(TRIM(soporte_evidencia), ''), ?12),
+                   evidencia_r2_key = COALESCE(NULLIF(TRIM(evidencia_r2_key), ''), ?13),
+                   metadata_json = COALESCE(?14, metadata_json),
+                   r2_thumb_key = COALESCE(NULLIF(TRIM(r2_thumb_key), ''), ?15),
+                   primary_image_url = COALESCE(NULLIF(TRIM(primary_image_url), ''), ?16),
+                   imagen_requiere_curaduria = CASE WHEN COALESCE(NULLIF(TRIM(r2_thumb_key), ''), NULLIF(TRIM(primary_image_url), ''), ?15, ?16) IS NOT NULL THEN 0 ELSE imagen_requiere_curaduria END,
+                   lat = COALESCE(lat, ?17),
+                   lng = COALESCE(lng, ?18),
+                   status = 'grounded',
+                   actualizado_en = datetime('now')
+               WHERE id = ?1`
+            )
+            .bind(
+              nodeId,
+              n.label,
+              n.summary,
+              n.epoch,
+              n.year_start,
+              n.year_end,
+              n.city_name,
+              n.region,
+              n.dominio,
+              n.capa_editorial,
+              n.estatuto_epistemico,
+              n.soporte_evidencia,
+              primaryEvidenceKey,
+              finalMetaStr,
+              initialR2Key,
+              initialImgUrl,
+              n.lat ?? null,
+              n.lng ?? null
+            )
+            .run();
+        } else {
+          await db
+            .prepare(
+              `INSERT INTO bento_nodes (
+                 id, slug, label, type, subtipo_entidad, wikidata_qid,
+                 summary, epoch, year_start, year_end, city_name, region, lat, lng,
+                 dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
+                 evidencia_r2_key, metadata_json, r2_thumb_key, primary_image_url,
+                 imagen_requiere_curaduria, status, actualizado_en
+               ) VALUES (
+                 ?1, ?2, ?3, ?4, ?5, ?6,
+                 ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+                 ?15, ?16, ?17, ?18,
+                 ?19, ?20, ?21, ?22,
+                 ?23, 'grounded', datetime('now')
+               )`
+            )
+            .bind(
+              nodeId,
+              n.slug,
+              n.label,
+              n.type,
+              n.subtipo_entidad,
+              n.wikidata_qid,
+              n.summary,
+              n.epoch,
+              n.year_start,
+              n.year_end,
+              n.city_name,
+              n.region,
+              n.lat ?? null,
+              n.lng ?? null,
+              n.dominio,
+              n.capa_editorial,
+              n.estatuto_epistemico,
+              n.soporte_evidencia,
+              primaryEvidenceKey,
+              metaJsonStr || '{}',
+              initialR2Key,
+              initialImgUrl,
+              needsCuraduria
+            )
+            .run();
+        }
+
+        resolvedIdBySlug.set(n.slug, nodeId);
+        resolvedIdByCleanSlug.set(slugify(n.slug), nodeId);
+        resolvedIdByNormLabel.set(normalizeLabelKey(n.label), nodeId);
+        persistedNodeIds.push(nodeId);
+        persistedNodesMeta.push({
+          id: nodeId,
+          slug: canonicalSlug,
+          label: n.label,
+          type: n.type,
+          epoch: n.epoch || null,
+          summary: (n.summary || '').slice(0, 220)
+        });
+        nodesUpserted++;
       }
 
-      resolvedIdBySlug.set(n.slug, nodeId);
-      nodesUpserted++;
+      async function resolveEndpointNodeId(rawRef) {
+        const ref = String(rawRef || '').trim();
+        if (!ref) return null;
+        if (resolvedIdBySlug.has(ref)) return resolvedIdBySlug.get(ref);
+        const clean = slugify(ref);
+        if (clean && resolvedIdByCleanSlug.has(clean)) return resolvedIdByCleanSlug.get(clean);
+        const norm = normalizeLabelKey(ref);
+        if (norm && resolvedIdByNormLabel.has(norm)) return resolvedIdByNormLabel.get(norm);
+
+        const bySlug = await db
+          .prepare(`SELECT id, slug FROM bento_nodes WHERE slug = ?1 OR slug = ?2 OR id = ?1 LIMIT 1`)
+          .bind(ref, clean || ref)
+          .first();
+        if (bySlug?.id) {
+          resolvedIdBySlug.set(ref, bySlug.id);
+          if (bySlug.slug) canonicalSlugByInput.set(ref, bySlug.slug);
+          return bySlug.id;
+        }
+        return null;
+      }
+
+      for (const e of normalized.edges) {
+        const sourceId = await resolveEndpointNodeId(e.source_slug);
+        const targetId = await resolveEndpointNodeId(e.target_slug);
+        if (!sourceId || !targetId) {
+          const missingPart = !sourceId && !targetId
+            ? `origen "${e.source_slug}" y destino "${e.target_slug}"`
+            : !sourceId
+              ? `origen "${e.source_slug}"`
+              : `destino "${e.target_slug}"`;
+          ingestWarnings.push(`Arista omitida (${e.source_slug} → ${e.target_slug}): no se encontró ${missingPart} en el lote ni en D1.`);
+          continue;
+        }
+
+        const srcSlugCanonical = canonicalSlugByInput.get(e.source_slug) || slugify(e.source_slug);
+        const tgtSlugCanonical = canonicalSlugByInput.get(e.target_slug) || slugify(e.target_slug);
+        const edgeId = `edge-buzon-${srcSlugCanonical}-${e.relation_type.toLowerCase()}-${tgtSlugCanonical}`.slice(0, 120);
+        const category = e.layer === 'analogica' ? 'ANALOGICA' : 'ANALITICA';
+        const edgeMetaStr = e.metadata_json ? JSON.stringify(e.metadata_json) : '{}';
+
+        await db
+          .prepare(
+            `INSERT INTO bento_edges (
+               id, source_id, target_id, layer, category, relation_type, sub_arista,
+               relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'aprobado')
+             ON CONFLICT(id) DO UPDATE SET
+               sub_arista = excluded.sub_arista,
+               relation_label = excluded.relation_label,
+               nivel_certeza = excluded.nivel_certeza,
+               book_or_source_title = excluded.book_or_source_title,
+               evidence_note = COALESCE(excluded.evidence_note, bento_edges.evidence_note),
+               metadata_json = CASE WHEN excluded.metadata_json != '{}' THEN excluded.metadata_json ELSE bento_edges.metadata_json END,
+               estado_revision = CASE WHEN bento_edges.estado_revision = 'aprobado' THEN 'aprobado' ELSE excluded.estado_revision END`
+          )
+          .bind(
+            edgeId,
+            sourceId,
+            targetId,
+            e.layer,
+            category,
+            e.relation_type,
+            e.sub_arista,
+            e.relation_label,
+            e.nivel_certeza,
+            e.fuente,
+            e.nota_breve,
+            edgeMetaStr
+          )
+          .run();
+
+        await db
+          .prepare(`INSERT OR IGNORE INTO bento_edge_puzzles (edge_id, puzzle_slug) VALUES (?1, ?2)`)
+          .bind(edgeId, normalized.puzzle_slug)
+          .run();
+        persistedEdgeIds.push(edgeId);
+        edgesUpserted++;
+      }
+    } catch (sqlErr) {
+      sqlFailureMsg = sqlErr?.message || String(sqlErr);
+      ingestWarnings.push(`Error SQL durante la escritura en D1: ${sqlFailureMsg}`);
     }
 
-    for (const e of normalized.edges) {
-      let sourceId = resolvedIdBySlug.get(e.source_slug);
-      if (!sourceId) {
-        const r = await db.prepare(`SELECT id FROM bento_nodes WHERE slug = ?1 LIMIT 1`).bind(e.source_slug).first();
-        sourceId = r?.id || null;
+    // FASE 1A: Thumbnails desacoplados (timeout global 8s, jamás bloquean ni abortan la ingesta)
+    let thumbsResolved = 0;
+    let thumbsPending = 0;
+    if (!sqlFailureMsg && nodesNeedingThumb.length > 0 && env.R2_BENTO_MEDIA) {
+      try {
+        const fetchedThumbs = await Promise.race([
+          resolveThumbsInBatches(nodesNeedingThumb, env.R2_BENTO_MEDIA, 4),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout global 8s en thumbnails')), 8000))
+        ]);
+        for (const n of nodesNeedingThumb) {
+          const thumb = fetchedThumbs.get(n.slug) || null;
+          const nodeId = resolvedIdBySlug.get(n.slug);
+          if (thumb && nodeId) {
+            await db
+              .prepare(
+                `UPDATE bento_nodes
+                 SET r2_thumb_key = COALESCE(NULLIF(TRIM(r2_thumb_key), ''), ?2),
+                     primary_image_url = COALESCE(NULLIF(TRIM(primary_image_url), ''), ?3),
+                     img_autor = COALESCE(NULLIF(TRIM(img_autor), ''), ?4),
+                     img_licencia = COALESCE(NULLIF(TRIM(img_licencia), ''), ?5),
+                     imagen_requiere_curaduria = 0,
+                     actualizado_en = datetime('now')
+                 WHERE id = ?1`
+              )
+              .bind(nodeId, thumb.r2Key || null, thumb.publicUrl || null, thumb.author || null, thumb.license || null)
+              .run();
+            thumbsResolved++;
+          } else {
+            thumbsPending++;
+          }
+        }
+        if (thumbsPending > 0) {
+          ingestWarnings.push(`${thumbsPending} nodo(s) quedaron sin miniatura automática (imagen_requiere_curaduria = 1).`);
+        }
+      } catch (thumbErr) {
+        thumbsPending = nodesNeedingThumb.length;
+        ingestWarnings.push(`Thumbnails diferidos (${thumbErr?.message || 'timeout Wikimedia'}); ${thumbsPending} nodo(s) con imagen_requiere_curaduria = 1.`);
       }
-      let targetId = resolvedIdBySlug.get(e.target_slug);
-      if (!targetId) {
-        const r = await db.prepare(`SELECT id FROM bento_nodes WHERE slug = ?1 LIMIT 1`).bind(e.target_slug).first();
-        targetId = r?.id || null;
-      }
-      if (!sourceId || !targetId) continue;
+    }
 
-      const srcSlugCanonical = canonicalSlugByInput.get(e.source_slug) || e.source_slug;
-      const tgtSlugCanonical = canonicalSlugByInput.get(e.target_slug) || e.target_slug;
-      const edgeId = `edge-buzon-${srcSlugCanonical}-${e.relation_type.toLowerCase()}-${tgtSlugCanonical}`.slice(0, 120);
-      const category = e.layer === 'analogica' ? 'ANALOGICA' : 'ANALITICA';
-      const edgeMetaStr = e.metadata_json ? JSON.stringify(e.metadata_json) : '{}';
+    // FASE 1A: Verificación post-escritura REAL en D1
+    let nodosGuardadosReal = 0;
+    let aristasGuardadasReal = 0;
+    let edgePuzzlesGuardadosReal = 0;
 
+    if (persistedNodeIds.length > 0) {
+      const uniqNodes = Array.from(new Set(persistedNodeIds));
+      const placeholders = uniqNodes.map((_, i) => `?${i + 1}`).join(', ');
+      const cntRow = await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM bento_nodes WHERE id IN (${placeholders})`)
+        .bind(...uniqNodes)
+        .first();
+      nodosGuardadosReal = Number(cntRow?.cnt || 0);
+    }
+
+    if (persistedEdgeIds.length > 0) {
+      const uniqEdges = Array.from(new Set(persistedEdgeIds));
+      const placeholders = uniqEdges.map((_, i) => `?${i + 1}`).join(', ');
+      const [eCntRow, epCntRow] = await Promise.all([
+        db
+          .prepare(`SELECT COUNT(*) AS cnt FROM bento_edges WHERE id IN (${placeholders})`)
+          .bind(...uniqEdges)
+          .first(),
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt FROM bento_edge_puzzles WHERE puzzle_slug = ?1 AND edge_id IN (${uniqEdges.map((_, i) => `?${i + 2}`).join(', ')})`
+          )
+          .bind(normalized.puzzle_slug, ...uniqEdges)
+          .first()
+      ]);
+      aristasGuardadasReal = Number(eCntRow?.cnt || 0);
+      edgePuzzlesGuardadosReal = Number(epCntRow?.cnt || 0);
+    }
+
+    // Evitar salas huérfanas con 0 nodos si acabamos de crearla y la escritura falló
+    if (roomCreated && nodosGuardadosReal === 0) {
+      await db.prepare(`DELETE FROM bento_puzzles_registry WHERE slug = ?1`).bind(normalized.puzzle_slug).run().catch(() => {});
+      roomCreated = false;
+      ingestWarnings.push(`Se revirtió la creación de la sala "${normalized.puzzle_slug}" para evitar una sala vacía en D1.`);
+    }
+
+    if (aristasEsperadas > 0 && edgePuzzlesGuardadosReal < aristasGuardadasReal) {
+      ingestWarnings.push(`Solo ${edgePuzzlesGuardadosReal}/${aristasGuardadasReal} aristas quedaron asociadas en bento_edge_puzzles.`);
+    }
+
+    // Entidades 1.º grado (del lote) y 2.º grado (vecinos existentes en D1)
+    let segundoGrado = [];
+    if (persistedNodeIds.length > 0) {
+      try {
+        const uniqNodes = Array.from(new Set(persistedNodeIds)).slice(0, 40);
+        const ph = uniqNodes.map((_, i) => `?${i + 1}`).join(', ');
+        const ph2 = uniqNodes.map((_, i) => `?${i + 1 + uniqNodes.length}`).join(', ');
+        const neighborsRes = await db
+          .prepare(
+            `SELECT DISTINCT n.id, n.slug, n.label, n.type, n.epoch
+             FROM bento_edges e
+             JOIN bento_nodes n ON (n.id = e.source_id OR n.id = e.target_id)
+             WHERE (e.source_id IN (${ph}) OR e.target_id IN (${ph2}))
+               AND n.id NOT IN (${ph})
+             LIMIT 12`
+          )
+          .bind(...uniqNodes, ...uniqNodes)
+          .all();
+        segundoGrado = (neighborsRes?.results || []).map((r) => ({
+          id: r.id,
+          slug: r.slug,
+          label: r.label,
+          type: r.type,
+          epoch: r.epoch || null
+        }));
+      } catch {}
+    }
+
+    // Calcular semáforo real
+    let semaforo = 'verde';
+    if (sqlFailureMsg || nodosGuardadosReal === 0 || (aristasEsperadas > 0 && aristasGuardadasReal === 0)) {
+      semaforo = 'rojo';
+    } else if (
+      ingestWarnings.length > 0 ||
+      nodosGuardadosReal < nodosEsperados ||
+      aristasGuardadasReal < aristasEsperadas ||
+      edgePuzzlesGuardadosReal < aristasEsperadas
+    ) {
+      semaforo = 'amarillo';
+    }
+
+    const esCompartible = semaforo === 'verde' ? 1 : 0;
+    const informeId = `inf-${Date.now().toString(36)}-${batchId}`;
+    const firstNode = persistedNodesMeta[0] || null;
+    const baseTitle =
+      customRoomTitle && customRoomTitle !== normalized.puzzle_slug
+        ? `${customRoomTitle} · ${firstNode?.label || 'Lote de ingesta'}`
+        : firstNode?.label
+          ? `${firstNode.label} (${normalized.puzzle_slug})`
+          : `Informe de ingesta · ${normalized.puzzle_slug}`;
+    const informeSlug = `${slugify(firstNode?.slug || normalized.puzzle_slug).slice(0, 48)}-${batchId}`;
+    const resumenEditorial = persistedNodesMeta
+      .slice(0, 4)
+      .map((n) => `${n.label}${n.epoch ? ` (${n.epoch})` : ''}: ${n.summary || 'Entidad incorporada al archivo.'}`)
+      .join('\n');
+
+    try {
       await db
         .prepare(
-          `INSERT INTO bento_edges (
-             id, source_id, target_id, layer, category, relation_type, sub_arista,
-             relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision
-           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'aprobado')
-           ON CONFLICT(id) DO UPDATE SET
-             sub_arista = excluded.sub_arista,
-             relation_label = excluded.relation_label,
-             nivel_certeza = excluded.nivel_certeza,
-             book_or_source_title = excluded.book_or_source_title,
-             evidence_note = COALESCE(excluded.evidence_note, bento_edges.evidence_note),
-             metadata_json = CASE WHEN excluded.metadata_json != '{}' THEN excluded.metadata_json ELSE bento_edges.metadata_json END,
-             estado_revision = CASE WHEN bento_edges.estado_revision = 'aprobado' THEN 'aprobado' ELSE excluded.estado_revision END`
+          `INSERT INTO ingesta_informes (
+             id, slug, titulo, sala_slug, semaforo, es_compartible,
+             resumen_editorial, nodos_esperados, nodos_guardados,
+             aristas_esperadas, aristas_guardadas, entidades_json,
+             warnings_json, payload_crudo_r2_key
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
         )
         .bind(
-          edgeId,
-          sourceId,
-          targetId,
-          e.layer,
-          category,
-          e.relation_type,
-          e.sub_arista,
-          e.relation_label,
-          e.nivel_certeza,
-          e.fuente,
-          e.nota_breve,
-          edgeMetaStr
+          informeId,
+          informeSlug,
+          baseTitle,
+          normalized.puzzle_slug,
+          semaforo,
+          esCompartible,
+          resumenEditorial,
+          nodosEsperados,
+          nodosGuardadosReal,
+          aristasEsperadas,
+          aristasGuardadasReal,
+          JSON.stringify({ primer_grado: persistedNodesMeta, segundo_grado: segundoGrado }),
+          JSON.stringify(ingestWarnings),
+          primaryEvidenceKey
         )
         .run();
+    } catch (infErr) {
+      ingestWarnings.push(`No se pudo registrar el informe en ingesta_informes: ${infErr?.message || 'error SQL'}`);
+      semaforo = 'rojo';
+    }
 
-      await db
-        .prepare(`INSERT OR IGNORE INTO bento_edge_puzzles (edge_id, puzzle_slug) VALUES (?1, ?2)`)
-        .bind(edgeId, normalized.puzzle_slug)
-        .run();
-      edgesUpserted++;
+    const firstNodeId = firstNode?.id || '';
+    const informePayload = {
+      id: informeId,
+      slug: informeSlug,
+      titulo: baseTitle,
+      sala_slug: normalized.puzzle_slug,
+      semaforo,
+      es_compartible: esCompartible === 1,
+      nodos_esperados: nodosEsperados,
+      nodos_guardados: nodosGuardadosReal,
+      aristas_esperadas: aristasEsperadas,
+      aristas_guardadas: aristasGuardadasReal,
+      edge_puzzles_guardados: edgePuzzlesGuardadosReal,
+      warnings: ingestWarnings,
+      firstNodeId,
+      links: {
+        informePrivado: `/tgp-app/informes/${encodeURIComponent(informeSlug)}`,
+        informePublico: `https://atlas.thegreatpuzzleproject.com/informes/${encodeURIComponent(informeSlug)}`,
+        grafo: `https://grafo.thegreatpuzzleproject.com/?sala=${encodeURIComponent(normalized.puzzle_slug)}${firstNodeId ? `&node=${encodeURIComponent(firstNodeId)}` : ''}&estatuto=todos`,
+        rasero: `/tgp-app/rasero/?sala=${encodeURIComponent(normalized.puzzle_slug)}&estatuto=todos`
+      }
+    };
+
+    if (semaforo === 'rojo') {
+      return jsonResponse(
+        {
+          ok: false,
+          action: 'ingest',
+          error: sqlFailureMsg || 'La verificación post-escritura en D1 confirmó 0 filas persistidas.',
+          informe: informePayload
+        },
+        500,
+        true
+      );
     }
 
     return jsonResponse(
@@ -1579,11 +1850,13 @@ export async function onRequestPost({ request, env }) {
         ok: true,
         action: 'ingest',
         roomCreated,
-        nodesUpserted,
-        edgesUpserted,
+        nodesUpserted: nodosGuardadosReal,
+        edgesUpserted: aristasGuardadasReal,
         thumbsResolved,
+        thumbsPending,
         evidenceKeys,
-        liveAtlasUrl: `https://atlas.thegreatpuzzleproject.com/sala/${encodeURIComponent(normalized.puzzle_slug)}`
+        informe: informePayload,
+        liveAtlasUrl: `https://atlas.thegreatpuzzleproject.com/atlas/sala/${encodeURIComponent(normalized.puzzle_slug)}`
       },
       200,
       true

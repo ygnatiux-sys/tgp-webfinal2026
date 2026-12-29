@@ -45,6 +45,9 @@ function parseGraphRoute(): { mode: GraphRouteMode; salaSlug?: string; hubId?: s
   if (params.get('present')) {
     return { mode: 'taller', hubId: params.get('tema') || undefined };
   }
+  if (params.get('puzzle') || params.get('node') || params.get('estatuto')) {
+    return { mode: 'taller', hubId: params.get('tema') || undefined };
+  }
   if (path.endsWith('/salas') || params.get('salas') === '1') {
     return { mode: 'vestibulo' };
   }
@@ -340,7 +343,8 @@ export const BentoGraphCanvas: React.FC<Props> = ({
   useEffect(() => {
     refreshPuzzlesList();
     try {
-      const pSlug = new URLSearchParams(window.location.search).get('puzzle');
+      const qs = new URLSearchParams(window.location.search);
+      const pSlug = qs.get('puzzle') || ((qs.get('node') || qs.get('estatuto')) ? qs.get('sala') : null);
       if (pSlug) {
         loadPuzzleInGrafo(pSlug.toLowerCase());
       }
@@ -518,21 +522,27 @@ export const BentoGraphCanvas: React.FC<Props> = ({
     g.setActiveCarouselIdx(0);
   };
 
-  // Soporte de enlace directo ?autor=<id> (abre la constelación + Lector Full-Bleed directo)
+  // Soporte de enlace directo ?autor=<id> y ?node=<id|slug>
   useEffect(() => {
-    if (typeof window === 'undefined' || !g.nodes.length) return;
-    const autorParam = new URLSearchParams(window.location.search).get('autor');
-    if (!autorParam) return;
-    const found = g.nodes.find((n) => n.id === autorParam);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const autorParam = params.get('autor');
+    const nodeParam = params.get('node');
+    const targetRef = autorParam || nodeParam;
+    if (!targetRef) return;
+
+    const pool = activePuzzleNodes.length > 0 ? [...activePuzzleNodes, ...g.nodes] : g.nodes;
+    if (!pool.length) return;
+    const found = pool.find((n) => n.id === targetRef || (n as any).slug === targetRef);
     if (found && g.selectedEntity?.id !== found.id) {
       if (routeMode !== 'taller') {
         setRouteMode('taller');
         const targetHub = (found.hub_ids && found.hub_ids[0]) || found.hub_id || undefined;
         if (targetHub) g.handleSelectHub(targetHub);
       }
-      selectNodeToDetail(found, true);
+      selectNodeToDetail(found, Boolean(autorParam));
     }
-  }, [g.nodes]);
+  }, [g.nodes, activePuzzleNodes]);
 
   // Si se abre con ?present=mirror, renderizar únicamente la Segunda Pantalla limpia sin controles
   if (isMirrorStage) {

@@ -1,0 +1,213 @@
+/**
+ * functions/api/v1/informes.js
+ * API privada (Cloudflare Zero Trust / Bearer) para:
+ *  - GET  /api/v1/informes                          -> lista todos los informes de ingesta_informes (filtros ?semaforo=&sala=)
+ *  - GET  /api/v1/informes?slug=<slug>              -> detalle completo de un informe (incluye warnings_json y entidades_json)
+ *  - GET  /api/v1/informes?action=r2-blueprints     -> lista archivos .md atrapados en R2_PRIVATE_VAULT/blueprints/pendientes/
+ *  - GET  /api/v1/informes?action=r2-blueprint-read&key=... -> lee el contenido .md de un blueprint pendiente para rescatarlo
+ *  - PATCH /api/v1/informes                         -> actualiza es_compartible (0 | 1) de un informe
+ */
+import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse, safeJsonParse } from './_utils.js';
+
+const BLUEPRINTS_PREFIX = 'blueprints/pendientes/';
+
+function mapInformeRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    titulo: row.titulo,
+    sala_slug: row.sala_slug,
+    semaforo: row.semaforo,
+    es_compartible: Number(row.es_compartible) === 1,
+    resumen_editorial: row.resumen_editorial || '',
+    nodos_esperados: Number(row.nodos_esperados || 0),
+    nodos_guardados: Number(row.nodos_guardados || 0),
+    aristas_esperadas: Number(row.aristas_esperadas || 0),
+    aristas_guardadas: Number(row.aristas_guardadas || 0),
+    entidades: safeJsonParse(row.entidades_json, { primer_grado: [], segundo_grado: [] }),
+    warnings: safeJsonParse(row.warnings_json, []),
+    payload_crudo_r2_key: row.payload_crudo_r2_key || null,
+    created_at: row.created_at
+  };
+}
+
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!isAuthorizedGrafoRequest(request, env)) {
+    return jsonResponse(
+      { ok: false, error: 'Unauthorized: requiere sesión Cloudflare Zero Trust o Bearer token.' },
+      401,
+      true
+    );
+  }
+
+  const url = new URL(request.url);
+  const action = (url.searchParams.get('action') || '').trim().toLowerCase();
+
+  // 1. RESCATE R2: Listar blueprints pendientes
+  if (action === 'r2-blueprints') {
+    const bucket = env.R2_PRIVATE_VAULT;
+    if (!bucket) {
+      return jsonResponse({ ok: false, error: 'Binding R2_PRIVATE_VAULT no configurado.' }, 500, true);
+    }
+
+    const items = [];
+    let cursor = undefined;
+    let guard = 0;
+    do {
+      const listed = await bucket.list({
+        prefix: BLUEPRINTS_PREFIX,
+        limit: 200,
+        ...(cursor ? { cursor } : {})
+      });
+      for (const obj of listed?.objects || []) {
+        if (!obj.key || obj.key.endsWith('/')) continue;
+        if (!obj.key.toLowerCase().endsWith('.md') && !obj.key.toLowerCase().endsWith('.json')) continue;
+        items.push({
+          key: obj.key,
+          filename: obj.key.slice(BLUEPRINTS_PREFIX.length),
+          size: Number(obj.size || 0),
+          uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString() : null
+        });
+      }
+      cursor = listed?.truncated ? listed.cursor : undefined;
+      guard++;
+    } while (cursor && guard < 10);
+
+    items.sort((a, b) => String(b.uploaded || '').localeCompare(String(a.uploaded || '')));
+    return jsonResponse({ ok: true, count: items.length, prefix: BLUEPRINTS_PREFIX, items }, 200, true);
+  }
+
+  // 2. RESCATE R2: Leer contenido de un blueprint específico
+  if (action === 'r2-blueprint-read') {
+    const bucket = env.R2_PRIVATE_VAULT;
+    if (!bucket) {
+      return jsonResponse({ ok: false, error: 'Binding R2_PRIVATE_VAULT no configurado.' }, 500, true);
+    }
+    const key = (url.searchParams.get('key') || '').trim();
+    if (!key || !key.startsWith(BLUEPRINTS_PREFIX) || key.includes('..')) {
+      return jsonResponse({ ok: false, error: 'Clave R2 inválida o fuera de blueprints/pendientes/.' }, 400, true);
+    }
+    const obj = await bucket.get(key);
+    if (!obj) {
+      return jsonResponse({ ok: false, error: 'Blueprint no encontrado en R2.' }, 404, true);
+    }
+    const content = await obj.text();
+    return jsonResponse(
+      {
+        ok: true,
+        key,
+        filename: key.slice(BLUEPRINTS_PREFIX.length),
+        size: Number(obj.size || content.length),
+        uploaded: obj.uploaded ? new Date(obj.uploaded).toISOString() : null,
+        content
+      },
+      200,
+      true
+    );
+  }
+
+  // 3. D1: Detalle o listado de ingesta_informes
+  const db = env.DB_BENTO_GRAPH;
+  if (!db) {
+    return jsonResponse({ ok: false, error: 'Binding DB_BENTO_GRAPH no configurado.' }, 500, true);
+  }
+
+  const slug = (url.searchParams.get('slug') || '').trim();
+  if (slug) {
+    const row = await db
+      .prepare(`SELECT * FROM ingesta_informes WHERE slug = ?1 OR id = ?1 LIMIT 1`)
+      .bind(slug)
+      .first();
+    if (!row) {
+      return jsonResponse({ ok: false, error: 'Informe no encontrado.' }, 404, true);
+    }
+    const room = await db
+      .prepare(`SELECT slug, titulo, estado, dominio FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1`)
+      .bind(row.sala_slug)
+      .first();
+    return jsonResponse({ ok: true, informe: mapInformeRow(row), sala: room || null }, 200, true);
+  }
+
+  const semaforo = (url.searchParams.get('semaforo') || '').trim().toLowerCase();
+  const sala = (url.searchParams.get('sala') || '').trim().toLowerCase();
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100) || 100));
+
+  const where = [];
+  const binds = [];
+  if (semaforo === 'verde' || semaforo === 'amarillo' || semaforo === 'rojo') {
+    binds.push(semaforo);
+    where.push(`semaforo = ?${binds.length}`);
+  }
+  if (sala) {
+    binds.push(sala);
+    where.push(`sala_slug = ?${binds.length}`);
+  }
+  binds.push(limit);
+
+  const sql = `SELECT * FROM ingesta_informes ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT ?${binds.length}`;
+  const res = await db.prepare(sql).bind(...binds).all();
+  const informes = (res?.results || []).map(mapInformeRow);
+
+  const roomsRes = await db
+    .prepare(`SELECT slug, titulo, estado, dominio FROM bento_puzzles_registry ORDER BY titulo ASC`)
+    .all();
+
+  return jsonResponse(
+    {
+      ok: true,
+      count: informes.length,
+      informes,
+      rooms: roomsRes?.results || []
+    },
+    200,
+    true
+  );
+}
+
+export async function onRequestPatch({ request, env }) {
+  if (!isAuthorizedGrafoRequest(request, env)) {
+    return jsonResponse(
+      { ok: false, error: 'Unauthorized: requiere sesión Cloudflare Zero Trust o Bearer token.' },
+      401,
+      true
+    );
+  }
+  const db = env.DB_BENTO_GRAPH;
+  if (!db) {
+    return jsonResponse({ ok: false, error: 'Binding DB_BENTO_GRAPH no configurado.' }, 500, true);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Body JSON inválido.' }, 400, true);
+  }
+
+  const slug = String(body?.slug || body?.id || '').trim();
+  if (!slug) {
+    return jsonResponse({ ok: false, error: 'Falta slug o id del informe.' }, 400, true);
+  }
+  const nextShare = body?.es_compartible ? 1 : 0;
+
+  const updated = await db
+    .prepare(`UPDATE ingesta_informes SET es_compartible = ?1 WHERE slug = ?2 OR id = ?2`)
+    .bind(nextShare, slug)
+    .run();
+
+  if (!updated?.meta?.changes) {
+    return jsonResponse({ ok: false, error: 'Informe no encontrado.' }, 404, true);
+  }
+
+  const row = await db
+    .prepare(`SELECT * FROM ingesta_informes WHERE slug = ?1 OR id = ?1 LIMIT 1`)
+    .bind(slug)
+    .first();
+
+  return jsonResponse({ ok: true, informe: mapInformeRow(row) }, 200, true);
+}
