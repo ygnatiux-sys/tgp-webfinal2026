@@ -7,6 +7,8 @@
  * 3. Wikipedia REST API Universal (Zero-Config, sin necesidad de credenciales)
  */
 
+import { fetchGeminiWithFallback } from '../_shared/geminiModels.js';
+
 export async function onRequestPost(context) {
   try {
     const { query } = await context.request.json();
@@ -91,47 +93,37 @@ Reglas para labelTGP:
 - "Event": Batallas, concilios, cataclismos, períodos históricos, revoluciones.
 - "Concept": Ideas filosóficas, doctrinas, mitos, textos sagrados, símbolos.`;
 
-        const smartModel = (context.env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
-        const gRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${smartModel}:generateContent?key=${aiApiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                thinkingConfig: { thinkingLevel: 'low' }
-              }
-            })
-          }
+        const { data: gData, modelUsed } = await fetchGeminiWithFallback(
+          context.env,
+          'SMART',
+          { contents: [{ parts: [{ text: prompt }] }] },
+          { responseMimeType: 'application/json', thinkingLevel: 'low' },
+          { apiKey: aiApiKey }
         );
 
-        if (gRes.ok) {
-          const gData = await gRes.json();
-          const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-          if (parsed?.name) {
-            const name = parsed.name;
-            const description = parsed.description || `Registro ontológico para ${name}`;
-            const labelTGP = parsed.labelTGP || 'Concept';
-            const safeName = name.replace(/'/g, "\\'");
-            const safeDesc = description.replace(/'/g, "\\'");
-            const cypher = `MERGE (n:${labelTGP} {name: '${safeName}'})\nON CREATE SET n.desc = '${safeDesc}', n.createdAt = datetime()\nRETURN n;`;
+        const parsed = JSON.parse(gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+        if (parsed?.name) {
+          const name = parsed.name;
+          const description = parsed.description || `Registro ontológico para ${name}`;
+          const labelTGP = parsed.labelTGP || 'Concept';
+          const safeName = name.replace(/'/g, "\\'");
+          const safeDesc = description.replace(/'/g, "\\'");
+          const cypher = `MERGE (n:${labelTGP} {name: '${safeName}'})\nON CREATE SET n.desc = '${safeDesc}', n.createdAt = datetime()\nRETURN n;`;
 
-            return new Response(JSON.stringify({
-              name,
-              description,
-              detailedDescription: parsed.detailedDescription || '',
-              url: parsed.url || '',
-              type: parsed.type || 'Entidad Histórica',
-              labelTGP,
-              cypher,
-              source: 'GEMINI_AI'
-            }), {
-              status: 200,
-              headers: { 'Content-Type': 'application/json' }
-            });
-          }
+          return new Response(JSON.stringify({
+            name,
+            description,
+            detailedDescription: parsed.detailedDescription || '',
+            url: parsed.url || '',
+            type: parsed.type || 'Entidad Histórica',
+            labelTGP,
+            cypher,
+            modelUsed,
+            source: 'GEMINI_AI'
+          }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          });
         }
       } catch {}
     }

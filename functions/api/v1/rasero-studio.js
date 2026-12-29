@@ -5,7 +5,7 @@
  *
  * Acciones (POST):
  *  - query:      Filtra nodos/aristas en D1 ($0 tokens), calcula degree y roomCount reales («peces gordos»).
- *  - generate:   Redacta borradores estructurados con Gemini 2.5 Flash (fetch directo) según 5 moldes TGP.
+ *  - generate:   Redacta borradores estructurados con el motor Flash central (SMART -> FAST) según 5 moldes TGP.
  *  - save_draft: Guarda el borrador Markdown con frontmatter YAML en R2_PRIVATE_VAULT.
  */
 import {
@@ -15,6 +15,7 @@ import {
   jsonResponse,
   safeJsonParse
 } from './_utils.js';
+import { fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
 
 const VALID_PRESETS = new Set([
   'ficha_educativa',
@@ -359,7 +360,7 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  // 2. GENERATE: redacción asistida con Gemini 2.5 Flash (fetch directo)
+  // 2. GENERATE: redacción asistida con motor Flash central (SMART -> FAST fallback)
   if (action === 'generate') {
     const preset = String(body?.preset || 'tesina_dossier').trim().toLowerCase();
     if (!VALID_PRESETS.has(preset)) {
@@ -385,26 +386,12 @@ export async function onRequestPost({ request, env }) {
     const prompt = buildRaseroPrompt(preset, nodes, edges, instruccionExtra);
 
     try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 8192
-          }
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return jsonResponse(
-          { ok: false, error: data?.error?.message || `Gemini API HTTP ${res.status}` },
-          502,
-          true
-        );
-      }
+      const { data, modelUsed, fallbackTriggered } = await fetchGeminiWithFallback(
+        env,
+        'SMART',
+        { contents: [{ role: 'user', parts: [{ text: prompt }] }] },
+        { maxOutputTokens: 8192, thinkingLevel: 'low' }
+      );
 
       const markdown =
         data?.candidates?.[0]?.content?.parts
@@ -413,7 +400,7 @@ export async function onRequestPost({ request, env }) {
           .trim() || '';
 
       if (!markdown) {
-        return jsonResponse({ ok: false, error: 'Gemini 2.5 Flash devolvió una respuesta vacía.' }, 502, true);
+        return jsonResponse({ ok: false, error: `Gemini (${modelUsed}) devolvió una respuesta vacía.` }, 502, true);
       }
 
       const usedIds = new Set(nodes.map((n) => n.id));
@@ -427,7 +414,9 @@ export async function onRequestPost({ request, env }) {
           stats: {
             nodesUsed: nodes.length,
             edgesUsed,
-            preset
+            preset,
+            model: modelUsed,
+            fallbackTriggered
           }
         },
         200,
@@ -435,8 +424,8 @@ export async function onRequestPost({ request, env }) {
       );
     } catch (err) {
       return jsonResponse(
-        { ok: false, error: `Error llamando a Gemini 2.5 Flash: ${err?.message || 'Fallo de red'}` },
-        500,
+        { ok: false, error: `Error llamando a Gemini Flash: ${err?.message || 'Fallo de red'}` },
+        502,
         true
       );
     }

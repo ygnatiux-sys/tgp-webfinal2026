@@ -2,13 +2,14 @@
  * functions/api/bento-graph/rooms/fileDistillerRoom.js
  * ROOM 1 AISLADO: Destilador Geohistórico KMZ / KML / CSV / GeoJSON + Bodega TGP
  * - Recibe puntos limpios del cliente (o lee un dataset guardado en `bento_datasets_bodega`).
- * - Aplica Filtro Francotirador en 2 etapas (Pre-filtro léxico + Síntesis Semántica Gemini 2.5 Flash).
+ * - Aplica Filtro Francotirador en 2 etapas (Pre-filtro léxico + Síntesis Semántica Gemini Flash central).
  * - Preserva estrictamente `lat` y `lng` originales 1:1 para el modo `🌍 Fondo Geo: ON` y Force-Geo.
  * - Resuelve fotos 1=1 en paralelo (`mediaDelegator.js`) e inyecta Hub, Nodos y Aristas en `DB_BENTO_GRAPH`.
  */
 
 import { loadPointsFromBodega, saveDatasetToBodega } from './bodegaRoom.js';
 import { normalizeConnector, resolveBatchImagesParallel } from './mediaDelegator.js';
+import { fetchGeminiWithFallback } from '../shared/models.js';
 
 function normalizeStr(str) {
   return String(str || '')
@@ -436,19 +437,15 @@ export async function handleFileDistillerRoom(request, env, jsonHeaders) {
       const geminiController = new AbortController();
       const geminiTimer = setTimeout(() => geminiController.abort(), 9500);
 
-      const smartModel = (env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
-      const gRes = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${smartModel}:generateContent?key=${env.GEMINI_API_KEY}`,
+      const { data: gData } = await fetchGeminiWithFallback(
+        env,
+        'SMART',
         {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: geminiController.signal,
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  {
-                    text: `Sos un cartógrafo e historiador académico de The Great Puzzle Project.
+          contents: [
+            {
+              parts: [
+                {
+                  text: `Sos un cartógrafo e historiador académico de The Great Puzzle Project.
 Recibís una lista de sitios/entidades georreferenciadas pre-filtradas de un dataset KMZ/CSV y un Filtro Francotirador del usuario: "${sniperPrompt}".
 
 REGLAS CRÍTICAS:
@@ -479,30 +476,27 @@ Devolvé ÚNICAMENTE JSON válido:
 
 SITIOS CANDIDATOS:
 ${JSON.stringify(compactInput)}`
-                  }
-                ]
-              }
-            ],
-            generationConfig: { responseMimeType: 'application/json' }
-          })
-        }
+                }
+              ]
+            }
+          ]
+        },
+        { responseMimeType: 'application/json', thinkingLevel: 'low' },
+        { signal: geminiController.signal }
       );
       clearTimeout(geminiTimer);
 
-      if (gRes.ok) {
-        const gData = await gRes.json();
-        const rawJson = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(rawJson);
-        if (Array.isArray(parsed.selected_names) && parsed.selected_names.length >= 2) {
-          const nameSet = new Set(parsed.selected_names.map((n) => normalizeStr(n)));
-          const filtered = entities.filter((e) => nameSet.has(normalizeStr(e.name)));
-          if (filtered.length >= 2) {
-            entities = filtered;
-          }
+      const rawJson = gData?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const parsed = JSON.parse(rawJson);
+      if (Array.isArray(parsed.selected_names) && parsed.selected_names.length >= 2) {
+        const nameSet = new Set(parsed.selected_names.map((n) => normalizeStr(n)));
+        const filtered = entities.filter((e) => nameSet.has(normalizeStr(e.name)));
+        if (filtered.length >= 2) {
+          entities = filtered;
         }
-        if (Array.isArray(parsed.relations) && parsed.relations.length >= 2) {
-          relations = parsed.relations;
-        }
+      }
+      if (Array.isArray(parsed.relations) && parsed.relations.length >= 2) {
+        relations = parsed.relations;
       }
     } catch {}
   }

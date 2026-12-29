@@ -7,7 +7,7 @@
  *  - rooms:     lista salas reales de bento_puzzles_registry
  *  - triage:    1 paso inteligente — corre validador determinista ($0) primero; si ya cumple 100%
  *               (6x12, 009, nivel_certeza, fuente) y no hay capturas, devuelve ficha sin gastar IA.
- *               Si viene texto crudo, JSON libre o capturas, invoca Gemini 2.5 Flash automáticamente.
+ *               Si viene texto crudo, JSON libre o capturas, invoca el motor Flash central (SMART -> FAST).
  *  - adapt / validate: alias compatibles hacia la misma lógica
  *  - ingest:    crea sala en bento_puzzles_registry si createRoomIfMissing=true, busca miniaturas
  *               800px en Wikidata/Wikimedia (3s timeout, concurrencia 4) hacia R2_BENTO_MEDIA (tgp-storage),
@@ -15,6 +15,7 @@
  *  - blueprint: guarda propuesta-{sala}-{NNN}_{YYYY-MM-DD}_buzon.md + capturas en R2_PRIVATE_VAULT
  */
 import { PRIVATE_JSON_HEADERS, R2_PUBLIC_BASE, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
+import { fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
 
 const TGP_MIND_ALTERNATIVE_GENERATE_URL =
   'https://tgp-mind-alternative-713934653057.us-central1.run.app/generate';
@@ -853,29 +854,22 @@ async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = '
       }
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 8192,
-          responseMimeType: 'application/json'
-        }
-      })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data?.error?.message || `Gemini API HTTP ${res.status}`);
-    }
+    const { data, modelUsed } = await fetchGeminiWithFallback(
+      env,
+      'SMART',
+      { contents: [{ role: 'user', parts }] },
+      {
+        maxOutputTokens: 8192,
+        responseMimeType: 'application/json',
+        thinkingLevel: 'low'
+      }
+    );
     const textOut = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
     const extracted = extractJsonFromText(textOut);
     if (!extracted.ok) {
       throw new Error('Gemini Flash no devolvió un bloque JSON válido.');
     }
-    return { payload: stripHallucinatedQids(extracted.payload, rawText), engine: 'cloudflare-gemini-2.5-flash' };
+    return { payload: stripHallucinatedQids(extracted.payload, rawText), engine: `cloudflare-${modelUsed}` };
   }
 
   const masterKey = String(env?.TGP_MASTER_KEY || env?.VAULT_PIN || '2771').trim();

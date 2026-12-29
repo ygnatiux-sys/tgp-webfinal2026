@@ -8,7 +8,7 @@
  */
 
 import { ensureSchema } from '../shared/schema.js';
-import { fetchGeminiWithFallback } from '../shared/models.js';
+import { fetchGeminiWithFallback, getModelForTier } from '../shared/models.js';
 import { migrateLegacyConnector, upsertOrReinforceEdge } from '../shared/connectors.js';
 import { findSeedByFolioReadOnly } from './semillasBridgeRoom.js';
 
@@ -177,7 +177,7 @@ Devolvé ÚNICAMENTE un JSON válido con esta estructura exacta:
 }`;
 
   let parsed = null;
-  let modelUsed = (env?.GEMINI_MODEL_SMART || 'gemini-3.8-flash').trim();
+  let modelUsed = getModelForTier(env, 'SMART');
   let lastError = '';
 
   try {
