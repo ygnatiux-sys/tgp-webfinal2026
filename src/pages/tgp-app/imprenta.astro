@@ -2,6 +2,7 @@
 // src/pages/tgp-app/imprenta.astro
 // Atelier de Imprenta & Loops Cinemáticos — Pantalla Limpia de Forja Editorial
 import Layout from '../../layouts/Layout.astro';
+import TgpAppShellNav from '../../components/shared/TgpAppShellNav.astro';
 
 // Datos de demostración para el visor de la revista (Spreads 60/40)
 const DEMO_SPREADS = [
@@ -205,8 +206,11 @@ const DIRECTORES = [
     }
   </style>
 
+  <!-- Cabina Única Superior -->
+  <TgpAppShellNav />
+
   <!-- Barra de Navegación Minimalista Superior -->
-  <header class="fixed top-0 left-0 right-0 z-50 bg-neutral-950/80 backdrop-blur-xl border-b border-neutral-800/80 h-16">
+  <header class="sticky top-12 left-0 right-0 z-40 bg-neutral-950/80 backdrop-blur-xl border-b border-neutral-800/80 h-16">
     <div class="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
       <!-- Breadcrumb de Regreso -->
       <div class="flex items-center gap-2">
@@ -260,7 +264,7 @@ const DIRECTORES = [
   </header>
 
   <!-- MESA DE TRABAJO PRINCIPAL -->
-  <main class="pt-24 pb-20 px-4 md:px-8 max-w-7xl mx-auto min-h-screen flex flex-col justify-between">
+  <main class="pt-8 pb-20 px-4 md:px-8 max-w-7xl mx-auto min-h-screen flex flex-col justify-between">
 
     <!-- ================================================================== -->
     <!-- MÓDULO 1: IMPRENTA DE REVISTAS / FLIPBOOKS                         -->

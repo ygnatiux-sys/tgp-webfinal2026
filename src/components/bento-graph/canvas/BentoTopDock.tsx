@@ -118,8 +118,16 @@ export const BentoTopDock: React.FC<BentoTopDockProps> = ({
       data-grafo-chrome="top"
       className="h-12 shrink-0 px-4 bg-[#131314] border-b border-white/[0.06] flex items-center justify-between gap-3 z-20 select-none transition-colors duration-200"
     >
-      {/* IZQUIERDA: BREADCRUMB DE SALAS + SELECTOR AGRUPADO POR SALA */}
+      {/* IZQUIERDA: ACCESO CABINA + BREADCRUMB DE SALAS + SELECTOR AGRUPADO POR SALA */}
       <div className="flex items-center gap-2 min-w-0">
+        <a
+          href="/tgp-app/"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1E1F20] hover:bg-[#282A2C] text-[#A8C7FA] border border-white/[0.10] text-[11px] font-medium no-underline shrink-0 transition"
+          title="Volver a la Cabina Única TGP (/tgp-app/)"
+        >
+          <span aria-hidden="true">☰</span>
+          <span className="hidden sm:inline">Cabina</span>
+        </a>
         {onGoToLobby && (
           <nav className="flex items-center gap-1.5 text-[11px] font-mono text-[#ABA69B] shrink-0">
             <button

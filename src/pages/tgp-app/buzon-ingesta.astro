@@ -2,6 +2,7 @@
 // src/pages/tgp-app/buzon-ingesta.astro
 // Buzón privado de ingesta masiva (protegido por Cloudflare Zero Trust en grafo.*/atlas.*).
 import Layout from '../../layouts/Layout.astro';
+import TgpAppShellNav from '../../components/shared/TgpAppShellNav.astro';
 import { BuzonIngestaPanel } from '../../components/shared/BuzonIngestaPanel';
 ---
 
@@ -10,5 +11,6 @@ import { BuzonIngestaPanel } from '../../components/shared/BuzonIngestaPanel';
   description="PWA privada Multi-Ingesta sin límite de caracteres para adaptar con Flash, adjuntar capturas WebP, validar contra D1 o guardar Blueprints en R2."
   enableTgpAppPwa={true}
 >
+  <TgpAppShellNav />
   <BuzonIngestaPanel client:only="react" />
 </Layout>

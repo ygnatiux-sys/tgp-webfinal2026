@@ -2,6 +2,7 @@
 // src/pages/tgp-app/rasero.astro
 // Mesa de Cosecha / Rasero Editorial privada (hereda Cloudflare Zero Trust en /tgp-app/).
 import Layout from '../../layouts/Layout.astro';
+import TgpAppShellNav from '../../components/shared/TgpAppShellNav.astro';
 import { RaseroStudioPanel } from '../../components/shared/RaseroStudioPanel';
 ---
 
@@ -10,5 +11,6 @@ import { RaseroStudioPanel } from '../../components/shared/RaseroStudioPanel';
   description="Mesa de cosecha editorial sobre D1: filtrá nodos de mayor peso, revisá el espinazo causal y generá borradores trazables con Gemini 2.5 Flash."
   enableTgpAppPwa={true}
 >
+  <TgpAppShellNav />
   <RaseroStudioPanel client:only="react" />
 </Layout>

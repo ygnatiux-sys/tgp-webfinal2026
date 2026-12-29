@@ -1,0 +1,81 @@
+---
+/**
+ * src/components/shared/TgpAppShellNav.astro
+ * Barra superior compartida de la Cabina Única Privada (/tgp-app/*).
+ * Paleta grafito sobria (#17191C / #222413), adaptable a móvil con scroll horizontal limpio.
+ */
+const pathname = (Astro.url?.pathname || '/tgp-app/').replace(/\/+$/, '') || '/';
+
+interface NavStation {
+  id: string;
+  label: string;
+  href: string;
+  external?: boolean;
+  matchPrefix?: string;
+}
+
+const STATIONS: NavStation[] = [
+  { id: 'buzon', label: 'Buzón', href: '/tgp-app/buzon-ingesta', matchPrefix: '/tgp-app/buzon-ingesta' },
+  { id: 'grafo', label: 'Grafo', href: '/', matchPrefix: '/tgp-app/bento-hubs' },
+  { id: 'rasero', label: 'Rasero', href: '/tgp-app/rasero', matchPrefix: '/tgp-app/rasero' },
+  { id: 'revistero', label: 'Revistero ↗', href: 'https://revistero.thegreatpuzzleproject.com/', external: true },
+  { id: 'imprenta', label: 'Imprenta', href: '/tgp-app/imprenta', matchPrefix: '/tgp-app/imprenta' },
+  { id: 'scriptorium', label: 'Scriptorium ↗', href: 'https://scriptorium.thegreatpuzzleproject.com/', external: true }
+];
+
+const isHome = pathname === '/tgp-app';
+---
+
+<nav
+  aria-label="Cabina Única TGP"
+  class="sticky top-0 z-50 w-full bg-[#17191C]/95 backdrop-blur-md border-b border-white/[0.08] font-['Plus_Jakarta_Sans',sans-serif] select-none"
+>
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-3">
+    <a
+      href="/tgp-app/"
+      title="Inicio de la Cabina TGP"
+      class:list={[
+        'inline-flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-lg border text-xs font-semibold no-underline transition-colors',
+        isHome
+          ? 'bg-[#222413] border-[#8E8B70]/45 text-[#E8E4D8]'
+          : 'bg-transparent border-transparent text-[#D8D6CF] hover:bg-white/[0.05] hover:border-white/[0.08]'
+      ]}
+    >
+      <img
+        src="https://storage.thegreatpuzzleproject.com/vault-media/1798506413267-e3a87c28.webp"
+        alt="TGP"
+        width="18"
+        height="18"
+        class="w-[18px] h-[18px] rounded-sm shrink-0"
+      />
+      <span class="hidden sm:inline tracking-wide font-['Gloock',serif] text-[13.5px] font-normal">
+        Cabina TGP
+      </span>
+    </a>
+
+    <div class="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1">
+      {STATIONS.map((st) => {
+        const active =
+          !st.external &&
+          Boolean(st.matchPrefix) &&
+          (pathname === st.matchPrefix || pathname.startsWith(`${st.matchPrefix}/`));
+        return (
+          <a
+            href={st.href}
+            target={st.external ? '_blank' : undefined}
+            rel={st.external ? 'noopener noreferrer' : undefined}
+            aria-current={active ? 'page' : undefined}
+            class:list={[
+              'shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium no-underline transition-colors border',
+              active
+                ? 'bg-[#B8D6F7] text-[#0F243D] border-[#B8D6F7] font-semibold'
+                : 'bg-transparent text-[#B8BEC9] border-transparent hover:text-[#F5F3EE] hover:bg-white/[0.06] hover:border-white/[0.08]'
+            ]}
+          >
+            {st.label}
+          </a>
+        );
+      })}
+    </div>
+  </div>
+</nav>

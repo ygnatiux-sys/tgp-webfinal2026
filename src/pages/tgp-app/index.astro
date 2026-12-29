@@ -1,200 +1,239 @@
 ---
 // src/pages/tgp-app/index.astro
-// TGP Scriptorium — Cartografía Epistémica & Ediciones (Dashboard Central)
+// Cabina Única Privada TGP — Bloque 1 (Cabina Activa) + Bloque 2 (En revisión / Cuarentena)
 import Layout from '../../layouts/Layout.astro';
-import Navbar from '../../components/Navbar.astro';
+import TgpAppShellNav from '../../components/shared/TgpAppShellNav.astro';
 import Footer from '../../components/Footer.astro';
 
 interface ToolCard {
   title: string;
   desc: string;
   href?: string;
+  external?: boolean;
   badges?: { label: string; color: string }[];
   highlight?: boolean;
 }
 
-const TOOLS: ToolCard[] = [
+const CABINA_ACTIVA: ToolCard[] = [
   {
-    title: 'Hemeroteca (Main Web)',
-    desc: 'Gestionar ensayos, arquetipos y sitios arqueohistóricos.',
-    href: '/archivo',
-  },
-  {
-    title: 'Ediciones & Ebooks',
-    desc: 'Gestionar publicaciones, dossiers y magazines.',
-    href: '/magazine/gobekli-tepe',
-  },
-  {
-    title: 'TGP-Vault / Atanor',
-    desc: 'Centro de operaciones. Ingesta masiva, limpieza HTML y transmutación a D1/R2.',
-    href: '/tgp-vault',
-  },
-  {
-    title: 'TGP Alternative',
-    desc: 'Gestionar ensayos, narrativas liminales y arquitectura visual.',
-    href: '/historia-alternativa',
-  },
-  {
-    title: 'TGP Culture & Heritage Trivia',
-    desc: 'Desafío visual IMAX 1:1 en Material You Dark Friendly: identificación de las pirámides de Guiza, zoom progresivo 2.8x de cúspides/aparejos y Modo Curador Wikimedia.',
-    href: '/digitables/giza-trivia/',
-    badges: [
-      { label: 'NUEVO · IMAX 1:1', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
-      { label: 'WIKI CURATOR', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }
-    ],
-    highlight: true,
-  },
-  {
-    title: 'Atelier de Imprenta & Loops Cinemáticos',
-    desc: 'Forja limpia de Revistas Fotográficas (Flipbooks interactivos) y Loops continuos de 4 fotogramas para Remotion.',
-    href: '/tgp-app/imprenta',
-    badges: [
-      { label: 'NUEVO', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
-      { label: 'ATELIER', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
-    ],
-    highlight: true,
-  },
-  {
-    title: 'Laboratorio Visual (R2 + Cloud Run)',
-    desc: 'Transformaciones con OpenCV/Cloud Run y subida a Cloudflare R2 con Google Picker integrado.',
-    href: '/tgp-vault',
-    badges: [{ label: 'ACTIVO', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }],
-  },
-  {
-    title: 'TGP Scriptorium (Página Oficial)',
-    desc: 'Análisis iconográfico con Gemini Vision, extracción desde Google Drive / Fotos y vista dedicada.',
-    href: '/tgp-vault',
-    badges: [{ label: 'MULTIMODAL', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }],
-  },
-  {
-    title: 'Visor Forense Notion-Style',
-    desc: 'Visor inmersivo 3 columnas de registros GAS. Hero carousel, pills de metadata, bloques Notion.',
-    href: '/tgp-vault',
-    badges: [{ label: 'NUEVO', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }],
-  },
-  {
-    title: 'Bento Hubs · Red Conceptual Gráfica',
-    desc: 'Lienzo interactivo infinito D3. Árbol de Linaje (MyHeritage), Red Orbital (Kumu), Mapa Mental (Notebook) y Dossiers con Soma-Wiki.',
-    href: 'https://grafo.thegreatpuzzleproject.com/',
-    badges: [
-      { label: 'D3 INFINITE', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' },
-      { label: 'D1 + R2', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
-    ],
-    highlight: true,
-  },
-  {
-    title: 'Laboratorio Ontológico (Cypher)',
-    desc: 'Extracción desde Google Knowledge Graph a comandos Cypher y visualización del grafo de fuerzas en tiempo real.',
-    href: 'https://grafo.thegreatpuzzleproject.com/ontologia',
-    badges: [
-      { label: 'KNOWLEDGE GRAPH', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
-      { label: 'NEO4J', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' }
-    ],
-  },
-  {
-    title: 'Curaduría Visual & Revistero Maker',
-    desc: 'Motor documental Wikimedia Commons (lote 40 fotos). Hero Cinemax adaptativo 21:9 y exportador Cloud Run a WebP y PDF.',
-    href: 'https://grafo.thegreatpuzzleproject.com/revistero',
-    badges: [
-      { label: 'REVISTA TGP', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
-      { label: 'HERO 21:9', color: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
-    ],
-  },
-  {
-    title: 'TGP Vision / Iconografía',
-    desc: 'Análisis visual profundo, semiótica iconográfica e ingesta directa con Google Drive / Fotos.',
-    href: '/tgp-vault',
-    badges: [
-      { label: 'MODAL RÁPIDO', color: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/40' },
-      { label: 'MULTIMODAL', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
-    ],
-  },
-  {
-    title: 'Buzón JSON de Ingesta Masiva',
-    desc: 'Valida lotes JSON/Markdown sin límite de 4.096 caracteres directo contra D1 (6×12 y facetas) o guarda Blueprints en tgp-private-vault.',
+    title: 'Buzón TGP · Triaje en 1 Paso',
+    desc: 'Valida lotes JSON/Markdown sin límite de caracteres directo contra D1 (6×12 y facetas), adjunta capturas WebP o guarda Blueprints en tgp-private-vault.',
     href: '/tgp-app/buzon-ingesta',
     badges: [
-      { label: 'D1 DIRECTO', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' },
-      { label: 'ZERO TRUST', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
+      { label: 'D1 DIRECTO', color: 'bg-[#8BB4E0]/15 text-[#B8D6F7] border-[#8BB4E0]/35' },
+      { label: 'PWA · ZERO TRUST', color: 'bg-[#1E433A] text-[#8FD3BE] border-[#2F6658]' },
+    ],
+    highlight: true,
+  },
+  {
+    title: 'Grafo · Bento Hubs & Vivero',
+    desc: 'Lienzo interactivo D3 / Cytoscape / Disección con Carril Vivero (Oficial · Vivero · Fantasmas), Ascender a Oficial y Asistente Smart con Turso.',
+    href: '/',
+    badges: [
+      { label: 'OFICIAL + VIVERO', color: 'bg-[#8BB4E0]/15 text-[#B8D6F7] border-[#8BB4E0]/35' },
+      { label: 'D1 + TURSO', color: 'bg-[#1E433A] text-[#8FD3BE] border-[#2F6658]' },
     ],
     highlight: true,
   },
   {
     title: 'Rasero Editorial · Mesa de Cosecha',
-    desc: 'Filtra los nodos de mayor peso documental en D1, visualiza su espinazo causal y redacta borradores trazables con Gemini 2.5 Flash.',
+    desc: 'Filtra los nodos de mayor peso documental en D1, visualiza su espinazo causal y redacta borradores trazables en 5 moldes con Gemini 2.5 Flash.',
     href: '/tgp-app/rasero',
     badges: [
-      { label: 'COSECHA D1', color: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' },
-      { label: 'ZERO TRUST', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40' },
+      { label: 'COSECHA D1', color: 'bg-[#8BB4E0]/15 text-[#B8D6F7] border-[#8BB4E0]/35' },
+      { label: '5 MOLDES', color: 'bg-[#1E433A] text-[#8FD3BE] border-[#2F6658]' },
     ],
     highlight: true,
+  },
+  {
+    title: 'Revistero Maker · Curaduría Visual',
+    desc: 'Mesa de curaduría visual Wikimedia Commons, Hero Cinemax 21:9 y exportador WebP/PDF (lista para potenciar con Wikimedia filtrado + SOMA).',
+    href: 'https://revistero.thegreatpuzzleproject.com/',
+    external: true,
+    badges: [
+      { label: 'REVISTA TGP', color: 'bg-[#1E433A] text-[#8FD3BE] border-[#2F6658]' },
+      { label: 'EXTERNO ↗', color: 'bg-white/5 text-[#C8CDD6] border-white/15' },
+    ],
+  },
+  {
+    title: 'Imprenta & Loops Cinemáticos',
+    desc: 'Forja limpia de Revistas Fotográficas (Flipbooks interactivos) y Loops continuos de 4 fotogramas para Remotion.',
+    href: '/tgp-app/imprenta',
+    badges: [
+      { label: 'ATELIER', color: 'bg-[#222413] text-[#D8D1A8] border-[#8E8B70]/45' },
+    ],
+  },
+  {
+    title: 'TGP Scriptorium',
+    desc: 'Escritorio editorial externo para procesamiento largo de ensayos, tesinas y exportación a Obsidian/ediciones.',
+    href: 'https://scriptorium.thegreatpuzzleproject.com/',
+    external: true,
+    badges: [
+      { label: 'EXTERNO ↗', color: 'bg-white/5 text-[#C8CDD6] border-white/15' },
+    ],
+  },
+  {
+    title: 'Alexa Audio · Índice Evergreen',
+    desc: 'Gestión de guiones hablados (es/en/pt) y cápsulas MP3 normalizadas en R2 para Alexa Flash Briefing y fichas públicas /entidad/*.',
+    href: '/tgp-app/alexa-index',
+    badges: [
+      { label: 'AUDIO R2', color: 'bg-[#8BB4E0]/15 text-[#B8D6F7] border-[#8BB4E0]/35' },
+    ],
+  },
+];
+
+const CUARENTENA_TOOLS: ToolCard[] = [
+  {
+    title: 'Laboratorio Ontológico (Cypher)',
+    desc: 'Extracción desde Google Knowledge Graph a comandos Cypher y visualización del grafo de fuerzas (redirige a instancia unificada).',
+    href: '/tgp-app/laboratorio-ontologico',
+    badges: [{ label: 'REDIRIGE 302', color: 'bg-white/5 text-[#A5ACB7] border-white/15' }],
+  },
+  {
+    title: 'Atelier de Tesinas (Legacy)',
+    desc: 'Antiguo compilador de hilos y capítulos de tesina (redirige a Scriptorium/#atelier).',
+    href: '/tgp-app/tesinas',
+    badges: [{ label: 'REDIRIGE 302', color: 'bg-white/5 text-[#A5ACB7] border-white/15' }],
+  },
+  {
+    title: 'TGP-Vault / Atanor',
+    desc: 'Centro de operaciones heredado: ingesta masiva, limpieza HTML, visor forense Notion-Style y transmutación a D1/R2.',
+    href: '/tgp-vault',
+    badges: [{ label: 'HEREDADO', color: 'bg-white/5 text-[#A5ACB7] border-white/15' }],
+  },
+  {
+    title: 'Hemeroteca (Main Web)',
+    desc: 'Acceso al archivo público de ensayos, arquetipos y sitios arqueohistóricos.',
+    href: '/archivo',
+  },
+  {
+    title: 'Ediciones & Ebooks',
+    desc: 'Visor público de publicaciones, dossiers y magazines.',
+    href: '/magazine/gobekli-tepe',
+  },
+  {
+    title: 'TGP Alternative',
+    desc: 'Sección pública de ensayos, narrativas liminales y arquitectura visual.',
+    href: '/historia-alternativa',
+  },
+  {
+    title: 'TGP Culture & Heritage Trivia',
+    desc: 'Desafío visual IMAX 1:1 en Material You: pirámides de Guiza, zoom 2.8x y Modo Curador Wikimedia.',
+    href: '/digitables/giza-trivia/',
   },
 ];
 ---
 
-<Layout title="TGP Scriptorium · Cartografía Epistémica & Ediciones" enableTgpAppPwa={true}>
-  <!-- LENS GLOWS -->
-  <div class="lens-glow -top-40 -left-40 opacity-40"></div>
-  <div class="lens-glow -bottom-40 -right-40 opacity-30"></div>
+<Layout title="Cabina Única · TGP Producción" enableTgpAppPwa={true}>
+  <TgpAppShellNav />
 
-  <Navbar />
+  <main class="min-h-screen bg-[#17191C] text-[#ECEAE4] font-['Plus_Jakarta_Sans',sans-serif] px-4 sm:px-8 py-10 pb-24">
+    <div class="max-w-6xl mx-auto space-y-10">
+      <!-- Cabecera sobria -->
+      <header class="border-b border-white/[0.08] pb-6 space-y-2">
+        <p class="font-['Inter',sans-serif] text-[11px] uppercase tracking-[0.22em] text-[#8BB4E0] font-semibold">
+          Suite Privada · Protegida por Cloudflare Zero Trust
+        </p>
+        <h1 class="text-3xl sm:text-4xl font-['Gloock',serif] font-normal tracking-tight text-[#F5F3EE]">
+          Cabina Única TGP
+        </h1>
+        <p class="text-sm text-[#A3ABB7] max-w-2xl">
+          Todas las estaciones de ingesta, curaduría en grafo, cosecha editorial y publicación accesibles desde una única barra superior.
+        </p>
+      </header>
 
-  <main class="relative z-10 max-w-5xl mx-auto px-6 pt-32 pb-24">
-    <!-- Header Epistémico -->
-    <header class="text-center mb-14">
-      <p class="text-[11px] uppercase tracking-[0.28em] text-neutral-400 font-medium mb-3">
-        Cartografía Epistémica &amp; Ediciones
-      </p>
-      <h1 class="text-4xl md:text-5xl font-extrabold font-gloock tracking-tight text-white mb-4">
-        TGP Scriptorium
-      </h1>
-      <div class="w-16 h-px bg-white/20 mx-auto"></div>
-    </header>
+      <!-- BLOQUE 1: CABINA ACTIVA -->
+      <section aria-label="Cabina Activa" class="space-y-4">
+        <div class="flex items-center gap-2 font-['Inter',sans-serif] text-[11px] uppercase tracking-[0.18em] text-[#8FD3BE] font-semibold">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#8FD3BE]"></span>
+          <span>Bloque 1 · Cabina Activa ({CABINA_ACTIVA.length} estaciones)</span>
+        </div>
 
-    <!-- Grid de Herramientas -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-16">
-      {TOOLS.map((tool) => (
-        <a
-          href={tool.href || '#'}
-          class={`group relative p-6 rounded-2xl border transition-all duration-300 block backdrop-blur-md ${
-            tool.highlight
-              ? 'bg-amber-500/5 border-amber-500/30 hover:border-amber-400 hover:shadow-[0_0_35px_rgba(245,158,11,0.15)] ring-1 ring-amber-500/20'
-              : 'bg-neutral-900/60 border-neutral-800/80 hover:border-neutral-600 hover:bg-neutral-900/90 shadow-lg'
-          }`}
-        >
-          <div class="flex items-start justify-between gap-3 mb-2.5">
-            <h2 class="text-lg md:text-xl font-literata font-semibold text-white group-hover:text-amber-200 transition-colors">
-              {tool.title}
-            </h2>
-            {tool.badges && (
-              <div class="flex items-center gap-1.5 shrink-0">
-                {tool.badges.map((b) => (
-                  <span class={`text-[9px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full border ${b.color}`}>
-                    {b.label}
-                  </span>
-                ))}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {CABINA_ACTIVA.map((tool) => (
+            <a
+              href={tool.href || '#'}
+              target={tool.external ? '_blank' : undefined}
+              rel={tool.external ? 'noopener noreferrer' : undefined}
+              class:list={[
+                'group relative p-5 rounded-2xl border transition-all duration-200 flex flex-col justify-between gap-4 no-underline',
+                tool.highlight
+                  ? 'bg-[#22262E] border-[#8BB4E0]/30 hover:border-[#B8D6F7]/70 hover:bg-[#272C36]'
+                  : 'bg-[#1E2229] border-white/[0.08] hover:border-white/[0.2] hover:bg-[#242932]'
+              ]}
+            >
+              <div class="space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <h2 class="text-base font-semibold text-[#F5F3EE] group-hover:text-[#B8D6F7] transition-colors leading-snug">
+                    {tool.title}
+                  </h2>
+                </div>
+                {tool.badges && (
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    {tool.badges.map((b) => (
+                      <span class={`font-['Inter',sans-serif] text-[9.5px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-md border ${b.color}`}>
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <p class="text-xs text-[#A3ABB7] leading-relaxed">
+                  {tool.desc}
+                </p>
               </div>
-            )}
-          </div>
-          <p class="text-xs md:text-sm text-neutral-400 leading-relaxed font-light">
-            {tool.desc}
-          </p>
 
-          <!-- Flecha de acceso sutil -->
-          <div class="mt-4 flex items-center text-[11px] font-mono tracking-wider text-neutral-500 group-hover:text-amber-300 transition-colors">
-            <span>Acceder</span>
-            <span class="inline-block transition-transform duration-300 group-hover:translate-x-1.5 ml-1">→</span>
+              <div class="flex items-center text-[11px] font-['Inter',sans-serif] font-medium text-[#8BB4E0] group-hover:text-[#B8D6F7]">
+                <span>{tool.external ? 'Abrir estación externa' : 'Entrar a la estación'}</span>
+                <span class="ml-1 transition-transform duration-200 group-hover:translate-x-1">
+                  {tool.external ? '↗' : '→'}
+                </span>
+              </div>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <!-- BLOQUE 2: EN REVISIÓN / CUARENTENA (cerrado por defecto, 0 borrados) -->
+      <section aria-label="En revisión y cuarentena">
+        <details class="rounded-2xl bg-[#1C1F24] border border-white/[0.08] overflow-hidden">
+          <summary class="px-5 py-4 cursor-pointer select-none flex items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
+            <div class="flex items-center gap-2.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#C4BE95]"></span>
+              <span class="font-['Inter',sans-serif] text-xs uppercase tracking-[0.16em] text-[#C4BE95] font-semibold">
+                Bloque 2 · En revisión / Cuarentena ({CUARENTENA_TOOLS.length} accesos heredados)
+              </span>
+            </div>
+            <span class="text-xs text-[#A3ABB7]">Desplegar ▾</span>
+          </summary>
+
+          <div class="p-5 pt-2 border-t border-white/[0.06] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {CUARENTENA_TOOLS.map((tool) => (
+              <a
+                href={tool.href || '#'}
+                class="group p-4 rounded-xl bg-[#22252C] border border-white/[0.07] hover:border-white/[0.18] transition-colors flex flex-col justify-between gap-3 no-underline"
+              >
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-medium text-[#E6E4DE] group-hover:text-[#F5F3EE]">
+                      {tool.title}
+                    </h3>
+                    {tool.badges && tool.badges.map((b) => (
+                      <span class={`font-['Inter',sans-serif] text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 ${b.color}`}>
+                        {b.label}
+                      </span>
+                    ))}
+                  </div>
+                  <p class="text-xs text-[#9AA2AE] leading-relaxed">{tool.desc}</p>
+                </div>
+                <span class="text-[11px] font-['Inter',sans-serif] text-[#9AA2AE] group-hover:text-[#B8D6F7]">
+                  Acceder →
+                </span>
+              </a>
+            ))}
           </div>
-        </a>
-      ))}
+        </details>
+      </section>
     </div>
-
-    <!-- Pie de Seguridad Exclusivo -->
-    <footer class="text-center pt-8 border-t border-neutral-800/60">
-      <p class="text-[11px] font-mono text-neutral-500 tracking-wider">
-        Acceso restringido — Autorizado exclusivamente para Xavier Benitez.
-      </p>
-    </footer>
   </main>
 
   <Footer />
