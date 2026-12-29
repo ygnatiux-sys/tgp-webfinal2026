@@ -12,8 +12,11 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
 
   // 0A. Rutas dinámicas SSR de Entidades (/entidad/:slug, /en/entidad/:slug, /pt/entidad/:slug)
-  // pasan directo a sus Pages Functions en TODOS los hosts
-  if (/^(\/(en|pt))?\/entidad\/[a-z0-9-]+\/?$/i.test(url.pathname)) {
+  // e Informes públicos compartibles (/informes/:slug) pasan directo a sus Pages Functions en TODOS los hosts
+  if (
+    /^(\/(en|pt))?\/entidad\/[a-z0-9-]+\/?$/i.test(url.pathname) ||
+    /^\/informes\/[a-z0-9-]+\/?$/i.test(url.pathname)
+  ) {
     return context.next();
   }
 
