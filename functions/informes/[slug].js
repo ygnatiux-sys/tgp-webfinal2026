@@ -65,7 +65,7 @@ export async function onRequestGet({ params, env, request }) {
   const row = await db
     .prepare(
       `SELECT slug, titulo, sala_slug, es_compartible, resumen_editorial,
-              nodos_guardados, aristas_guardadas, entidades_json, created_at
+              nodos_guardados, aristas_guardadas, entidades_json, medios_licencia_json, created_at
        FROM ingesta_informes
        WHERE slug = ?1 AND es_compartible = 1
        LIMIT 1`
@@ -81,6 +81,34 @@ export async function onRequestGet({ params, env, request }) {
     .first();
 
   const entidades = safeParse(row.entidades_json, { primer_grado: [], segundo_grado: [] });
+  const rawMedios = safeParse(row.medios_licencia_json, []);
+  const publicMedios = (Array.isArray(rawMedios) ? rawMedios : []).filter(
+    (m) =>
+      m &&
+      m.visibilidad_maxima === 'publica' &&
+      (m.estado_licencia === 'dominio_publico' || m.estado_licencia === 'libre_cc') &&
+      Boolean(m.url)
+  );
+
+  let heroImage = publicMedios[0]
+    ? { url: publicMedios[0].url, credit: publicMedios[0].fuente_credito || 'Wikimedia Commons' }
+    : null;
+
+  // Candado duro de derechos: si solo había fotos de prensa restringida, buscar imagen libre del nodo principal u omitirla
+  if (!heroImage && entidades?.primer_grado?.[0]?.id) {
+    const nodeImg = await db
+      .prepare(`SELECT r2_thumb_key, primary_image_url, img_autor, img_licencia FROM bento_nodes WHERE id = ?1 LIMIT 1`)
+      .bind(entidades.primer_grado[0].id)
+      .first();
+    const lic = String(nodeImg?.img_licencia || '');
+    const isRestricted = /restring|copyright|efe|reuters|ap\b|getty/i.test(lic);
+    const url = nodeImg?.r2_thumb_key
+      ? `https://storage.thegreatpuzzleproject.com/${String(nodeImg.r2_thumb_key).replace(/^\/+/, '')}`
+      : nodeImg?.primary_image_url || null;
+    if (url && !isRestricted) {
+      heroImage = { url, credit: nodeImg?.img_autor || 'Archivo libre / Wikimedia Commons' };
+    }
+  }
   const primerGrado = Array.isArray(entidades?.primer_grado) ? entidades.primer_grado : [];
   const segundoGrado = Array.isArray(entidades?.segundo_grado) ? entidades.segundo_grado : [];
   const fecha = String(row.created_at || '').slice(0, 10);
@@ -151,6 +179,11 @@ export async function onRequestGet({ params, env, request }) {
         <span>${esc(fecha)}</span>
       </div>
       <h1>${esc(row.titulo)}</h1>
+      ${
+        heroImage
+          ? `<figure style="margin:0 0 22px"><img src="${esc(heroImage.url)}" alt="${esc(row.titulo)}" style="width:100%;max-height:360px;object-fit:cover;border-radius:12px;border:1px solid #2B2F37" /><figcaption style="font-size:11.5px;color:#8E98A8;margin-top:6px">Crédito: ${esc(heroImage.credit)}</figcaption></figure>`
+          : ''
+      }
       <p class="summary">${esc(row.resumen_editorial || 'Síntesis verificada e incorporada al archivo relacional de The Great Puzzle Project.')}</p>
       <div class="stats">
         <span><strong>${Number(row.nodos_guardados || 0)}</strong> entidades verificadas</span>

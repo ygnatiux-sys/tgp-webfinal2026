@@ -15,7 +15,7 @@
  *  - blueprint: guarda propuesta-{sala}-{NNN}_{YYYY-MM-DD}_buzon.md + capturas en R2_PRIVATE_VAULT
  */
 import { PRIVATE_JSON_HEADERS, R2_PUBLIC_BASE, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
-import { fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
+import { embedText768, fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
 
 const TGP_MIND_ALTERNATIVE_GENERATE_URL =
   'https://tgp-mind-alternative-713934653057.us-central1.run.app/generate';
@@ -756,8 +756,9 @@ function buildFlashAdaptPrompt(rawText, targetSala, mode = 'archivo', existingRo
           `REGLA ANTI-PROLIFERACIÓN DE SALAS (TAXATIVA):`,
           `Revisa primero la lista real de SALAS EXISTENTES EN D1:\n${roomsCatalogText}`,
           `- SIEMPRE encaja el lote en una sala existente cuando sea temáticamente compatible (ej. hierro meteorítico o Sanxingdui -> "hierro-celeste-metalurgia-meteoritica" o "arqueosemiotica-material"; NUNCA inventes micro-salas como "metal-extraterrestre-sanxingdui").`,
-          `- Calcula "sala_fit_score" (entero de 1 a 10: 7-10 = encaje sólido en sala existente, 4-6 = encaje parcial / puente lateral, 1-3 = tema genuinamente nuevo) y "sala_fit_reason" (máx. 180 caracteres).`,
-          `- Si "sala_fit_score" >= 6, usa OBLIGATORIAMENTE el "slug" exacto de esa sala existente en "sala_puzzle". Solo propón un "sala_puzzle" nuevo si ninguna sala actual encaja ("sala_fit_score" <= 5).`
+          `- Calcula "sala_fit_score" (entero de 1 a 10: 6-10 = encaje válido en una Macro-Sala existente, 1-5 = sin encaje claro) y "sala_fit_reason" (máx. 180 caracteres).`,
+          `- Si "sala_fit_score" >= 6, usa OBLIGATORIAMENTE el "slug" exacto de esa Macro-Sala existente en "sala_puzzle". Si el contenido también cruza una segunda Macro-Sala existente de la lista, incluyela en "sala_secundaria" (slug exacto o null).`,
+          `- Si "sala_fit_score" <= 5, usa "sala_puzzle": "semillero-transito" y propón un nombre corto en "tema_sugerido" (NUNCA inventes micro-salas nuevas).`
         ].join('\n');
 
   const asksCanonExplicitly = /\bcanon[ _-]?tgp\b/i.test(rawText || '');
@@ -856,12 +857,11 @@ async function adaptWithGeminiFlash(env, rawText, captures, targetSala, mode = '
 
     const { data, modelUsed } = await fetchGeminiWithFallback(
       env,
-      'SMART',
+      'FAST',
       { contents: [{ role: 'user', parts }] },
       {
         maxOutputTokens: 8192,
-        responseMimeType: 'application/json',
-        thinkingLevel: 'low'
+        responseMimeType: 'application/json'
       }
     );
     const textOut = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
@@ -1078,6 +1078,37 @@ function buildFormattedJson(validation) {
   );
 }
 
+async function findTopCandidateRoomsViaVectorize(env, rawText, allRooms) {
+  const macroRooms = (allRooms || []).filter((r) => r.slug && r.slug !== 'semillero-transito');
+  if (!macroRooms.length) return [];
+  if (!env?.VECTORIZE_GRAFO || !rawText) return macroRooms;
+
+  try {
+    const vec = await embedText768(env, rawText.slice(0, 3000), 'RETRIEVAL_QUERY', 8000);
+    if (!vec) return macroRooms;
+    const qRes = await env.VECTORIZE_GRAFO.query(vec, {
+      topK: 3,
+      filter: { kind: 'room' },
+      returnMetadata: 'all'
+    });
+    const matches = Array.isArray(qRes?.matches) ? qRes.matches : [];
+    if (!matches.length) return macroRooms;
+
+    const bySlug = new Map(macroRooms.map((r) => [r.slug, r]));
+    const top = [];
+    for (const m of matches) {
+      const slug = String(m?.metadata?.slug || String(m?.id || '').replace(/^room:/, '')).trim();
+      const found = bySlug.get(slug);
+      if (found && !top.some((x) => x.slug === found.slug)) {
+        top.push({ ...found, vectorScore: Number(m.score || 0) });
+      }
+    }
+    return top.length > 0 ? top : macroRooms;
+  } catch {
+    return macroRooms;
+  }
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
 }
@@ -1203,12 +1234,23 @@ export async function onRequestPost({ request, env }) {
   const isAutoPublish = action === 'publish_auto';
   let parsedPayload = body?.payload || null;
   let usedAiInAuto = false;
+  let engineUsedInAuto = 'deterministic-zero-cost';
+  let allExistingRooms = [];
 
   if (isAutoPublish) {
     const rawText = String(body?.rawText || '').trim();
     if (!rawText && captures.length === 0) {
       return jsonResponse({ ok: false, error: 'Pegá un enlace, texto o adjuntá al menos una imagen.' }, 400, true);
     }
+
+    const roomsRes = await db
+      .prepare(
+        `SELECT slug, titulo, dominio, estado
+         FROM bento_puzzles_registry
+         ORDER BY CASE WHEN estado = 'publicado' THEN 0 ELSE 1 END, titulo ASC`
+      )
+      .all();
+    allExistingRooms = roomsRes?.results || [];
 
     if (!parsedPayload && captures.length === 0 && rawText) {
       const ext = extractJsonFromText(rawText);
@@ -1222,24 +1264,20 @@ export async function onRequestPost({ request, env }) {
 
     if (!parsedPayload) {
       try {
-        const roomsRes = await db
-          .prepare(
-            `SELECT slug, titulo, dominio
-             FROM bento_puzzles_registry
-             ORDER BY CASE WHEN estado = 'publicado' THEN 0 ELSE 1 END, titulo ASC`
-          )
-          .all();
-        const existingRooms = roomsRes?.results || [];
-        const { payload: adaptedPayload } = await adaptWithGeminiFlash(
+        const candidateRooms = targetSala
+          ? allExistingRooms.filter((r) => r.slug === targetSala)
+          : await findTopCandidateRoomsViaVectorize(env, rawText, allExistingRooms);
+        const { payload: adaptedPayload, engine } = await adaptWithGeminiFlash(
           env,
           rawText,
           captures,
           targetSala,
           mode,
-          existingRooms
+          candidateRooms.length ? candidateRooms : allExistingRooms
         );
         parsedPayload = adaptedPayload;
         usedAiInAuto = true;
+        engineUsedInAuto = engine || 'cloudflare-fast';
       } catch (err) {
         return jsonResponse(
           { ok: false, error: `No se pudo procesar el contenido: ${err?.message || 'error interno'}` },
@@ -1329,9 +1367,11 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === 'ingest' || isAutoPublish) {
-    const createRoomIfMissing = isAutoPublish ? true : Boolean(body?.createRoomIfMissing);
-    const newRoomEstado = isAutoPublish ? 'borrador' : 'publicado';
-    const customRoomTitle = String(body?.roomTitle || normalized.suggestedRoomTitle || humanizeSlug(normalized.puzzle_slug)).trim();
+    const createRoomIfMissing = isAutoPublish ? false : Boolean(body?.createRoomIfMissing);
+    const newRoomEstado = 'publicado';
+    let customRoomTitle = String(body?.roomTitle || normalized.suggestedRoomTitle || humanizeSlug(normalized.puzzle_slug)).trim();
+    let temaSugerido = String(parsedPayload?.tema_sugerido || '').trim().slice(0, 140) || null;
+    let secondaryRoomSlug = null;
 
     if (!validation.ok || validation.proposesNewDomainOrFacet) {
       return jsonResponse(
@@ -1345,7 +1385,35 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    if (!audit.roomExists && !createRoomIfMissing) {
+    // REGLA ANTI-PROLIFERACIÓN (FASE 1B): en publish_auto JAMÁS crear micro-salas nuevas
+    const ingestWarnings = [];
+    if (isAutoPublish) {
+      const validMacroSlugs = new Set(
+        allExistingRooms.filter((r) => r.slug !== 'semillero-transito').map((r) => r.slug)
+      );
+      const fitScoreRaw = Number(parsedPayload?.sala_fit_score);
+      const hasExplicitScore = Number.isFinite(fitScoreRaw) && fitScoreRaw > 0;
+      const roomIsExistingMacro = validMacroSlugs.has(normalized.puzzle_slug);
+      const explicitTargetSelected = Boolean(targetSala && validMacroSlugs.has(targetSala));
+
+      if (!explicitTargetSelected && (!roomIsExistingMacro || (hasExplicitScore && fitScoreRaw <= 5))) {
+        if (!temaSugerido && normalized.puzzle_slug && normalized.puzzle_slug !== 'semillero-transito') {
+          temaSugerido = customRoomTitle || humanizeSlug(normalized.puzzle_slug);
+        }
+        normalized.puzzle_slug = 'semillero-transito';
+        customRoomTitle = 'Semillero / Tránsito';
+        ingestWarnings.push(
+          `Derivado a Semillero / Tránsito${temaSugerido ? ` (tema sugerido: ${temaSugerido})` : ''}.`
+        );
+      } else {
+        const candSec = slugify(parsedPayload?.sala_secundaria || '');
+        if (candSec && candSec !== normalized.puzzle_slug && validMacroSlugs.has(candSec)) {
+          secondaryRoomSlug = candSec;
+        }
+      }
+    }
+
+    if (!isAutoPublish && !audit.roomExists && !createRoomIfMissing) {
       return jsonResponse(
         {
           ok: false,
@@ -1365,21 +1433,39 @@ export async function onRequestPost({ request, env }) {
     }
 
     const batchId = randomShortId();
-    const ingestWarnings = [];
     const nodosEsperados = normalized.nodes.length;
     const aristasEsperadas = Array.isArray(normalized.edges) ? normalized.edges.length : 0;
 
     let evidenceKeys = [];
+    const mediosLicencia = [];
     try {
       evidenceKeys = await uploadCapturesToPrivateVault(env.R2_PRIVATE_VAULT, captures, batchId);
+      const pressCredit = String(parsedPayload?.feed_despacho?.medio || 'Prensa / Captura privada').trim();
+      for (const evKey of evidenceKeys) {
+        mediosLicencia.push({
+          key: evKey,
+          fuente_credito: pressCredit,
+          estado_licencia: 'prensa_restringida',
+          visibilidad_maxima: 'solo_privada'
+        });
+      }
     } catch {
       ingestWarnings.push('No se pudieron adjuntar las imágenes originales.');
     }
     const primaryEvidenceKey = evidenceKeys[0] || null;
 
     let roomCreated = false;
-    let roomEstado = newRoomEstado;
-    if (!audit.roomExists && createRoomIfMissing) {
+    let roomEstado = 'publicado';
+    if (isAutoPublish && normalized.puzzle_slug === 'semillero-transito') {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO bento_puzzles_registry (
+             slug, titulo, descripcion, categoria_hub, estado, vista_sugerida, dominio, updated_at
+           ) VALUES ('semillero-transito', 'Semillero / Tránsito', 'Sala transitoria para ingresos sin Macro-Sala asignada.', 'Archivo Editorial', 'borrador', 'mapa_mental', NULL, datetime('now'))`
+        )
+        .run();
+      roomEstado = 'borrador';
+    } else if (!audit.roomExists && createRoomIfMissing) {
       const categoriaHub = DOMINIO_TO_CATEGORIA_HUB[normalized.dominio || ''] || 'Historia de las Ideas';
       await db
         .prepare(
@@ -1397,17 +1483,15 @@ export async function onRequestPost({ request, env }) {
         )
         .run();
       roomCreated = true;
-      if (newRoomEstado === 'borrador') {
-        ingestWarnings.push(`Sala nueva "${customRoomTitle}" creada en borrador.`);
-      }
     } else {
       const roomRow = await db
         .prepare(`SELECT estado, titulo FROM bento_puzzles_registry WHERE slug = ?1 LIMIT 1`)
         .bind(normalized.puzzle_slug)
         .first();
       if (roomRow?.estado) roomEstado = roomRow.estado;
-      if (roomEstado === 'borrador') {
-        ingestWarnings.push(`La sala "${normalized.puzzle_slug}" está en borrador.`);
+      if (roomRow?.titulo) customRoomTitle = roomRow.titulo;
+      if (roomEstado === 'borrador' && normalized.puzzle_slug !== 'semillero-transito') {
+        ingestWarnings.push(`La sala "${customRoomTitle}" está en borrador.`);
       }
     }
 
@@ -1547,6 +1631,7 @@ export async function onRequestPost({ request, env }) {
             )
             .run();
         } else {
+          const nodeEstatuto = isAutoPublish ? 'semilla_chat' : 'canonico';
           await db
             .prepare(
               `INSERT INTO bento_nodes (
@@ -1554,13 +1639,13 @@ export async function onRequestPost({ request, env }) {
                  summary, epoch, year_start, year_end, city_name, region, lat, lng,
                  dominio, capa_editorial, estatuto_epistemico, soporte_evidencia,
                  evidencia_r2_key, metadata_json, r2_thumb_key, primary_image_url,
-                 imagen_requiere_curaduria, status, actualizado_en
+                 imagen_requiere_curaduria, estatuto_grafo, status, actualizado_en
                ) VALUES (
                  ?1, ?2, ?3, ?4, ?5, ?6,
                  ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
                  ?15, ?16, ?17, ?18,
                  ?19, ?20, ?21, ?22,
-                 ?23, 'grounded', datetime('now')
+                 ?23, ?24, 'grounded', datetime('now')
                )`
             )
             .bind(
@@ -1586,7 +1671,8 @@ export async function onRequestPost({ request, env }) {
               metaJsonStr || '{}',
               initialR2Key,
               initialImgUrl,
-              needsCuraduria
+              needsCuraduria,
+              nodeEstatuto
             )
             .run();
         }
@@ -1646,12 +1732,13 @@ export async function onRequestPost({ request, env }) {
         const category = e.layer === 'analogica' ? 'ANALOGICA' : 'ANALITICA';
         const edgeMetaStr = e.metadata_json ? JSON.stringify(e.metadata_json) : '{}';
 
+        const edgeEstatuto = isAutoPublish ? 'semilla_chat' : 'canonico';
         await db
           .prepare(
             `INSERT INTO bento_edges (
                id, source_id, target_id, layer, category, relation_type, sub_arista,
-               relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'aprobado')
+               relation_label, nivel_certeza, book_or_source_title, evidence_note, metadata_json, estado_revision, estatuto_grafo
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'aprobado', ?13)
              ON CONFLICT(id) DO UPDATE SET
                sub_arista = excluded.sub_arista,
                relation_label = excluded.relation_label,
@@ -1673,7 +1760,8 @@ export async function onRequestPost({ request, env }) {
             e.nivel_certeza,
             e.fuente,
             e.nota_breve,
-            edgeMetaStr
+            edgeMetaStr,
+            edgeEstatuto
           )
           .run();
 
@@ -1681,6 +1769,12 @@ export async function onRequestPost({ request, env }) {
           .prepare(`INSERT OR IGNORE INTO bento_edge_puzzles (edge_id, puzzle_slug) VALUES (?1, ?2)`)
           .bind(edgeId, normalized.puzzle_slug)
           .run();
+        if (secondaryRoomSlug) {
+          await db
+            .prepare(`INSERT OR IGNORE INTO bento_edge_puzzles (edge_id, puzzle_slug) VALUES (?1, ?2)`)
+            .bind(edgeId, secondaryRoomSlug)
+            .run();
+        }
         persistedEdgeIds.push(edgeId);
         edgesUpserted++;
       }
@@ -1716,16 +1810,24 @@ export async function onRequestPost({ request, env }) {
               .bind(nodeId, thumb.r2Key || null, thumb.publicUrl || null, thumb.author || null, thumb.license || null)
               .run();
             thumbsResolved++;
+            mediosLicencia.push({
+              key: thumb.r2Key || null,
+              url: thumb.publicUrl || null,
+              node_id: nodeId,
+              fuente_credito: thumb.author || 'Wikimedia Commons',
+              estado_licencia: /public domain|cc0/i.test(thumb.license || '') ? 'dominio_publico' : 'libre_cc',
+              visibilidad_maxima: 'publica'
+            });
           } else {
             thumbsPending++;
           }
         }
         if (thumbsPending > 0) {
-          ingestWarnings.push(`${thumbsPending} entidad(es) quedaron sin imagen automática.`);
+          ingestWarnings.push(`${thumbsPending} entidades sin imagen (pendientes de curaduría).`);
         }
       } catch {
         thumbsPending = nodesNeedingThumb.length;
-        ingestWarnings.push(`Imágenes en espera (${thumbsPending} entidad(es) sin miniatura automática).`);
+        ingestWarnings.push(`${thumbsPending} entidades sin imagen (pendientes de curaduría).`);
       }
     }
 
@@ -1837,8 +1939,8 @@ export async function onRequestPost({ request, env }) {
              id, slug, titulo, sala_slug, semaforo, es_compartible,
              resumen_editorial, nodos_esperados, nodos_guardados,
              aristas_esperadas, aristas_guardadas, entidades_json,
-             warnings_json, payload_crudo_r2_key
-           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`
+             warnings_json, payload_crudo_r2_key, tema_sugerido, medios_licencia_json
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`
         )
         .bind(
           informeId,
@@ -1854,11 +1956,13 @@ export async function onRequestPost({ request, env }) {
           aristasGuardadasReal,
           JSON.stringify({ primer_grado: persistedNodesMeta, segundo_grado: segundoGrado }),
           JSON.stringify(ingestWarnings),
-          primaryEvidenceKey
+          primaryEvidenceKey,
+          temaSugerido,
+          JSON.stringify(mediosLicencia)
         )
         .run();
     } catch (infErr) {
-      ingestWarnings.push(`No se pudo registrar el informe en ingesta_informes: ${infErr?.message || 'error SQL'}`);
+      ingestWarnings.push(`No se pudo registrar el informe: ${infErr?.message || 'error interno'}`);
       semaforo = 'rojo';
     }
 
@@ -1868,6 +1972,8 @@ export async function onRequestPost({ request, env }) {
       slug: informeSlug,
       titulo: baseTitle,
       sala_slug: normalized.puzzle_slug,
+      sala_secundaria: secondaryRoomSlug,
+      tema_sugerido: temaSugerido,
       semaforo,
       es_compartible: esCompartible === 1,
       nodos_esperados: nodosEsperados,
@@ -1876,6 +1982,8 @@ export async function onRequestPost({ request, env }) {
       aristas_guardadas: aristasGuardadasReal,
       edge_puzzles_guardados: edgePuzzlesGuardadosReal,
       warnings: ingestWarnings,
+      medios_licencia: mediosLicencia,
+      engine: engineUsedInAuto,
       firstNodeId,
       links: {
         informePrivado: `/tgp-app/informes/${encodeURIComponent(informeSlug)}`,

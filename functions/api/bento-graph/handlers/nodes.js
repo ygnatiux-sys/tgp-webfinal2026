@@ -28,6 +28,10 @@ export async function handleNodes(request, env, jsonHeaders) {
     const rawEstatuto = String(url.searchParams.get('estatuto') || 'canonico').trim().toLowerCase();
     const estatutoMode =
       rawEstatuto === 'semilla_chat' || rawEstatuto === 'todos' ? rawEstatuto : 'canonico';
+    const includeLiminal = url.searchParams.get('incluir_liminal') === '1';
+    const liminalGuard = includeLiminal
+      ? ''
+      : " AND COALESCE(json_extract(metadata_json, '$.capa'), '') != 'liminal'";
 
     let nodesQuery;
     let edgesQuery;
@@ -35,17 +39,17 @@ export async function handleNodes(request, env, jsonHeaders) {
       nodesQuery =
         "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE status = 'grounded' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico' AND id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC";
       edgesQuery =
-        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes) ORDER BY created_at DESC";
+        `SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estado_revision, 'aprobado') = 'aprobado' AND COALESCE(estatuto_grafo, 'canonico') = 'canonico' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes)${liminalGuard} ORDER BY created_at DESC`;
     } else if (estatutoMode === 'semilla_chat') {
       edgesQuery =
-        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' ORDER BY created_at DESC";
+        `SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat'${liminalGuard} ORDER BY created_at DESC`;
       nodesQuery =
         "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' OR id IN (SELECT source_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' UNION SELECT target_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat') ORDER BY created_at DESC";
     } else {
       nodesQuery =
         "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_nodes WHERE (status = 'grounded' AND id IN (SELECT node_id FROM bento_hub_nodes)) OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' OR id IN (SELECT source_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' UNION SELECT target_id FROM bento_edges WHERE COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat') ORDER BY created_at DESC";
       edgesQuery =
-        "SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE (COALESCE(estado_revision, 'aprobado') = 'aprobado' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes)) OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat' ORDER BY created_at DESC";
+        `SELECT *, COALESCE(estatuto_grafo, 'canonico') AS estatuto_grafo FROM bento_edges WHERE ((COALESCE(estado_revision, 'aprobado') = 'aprobado' AND source_id IN (SELECT node_id FROM bento_hub_nodes) AND target_id IN (SELECT node_id FROM bento_hub_nodes)) OR COALESCE(estatuto_grafo, 'canonico') = 'semilla_chat')${liminalGuard} ORDER BY created_at DESC`;
     }
 
     const [salasR, hubsR, nodesR, linksR, edgesR, reportsR] = await Promise.all([

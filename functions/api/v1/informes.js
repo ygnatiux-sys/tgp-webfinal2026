@@ -28,6 +28,8 @@ function mapInformeRow(row) {
     aristas_guardadas: Number(row.aristas_guardadas || 0),
     entidades: safeJsonParse(row.entidades_json, { primer_grado: [], segundo_grado: [] }),
     warnings: safeJsonParse(row.warnings_json, []),
+    tema_sugerido: row.tema_sugerido || null,
+    medios_licencia: safeJsonParse(row.medios_licencia_json, []),
     payload_crudo_r2_key: row.payload_crudo_r2_key || null,
     created_at: row.created_at
   };
@@ -226,6 +228,50 @@ export async function onRequestPost({ request, env }) {
   }
 
   const action = String(body?.action || '').trim().toLowerCase();
+
+  // Cruce manual condicional con Turso (SOLO si cruzar_turso === true explícito)
+  if (action === 'cruzar-turso') {
+    if (body?.cruzar_turso !== true) {
+      return jsonResponse({ ok: false, error: 'El cruce con la biblioteca personal requiere cruzar_turso: true explícito.' }, 400, true);
+    }
+    const rawUrl = String(env?.TURSO_DATABASE_URL || '').trim();
+    const token = String(env?.TURSO_AUTH_TOKEN || '').trim();
+    if (!rawUrl || !token) {
+      return jsonResponse({ ok: false, error: 'Biblioteca personal no configurada en este entorno.' }, 503, true);
+    }
+    const queryText = String(body?.query || body?.titulo || '').trim().slice(0, 120);
+    if (!queryText) {
+      return jsonResponse({ ok: false, error: 'Falta texto de consulta para cruzar.' }, 400, true);
+    }
+    const httpUrl = rawUrl.replace(/^libsql:\/\//i, 'https://').replace(/\/$/, '') + '/v2/pipeline';
+    const likePattern = `%${queryText.split(/\s+/).slice(0, 4).join('%')}%`;
+    try {
+      const r = await fetch(httpUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: [
+            {
+              type: 'execute',
+              stmt: {
+                sql: 'SELECT titulo, autor, resumen FROM libros WHERE titulo LIKE ? OR resumen LIKE ? LIMIT 5',
+                args: [
+                  { type: 'text', value: likePattern },
+                  { type: 'text', value: likePattern }
+                ]
+              }
+            }
+          ]
+        })
+      });
+      const data = await r.json().catch(() => null);
+      const rows = data?.results?.[0]?.response?.result?.rows || [];
+      return jsonResponse({ ok: true, action: 'cruzar-turso', hitsCount: rows.length, rows }, 200, true);
+    } catch {
+      return jsonResponse({ ok: false, error: 'No se pudo consultar la biblioteca personal.' }, 502, true);
+    }
+  }
+
   if (action !== 'publish-blueprint') {
     return jsonResponse({ ok: false, error: 'Acción no soportada.' }, 400, true);
   }

@@ -20,6 +20,11 @@ bucket_name = "tgp-storage"
 binding = "R2_PRIVATE_VAULT"
 bucket_name = "tgp-private-vault"
 
+# Binding Cloudflare Vectorize: Macro-Salas + Nodos (768d cosine)
+[[vectorize]]
+binding = "VECTORIZE_GRAFO"
+index_name = "tgp-grafo-salas-nodos"
+
 # NOTA: Si querés declarar también tgp-vault-db por archivo wrangler, reemplazá el UUID completo
 # (en tu panel de Cloudflare empieza con 362f6770-f9f8-4cd0...):
 # [[d1_databases]]

@@ -78,6 +78,10 @@ export async function onRequestGet({ params, request, env }) {
   const authorized = isAuthorizedGrafoRequest(request, env);
   const url = new URL(request.url);
   const incluirAlternativas = url.searchParams.get('hipotesis') === '1' ? 1 : 0;
+  const incluirLiminal = authorized && url.searchParams.get('incluir_liminal') === '1';
+  const liminalClause = incluirLiminal
+    ? ''
+    : " AND COALESCE(json_extract(e.metadata_json, '$.capa'), '') != 'liminal'";
 
   try {
     const regRow = await db
@@ -114,7 +118,7 @@ export async function onRequestGet({ params, request, env }) {
         JOIN bento_nodes nt ON nt.id = e.target_id
         WHERE ep.puzzle_slug = ?1
           AND e.estado_revision = 'aprobado'
-          AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'
+          AND COALESCE(e.estatuto_grafo, 'canonico') = 'canonico'${liminalClause}
           AND ns.status = 'grounded'
           AND COALESCE(ns.estatuto_grafo, 'canonico') = 'canonico'
           AND nt.status = 'grounded'

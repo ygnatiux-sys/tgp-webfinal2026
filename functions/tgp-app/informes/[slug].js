@@ -48,6 +48,9 @@ export async function onRequestGet({ params, env, request }) {
   const primerGrado = Array.isArray(entidades?.primer_grado) ? entidades.primer_grado : [];
   const segundoGrado = Array.isArray(entidades?.segundo_grado) ? entidades.segundo_grado : [];
   const warnings = safeParse(row.warnings_json, []);
+  const mediosLicencia = safeParse(row.medios_licencia_json, []);
+  const hasRestrictedPhoto = Array.isArray(mediosLicencia)
+    && mediosLicencia.some((m) => m && (m.visibilidad_maxima !== 'publica' || m.estado_licencia === 'prensa_restringida'));
   const firstNodeId = primerGrado[0]?.id || segundoGrado[0]?.id || '';
   const esCompartible = Number(row.es_compartible) === 1;
 
@@ -125,6 +128,8 @@ export async function onRequestGet({ params, env, request }) {
         <span class="pill" style="${badgeStyle}">${esc(row.semaforo)}</span>
         <span class="pill" style="background:#20242C;border-color:#343A46;color:#C7D2E0">Sala: ${esc(row.sala_slug)}</span>
         <span id="shareBadge" class="pill" style="background:#1A2433;border-color:#334B6E;color:#A8C7FA">${esCompartible ? 'Público' : 'Privado'}</span>
+        ${hasRestrictedPhoto ? `<span class="pill" style="background:#3A2E14;border-color:#7A5E21;color:#F2C96B">Foto con derechos (solo uso privado)</span>` : ''}
+        ${row.tema_sugerido ? `<span class="pill" style="background:#242033;border-color:#4B3E70;color:#C8B6FF">Tema sugerido: ${esc(row.tema_sugerido)}</span>` : ''}
       </div>
       <h1>${esc(row.titulo)}</h1>
       <div class="meta">${esc(String(row.created_at || '').slice(0, 16))}</div>

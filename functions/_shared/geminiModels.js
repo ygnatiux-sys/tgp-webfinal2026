@@ -1,18 +1,20 @@
 /**
  * functions/_shared/geminiModels.js
- * Fuente única de verdad para modelos Gemini Flash/Pro y fallback automático (SMART -> FAST)
- * en todas las Cloudflare Pages Functions de la Cabina TGP.
+ * Fuente única de verdad para modelos Gemini Flash/Pro/Embeddings y fallback automático
+ * (SMART -> FAST) en todas las Cloudflare Pages Functions de la Cabina TGP.
  *
  * Variables de entorno opcionales en Cloudflare Pages:
  *  - GEMINI_MODEL_SMART (default: gemini-3.8-flash)
  *  - GEMINI_MODEL_FAST  (default: gemini-3.5-flash-lite)
  *  - GEMINI_MODEL_PRO   (default: gemini-3.1-pro-preview)
+ *  - GEMINI_MODEL_EMBED (default: gemini-embedding-001)
  */
 
 export const DEFAULT_GEMINI_MODELS = Object.freeze({
   SMART: 'gemini-3.8-flash',
   FAST: 'gemini-3.5-flash-lite',
   PRO: 'gemini-3.1-pro-preview',
+  EMBED: 'gemini-embedding-001',
 });
 
 const FALLBACK_CHAIN = {
@@ -20,6 +22,8 @@ const FALLBACK_CHAIN = {
   SMART: ['SMART', 'FAST'],
   FAST: ['FAST'],
 };
+
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 22000;
 
 const DEPRECATED_PARAMS = new Set([
   'temperature',
@@ -37,18 +41,25 @@ export function getModelForTier(env, tier = 'SMART') {
   const fast = String(env?.GEMINI_MODEL_FAST || DEFAULT_GEMINI_MODELS.FAST).trim();
   const smart = String(env?.GEMINI_MODEL_SMART || DEFAULT_GEMINI_MODELS.SMART).trim();
   const pro = String(env?.GEMINI_MODEL_PRO || DEFAULT_GEMINI_MODELS.PRO).trim();
+  const embed = String(env?.GEMINI_MODEL_EMBED || DEFAULT_GEMINI_MODELS.EMBED).trim();
   if (tier === 'FAST') return fast;
   if (tier === 'PRO') return pro;
+  if (tier === 'EMBED') return embed;
   return smart;
 }
 
 export function buildGenConfig(tier, modelName, opts = {}) {
-  const isLite = /flash-lite/i.test(modelName);
-  const def = tier === 'FAST' ? (isLite ? 'minimal' : 'low') : tier === 'PRO' ? 'medium' : 'low';
-  let thinkingLevel = opts.thinkingLevel || def;
-  if (thinkingLevel === 'minimal' && !isLite) thinkingLevel = 'low';
+  const isFastOrLite = tier === 'FAST' || /flash-lite/i.test(modelName);
+  const cfg = {};
 
-  const cfg = { thinkingConfig: { thinkingLevel } };
+  // Regla Fase 1B: NUNCA enviar thinkingConfig / thinkingLevel a FAST / flash-lite (evita HTTP 400 en fallback)
+  if (!isFastOrLite) {
+    const def = tier === 'PRO' ? 'medium' : 'low';
+    let thinkingLevel = opts.thinkingLevel || def;
+    if (thinkingLevel === 'minimal') thinkingLevel = 'low';
+    cfg.thinkingConfig = { thinkingLevel };
+  }
+
   for (const [k, v] of Object.entries(opts)) {
     if (k === 'thinkingLevel' || k === 'thinkingConfig' || DEPRECATED_PARAMS.has(k)) continue;
     if (v !== undefined) cfg[k] = v;
@@ -74,6 +85,7 @@ export async function fetchGeminiWithFallback(
   if (!apiKey) throw new Error('GEMINI_API_KEY no configurada en Cloudflare Pages Secrets.');
 
   const chain = FALLBACK_CHAIN[initialTier] || FALLBACK_CHAIN.SMART;
+  const timeoutMs = Math.max(3000, Number(fetchOpts?.timeoutMs || DEFAULT_ATTEMPT_TIMEOUT_MS));
   const failedModels = [];
   let lastStatus = 500;
   let lastErr = '';
@@ -84,23 +96,40 @@ export async function fetchGeminiWithFallback(
     const generationConfig = buildGenConfig(tier, model, genOpts);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+    const attemptController = new AbortController();
+    const timer = setTimeout(() => attemptController.abort(), timeoutMs);
+    const onOuterAbort = () => attemptController.abort();
+    if (fetchOpts?.signal) {
+      if (fetchOpts.signal.aborted) {
+        clearTimeout(timer);
+        throw new Error('Solicitud cancelada por señal externa.');
+      }
+      fetchOpts.signal.addEventListener('abort', onOuterAbort, { once: true });
+    }
+
     let res;
     try {
-      const init = {
+      res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: attemptController.signal,
         body: JSON.stringify({ ...bodyBase, generationConfig }),
-      };
-      if (fetchOpts?.signal) init.signal = fetchOpts.signal;
-      res = await fetch(url, init);
+      });
     } catch (netErr) {
-      if (netErr?.name === 'AbortError' || i === chain.length - 1) {
+      clearTimeout(timer);
+      if (fetchOpts?.signal) fetchOpts.signal.removeEventListener('abort', onOuterAbort);
+      const isOuterAbort = Boolean(fetchOpts?.signal?.aborted);
+      if (isOuterAbort || i === chain.length - 1) {
         throw netErr;
       }
-      failedModels.push(`${model}(net)`);
+      const tag = netErr?.name === 'AbortError' ? 'timeout' : 'net';
+      failedModels.push(`${model}(${tag})`);
       lastErr = netErr?.message || String(netErr);
       continue;
     }
+
+    clearTimeout(timer);
+    if (fetchOpts?.signal) fetchOpts.signal.removeEventListener('abort', onOuterAbort);
 
     if (res.ok) {
       const data = await res.json();
@@ -122,4 +151,40 @@ export async function fetchGeminiWithFallback(
   }
 
   throw new Error(`Gemini API fallback agotado (HTTP ${lastStatus}): ${lastErr.slice(0, 240)}`);
+}
+
+/**
+ * Genera un vector de 768 dimensiones compatible con Cloudflare Vectorize (tgp-grafo-salas-nodos).
+ */
+export async function embedText768(env, text, taskType = 'RETRIEVAL_QUERY', timeoutMs = 10000) {
+  const apiKey = String(env?.GEMINI_API_KEY || '').trim();
+  const cleanText = String(text || '').trim().slice(0, 6000);
+  if (!apiKey || !cleanText) return null;
+
+  const model = getModelForTier(env, 'EMBED');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:embedContent?key=${encodeURIComponent(apiKey)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: `models/${model}`,
+        content: { parts: [{ text: cleanText }] },
+        taskType,
+        outputDimensionality: 768,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const values = data?.embedding?.values;
+    return Array.isArray(values) && values.length === 768 ? values : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }

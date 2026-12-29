@@ -17,7 +17,20 @@ interface InformeItem {
     segundo_grado?: Array<{ id: string; slug: string; label: string; type?: string; epoch?: string | null }>;
   };
   warnings: string[];
+  tema_sugerido?: string | null;
+  medios_licencia?: Array<{
+    fuente_credito?: string;
+    estado_licencia?: string;
+    visibilidad_maxima?: string;
+  }>;
   created_at: string;
+}
+
+function cleanEditorialWarning(w: string): string {
+  return String(w || '')
+    .replace(/(\d+)\s+nodo\(s\)\s+quedaron\s+sin\s+miniatura\s+automática\s*\(imagen_requiere_curaduria\s*=\s*1\)\.?/gi, '$1 entidades sin imagen (pendientes de curaduría)')
+    .replace(/\(imagen_requiere_curaduria\s*=\s*1\)/gi, '(pendientes de curaduría)')
+    .replace(/imagen_requiere_curaduria\s*=\s*1/gi, 'pendientes de curaduría');
 }
 
 interface RoomOption {
@@ -341,6 +354,18 @@ export default function InformesIndexPanel() {
                             {item.nodos_guardados} entidades · {item.aristas_guardadas} vínculos
                           </span>
                           <span className="text-[11px] text-[#6B7280]">{String(item.created_at || '').slice(0, 16)}</span>
+                          {item.medios_licencia?.some(
+                            (m) => m.visibilidad_maxima !== 'publica' || m.estado_licencia === 'prensa_restringida'
+                          ) && (
+                            <span className="rounded-full border border-[#7A5E21] bg-[#3A2E14] px-2 py-0.5 text-[10px] font-semibold text-[#F2C96B]">
+                              Foto con derechos (solo uso privado)
+                            </span>
+                          )}
+                          {item.tema_sugerido && (
+                            <span className="rounded-full border border-[#4B3E70] bg-[#242033] px-2 py-0.5 text-[10px] text-[#C8B6FF]">
+                              Tema sugerido: {item.tema_sugerido}
+                            </span>
+                          )}
                         </div>
                         <h3 className="text-base font-semibold text-[#F3F4F6]">
                           <a href={privateUrl} className="hover:text-[#A8C7FA] hover:underline">
@@ -376,7 +401,7 @@ export default function InformesIndexPanel() {
 
                     {item.warnings && item.warnings.length > 0 && (
                       <div className="mt-2.5 rounded-lg border border-[#6B501B] bg-[#2B2210] px-3 py-2 text-[11px] text-[#F7D78B]">
-                        {item.warnings.join(' · ')}
+                        {item.warnings.map(cleanEditorialWarning).join(' · ')}
                       </div>
                     )}
 
