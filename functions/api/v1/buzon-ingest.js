@@ -1988,6 +1988,10 @@ export async function onRequestPost({ request, env }) {
           ingestWarnings.push(`Arista omitida (${e.source_slug} → ${e.target_slug}): no se encontró ${missingPart} en el lote ni en D1.`);
           continue;
         }
+        if (sourceId === targetId) {
+          ingestWarnings.push(`Vínculo reflexivo omitido (${e.source_slug} → ${e.target_slug}).`);
+          continue;
+        }
 
         const srcSlugCanonical = canonicalSlugByInput.get(e.source_slug) || slugify(e.source_slug);
         const tgtSlugCanonical = canonicalSlugByInput.get(e.target_slug) || slugify(e.target_slug);

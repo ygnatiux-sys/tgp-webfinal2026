@@ -156,8 +156,8 @@ export function computeMindmapLayout(
   const NODE_H = 66;
   const HUB_W = 244;
   const HUB_H = 66;
-  const COL_GAP = 24;
-  const ROW_GAP = 16;
+  const COL_GAP = 32;
+  const ROW_GAP = 38;
 
   // Mapear hijos por hub (soporta tanto hub_id directo como relación M:N en hub_ids)
   // Orden cronológico ascendente dentro de cada grupo (más antiguo arriba/izquierda → más reciente abajo/derecha)
@@ -528,6 +528,7 @@ export function computeMindmapLayout(
   for (const vn of visualNodes) nodePosMap.set(vn.id, vn);
 
   for (const e of edges) {
+    if (e.source_id === e.target_id) continue;
     const src = nodePosMap.get(e.source_id);
     const dst = nodePosMap.get(e.target_id);
     if (!src || !dst) continue;

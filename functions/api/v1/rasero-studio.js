@@ -260,10 +260,11 @@ export async function onRequestPost({ request, env }) {
       puzzlesByEdge.set(ep.edge_id, set);
     }
 
-    // Calcular degree global y salas por nodo
+    // Calcular degree global (sin self-loops ni doble conteo) y salas por nodo
     const degreeByNode = new Map();
     const roomsByNode = new Map();
-    for (const e of rawEdges) {
+    const cleanEdges = rawEdges.filter((e) => e.source_id && e.target_id && e.source_id !== e.target_id);
+    for (const e of cleanEdges) {
       degreeByNode.set(e.source_id, (degreeByNode.get(e.source_id) || 0) + 1);
       degreeByNode.set(e.target_id, (degreeByNode.get(e.target_id) || 0) + 1);
       const eSalas = puzzlesByEdge.get(e.id);
