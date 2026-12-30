@@ -331,7 +331,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     const filteredNodeIds = new Set(filteredNodes.map((n) => n.id));
-    const filteredEdges = rawEdges
+    const filteredEdges = cleanEdges
       .filter((e) => filteredNodeIds.has(e.source_id) && filteredNodeIds.has(e.target_id))
       .map((e) => ({
         id: e.id,
