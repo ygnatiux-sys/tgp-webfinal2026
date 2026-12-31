@@ -880,6 +880,7 @@ html[data-grafo-theme="cozy"] #bento-material-root main > svg text {
 :root,
 html[data-grafo-theme="dark"] {
   --cabina-bg: #1B1E24;
+  --cabina-canvas: #1B1E24;
   --cabina-surface: #232730;
   --cabina-surface-subtle: #1E222B;
   --cabina-input-bg: #171A20;
@@ -932,6 +933,7 @@ html[data-grafo-theme="cielo"],
 html[data-grafo-theme="pizarra"],
 html[data-grafo-theme="cozy"] {
   --cabina-bg: var(--bg-canvas);
+  --cabina-canvas: var(--bg-canvas);
   --cabina-surface: var(--bg-surface);
   --cabina-surface-subtle: var(--bg-surface-subtle);
   --cabina-input-bg: #FFFFFF;
@@ -981,15 +983,30 @@ html[data-grafo-theme="cozy"] {
 }
 
 html[data-grafo-theme="cozy"] {
+  --cabina-canvas: #F8F5F0;
   --cabina-input-bg: #FCFBF8;
-  --cabina-grid-dot: #CBC2B5;
+  --cabina-grid-dot: #C7BEB0;
 }
 
-/* Adaptación limpia de controles React Flow en /tgp-app/green-grafo */
+html[data-grafo-theme="pizarra"] {
+  --cabina-canvas: #F4F7FA;
+  --cabina-grid-dot: #B9C5D2;
+}
+
+/* Adaptación completa del lienzo, controles y MiniMap de React Flow en /tgp-app/green-grafo */
+.cabina-green-flow .react-flow,
+.cabina-green-flow .react-flow__renderer,
+.cabina-green-flow .react-flow__pane,
+.cabina-green-flow .react-flow__background {
+  background-color: var(--cabina-canvas) !important;
+  --xy-background-color: var(--cabina-canvas);
+}
 .cabina-green-flow .react-flow__controls {
   background: var(--cabina-surface) !important;
-  border: 1px solid var(--cabina-border) !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+  border: 1px solid var(--cabina-border-strong) !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important;
 }
 .cabina-green-flow .react-flow__controls-button {
   background: var(--cabina-surface) !important;
@@ -997,10 +1014,16 @@ html[data-grafo-theme="cozy"] {
   border-bottom-color: var(--cabina-border) !important;
   fill: var(--cabina-text) !important;
 }
+.cabina-green-flow .react-flow__controls-button svg {
+  fill: var(--cabina-text) !important;
+}
 .cabina-green-flow .react-flow__controls-button:hover {
   background: var(--cabina-surface-subtle) !important;
 }
 .cabina-green-flow .react-flow__minimap {
   background: var(--cabina-surface) !important;
-  border: 1px solid var(--cabina-border) !important;
+  border: 1px solid var(--cabina-border-strong) !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10) !important;
 }

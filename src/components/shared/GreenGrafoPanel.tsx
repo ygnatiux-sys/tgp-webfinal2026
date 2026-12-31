@@ -280,8 +280,10 @@ function computeHorizontalLayout(
     };
   });
 
-  const greenStroke = isDarkTheme ? '#8AB09E' : '#264D3E';
-  const yellowStroke = isDarkTheme ? '#E0B46C' : '#8A5A19';
+  const greenStrokeRest = isDarkTheme ? '#8AB09E' : '#7A9486';
+  const greenStrokeFocus = isDarkTheme ? '#A8CCBA' : '#264D3E';
+  const yellowStrokeRest = isDarkTheme ? '#D9A85B' : '#B88635';
+  const yellowStrokeFocus = isDarkTheme ? '#E0B46C' : '#8A5A19';
   const labelBg = isDarkTheme ? '#1B1E24' : '#FFFFFF';
   const labelInkGreen = isDarkTheme ? '#A8CCBA' : '#264D3E';
   const labelInkYellow = isDarkTheme ? '#E0B46C' : '#8A5A19';
@@ -289,10 +291,18 @@ function computeHorizontalLayout(
   const rfEdges: Edge[] = validEdges.map((e) => {
     const isYellow = e.publish_state === 'amarillo';
     const isAdjacentToFocus = Boolean(focusId && (e.source_id === focusId || e.target_id === focusId));
-    const strokeColor = isYellow ? yellowStroke : greenStroke;
+    const strokeColor = isYellow
+      ? isAdjacentToFocus
+        ? yellowStrokeFocus
+        : yellowStrokeRest
+      : isAdjacentToFocus
+        ? greenStrokeFocus
+        : greenStrokeRest;
 
-    // Aristas sutiles por defecto; resaltadas con etiqueta completa solo al enfocar/seleccionar
-    const opacity = focusId ? (isAdjacentToFocus ? 0.96 : 0.12) : 0.28;
+    // Aristas legibles en reposo (claro 0.6 / noche 0.45) y marcadas al enfocar/seleccionar
+    const restOpacity = isDarkTheme ? 0.45 : 0.6;
+    const dimmedOpacity = isDarkTheme ? 0.14 : 0.18;
+    const strokeOpacity = focusId ? (isAdjacentToFocus ? 1 : dimmedOpacity) : restOpacity;
     const shortRel = RELATION_LABELS_SHORT[e.relation_type] || e.relation_type;
     const activeLabel = e.label_es ? `${shortRel} · ${e.label_es}` : shortRel;
 
@@ -305,10 +315,10 @@ function computeHorizontalLayout(
       animated: isYellow && isAdjacentToFocus,
       style: {
         stroke: strokeColor,
-        strokeWidth: isAdjacentToFocus ? 2.2 : 1.35,
+        strokeWidth: isAdjacentToFocus ? 2.2 : 1.5,
         strokeDasharray: isYellow ? '5 4' : undefined,
-        opacity,
-        transition: 'opacity 160ms ease, stroke-width 160ms ease'
+        strokeOpacity,
+        transition: 'stroke-opacity 160ms ease, stroke-width 160ms ease'
       },
       labelStyle: {
         fill: isYellow ? labelInkYellow : labelInkGreen,
@@ -606,12 +616,19 @@ const GreenGrafoInner: React.FC = () => {
     }
   };
 
+  const canvasPalette = useMemo(() => {
+    if (themeMode === 'dark') return { bg: '#1B1E24', dot: '#38414E', mask: 'rgba(20, 23, 28, 0.72)' };
+    if (themeMode === 'cielo') return { bg: '#F6F9FC', dot: '#BCCADB', mask: 'rgba(246, 249, 252, 0.72)' };
+    if (themeMode === 'pizarra') return { bg: '#F4F7FA', dot: '#B9C5D2', mask: 'rgba(244, 247, 250, 0.72)' };
+    return { bg: '#F8F5F0', dot: '#C7BEB0', mask: 'rgba(248, 245, 240, 0.72)' };
+  }, [themeMode]);
+
   return (
-    <div className="cabina-green-flow min-h-[calc(100vh-3rem)] bg-[var(--cabina-bg)] text-[var(--cabina-text)] flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
+    <div className="cabina-green-flow min-h-[calc(100vh-3rem)] w-full max-w-full overflow-x-hidden bg-[var(--cabina-canvas)] text-[var(--cabina-text)] flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       {/* Barra superior de filtros Atlas Verde */}
-      <div className="border-b border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3.5 sm:px-6 py-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+      <div className="border-b border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3 sm:px-5 py-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <span className="text-[10.5px] uppercase tracking-[0.2em] text-[var(--green-text)] font-semibold">
               ATLAS VERDE
             </span>
@@ -632,7 +649,7 @@ const GreenGrafoInner: React.FC = () => {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 max-w-full">
             {(
               [
                 { id: 'todos', label: `Todos (${counts.total})` },
@@ -645,7 +662,7 @@ const GreenGrafoInner: React.FC = () => {
                 key={st.id}
                 type="button"
                 onClick={() => setStatusFilter(st.id)}
-                className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition cursor-pointer border ${
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition cursor-pointer border whitespace-nowrap ${
                   statusFilter === st.id
                     ? st.id === 'amarillo'
                       ? 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border-[color:var(--yellow-border)] font-semibold'
@@ -660,7 +677,7 @@ const GreenGrafoInner: React.FC = () => {
             <button
               type="button"
               onClick={() => void loadGraph(false)}
-              className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-3 py-1 text-[11.5px] text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
+              className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[11px] text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer whitespace-nowrap"
             >
               Actualizar
             </button>
@@ -807,9 +824,10 @@ const GreenGrafoInner: React.FC = () => {
               fitView
               minZoom={0.18}
               maxZoom={1.8}
+              style={{ backgroundColor: canvasPalette.bg }}
               proOptions={{ hideAttribution: true }}
             >
-              <Background color={isDarkTheme ? '#313842' : '#C5BEB2'} gap={24} size={1.25} />
+              <Background bgColor={canvasPalette.bg} color={canvasPalette.dot} gap={24} size={1.25} />
               <Controls />
               <MiniMap
                 nodeColor={(n) => {
@@ -817,7 +835,7 @@ const GreenGrafoInner: React.FC = () => {
                   if (row?.publish_state === 'amarillo') return isDarkTheme ? '#D9A85B' : '#B87D24';
                   return isDarkTheme ? '#7AA892' : '#264D3E';
                 }}
-                maskColor={isDarkTheme ? 'rgba(20, 23, 28, 0.72)' : 'rgba(248, 245, 240, 0.72)'}
+                maskColor={canvasPalette.mask}
               />
             </ReactFlow>
           )}
