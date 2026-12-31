@@ -1,0 +1,14 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import TgpAppShellNav from '../../components/shared/TgpAppShellNav.astro';
+import { GreenGrafoPanel } from '../../components/shared/GreenGrafoPanel';
+---
+
+<Layout
+  title="Green Grafo · The Green Puzzle Project"
+  description="Visor privado del grafo geográfico y editorial de The Green Puzzle Project con filtros de Atlas y aprobación ok-autorizo."
+  enableTgpAppPwa={true}
+>
+  <TgpAppShellNav />
+  <GreenGrafoPanel client:only="react" />
+</Layout>

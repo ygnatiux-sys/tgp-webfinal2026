@@ -61,7 +61,32 @@ interface PublishedReceipt {
   };
 }
 
+interface GreenInformeItem {
+  id: string;
+  slug: string;
+  country: string;
+  kind: 'parque' | 'region' | 'bioma';
+  title_es: string;
+  source_url: string | null;
+  semaforo: 'verde' | 'amarillo';
+  yellow_reasons: string[];
+  nodes_added: number;
+  edges_added: number;
+  dossier_path: string;
+  created_at: string;
+  authorized_at: string | null;
+}
+
+const GREEN_PUBLIC_BASE = 'https://green.thegreatpuzzleproject.com';
+
 export default function InformesIndexPanel() {
+  const [destino, setDestino] = useState<'historia' | 'green'>(() => {
+    if (typeof window !== 'undefined') {
+      const d = new URLSearchParams(window.location.search).get('destino');
+      if (d && d.trim().toLowerCase() === 'green') return 'green';
+    }
+    return 'historia';
+  });
   const [activeTab, setActiveTab] = useState<'informes' | 'pendientes'>('informes');
   const [informes, setInformes] = useState<InformeItem[]>([]);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
@@ -70,6 +95,13 @@ export default function InformesIndexPanel() {
   const [semaforoFilter, setSemaforoFilter] = useState<string>('todos');
   const [salaFilter, setSalaFilter] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
+
+  // Destino Green (aislado en DB_GREEN)
+  const [greenInformes, setGreenInformes] = useState<GreenInformeItem[]>([]);
+  const [greenSemaforoFilter, setGreenSemaforoFilter] = useState<'todos' | 'verde' | 'amarillo'>('todos');
+  const [loadingGreen, setLoadingGreen] = useState(false);
+  const [greenError, setGreenError] = useState<string | null>(null);
+  const [authorizingSlug, setAuthorizingSlug] = useState<string | null>(null);
 
   // Pendientes (cola de rescate en 1 clic)
   const [pendientes, setPendientes] = useState<PendingItem[]>([]);
@@ -127,15 +159,78 @@ export default function InformesIndexPanel() {
     }
   };
 
-  useEffect(() => {
-    loadInformes();
-  }, [semaforoFilter, salaFilter]);
+  const loadGreenInformes = async () => {
+    setLoadingGreen(true);
+    setGreenError(null);
+    try {
+      const qs = new URLSearchParams({ destino: 'green' });
+      if (greenSemaforoFilter !== 'todos') qs.set('semaforo', greenSemaforoFilter);
+      const res = await fetch(`/api/v1/informes?${qs.toString()}`, {
+        credentials: 'include'
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: `Error ${res.status}` }));
+      if (!res.ok || !data?.ok) {
+        setGreenError(data?.error || 'No se pudieron cargar los informes de Green.');
+        return;
+      }
+      setGreenInformes(Array.isArray(data.informes) ? data.informes : []);
+    } catch {
+      setGreenError('No se pudo conectar para cargar los informes de Green.');
+    } finally {
+      setLoadingGreen(false);
+    }
+  };
+
+  const authorizeGreenItem = async (item: GreenInformeItem) => {
+    if (authorizingSlug) return;
+    setAuthorizingSlug(item.slug);
+    try {
+      const res = await fetch('/api/v1/green-authorize', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: item.slug })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo autorizar.' }));
+      if (!res.ok || !data?.ok) {
+        flashToast(data?.error || 'No se pudo promover el dossier.');
+        return;
+      }
+      setGreenInformes((prev) => {
+        const updated = prev.map((x) =>
+          x.slug === item.slug
+            ? { ...x, semaforo: 'verde' as const, authorized_at: new Date().toISOString().slice(0, 19).replace('T', ' ') }
+            : x
+        );
+        return greenSemaforoFilter === 'amarillo' ? updated.filter((x) => x.slug !== item.slug) : updated;
+      });
+      flashToast(
+        `ok-autorizo aplicado en "${item.title_es}" (${Number(data.promoted_nodes || 0)} nodos · ${Number(data.promoted_edges || 0)} aristas).`
+      );
+    } catch {
+      flashToast('Error de conexión al ejecutar ok-autorizo.');
+    } finally {
+      setAuthorizingSlug(null);
+    }
+  };
 
   useEffect(() => {
-    if (activeTab === 'pendientes' && pendientes.length === 0 && !loadingPendientes) {
+    if (destino === 'historia') {
+      loadInformes();
+    }
+  }, [destino, semaforoFilter, salaFilter]);
+
+  useEffect(() => {
+    if (destino === 'green') {
+      loadGreenInformes();
+    }
+  }, [destino, greenSemaforoFilter]);
+
+  useEffect(() => {
+    if (destino === 'historia' && activeTab === 'pendientes' && pendientes.length === 0 && !loadingPendientes) {
       loadPendientes();
     }
-  }, [activeTab]);
+  }, [destino, activeTab]);
 
   const toggleCompartible = async (item: InformeItem, forceValue?: boolean) => {
     const nextVal = typeof forceValue === 'boolean' ? forceValue : !item.es_compartible;
@@ -238,42 +333,225 @@ export default function InformesIndexPanel() {
         </div>
       )}
 
-      {/* Conmutador de pestañas */}
+      {/* Conmutador de destino (Historia | Green) y pestañas */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2D34] pb-3">
-        <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('informes')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'informes'
-                ? 'bg-[#25364C] text-[#CBE0FF]'
-                : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
-            }`}
-          >
-            Informes ({informes.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('pendientes')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'pendientes'
-                ? 'bg-[#3A2E14] text-[#F2C96B]'
-                : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
-            }`}
-          >
-            Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-full border border-[#2F333C] bg-[#14161B] p-1">
+            <button
+              type="button"
+              onClick={() => setDestino('historia')}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                destino === 'historia'
+                  ? 'bg-[#25364C] text-[#CBE0FF]'
+                  : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+              }`}
+            >
+              Historia
+            </button>
+            <button
+              type="button"
+              onClick={() => setDestino('green')}
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                destino === 'green'
+                  ? 'bg-emerald-900/75 text-emerald-200 border border-emerald-400/40'
+                  : 'text-[#9CA3AF] hover:text-emerald-200'
+              }`}
+            >
+              Green
+            </button>
+          </div>
+
+          {destino === 'historia' && (
+            <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-1">
+              <button
+                type="button"
+                onClick={() => setActiveTab('informes')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  activeTab === 'informes'
+                    ? 'bg-[#25364C] text-[#CBE0FF]'
+                    : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                }`}
+              >
+                Informes ({informes.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('pendientes')}
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  activeTab === 'pendientes'
+                    ? 'bg-[#3A2E14] text-[#F2C96B]'
+                    : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                }`}
+              >
+                Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
+              </button>
+            </div>
+          )}
         </div>
 
-        <a
-          href="/tgp-app/buzon-ingesta/"
-          className="rounded-lg border border-[#3B5374] bg-[#1E2E44] px-3 py-1.5 text-xs font-semibold text-[#A8C7FA] hover:bg-[#273B57]"
-        >
-          + Nuevo en Buzón
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          {destino === 'green' && (
+            <a
+              href="/tgp-app/green-grafo"
+              className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60"
+            >
+              Green Grafo →
+            </a>
+          )}
+          <a
+            href={destino === 'green' ? '/tgp-app/buzon-ingesta/?destino=green' : '/tgp-app/buzon-ingesta/'}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+              destino === 'green'
+                ? 'border-emerald-500/40 bg-emerald-900/40 text-emerald-200 hover:bg-emerald-900/70'
+                : 'border-[#3B5374] bg-[#1E2E44] text-[#A8C7FA] hover:bg-[#273B57]'
+            }`}
+          >
+            {destino === 'green' ? '+ Nuevo en Buzón Green' : '+ Nuevo en Buzón'}
+          </a>
+        </div>
       </div>
 
-      {activeTab === 'informes' ? (
+      {destino === 'green' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-lg border border-emerald-500/30 bg-[#181A1F] p-0.5 text-xs">
+              {(
+                [
+                  { id: 'todos', label: 'Todos' },
+                  { id: 'verde', label: 'Verde' },
+                  { id: 'amarillo', label: 'Zona Amarilla' }
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setGreenSemaforoFilter(opt.id)}
+                  className={`rounded-md px-3 py-1 transition cursor-pointer ${
+                    greenSemaforoFilter === opt.id
+                      ? opt.id === 'amarillo'
+                        ? 'bg-[#3A2E14] font-semibold text-[#F2C96B]'
+                        : 'bg-emerald-900/70 font-semibold text-emerald-200'
+                      : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={loadGreenInformes}
+              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
+            >
+              Actualizar
+            </button>
+          </div>
+
+          {greenError && (
+            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">
+              {greenError}
+            </div>
+          )}
+
+          {loadingGreen ? (
+            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
+              Cargando informes de Green Puzzle...
+            </div>
+          ) : greenInformes.length === 0 ? (
+            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
+              Todavía no hay ingestas de Green Puzzle para este filtro.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {greenInformes.map((item) => {
+                const publicUrl = `${GREEN_PUBLIC_BASE}${item.dossier_path}`;
+                const previewUrl = `${publicUrl}?preview=amarillo`;
+                const grafoUrl = `/tgp-app/green-grafo?slug=${encodeURIComponent(item.slug)}`;
+                const isYellow = item.semaforo === 'amarillo';
+
+                return (
+                  <article
+                    key={item.id}
+                    className={`rounded-xl border bg-[#1B1E23] p-4 transition ${
+                      isYellow
+                        ? 'border-amber-500/45 hover:border-amber-400/70'
+                        : 'border-emerald-500/30 hover:border-emerald-400/55'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-block h-2.5 w-2.5 rounded-full ${
+                              isYellow ? 'bg-amber-400' : 'bg-emerald-400'
+                            }`}
+                          />
+                          <span className="rounded-md bg-emerald-950/70 border border-emerald-500/25 px-2 py-0.5 text-[11px] text-emerald-200 uppercase">
+                            {item.country} · {item.kind}
+                          </span>
+                          <span className="text-[11px] text-[#8E98A8]">
+                            {item.nodes_added} nodos · {item.edges_added} aristas
+                          </span>
+                          <span className="text-[11px] text-[#6B7280]">{String(item.created_at || '').slice(0, 16)}</span>
+                          {item.authorized_at && (
+                            <span className="rounded-full border border-emerald-500/35 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                              Autorizado
+                            </span>
+                          )}
+                        </div>
+
+                        <h3 className="text-base font-semibold text-[#F3F4F6]">{item.title_es}</h3>
+                      </div>
+
+                      {isYellow && (
+                        <button
+                          type="button"
+                          disabled={authorizingSlug !== null}
+                          onClick={() => authorizeGreenItem(item)}
+                          className="rounded-full bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 text-xs font-bold text-[#072016] cursor-pointer disabled:opacity-50 transition-colors"
+                        >
+                          {authorizingSlug === item.slug ? 'Autorizando…' : 'ok-autorizo'}
+                        </button>
+                      )}
+                    </div>
+
+                    {isYellow && item.yellow_reasons && item.yellow_reasons.length > 0 && (
+                      <div className="mt-2.5 rounded-lg border border-amber-500/40 bg-[#2B2210] px-3 py-2 text-[11px] text-amber-200">
+                        {item.yellow_reasons.join(' · ')}
+                      </div>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[#262A33] pt-2.5 text-xs font-medium">
+                      <a
+                        href={isYellow ? previewUrl : publicUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={isYellow ? 'text-amber-300 hover:underline' : 'text-emerald-300 hover:underline'}
+                      >
+                        {isYellow ? 'Vista previa amarilla ↗' : 'Abrir página ↗'}
+                      </a>
+                      <a href={grafoUrl} className="text-emerald-300 hover:underline">
+                        Ver en Green Grafo
+                      </a>
+                      {item.source_url && (
+                        <a
+                          href={item.source_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#9CA3AF] hover:underline"
+                        >
+                          Fuente ↗
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : activeTab === 'informes' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-0.5 text-xs">

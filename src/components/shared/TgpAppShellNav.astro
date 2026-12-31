@@ -12,12 +12,14 @@ interface NavStation {
   href: string;
   external?: boolean;
   matchPrefix?: string;
+  accent?: 'green';
 }
 
 const STATIONS: NavStation[] = [
   { id: 'buzon', label: 'Buzón', href: '/tgp-app/buzon-ingesta', matchPrefix: '/tgp-app/buzon-ingesta' },
   { id: 'informes', label: 'Informes', href: '/tgp-app/informes', matchPrefix: '/tgp-app/informes' },
   { id: 'grafo', label: 'Grafo', href: '/', matchPrefix: '/tgp-app/bento-hubs' },
+  { id: 'green-grafo', label: 'Green', href: '/tgp-app/green-grafo', matchPrefix: '/tgp-app/green-grafo', accent: 'green' },
   { id: 'rasero', label: 'Rasero', href: '/tgp-app/rasero', matchPrefix: '/tgp-app/rasero' },
   { id: 'revistero', label: 'Revistero ↗', href: 'https://revistero.thegreatpuzzleproject.com/', external: true },
   { id: 'imprenta', label: 'Imprenta', href: '/tgp-app/imprenta', matchPrefix: '/tgp-app/imprenta' },
@@ -69,8 +71,12 @@ const isHome = pathname === '/tgp-app';
             class:list={[
               'shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium no-underline transition-colors border',
               active
-                ? 'bg-[#B8D6F7] text-[#0F243D] border-[#B8D6F7] font-semibold'
-                : 'bg-transparent text-[#B8BEC9] border-transparent hover:text-[#F5F3EE] hover:bg-white/[0.06] hover:border-white/[0.08]'
+                ? st.accent === 'green'
+                  ? 'bg-emerald-300 text-[#07261A] border-emerald-300 font-semibold'
+                  : 'bg-[#B8D6F7] text-[#0F243D] border-[#B8D6F7] font-semibold'
+                : st.accent === 'green'
+                  ? 'bg-emerald-950/35 text-emerald-300/90 border-emerald-500/25 hover:text-emerald-200 hover:bg-emerald-900/45 hover:border-emerald-400/45'
+                  : 'bg-transparent text-[#B8BEC9] border-transparent hover:text-[#F5F3EE] hover:bg-white/[0.06] hover:border-white/[0.08]'
             ]}
           >
             {st.label}

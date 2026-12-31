@@ -39,6 +39,45 @@ interface InformeReceipt {
   };
 }
 
+interface GreenReceipt {
+  slug: string;
+  country: string;
+  kind: 'parque' | 'region' | 'bioma';
+  title_es: string;
+  semaforo: 'verde' | 'amarillo';
+  yellow_reasons: string[];
+  nodes_added: number;
+  edges_added: number;
+  dossier_path: string;
+  dossier_url: string;
+  yellow_preview_url: string;
+  readSummary?: string | null;
+  authorizedMessage?: string | null;
+}
+
+const GREEN_COUNTRY_PRESETS = [
+  'argentina',
+  'brasil',
+  'chile',
+  'peru',
+  'bolivia',
+  'ecuador',
+  'colombia',
+  'mexico',
+  'uruguay',
+  'paraguay',
+  'costa-rica',
+  'espana',
+  'estados-unidos',
+  'canada',
+  'islandia',
+  'noruega',
+  'japon',
+  'australia',
+  'nueva-zelanda',
+  'sudafrica'
+];
+
 const MAX_CAPTURES = 10;
 const MAX_DIMENSION = 1600;
 const SHARE_DB_NAME = 'tgp-buzon-share-db';
@@ -174,6 +213,12 @@ async function consumePendingWebShare(): Promise<{
 }
 
 export const BuzonIngestaPanel: React.FC = () => {
+  const [destination, setDestination] = useState<'historia' | 'green'>('historia');
+  const [greenCountry, setGreenCountry] = useState<string>('argentina');
+  const [greenKind, setGreenKind] = useState<'parque' | 'region' | 'bioma'>('parque');
+  const [greenReceipt, setGreenReceipt] = useState<GreenReceipt | null>(null);
+  const [authorizingGreen, setAuthorizingGreen] = useState<boolean>(false);
+
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [rawText, setRawText] = useState<string>('');
   const [targetSala, setTargetSala] = useState<string>('');
@@ -260,6 +305,8 @@ export const BuzonIngestaPanel: React.FC = () => {
     const params = new URLSearchParams(window.location.search);
     const salaParam = (params.get('sala') || params.get('puzzle') || '').trim().toLowerCase();
     if (salaParam) setTargetSala(salaParam);
+    const destParam = (params.get('destino') || '').trim().toLowerCase();
+    if (destParam === 'green') setDestination('green');
 
     (async () => {
       const shared = await consumePendingWebShare();
@@ -345,6 +392,7 @@ export const BuzonIngestaPanel: React.FC = () => {
     setPublishing(true);
     setErrorMsg(null);
     setReceipt(null);
+    setGreenReceipt(null);
     setShareFeedback(null);
 
     try {
@@ -353,6 +401,47 @@ export const BuzonIngestaPanel: React.FC = () => {
         mimeType: c.mimeType,
         dataBase64: c.dataBase64
       }));
+
+      if (destination === 'green') {
+        const res = await fetch('/api/v1/green-ingest', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rawText: rawText.trim(),
+            country: greenCountry.trim().toLowerCase() || 'argentina',
+            kind: greenKind,
+            ...(payloadCaptures.length > 0 ? { captures: payloadCaptures } : {})
+          })
+        });
+
+        const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo completar la ingesta en Green.' }));
+        if (!res.ok || !data?.ok) {
+          setErrorMsg(data?.error || 'No se pudo ingestar en Green.');
+          return;
+        }
+
+        setGreenReceipt({
+          slug: data.slug,
+          country: data.country || greenCountry,
+          kind: data.kind || greenKind,
+          title_es: data.title_es || data.slug,
+          semaforo: data.semaforo === 'verde' ? 'verde' : 'amarillo',
+          yellow_reasons: Array.isArray(data.yellow_reasons) ? data.yellow_reasons : [],
+          nodes_added: Number(data.nodes_added || 0),
+          edges_added: Number(data.edges_added || 0),
+          dossier_path: data.dossier_path || '',
+          dossier_url: data.dossier_url || '',
+          yellow_preview_url: data.yellow_preview_url || '',
+          readSummary: data.readSummary || null,
+          authorizedMessage: null
+        });
+
+        setRawText('');
+        capturesRef.current.forEach((c) => URL.revokeObjectURL(c.previewUrl));
+        setCaptures([]);
+        return;
+      }
 
       const res = await fetch('/api/v1/buzon-ingest', {
         method: 'POST',
@@ -389,6 +478,38 @@ export const BuzonIngestaPanel: React.FC = () => {
     }
   };
 
+  const handleAuthorizeGreenReceipt = async () => {
+    if (!greenReceipt || authorizingGreen) return;
+    setAuthorizingGreen(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/v1/green-authorize', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: greenReceipt.slug })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo autorizar.' }));
+      if (!res.ok || !data?.ok) {
+        setErrorMsg(data?.error || 'No se pudo promover a verde.');
+        return;
+      }
+      setGreenReceipt((prev) =>
+        prev
+          ? {
+              ...prev,
+              semaforo: 'verde',
+              authorizedMessage: `Promovido a verde (${Number(data.promoted_nodes || 0)} nodos · ${Number(data.promoted_edges || 0)} aristas).`
+            }
+          : prev
+      );
+    } catch {
+      setErrorMsg('Error de conexión al ejecutar ok-autorizo.');
+    } finally {
+      setAuthorizingGreen(false);
+    }
+  };
+
   const dotClass =
     receipt?.semaforo === 'verde'
       ? 'bg-emerald-400'
@@ -403,19 +524,27 @@ export const BuzonIngestaPanel: React.FC = () => {
         ? 'bg-[#2B1418] border-[#7F2933]/80'
         : 'bg-[#292111] border-[#7A5E21]/80';
 
+  const isGreen = destination === 'green';
+
   return (
     <div className="min-h-screen bg-[#1B1C20] text-[#E6E3DC] px-3.5 sm:px-8 py-6 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif]">
       <div className="max-w-4xl mx-auto space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div className="space-y-1">
-            <div className="text-[10.5px] uppercase tracking-[0.2em] text-[#8BB4E0] font-semibold">
-              Archivo Editorial
+            <div
+              className={`text-[10.5px] uppercase tracking-[0.2em] font-semibold ${
+                isGreen ? 'text-emerald-400' : 'text-[#8BB4E0]'
+              }`}
+            >
+              {isGreen ? 'ATLAS VERDE' : 'Archivo Editorial'}
             </div>
             <h1 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[#F5F3EE]">
-              Buzón
+              {isGreen ? 'Buzón · Green Puzzle' : 'Buzón'}
             </h1>
             <p className="text-xs sm:text-sm text-[#9FA4AE]">
-              Pegá un enlace, texto o capturas para incorporar al archivo y al grafo en un solo paso.
+              {isGreen
+                ? 'Pegá una URL (Wikivoyage, Wikipedia o artículo), texto o capturas para ingestar directo en el Atlas Verde.'
+                : 'Pegá un enlace, texto o capturas para incorporar al archivo y al grafo en un solo paso.'}
             </p>
           </div>
 
@@ -430,15 +559,64 @@ export const BuzonIngestaPanel: React.FC = () => {
               </button>
             )}
             <a
-              href="/tgp-app/informes/"
-              className="px-3.5 py-2 rounded-full bg-[#24262C] hover:bg-[#2E3139] border border-white/10 text-xs text-[#A8C7FA] no-underline transition-colors"
+              href={isGreen ? '/tgp-app/informes/?destino=green' : '/tgp-app/informes/'}
+              className={`px-3.5 py-2 rounded-full bg-[#24262C] hover:bg-[#2E3139] border text-xs no-underline transition-colors ${
+                isGreen ? 'border-emerald-500/30 text-emerald-300' : 'border-white/10 text-[#A8C7FA]'
+              }`}
             >
-              Informes y Pendientes →
+              {isGreen ? 'Informes Green →' : 'Informes y Pendientes →'}
             </a>
           </div>
         </header>
 
-        <section className="rounded-2xl bg-[#24262C] border border-white/10 p-4 sm:p-5 space-y-4 shadow-xl">
+        {/* Selector de destino */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-full border border-white/10 bg-[#16171B] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setDestination('historia');
+                setErrorMsg(null);
+              }}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                !isGreen
+                  ? 'bg-[#25364C] text-[#CBE0FF] shadow-sm'
+                  : 'text-[#9FA4AE] hover:text-[#E6E3DC]'
+              }`}
+            >
+              Archivo TGP
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDestination('green');
+                setErrorMsg(null);
+              }}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                isGreen
+                  ? 'bg-emerald-900/70 text-emerald-200 border border-emerald-400/40 shadow-sm'
+                  : 'text-[#9FA4AE] hover:text-emerald-200'
+              }`}
+            >
+              Green Puzzle
+            </button>
+          </div>
+
+          {isGreen && (
+            <a
+              href="/tgp-app/green-grafo"
+              className="text-xs font-medium text-emerald-300 hover:text-emerald-200 hover:underline no-underline"
+            >
+              Abrir Green Grafo →
+            </a>
+          )}
+        </div>
+
+        <section
+          className={`rounded-2xl bg-[#24262C] border p-4 sm:p-5 space-y-4 shadow-xl transition-colors ${
+            isGreen ? 'border-emerald-500/30' : 'border-white/10'
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#8BB4E0] cursor-pointer transition-colors">
               <span>Archivo</span>
@@ -464,19 +642,52 @@ export const BuzonIngestaPanel: React.FC = () => {
               />
             </label>
 
-            <select
-              value={targetSala}
-              onChange={(e) => setTargetSala(e.target.value)}
-              aria-label="Seleccionar sala"
-              className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[260px] truncate"
-            >
-              <option value="">Sala: Automática</option>
-              {rooms.map((r) => (
-                <option key={r.slug} value={r.slug}>
-                  {r.titulo || r.slug}
-                </option>
-              ))}
-            </select>
+            {isGreen ? (
+              <>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16171B] border border-emerald-500/30 text-xs">
+                  <span className="text-emerald-300/80 text-[11px] font-medium">País</span>
+                  <input
+                    type="text"
+                    list="green-countries-list"
+                    value={greenCountry}
+                    onChange={(e) => setGreenCountry(e.target.value)}
+                    aria-label="País destino Green"
+                    placeholder="argentina"
+                    className="w-28 bg-transparent text-xs text-[#E6E3DC] outline-none"
+                  />
+                  <datalist id="green-countries-list">
+                    {GREEN_COUNTRY_PRESETS.map((c) => (
+                      <option key={c} value={c} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <select
+                  value={greenKind}
+                  onChange={(e) => setGreenKind(e.target.value as 'parque' | 'region' | 'bioma')}
+                  aria-label="Tipo de ficha Green"
+                  className="px-3.5 py-2 rounded-full bg-[#16171B] border border-emerald-500/30 focus:border-emerald-400 text-xs text-[#E6E3DC] outline-none cursor-pointer"
+                >
+                  <option value="parque">Tipo: Parque</option>
+                  <option value="region">Tipo: Región</option>
+                  <option value="bioma">Tipo: Bioma</option>
+                </select>
+              </>
+            ) : (
+              <select
+                value={targetSala}
+                onChange={(e) => setTargetSala(e.target.value)}
+                aria-label="Seleccionar sala"
+                className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[260px] truncate"
+              >
+                <option value="">Sala: Automática</option>
+                {rooms.map((r) => (
+                  <option key={r.slug} value={r.slug}>
+                    {r.titulo || r.slug}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           {captures.length > 0 && (
@@ -533,9 +744,19 @@ export const BuzonIngestaPanel: React.FC = () => {
               type="button"
               disabled={publishing || compressing}
               onClick={handlePublishOneClick}
-              className="px-5 py-2.5 rounded-full bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827] text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-md"
+              className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-md ${
+                isGreen
+                  ? 'bg-emerald-400 hover:bg-emerald-300 text-[#072016]'
+                  : 'bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827]'
+              }`}
             >
-              {publishing ? 'Leyendo artículo y ubicando en el grafo…' : 'Procesar y publicar'}
+              {publishing
+                ? isGreen
+                  ? 'Leyendo fuente e ingestando en Green…'
+                  : 'Leyendo artículo y ubicando en el grafo…'
+                : isGreen
+                  ? 'Procesar e ingestar en Green'
+                  : 'Procesar y publicar'}
             </button>
 
             {rawText.trim() && (
@@ -553,6 +774,104 @@ export const BuzonIngestaPanel: React.FC = () => {
             )}
           </div>
         </section>
+
+        {greenReceipt && (
+          <section
+            className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xl ${
+              greenReceipt.semaforo === 'verde'
+                ? 'bg-[#12261E] border-emerald-500/50'
+                : 'bg-[#292111] border-amber-500/60'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span
+                  className={`inline-block h-3 w-3 rounded-full ${
+                    greenReceipt.semaforo === 'verde' ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                />
+                <span className="text-sm font-semibold text-[#F5F3EE]">{greenReceipt.title_es}</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] text-emerald-200 uppercase">
+                  {greenReceipt.country} · {greenReceipt.kind}
+                </span>
+                <span className="text-xs text-[#B5BAC4]">
+                  · {greenReceipt.nodes_added} nodos · {greenReceipt.edges_added} aristas
+                </span>
+              </div>
+
+              {greenReceipt.semaforo === 'amarillo' && (
+                <button
+                  type="button"
+                  disabled={authorizingGreen}
+                  onClick={handleAuthorizeGreenReceipt}
+                  className="px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-[#072016] text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                >
+                  {authorizingGreen ? 'Autorizando…' : 'ok-autorizo'}
+                </button>
+              )}
+            </div>
+
+            {greenReceipt.readSummary && (
+              <div className="text-xs text-[#9CA3AF]">{greenReceipt.readSummary}</div>
+            )}
+
+            {greenReceipt.authorizedMessage && (
+              <div className="text-xs text-emerald-300 font-medium">{greenReceipt.authorizedMessage}</div>
+            )}
+
+            {greenReceipt.semaforo === 'amarillo' && greenReceipt.yellow_reasons.length > 0 && (
+              <ul className="list-disc pl-5 text-xs text-amber-200 space-y-1">
+                {greenReceipt.yellow_reasons.map((reason, idx) => (
+                  <li key={idx}>{reason}</li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold">
+              {greenReceipt.semaforo === 'amarillo' ? (
+                <>
+                  <a
+                    href={greenReceipt.yellow_preview_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-amber-300 hover:underline"
+                  >
+                    Vista previa amarilla ↗
+                  </a>
+                  <a
+                    href={greenReceipt.dossier_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#9CA3AF] hover:underline"
+                  >
+                    URL pública ↗
+                  </a>
+                </>
+              ) : (
+                <a
+                  href={greenReceipt.dossier_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-emerald-300 hover:underline"
+                >
+                  Abrir página en Green ↗
+                </a>
+              )}
+              <a
+                href={`/tgp-app/green-grafo?slug=${encodeURIComponent(greenReceipt.slug)}`}
+                className="text-emerald-300 hover:underline"
+              >
+                Ver en Green Grafo
+              </a>
+              <a
+                href="/tgp-app/informes/?destino=green"
+                className="text-emerald-200/80 hover:underline"
+              >
+                Ver en Informes Green
+              </a>
+            </div>
+          </section>
+        )}
 
         {receipt && (
           <section className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xl ${receiptCardClass}`}>
