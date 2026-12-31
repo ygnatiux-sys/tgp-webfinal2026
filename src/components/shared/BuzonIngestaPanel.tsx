@@ -512,36 +512,36 @@ export const BuzonIngestaPanel: React.FC = () => {
 
   const dotClass =
     receipt?.semaforo === 'verde'
-      ? 'bg-emerald-400'
+      ? 'bg-[var(--green-dot)]'
       : receipt?.semaforo === 'rojo'
-        ? 'bg-rose-400'
-        : 'bg-amber-400';
+        ? 'bg-rose-500'
+        : 'bg-[var(--yellow-dot)]';
 
   const receiptCardClass =
     receipt?.semaforo === 'verde'
-      ? 'bg-[#14251E] border-[#2D6A4F]/70'
+      ? 'bg-[var(--green-surface)] border-[color:var(--green-border)]'
       : receipt?.semaforo === 'rojo'
-        ? 'bg-[#2B1418] border-[#7F2933]/80'
-        : 'bg-[#292111] border-[#7A5E21]/80';
+        ? 'bg-[var(--danger-surface)] border-[color:var(--danger-border)]'
+        : 'bg-[var(--yellow-surface)] border-[color:var(--yellow-border)]';
 
   const isGreen = destination === 'green';
 
   return (
-    <div className="min-h-screen bg-[#1B1C20] text-[#E6E3DC] px-3.5 sm:px-8 py-6 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="min-h-screen bg-[var(--cabina-bg)] text-[var(--cabina-text)] px-3.5 sm:px-8 py-6 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       <div className="max-w-4xl mx-auto space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--cabina-border)] pb-4">
           <div className="space-y-1">
             <div
               className={`text-[10.5px] uppercase tracking-[0.2em] font-semibold ${
-                isGreen ? 'text-emerald-400' : 'text-[#8BB4E0]'
+                isGreen ? 'text-[var(--green-text)]' : 'text-[var(--cabina-accent)]'
               }`}
             >
               {isGreen ? 'ATLAS VERDE' : 'Archivo Editorial'}
             </div>
-            <h1 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[#F5F3EE]">
+            <h1 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[var(--cabina-text)]">
               {isGreen ? 'Buzón · Green Puzzle' : 'Buzón'}
             </h1>
-            <p className="text-xs sm:text-sm text-[#9FA4AE]">
+            <p className="text-xs sm:text-sm text-[var(--cabina-text-muted)]">
               {isGreen
                 ? 'Pegá una URL (Wikivoyage, Wikipedia o artículo), texto o capturas para ingestar directo en el Atlas Verde.'
                 : 'Pegá un enlace, texto o capturas para incorporar al archivo y al grafo en un solo paso.'}
@@ -553,15 +553,17 @@ export const BuzonIngestaPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={handleInstallPwa}
-                className="px-3.5 py-2 rounded-full bg-[#8BB4E0]/15 hover:bg-[#8BB4E0]/25 border border-[#8BB4E0]/40 text-xs font-semibold text-[#A8C7FA] cursor-pointer transition-colors"
+                className="px-3.5 py-2 rounded-full bg-[var(--cabina-accent-soft)] hover:opacity-90 border border-[color:var(--cabina-border-strong)] text-xs font-semibold text-[var(--cabina-accent-ink)] cursor-pointer transition-colors"
               >
                 Instalar app
               </button>
             )}
             <a
               href={isGreen ? '/tgp-app/informes/?destino=green' : '/tgp-app/informes/'}
-              className={`px-3.5 py-2 rounded-full bg-[#24262C] hover:bg-[#2E3139] border text-xs no-underline transition-colors ${
-                isGreen ? 'border-emerald-500/30 text-emerald-300' : 'border-white/10 text-[#A8C7FA]'
+              className={`px-3.5 py-2 rounded-full border text-xs font-medium no-underline transition-colors ${
+                isGreen
+                  ? 'bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] border-[color:var(--green-border)] text-[var(--green-text)]'
+                  : 'bg-[var(--cabina-surface)] hover:bg-[var(--cabina-surface-subtle)] border-[color:var(--cabina-border)] text-[var(--cabina-accent)]'
               }`}
             >
               {isGreen ? 'Informes Green →' : 'Informes y Pendientes →'}
@@ -571,7 +573,7 @@ export const BuzonIngestaPanel: React.FC = () => {
 
         {/* Selector de destino */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-full border border-white/10 bg-[#16171B] p-1">
+          <div className="inline-flex rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-1">
             <button
               type="button"
               onClick={() => {
@@ -580,8 +582,8 @@ export const BuzonIngestaPanel: React.FC = () => {
               }}
               className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                 !isGreen
-                  ? 'bg-[#25364C] text-[#CBE0FF] shadow-sm'
-                  : 'text-[#9FA4AE] hover:text-[#E6E3DC]'
+                  ? 'bg-[var(--cabina-accent-soft)] text-[var(--cabina-accent-ink)] shadow-xs'
+                  : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
               }`}
             >
               Archivo TGP
@@ -592,10 +594,10 @@ export const BuzonIngestaPanel: React.FC = () => {
                 setDestination('green');
                 setErrorMsg(null);
               }}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border ${
                 isGreen
-                  ? 'bg-emerald-900/70 text-emerald-200 border border-emerald-400/40 shadow-sm'
-                  : 'text-[#9FA4AE] hover:text-emerald-200'
+                  ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)] shadow-xs'
+                  : 'border-transparent text-[var(--cabina-text-muted)] hover:text-[var(--green-text)]'
               }`}
             >
               Green Puzzle
@@ -605,7 +607,7 @@ export const BuzonIngestaPanel: React.FC = () => {
           {isGreen && (
             <a
               href="/tgp-app/green-grafo"
-              className="text-xs font-medium text-emerald-300 hover:text-emerald-200 hover:underline no-underline"
+              className="text-xs font-semibold text-[var(--green-text)] hover:underline no-underline"
             >
               Abrir Green Grafo →
             </a>
@@ -613,12 +615,12 @@ export const BuzonIngestaPanel: React.FC = () => {
         </div>
 
         <section
-          className={`rounded-2xl bg-[#24262C] border p-4 sm:p-5 space-y-4 shadow-xl transition-colors ${
-            isGreen ? 'border-emerald-500/30' : 'border-white/10'
+          className={`rounded-2xl bg-[var(--cabina-surface)] border p-4 sm:p-5 space-y-4 shadow-sm transition-colors ${
+            isGreen ? 'border-[color:var(--green-border)]' : 'border-[color:var(--cabina-border)]'
           }`}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#8BB4E0] cursor-pointer transition-colors">
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--cabina-surface-subtle)] hover:opacity-90 border border-[color:var(--cabina-border)] text-xs font-medium text-[var(--cabina-accent)] cursor-pointer transition-colors">
               <span>Archivo</span>
               <input
                 type="file"
@@ -628,7 +630,7 @@ export const BuzonIngestaPanel: React.FC = () => {
               />
             </label>
 
-            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1B1C20] hover:bg-[#2A2D35] border border-white/15 text-xs text-[#E3C49A] cursor-pointer transition-colors">
+            <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--cabina-surface-subtle)] hover:opacity-90 border border-[color:var(--cabina-border)] text-xs font-medium text-[var(--yellow-text)] cursor-pointer transition-colors">
               <span>
                 Imágenes ({captures.length}/{MAX_CAPTURES})
               </span>
@@ -644,8 +646,8 @@ export const BuzonIngestaPanel: React.FC = () => {
 
             {isGreen ? (
               <>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#16171B] border border-emerald-500/30 text-xs">
-                  <span className="text-emerald-300/80 text-[11px] font-medium">País</span>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--cabina-input-bg)] border border-[color:var(--green-border)] text-xs">
+                  <span className="text-[var(--green-text)] text-[11px] font-semibold">País</span>
                   <input
                     type="text"
                     list="green-countries-list"
@@ -653,7 +655,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                     onChange={(e) => setGreenCountry(e.target.value)}
                     aria-label="País destino Green"
                     placeholder="argentina"
-                    className="w-28 bg-transparent text-xs text-[#E6E3DC] outline-none"
+                    className="w-28 bg-transparent text-xs text-[var(--cabina-text)] outline-none"
                   />
                   <datalist id="green-countries-list">
                     {GREEN_COUNTRY_PRESETS.map((c) => (
@@ -666,7 +668,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                   value={greenKind}
                   onChange={(e) => setGreenKind(e.target.value as 'parque' | 'region' | 'bioma')}
                   aria-label="Tipo de ficha Green"
-                  className="px-3.5 py-2 rounded-full bg-[#16171B] border border-emerald-500/30 focus:border-emerald-400 text-xs text-[#E6E3DC] outline-none cursor-pointer"
+                  className="px-3.5 py-2 rounded-full bg-[var(--cabina-input-bg)] border border-[color:var(--green-border)] text-xs text-[var(--cabina-text)] outline-none cursor-pointer"
                 >
                   <option value="parque">Tipo: Parque</option>
                   <option value="region">Tipo: Región</option>
@@ -678,7 +680,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                 value={targetSala}
                 onChange={(e) => setTargetSala(e.target.value)}
                 aria-label="Seleccionar sala"
-                className="px-3.5 py-2 rounded-full bg-[#16171B] border border-white/15 focus:border-[#8BB4E0] text-xs text-[#E6E3DC] outline-none cursor-pointer max-w-[260px] truncate"
+                className="px-3.5 py-2 rounded-full bg-[var(--cabina-input-bg)] border border-[color:var(--cabina-border)] text-xs text-[var(--cabina-text)] outline-none cursor-pointer max-w-[260px] truncate"
               >
                 <option value="">Sala: Automática</option>
                 {rooms.map((r) => (
@@ -692,7 +694,7 @@ export const BuzonIngestaPanel: React.FC = () => {
 
           {captures.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-[#9FA4AE]">
+              <div className="flex items-center justify-between text-[11px] text-[var(--cabina-text-muted)]">
                 <span>Imágenes adjuntas ({captures.length}/{MAX_CAPTURES})</span>
                 <button
                   type="button"
@@ -700,7 +702,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                     captures.forEach((c) => URL.revokeObjectURL(c.previewUrl));
                     setCaptures([]);
                   }}
-                  className="text-rose-300 hover:text-rose-200 underline cursor-pointer"
+                  className="text-[var(--danger-text)] underline cursor-pointer"
                 >
                   Quitar todas
                 </button>
@@ -709,12 +711,12 @@ export const BuzonIngestaPanel: React.FC = () => {
                 {captures.map((cap, idx) => (
                   <div
                     key={cap.id}
-                    className="relative group rounded-lg overflow-hidden bg-[#121316] border border-white/10"
+                    className="relative group rounded-lg overflow-hidden bg-[var(--cabina-input-bg)] border border-[color:var(--cabina-border)]"
                   >
                     <img
                       src={cap.previewUrl}
                       alt={cap.name}
-                      className="w-full h-24 object-contain bg-[#121316]"
+                      className="w-full h-24 object-contain bg-[var(--cabina-input-bg)]"
                     />
                     <button
                       type="button"
@@ -736,7 +738,7 @@ export const BuzonIngestaPanel: React.FC = () => {
             onChange={(e) => setRawText(e.target.value)}
             placeholder="Pegá acá un enlace, artículo, nota o capturas con Ctrl+V..."
             rows={9}
-            className="w-full rounded-xl bg-[#16171B] border border-white/10 focus:border-[#8BB4E0] p-3.5 sm:p-4 text-sm text-[#E6E3DC] outline-none resize-y leading-relaxed"
+            className="w-full rounded-xl bg-[var(--cabina-input-bg)] border border-[color:var(--cabina-border)] focus:border-[color:var(--cabina-border-strong)] p-3.5 sm:p-4 text-sm text-[var(--cabina-text)] outline-none resize-y leading-relaxed"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -744,10 +746,10 @@ export const BuzonIngestaPanel: React.FC = () => {
               type="button"
               disabled={publishing || compressing}
               onClick={handlePublishOneClick}
-              className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-md ${
+              className={`px-5 py-2.5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-sm ${
                 isGreen
-                  ? 'bg-emerald-400 hover:bg-emerald-300 text-[#072016]'
-                  : 'bg-[#8BB4E0] hover:bg-[#A8C7FA] text-[#111827]'
+                  ? 'bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)]'
+                  : 'bg-[var(--cabina-cta-bg)] hover:bg-[var(--cabina-cta-hover)] text-[var(--cabina-cta-text)]'
               }`}
             >
               {publishing
@@ -767,7 +769,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                   setRawText('');
                   setErrorMsg(null);
                 }}
-                className="px-3.5 py-2 rounded-full bg-transparent hover:bg-white/5 border border-white/10 text-xs text-[#9FA4AE] cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-transparent hover:bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] text-xs text-[var(--cabina-text-muted)] cursor-pointer"
               >
                 Limpiar
               </button>
@@ -777,24 +779,24 @@ export const BuzonIngestaPanel: React.FC = () => {
 
         {greenReceipt && (
           <section
-            className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xl ${
+            className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-sm ${
               greenReceipt.semaforo === 'verde'
-                ? 'bg-[#12261E] border-emerald-500/50'
-                : 'bg-[#292111] border-amber-500/60'
+                ? 'bg-[var(--green-surface)] border-[color:var(--green-border)]'
+                : 'bg-[var(--yellow-surface)] border-[color:var(--yellow-border)]'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span
                   className={`inline-block h-3 w-3 rounded-full ${
-                    greenReceipt.semaforo === 'verde' ? 'bg-emerald-400' : 'bg-amber-400'
+                    greenReceipt.semaforo === 'verde' ? 'bg-[var(--green-dot)]' : 'bg-[var(--yellow-dot)]'
                   }`}
                 />
-                <span className="text-sm font-semibold text-[#F5F3EE]">{greenReceipt.title_es}</span>
-                <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10.5px] text-emerald-200 uppercase">
+                <span className="text-sm font-semibold text-[var(--cabina-text)]">{greenReceipt.title_es}</span>
+                <span className="rounded-full bg-[var(--cabina-surface)] border border-[color:var(--green-border)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--green-text)] uppercase">
                   {greenReceipt.country} · {greenReceipt.kind}
                 </span>
-                <span className="text-xs text-[#B5BAC4]">
+                <span className="text-xs text-[var(--cabina-text-secondary)]">
                   · {greenReceipt.nodes_added} nodos · {greenReceipt.edges_added} aristas
                 </span>
               </div>
@@ -804,7 +806,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                   type="button"
                   disabled={authorizingGreen}
                   onClick={handleAuthorizeGreenReceipt}
-                  className="px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-[#072016] text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   {authorizingGreen ? 'Autorizando…' : 'ok-autorizo'}
                 </button>
@@ -812,15 +814,15 @@ export const BuzonIngestaPanel: React.FC = () => {
             </div>
 
             {greenReceipt.readSummary && (
-              <div className="text-xs text-[#9CA3AF]">{greenReceipt.readSummary}</div>
+              <div className="text-xs text-[var(--cabina-text-muted)]">{greenReceipt.readSummary}</div>
             )}
 
             {greenReceipt.authorizedMessage && (
-              <div className="text-xs text-emerald-300 font-medium">{greenReceipt.authorizedMessage}</div>
+              <div className="text-xs text-[var(--green-text)] font-semibold">{greenReceipt.authorizedMessage}</div>
             )}
 
             {greenReceipt.semaforo === 'amarillo' && greenReceipt.yellow_reasons.length > 0 && (
-              <ul className="list-disc pl-5 text-xs text-amber-200 space-y-1">
+              <ul className="list-disc pl-5 text-xs text-[var(--yellow-text)] space-y-1">
                 {greenReceipt.yellow_reasons.map((reason, idx) => (
                   <li key={idx}>{reason}</li>
                 ))}
@@ -834,7 +836,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                     href={greenReceipt.yellow_preview_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-amber-300 hover:underline"
+                    className="text-[var(--yellow-text)] hover:underline"
                   >
                     Vista previa amarilla ↗
                   </a>
@@ -842,7 +844,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                     href={greenReceipt.dossier_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[#9CA3AF] hover:underline"
+                    className="text-[var(--cabina-text-muted)] hover:underline"
                   >
                     URL pública ↗
                   </a>
@@ -852,20 +854,20 @@ export const BuzonIngestaPanel: React.FC = () => {
                   href={greenReceipt.dossier_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-emerald-300 hover:underline"
+                  className="text-[var(--green-text)] hover:underline"
                 >
                   Abrir página en Green ↗
                 </a>
               )}
               <a
                 href={`/tgp-app/green-grafo?slug=${encodeURIComponent(greenReceipt.slug)}`}
-                className="text-emerald-300 hover:underline"
+                className="text-[var(--green-text)] hover:underline"
               >
                 Ver en Green Grafo
               </a>
               <a
                 href="/tgp-app/informes/?destino=green"
-                className="text-emerald-200/80 hover:underline"
+                className="text-[var(--cabina-text-secondary)] hover:underline"
               >
                 Ver en Informes Green
               </a>
@@ -874,21 +876,21 @@ export const BuzonIngestaPanel: React.FC = () => {
         )}
 
         {receipt && (
-          <section className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-xl ${receiptCardClass}`}>
+          <section className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-sm ${receiptCardClass}`}>
             <div className="flex flex-wrap items-center gap-2.5">
               <span className={`inline-block h-3 w-3 rounded-full ${dotClass}`} />
-              <span className="text-sm font-semibold text-[#F5F3EE]">{receipt.titulo}</span>
-              <span className="text-xs text-[#B5BAC4]">
+              <span className="text-sm font-semibold text-[var(--cabina-text)]">{receipt.titulo}</span>
+              <span className="text-xs text-[var(--cabina-text-secondary)]">
                 · {receipt.nodos_guardados} entidades · {receipt.aristas_guardadas} vínculos
               </span>
             </div>
 
             {receipt.readSummary && (
-              <div className="text-xs text-[#9CA3AF]">{receipt.readSummary}</div>
+              <div className="text-xs text-[var(--cabina-text-muted)]">{receipt.readSummary}</div>
             )}
 
             {receipt.semaforo === 'rojo' && receipt.warnings?.length > 0 && (
-              <ul className="list-disc pl-5 text-xs text-rose-200 space-y-1">
+              <ul className="list-disc pl-5 text-xs text-[var(--danger-text)] space-y-1">
                 {receipt.warnings.map((w, i) => (
                   <li key={i}>{w}</li>
                 ))}
@@ -896,18 +898,18 @@ export const BuzonIngestaPanel: React.FC = () => {
             )}
 
             <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold">
-              <a href={receipt.links.informePrivado} className="text-[#A8C7FA] hover:underline">
+              <a href={receipt.links.informePrivado} className="text-[var(--cabina-accent)] hover:underline">
                 Ver Informe
               </a>
               <a
                 href={receipt.links.grafo}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#A8C7FA] hover:underline"
+                className="text-[var(--cabina-accent)] hover:underline"
               >
                 Ver en Grafo
               </a>
-              <a href={receipt.links.rasero} className="text-[#A8C7FA] hover:underline">
+              <a href={receipt.links.rasero} className="text-[var(--cabina-accent)] hover:underline">
                 Ver en Rasero
               </a>
               <button
@@ -932,18 +934,18 @@ export const BuzonIngestaPanel: React.FC = () => {
                     setShareFeedback(`Enlace público: ${receipt.links.informePublico}`);
                   }
                 }}
-                className="ml-auto text-[11px] font-medium text-[#8FD3BE] hover:underline cursor-pointer"
+                className="ml-auto text-[11px] font-semibold text-[var(--green-text)] hover:underline cursor-pointer"
               >
                 Copiar link público
               </button>
             </div>
-            {shareFeedback && <div className="text-[11px] text-[#8FD3BE] break-all">{shareFeedback}</div>}
+            {shareFeedback && <div className="text-[11px] text-[var(--green-text)] break-all">{shareFeedback}</div>}
           </section>
         )}
 
         {errorMsg && (
-          <div className="p-4 rounded-2xl border-2 border-rose-500/70 bg-[#2E1418] text-xs sm:text-sm text-rose-100 shadow-lg flex items-start gap-2.5">
-            <span className="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-rose-400" />
+          <div className="p-4 rounded-2xl border border-[color:var(--danger-border)] bg-[var(--danger-surface)] text-xs sm:text-sm text-[var(--danger-text)] shadow-sm flex items-start gap-2.5">
+            <span className="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500" />
             <div>{errorMsg}</div>
           </div>
         )}

@@ -61,6 +61,7 @@ function extractJsonFromText(text) {
 }
 
 function buildGreenPrompt(cleanText, hints = {}) {
+  const allowedBiomes = Array.isArray(hints.allowedBiomes) ? hints.allowedBiomes.filter(Boolean) : [];
   const hintLines = [
     hints.country ? `- País sugerido (ISO2 o código corto): ${hints.country}` : '',
     hints.kind ? `- Tipo sugerido (kind): ${hints.kind}` : '',
@@ -68,6 +69,9 @@ function buildGreenPrompt(cleanText, hints = {}) {
     hints.wikidata_id ? `- Wikidata REAL verificado: ${hints.wikidata_id} (úsalo en dossier y nodo principal)` : '',
     hints.lat !== null && hints.lng !== null
       ? `- Coordenadas REALES verificadas: lat=${hints.lat}, lng=${hints.lng} (úsalas en el nodo principal)`
+      : '',
+    allowedBiomes.length > 0
+      ? `- LISTA CERRADA DE biome_id EXISTENTES EN DB_GREEN: ${allowedBiomes.join(', ')}. Regla estricta: elegí el biome_id más fiel de esta lista según la ecorregión real del lugar; PROHIBIDO asignar "andes-patagonicos" a regiones no patagónicas como Sierras Pampeanas, Chaco, Monte, Espinal, Pampa o Cuyo.`
       : ''
   ]
     .filter(Boolean)
@@ -88,7 +92,7 @@ function buildGreenPrompt(cleanText, hints = {}) {
     '    "title_es": "Título editorial en español",',
     '    "title_en": "Editorial title in English",',
     '    "wikidata_id": "Q... o null",',
-    '    "biome_id": "ej. andes-patagonicos | selva-paranaense | puna-atacama | amazonia | arrecife",',
+    '    "biome_id": "slug exacto de la lista cerrada de biome_id según ecorregión real",',
     '    "vibe_theme": "forest | archeo | reef | ice | savanna",',
     '    "summary_md": "Síntesis editorial original de 2-3 párrafos en Markdown sobrio.",',
     '    "facts": { "area_km2": null, "elevation_range_m": null, "established_year": null, "unesco": false },',
@@ -203,14 +207,25 @@ export async function onRequestPost({ request, env }) {
     readSummary = `Leídos ${Number(fetched.charsRead || 0).toLocaleString('es-AR')} caracteres de ${fetched.domain}`;
   }
 
-  // Paso 2: Llamada a Gemini FAST (geminiModels.js único)
+  // Paso 2: Consultar lista cerrada de biome_id reales en DB_GREEN + Llamada a Gemini FAST
+  let allowedBiomes = [];
+  try {
+    const bRes = await db
+      .prepare(`SELECT DISTINCT biome_id FROM nodes WHERE biome_id IS NOT NULL AND trim(biome_id) != '' ORDER BY biome_id ASC`)
+      .all();
+    allowedBiomes = (bRes?.results || []).map((r) => String(r.biome_id || '').trim()).filter(Boolean);
+  } catch {
+    allowedBiomes = [];
+  }
+
   const prompt = buildGreenPrompt(effectiveText, {
     country: body?.country ? String(body.country).trim().toLowerCase() : '',
     kind: body?.kind ? String(body.kind).trim().toLowerCase() : '',
     regionHint: body?.regionHint ? String(body.regionHint).trim() : '',
     wikidata_id: mwWikidataId,
     lat: mwLat,
-    lng: mwLng
+    lng: mwLng,
+    allowedBiomes
   });
 
   const parts = [{ text: prompt }];

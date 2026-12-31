@@ -320,30 +320,30 @@ export default function InformesIndexPanel() {
   };
 
   const dotColor = (s: 'verde' | 'amarillo' | 'rojo') => {
-    if (s === 'verde') return 'bg-emerald-400';
-    if (s === 'rojo') return 'bg-rose-400';
-    return 'bg-amber-400';
+    if (s === 'verde') return 'bg-[var(--green-dot)]';
+    if (s === 'rojo') return 'bg-rose-500';
+    return 'bg-[var(--yellow-dot)]';
   };
 
   return (
     <div className="space-y-5">
       {toast && (
-        <div className="rounded-lg border border-[#35557A] bg-[#1A293B] px-4 py-2.5 text-xs font-medium text-[#CBE0FF]">
+        <div className="rounded-lg border border-[color:var(--green-border)] bg-[var(--green-surface)] px-4 py-2.5 text-xs font-medium text-[var(--green-text)]">
           {toast}
         </div>
       )}
 
       {/* Conmutador de destino (Historia | Green) y pestañas */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2D34] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[color:var(--cabina-border)] pb-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex rounded-full border border-[#2F333C] bg-[#14161B] p-1">
+          <div className="inline-flex rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-1">
             <button
               type="button"
               onClick={() => setDestino('historia')}
               className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 destino === 'historia'
-                  ? 'bg-[#25364C] text-[#CBE0FF]'
-                  : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                  ? 'bg-[var(--cabina-accent-soft)] text-[var(--cabina-accent-ink)]'
+                  : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
               }`}
             >
               Historia
@@ -351,10 +351,10 @@ export default function InformesIndexPanel() {
             <button
               type="button"
               onClick={() => setDestino('green')}
-              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+              className={`rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer border ${
                 destino === 'green'
-                  ? 'bg-emerald-900/75 text-emerald-200 border border-emerald-400/40'
-                  : 'text-[#9CA3AF] hover:text-emerald-200'
+                  ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)]'
+                  : 'border-transparent text-[var(--cabina-text-muted)] hover:text-[var(--green-text)]'
               }`}
             >
               Green
@@ -362,14 +362,14 @@ export default function InformesIndexPanel() {
           </div>
 
           {destino === 'historia' && (
-            <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-1">
+            <div className="inline-flex rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-1">
               <button
                 type="button"
                 onClick={() => setActiveTab('informes')}
                 className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   activeTab === 'informes'
-                    ? 'bg-[#25364C] text-[#CBE0FF]'
-                    : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                    ? 'bg-[var(--cabina-accent-soft)] text-[var(--cabina-accent-ink)]'
+                    : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
                 }`}
               >
                 Informes ({informes.length})
@@ -379,8 +379,8 @@ export default function InformesIndexPanel() {
                 onClick={() => setActiveTab('pendientes')}
                 className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   activeTab === 'pendientes'
-                    ? 'bg-[#3A2E14] text-[#F2C96B]'
-                    : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                    ? 'bg-[var(--yellow-surface)] text-[var(--yellow-text)]'
+                    : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
                 }`}
               >
                 Pendientes{pendientes.length ? ` (${pendientes.length})` : ''}
@@ -393,17 +393,17 @@ export default function InformesIndexPanel() {
           {destino === 'green' && (
             <a
               href="/tgp-app/green-grafo"
-              className="rounded-lg border border-emerald-500/40 bg-emerald-950/50 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/60"
+              className="rounded-lg border border-[color:var(--green-border)] bg-[var(--green-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--green-text)] hover:bg-[var(--green-surface-hover)] no-underline"
             >
               Green Grafo →
             </a>
           )}
           <a
             href={destino === 'green' ? '/tgp-app/buzon-ingesta/?destino=green' : '/tgp-app/buzon-ingesta/'}
-            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold no-underline ${
               destino === 'green'
-                ? 'border-emerald-500/40 bg-emerald-900/40 text-emerald-200 hover:bg-emerald-900/70'
-                : 'border-[#3B5374] bg-[#1E2E44] text-[#A8C7FA] hover:bg-[#273B57]'
+                ? 'border-[color:var(--green-cta-bg)] bg-[var(--green-cta-bg)] text-[var(--green-cta-text)] hover:bg-[var(--green-cta-hover)]'
+                : 'border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)] text-[var(--cabina-accent-ink)] hover:opacity-90'
             }`}
           >
             {destino === 'green' ? '+ Nuevo en Buzón Green' : '+ Nuevo en Buzón'}
@@ -414,7 +414,7 @@ export default function InformesIndexPanel() {
       {destino === 'green' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-lg border border-emerald-500/30 bg-[#181A1F] p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-[color:var(--green-border)] bg-[var(--cabina-surface-subtle)] p-0.5 text-xs">
               {(
                 [
                   { id: 'todos', label: 'Todos' },
@@ -429,9 +429,9 @@ export default function InformesIndexPanel() {
                   className={`rounded-md px-3 py-1 transition cursor-pointer ${
                     greenSemaforoFilter === opt.id
                       ? opt.id === 'amarillo'
-                        ? 'bg-[#3A2E14] font-semibold text-[#F2C96B]'
-                        : 'bg-emerald-900/70 font-semibold text-emerald-200'
-                      : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                        ? 'bg-[var(--yellow-surface)] font-semibold text-[var(--yellow-text)]'
+                        : 'bg-[var(--green-surface)] font-semibold text-[var(--green-text)]'
+                      : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
                   }`}
                 >
                   {opt.label}
@@ -442,24 +442,24 @@ export default function InformesIndexPanel() {
             <button
               type="button"
               onClick={loadGreenInformes}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
+              className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3 py-1.5 text-xs text-[var(--cabina-text-secondary)] hover:bg-[var(--cabina-surface-subtle)] cursor-pointer"
             >
               Actualizar
             </button>
           </div>
 
           {greenError && (
-            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">
+            <div className="rounded-lg border border-[color:var(--danger-border)] bg-[var(--danger-surface)] p-3 text-xs text-[var(--danger-text)]">
               {greenError}
             </div>
           )}
 
           {loadingGreen ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-xs text-[var(--cabina-text-muted)]">
               Cargando informes de Green Puzzle...
             </div>
           ) : greenInformes.length === 0 ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-sm text-[var(--cabina-text-muted)]">
               Todavía no hay ingestas de Green Puzzle para este filtro.
             </div>
           ) : (
@@ -473,10 +473,10 @@ export default function InformesIndexPanel() {
                 return (
                   <article
                     key={item.id}
-                    className={`rounded-xl border bg-[#1B1E23] p-4 transition ${
+                    className={`rounded-xl border bg-[var(--cabina-surface)] p-4 transition shadow-xs ${
                       isYellow
-                        ? 'border-amber-500/45 hover:border-amber-400/70'
-                        : 'border-emerald-500/30 hover:border-emerald-400/55'
+                        ? 'border-[color:var(--yellow-border)]'
+                        : 'border-[color:var(--green-border)]'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -484,24 +484,24 @@ export default function InformesIndexPanel() {
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`inline-block h-2.5 w-2.5 rounded-full ${
-                              isYellow ? 'bg-amber-400' : 'bg-emerald-400'
+                              isYellow ? 'bg-[var(--yellow-dot)]' : 'bg-[var(--green-dot)]'
                             }`}
                           />
-                          <span className="rounded-md bg-emerald-950/70 border border-emerald-500/25 px-2 py-0.5 text-[11px] text-emerald-200 uppercase">
+                          <span className="rounded-md bg-[var(--green-surface)] border border-[color:var(--green-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--green-text)] uppercase">
                             {item.country} · {item.kind}
                           </span>
-                          <span className="text-[11px] text-[#8E98A8]">
+                          <span className="text-[11px] text-[var(--cabina-text-secondary)]">
                             {item.nodes_added} nodos · {item.edges_added} aristas
                           </span>
-                          <span className="text-[11px] text-[#6B7280]">{String(item.created_at || '').slice(0, 16)}</span>
+                          <span className="text-[11px] text-[var(--cabina-text-muted)]">{String(item.created_at || '').slice(0, 16)}</span>
                           {item.authorized_at && (
-                            <span className="rounded-full border border-emerald-500/35 bg-emerald-950/60 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                            <span className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--green-text)]">
                               Autorizado
                             </span>
                           )}
                         </div>
 
-                        <h3 className="text-base font-semibold text-[#F3F4F6]">{item.title_es}</h3>
+                        <h3 className="text-base font-semibold text-[var(--cabina-text)]">{item.title_es}</h3>
                       </div>
 
                       {isYellow && (
@@ -509,7 +509,7 @@ export default function InformesIndexPanel() {
                           type="button"
                           disabled={authorizingSlug !== null}
                           onClick={() => authorizeGreenItem(item)}
-                          className="rounded-full bg-emerald-400 hover:bg-emerald-300 px-3.5 py-1.5 text-xs font-bold text-[#072016] cursor-pointer disabled:opacity-50 transition-colors"
+                          className="rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] px-3.5 py-1.5 text-xs font-semibold text-[var(--green-cta-text)] cursor-pointer disabled:opacity-50 transition-colors"
                         >
                           {authorizingSlug === item.slug ? 'Autorizando…' : 'ok-autorizo'}
                         </button>
@@ -517,21 +517,21 @@ export default function InformesIndexPanel() {
                     </div>
 
                     {isYellow && item.yellow_reasons && item.yellow_reasons.length > 0 && (
-                      <div className="mt-2.5 rounded-lg border border-amber-500/40 bg-[#2B2210] px-3 py-2 text-[11px] text-amber-200">
+                      <div className="mt-2.5 rounded-lg border border-[color:var(--yellow-border)] bg-[var(--yellow-surface)] px-3 py-2 text-[11px] text-[var(--yellow-text)]">
                         {item.yellow_reasons.join(' · ')}
                       </div>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[#262A33] pt-2.5 text-xs font-medium">
+                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[color:var(--cabina-border)] pt-2.5 text-xs font-semibold">
                       <a
                         href={isYellow ? previewUrl : publicUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={isYellow ? 'text-amber-300 hover:underline' : 'text-emerald-300 hover:underline'}
+                        className={isYellow ? 'text-[var(--yellow-text)] hover:underline' : 'text-[var(--green-text)] hover:underline'}
                       >
                         {isYellow ? 'Vista previa amarilla ↗' : 'Abrir página ↗'}
                       </a>
-                      <a href={grafoUrl} className="text-emerald-300 hover:underline">
+                      <a href={grafoUrl} className="text-[var(--green-text)] hover:underline">
                         Ver en Green Grafo
                       </a>
                       {item.source_url && (
@@ -539,7 +539,7 @@ export default function InformesIndexPanel() {
                           href={item.source_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[#9CA3AF] hover:underline"
+                          className="text-[var(--cabina-text-muted)] hover:underline"
                         >
                           Fuente ↗
                         </a>
@@ -554,7 +554,7 @@ export default function InformesIndexPanel() {
       ) : activeTab === 'informes' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex rounded-lg border border-[#2F333C] bg-[#181A1F] p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-0.5 text-xs">
               {(['todos', 'verde', 'amarillo', 'rojo'] as const).map((st) => (
                 <button
                   key={st}
@@ -562,8 +562,8 @@ export default function InformesIndexPanel() {
                   onClick={() => setSemaforoFilter(st)}
                   className={`rounded-md px-2.5 py-1 capitalize transition cursor-pointer ${
                     semaforoFilter === st
-                      ? 'bg-[#2A2E37] font-semibold text-[#F3F4F6]'
-                      : 'text-[#9CA3AF] hover:text-[#E5E7EB]'
+                      ? 'bg-[var(--cabina-surface)] font-semibold text-[var(--cabina-text)] shadow-xs'
+                      : 'text-[var(--cabina-text-muted)] hover:text-[var(--cabina-text)]'
                   }`}
                 >
                   {st}
@@ -574,7 +574,7 @@ export default function InformesIndexPanel() {
             <select
               value={salaFilter}
               onChange={(e) => setSalaFilter(e.target.value)}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#E5E7EB]"
+              className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-3 py-1.5 text-xs text-[var(--cabina-text)]"
             >
               <option value="">Todas las salas</option>
               {rooms.map((r) => (
@@ -587,22 +587,22 @@ export default function InformesIndexPanel() {
             <button
               type="button"
               onClick={loadInformes}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
+              className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3 py-1.5 text-xs text-[var(--cabina-text-secondary)] hover:bg-[var(--cabina-surface-subtle)] cursor-pointer"
             >
               Actualizar
             </button>
           </div>
 
           {error && (
-            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">{error}</div>
+            <div className="rounded-lg border border-[color:var(--danger-border)] bg-[var(--danger-surface)] p-3 text-xs text-[var(--danger-text)]">{error}</div>
           )}
 
           {loading ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-xs text-[var(--cabina-text-muted)]">
               Cargando informes...
             </div>
           ) : informes.length === 0 ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-sm text-[var(--cabina-text-muted)]">
               Todavía no hay informes publicados para este filtro.
             </div>
           ) : (
@@ -619,39 +619,39 @@ export default function InformesIndexPanel() {
                 return (
                   <article
                     key={item.id}
-                    className="rounded-xl border border-[#2D323B] bg-[#1B1E23] p-4 transition hover:border-[#3E4654]"
+                    className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 transition hover:border-[color:var(--cabina-border-strong)] shadow-xs"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className={`inline-block h-2.5 w-2.5 rounded-full ${dotColor(item.semaforo)}`} />
-                          <span className="rounded-md bg-[#232730] px-2 py-0.5 text-[11px] text-[#CBD5E1]">
+                          <span className="rounded-md bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] px-2 py-0.5 text-[11px] text-[var(--cabina-text-secondary)]">
                             {item.sala_slug}
                           </span>
-                          <span className="text-[11px] text-[#8E98A8]">
+                          <span className="text-[11px] text-[var(--cabina-text-muted)]">
                             {item.nodos_guardados} entidades · {item.aristas_guardadas} vínculos
                           </span>
-                          <span className="text-[11px] text-[#6B7280]">{String(item.created_at || '').slice(0, 16)}</span>
+                          <span className="text-[11px] text-[var(--cabina-text-muted)]">{String(item.created_at || '').slice(0, 16)}</span>
                           {item.medios_licencia?.some(
                             (m) => m.visibilidad_maxima !== 'publica' || m.estado_licencia === 'prensa_restringida'
                           ) && (
-                            <span className="rounded-full border border-[#7A5E21] bg-[#3A2E14] px-2 py-0.5 text-[10px] font-semibold text-[#F2C96B]">
+                            <span className="rounded-full border border-[color:var(--yellow-border)] bg-[var(--yellow-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--yellow-text)]">
                               Foto con derechos (solo uso privado)
                             </span>
                           )}
                           {item.tema_sugerido && (
-                            <span className="rounded-full border border-[#4B3E70] bg-[#242033] px-2 py-0.5 text-[10px] text-[#C8B6FF]">
+                            <span className="rounded-full border border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)] px-2 py-0.5 text-[10px] text-[var(--cabina-accent-ink)]">
                               Tema sugerido: {item.tema_sugerido}
                             </span>
                           )}
                         </div>
-                        <h3 className="text-base font-semibold text-[#F3F4F6]">
-                          <a href={privateUrl} className="hover:text-[#A8C7FA] hover:underline">
+                        <h3 className="text-base font-semibold text-[var(--cabina-text)]">
+                          <a href={privateUrl} className="hover:text-[var(--cabina-accent)] hover:underline">
                             {item.titulo}
                           </a>
                         </h3>
                         {item.resumen_editorial && (
-                          <p className="line-clamp-2 text-xs text-[#9CA3AF]">{item.resumen_editorial}</p>
+                          <p className="line-clamp-2 text-xs text-[var(--cabina-text-secondary)]">{item.resumen_editorial}</p>
                         )}
                       </div>
 
@@ -661,8 +661,8 @@ export default function InformesIndexPanel() {
                           onClick={() => toggleCompartible(item)}
                           className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
                             item.es_compartible
-                              ? 'border-[#2D6A4F] bg-[#163327] text-[#74C69D]'
-                              : 'border-[#333944] bg-[#15181D] text-[#9CA3AF]'
+                              ? 'border-[color:var(--green-border)] bg-[var(--green-surface)] text-[var(--green-text)]'
+                              : 'border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] text-[var(--cabina-text-muted)]'
                           }`}
                         >
                           {item.es_compartible ? 'Público' : 'Privado'}
@@ -670,7 +670,7 @@ export default function InformesIndexPanel() {
                         <button
                           type="button"
                           onClick={() => copyPublicLink(item)}
-                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57] cursor-pointer"
+                          className="rounded-md border border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--cabina-accent-ink)] hover:opacity-90 cursor-pointer"
                         >
                           Copiar link
                         </button>
@@ -678,24 +678,24 @@ export default function InformesIndexPanel() {
                     </div>
 
                     {item.warnings && item.warnings.length > 0 && (
-                      <div className="mt-2.5 rounded-lg border border-[#6B501B] bg-[#2B2210] px-3 py-2 text-[11px] text-[#F7D78B]">
+                      <div className="mt-2.5 rounded-lg border border-[color:var(--yellow-border)] bg-[var(--yellow-surface)] px-3 py-2 text-[11px] text-[var(--yellow-text)]">
                         {item.warnings.map(cleanEditorialWarning).join(' · ')}
                       </div>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[#262A33] pt-2.5 text-xs font-medium">
-                      <a href={privateUrl} className="text-[#A8C7FA] hover:underline">
+                    <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[color:var(--cabina-border)] pt-2.5 text-xs font-semibold">
+                      <a href={privateUrl} className="text-[var(--cabina-accent)] hover:underline">
                         Ver Informe
                       </a>
                       {item.es_compartible && (
-                        <a href={publicUrl} target="_blank" rel="noopener" className="text-[#93C5FD] hover:underline">
+                        <a href={publicUrl} target="_blank" rel="noopener" className="text-[var(--cabina-accent)] hover:underline">
                           Abrir público ↗
                         </a>
                       )}
-                      <a href={grafoUrl} className="text-[#A8C7FA] hover:underline">
+                      <a href={grafoUrl} className="text-[var(--cabina-accent)] hover:underline">
                         Ver en Grafo
                       </a>
-                      <a href={raseroUrl} className="text-[#A8C7FA] hover:underline">
+                      <a href={raseroUrl} className="text-[var(--cabina-accent)] hover:underline">
                         Ver en Rasero
                       </a>
                     </div>
@@ -708,27 +708,27 @@ export default function InformesIndexPanel() {
       ) : (
         <div className="space-y-4">
           {lastPublishedReceipt && (
-            <div className="rounded-xl border border-[#2D6A4F]/70 bg-[#14251E] p-4 space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#E5E7EB]">
+            <div className="rounded-xl border border-[color:var(--green-border)] bg-[var(--green-surface)] p-4 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--cabina-text)]">
                 <span className={`inline-block h-2.5 w-2.5 rounded-full ${dotColor(lastPublishedReceipt.semaforo)}`} />
-                <strong className="text-sm text-[#F5F3EE]">{lastPublishedReceipt.titulo}</strong>
-                <span className="text-[#9CA3AF]">
+                <strong className="text-sm text-[var(--cabina-text)]">{lastPublishedReceipt.titulo}</strong>
+                <span className="text-[var(--cabina-text-secondary)]">
                   · {lastPublishedReceipt.nodos_guardados} entidades · {lastPublishedReceipt.aristas_guardadas} vínculos
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">
-                <a href={lastPublishedReceipt.links.informePrivado} className="text-[#A8C7FA] hover:underline">
+                <a href={lastPublishedReceipt.links.informePrivado} className="text-[var(--cabina-accent)] hover:underline">
                   Ver Informe
                 </a>
                 <a
                   href={lastPublishedReceipt.links.grafo}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[#A8C7FA] hover:underline"
+                  className="text-[var(--cabina-accent)] hover:underline"
                 >
                   Ver en Grafo
                 </a>
-                <a href={lastPublishedReceipt.links.rasero} className="text-[#A8C7FA] hover:underline">
+                <a href={lastPublishedReceipt.links.rasero} className="text-[var(--cabina-accent)] hover:underline">
                   Ver en Rasero
                 </a>
               </div>
@@ -736,30 +736,30 @@ export default function InformesIndexPanel() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-[#9CA3AF]">
+            <p className="text-xs text-[var(--cabina-text-muted)]">
               Material en espera listo para publicar directamente en el grafo con un solo clic.
             </p>
             <button
               type="button"
               onClick={loadPendientes}
-              className="rounded-lg border border-[#2F333C] bg-[#181A1F] px-3 py-1.5 text-xs text-[#CBD5E1] hover:bg-[#232730] cursor-pointer"
+              className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3 py-1.5 text-xs text-[var(--cabina-text-secondary)] hover:bg-[var(--cabina-surface-subtle)] cursor-pointer"
             >
               Actualizar
             </button>
           </div>
 
           {pendientesError && (
-            <div className="rounded-lg border border-[#7F2933] bg-[#3B191E] p-3 text-xs text-[#F5A3AC]">
+            <div className="rounded-lg border border-[color:var(--danger-border)] bg-[var(--danger-surface)] p-3 text-xs text-[var(--danger-text)]">
               {pendientesError}
             </div>
           )}
 
           {loadingPendientes ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-xs text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-xs text-[var(--cabina-text-muted)]">
               Cargando pendientes...
             </div>
           ) : pendientes.length === 0 ? (
-            <div className="rounded-xl border border-[#2A2D34] bg-[#1B1E23] p-8 text-center text-sm text-[#9CA3AF]">
+            <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-8 text-center text-sm text-[var(--cabina-text-muted)]">
               No hay elementos pendientes en la cola.
             </div>
           ) : (
@@ -770,14 +770,14 @@ export default function InformesIndexPanel() {
                     key={item.key}
                     className={`rounded-xl border p-3.5 transition ${
                       selectedPending?.key === item.key
-                        ? 'border-[#3B5374] bg-[#1B2533]'
-                        : 'border-[#2D323B] bg-[#1B1E23] hover:border-[#3E4654]'
+                        ? 'border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)]'
+                        : 'border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] hover:border-[color:var(--cabina-border-strong)]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs font-semibold text-[#F3F4F6] break-all">{item.filename}</div>
-                        <div className="mt-0.5 text-[11px] text-[#8E98A8]">
+                        <div className="text-xs font-semibold text-[var(--cabina-text)] break-all">{item.filename}</div>
+                        <div className="mt-0.5 text-[11px] text-[var(--cabina-text-muted)]">
                           {(item.size / 1024).toFixed(1)} KB · {item.uploaded ? item.uploaded.slice(0, 16) : 'sin fecha'}
                         </div>
                       </div>
@@ -785,7 +785,7 @@ export default function InformesIndexPanel() {
                         <button
                           type="button"
                           onClick={() => openPending(item)}
-                          className="rounded-md border border-[#333944] bg-[#15181D] px-2.5 py-1 text-[11px] text-[#CBD5E1] hover:bg-[#222730] cursor-pointer"
+                          className="rounded-md border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[11px] text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
                         >
                           Leer
                         </button>
@@ -793,7 +793,7 @@ export default function InformesIndexPanel() {
                           type="button"
                           disabled={publishingKey !== null}
                           onClick={() => publishPendingDirect(item)}
-                          className="rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] hover:bg-[#273B57] disabled:opacity-50 cursor-pointer"
+                          className="rounded-md border border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--cabina-accent-ink)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
                         >
                           {publishingKey === item.key ? 'Publicando...' : 'Publicar en el Grafo'}
                         </button>
@@ -803,13 +803,13 @@ export default function InformesIndexPanel() {
                 ))}
               </div>
 
-              <div className="rounded-xl border border-[#2D323B] bg-[#14171B] p-4">
+              <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-4">
                 {loadingContent ? (
-                  <div className="text-xs text-[#9CA3AF]">Abriendo contenido...</div>
+                  <div className="text-xs text-[var(--cabina-text-muted)]">Abriendo contenido...</div>
                 ) : selectedPending ? (
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#262A33] pb-2">
-                      <span className="text-xs font-semibold text-[#E5E7EB] break-all">{selectedPending.filename}</span>
+                    <div className="flex items-center justify-between gap-2 border-b border-[color:var(--cabina-border)] pb-2">
+                      <span className="text-xs font-semibold text-[var(--cabina-text)] break-all">{selectedPending.filename}</span>
                       <button
                         type="button"
                         disabled={publishingKey !== null}
@@ -821,17 +821,17 @@ export default function InformesIndexPanel() {
                             uploaded: null
                           })
                         }
-                        className="shrink-0 rounded-md border border-[#3B5374] bg-[#1E2E44] px-2.5 py-1 text-[11px] font-semibold text-[#A8C7FA] disabled:opacity-50 cursor-pointer"
+                        className="shrink-0 rounded-md border border-[color:var(--cabina-border-strong)] bg-[var(--cabina-accent-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--cabina-accent-ink)] disabled:opacity-50 cursor-pointer"
                       >
                         {publishingKey === selectedPending.key ? 'Publicando...' : 'Publicar en el Grafo'}
                       </button>
                     </div>
-                    <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-[#CBD5E1]">
+                    <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap font-mono text-[11.5px] leading-relaxed text-[var(--cabina-text-secondary)]">
                       {selectedPending.content}
                     </pre>
                   </div>
                 ) : (
-                  <div className="text-xs text-[#8E98A8]">
+                  <div className="text-xs text-[var(--cabina-text-muted)]">
                     Seleccioná un pendiente para leerlo o tocá «Publicar en el Grafo» para incorporarlo en un paso.
                   </div>
                 )}

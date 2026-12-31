@@ -64,6 +64,7 @@ interface GreenFlowNodeData extends Record<string, unknown> {
   row: GreenNodeRow;
   degree: number;
   selected: boolean;
+  dimmed: boolean;
 }
 
 type StatusFilter = 'todos' | 'verde' | 'amarillo' | 'aislados';
@@ -87,11 +88,11 @@ const VIBE_LABELS: Record<string, string> = {
   savanna: 'Sabana / Estepa'
 };
 
-const RELATION_LABELS: Record<string, string> = {
-  same_biome: 'Mismo bioma',
-  geological_twin: 'Gemelo geológico',
-  cultural_corridor: 'Corredor cultural',
-  expedition_next: 'Siguiente parada'
+const RELATION_LABELS_SHORT: Record<string, string> = {
+  same_biome: 'Bioma igual',
+  geological_twin: 'Gemelo geol.',
+  cultural_corridor: 'Corredor',
+  expedition_next: 'Próx. parada'
 };
 
 function slugifyCountry(str: string): string {
@@ -125,45 +126,53 @@ function buildDossierUrl(row: GreenNodeRow, dossier?: GreenDossierRow, forcePrev
 }
 
 const GreenGraphNode: React.FC<NodeProps> = ({ data }) => {
-  const { row, degree, selected } = data as GreenFlowNodeData;
+  const { row, degree, selected, dimmed } = data as GreenFlowNodeData;
   const isYellow = row.publish_state === 'amarillo';
 
   return (
     <div
-      className={`w-[236px] rounded-xl border-2 px-3 py-2.5 text-left transition-shadow shadow-md ${
+      className={`w-[244px] rounded-xl border-2 px-3 py-2.5 text-left transition-all duration-150 shadow-xs ${
+        dimmed ? 'opacity-35' : 'opacity-100'
+      } ${
         isYellow
           ? selected
-            ? 'bg-[#2A2210] border-amber-300 shadow-amber-500/25'
-            : 'bg-[#231E12] border-amber-400/80 hover:border-amber-300'
+            ? 'bg-[var(--yellow-surface)] border-[color:var(--yellow-text)] shadow-md'
+            : 'bg-[var(--yellow-surface)] border-[color:var(--yellow-border)] hover:border-[color:var(--yellow-text)]'
           : selected
-            ? 'bg-[#142920] border-emerald-300 shadow-emerald-500/25'
-            : 'bg-[#18211E] border-emerald-500/65 hover:border-emerald-400'
+            ? 'bg-[var(--green-surface)] border-[color:var(--green-accent)] shadow-md'
+            : 'bg-[var(--cabina-surface)] border-[color:var(--green-border)] hover:border-[color:var(--green-accent)]'
       }`}
     >
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2 !h-2 !bg-emerald-300/80 !border-none"
+        className="!w-2 !h-2 !bg-[var(--green-dot)] !border-none"
       />
 
       <div className="flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider">
-        <span className={isYellow ? 'text-amber-300 font-semibold truncate' : 'text-emerald-300 font-semibold truncate'}>
+        <span
+          className={
+            isYellow
+              ? 'text-[var(--yellow-text)] font-semibold truncate'
+              : 'text-[var(--green-text)] font-semibold truncate'
+          }
+        >
           {row.country_es} · {CATEGORY_LABELS[row.category] || row.category}
         </span>
         <span
           className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-            isYellow ? 'bg-amber-400' : 'bg-emerald-400'
+            isYellow ? 'bg-[var(--yellow-dot)]' : 'bg-[var(--green-dot)]'
           }`}
         />
       </div>
 
-      <div className="mt-1 text-[13px] font-semibold leading-snug text-[#F5F3EE] line-clamp-2">
+      <div className="mt-1 text-[13px] font-semibold leading-snug text-[var(--cabina-text)] line-clamp-2">
         {row.title_es}
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] text-[#9FA4AE]">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] text-[var(--cabina-text-muted)]">
         <span className="truncate">{row.biome_id || VIBE_LABELS[row.vibe_theme || ''] || row.continent}</span>
-        <span className="shrink-0 text-[10px] text-[#CBD5E1]">
+        <span className="shrink-0 text-[10px] tabular-nums text-[var(--cabina-text-secondary)]">
           {row.elevation_m !== null && row.elevation_m !== undefined ? `${Math.round(row.elevation_m)} m` : '—'} ·{' '}
           {degree}v
         </span>
@@ -172,7 +181,7 @@ const GreenGraphNode: React.FC<NodeProps> = ({ data }) => {
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2 !h-2 !bg-emerald-300/80 !border-none"
+        className="!w-2 !h-2 !bg-[var(--green-dot)] !border-none"
       />
     </div>
   );
@@ -184,20 +193,22 @@ function computeHorizontalLayout(
   rows: GreenNodeRow[],
   edges: GreenEdgeRow[],
   degreeMap: Map<string, number>,
-  selectedId: string | null
+  selectedId: string | null,
+  focusId: string | null,
+  isDarkTheme: boolean
 ): { rfNodes: Node[]; rfEdges: Edge[] } {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
   g.setGraph({
     rankdir: 'LR',
-    nodesep: 42,
-    ranksep: 88,
-    marginx: 32,
-    marginy: 32
+    nodesep: 52,
+    ranksep: 148,
+    marginx: 36,
+    marginy: 36
   });
 
-  const nodeW = 240;
-  const nodeH = 92;
+  const nodeW = 248;
+  const nodeH = 94;
 
   for (const r of rows) {
     g.setNode(r.id, { width: nodeW, height: nodeH });
@@ -212,11 +223,19 @@ function computeHorizontalLayout(
 
   dagre.layout(g);
 
-  // Acomodar nodos aislados en una grilla ordenada debajo del bloque conectado para evitar una columna infinita
   const connectedIds = new Set<string>();
   for (const e of validEdges) {
     connectedIds.add(e.source_id);
     connectedIds.add(e.target_id);
+  }
+
+  const focusNeighbors = new Set<string>();
+  if (focusId) {
+    focusNeighbors.add(focusId);
+    for (const e of validEdges) {
+      if (e.source_id === focusId) focusNeighbors.add(e.target_id);
+      if (e.target_id === focusId) focusNeighbors.add(e.source_id);
+    }
   }
 
   let maxConnectedY = 0;
@@ -229,7 +248,7 @@ function computeHorizontalLayout(
 
   const isolatedRows = rows.filter((r) => !connectedIds.has(r.id));
   const isolatedCols = Math.max(3, Math.ceil(Math.sqrt(Math.max(1, isolatedRows.length))));
-  const isolatedStartY = connectedIds.size > 0 ? maxConnectedY + 110 : 40;
+  const isolatedStartY = connectedIds.size > 0 ? maxConnectedY + 118 : 40;
 
   const rfNodes: Node[] = rows.map((row) => {
     let x = 0;
@@ -242,9 +261,11 @@ function computeHorizontalLayout(
       const idx = isolatedRows.findIndex((ir) => ir.id === row.id);
       const col = idx % isolatedCols;
       const rIdx = Math.floor(idx / isolatedCols);
-      x = 32 + col * (nodeW + 44);
-      y = isolatedStartY + rIdx * (nodeH + 34);
+      x = 36 + col * (nodeW + 52);
+      y = isolatedStartY + rIdx * (nodeH + 40);
     }
+
+    const dimmed = Boolean(focusId && !focusNeighbors.has(row.id));
 
     return {
       id: row.id,
@@ -253,40 +274,58 @@ function computeHorizontalLayout(
       data: {
         row,
         degree: degreeMap.get(row.id) || 0,
-        selected: row.id === selectedId
+        selected: row.id === selectedId,
+        dimmed
       } satisfies GreenFlowNodeData
     };
   });
 
+  const greenStroke = isDarkTheme ? '#8AB09E' : '#264D3E';
+  const yellowStroke = isDarkTheme ? '#E0B46C' : '#8A5A19';
+  const labelBg = isDarkTheme ? '#1B1E24' : '#FFFFFF';
+  const labelInkGreen = isDarkTheme ? '#A8CCBA' : '#264D3E';
+  const labelInkYellow = isDarkTheme ? '#E0B46C' : '#8A5A19';
+
   const rfEdges: Edge[] = validEdges.map((e) => {
     const isYellow = e.publish_state === 'amarillo';
+    const isAdjacentToFocus = Boolean(focusId && (e.source_id === focusId || e.target_id === focusId));
+    const strokeColor = isYellow ? yellowStroke : greenStroke;
+
+    // Aristas sutiles por defecto; resaltadas con etiqueta completa solo al enfocar/seleccionar
+    const opacity = focusId ? (isAdjacentToFocus ? 0.96 : 0.12) : 0.28;
+    const shortRel = RELATION_LABELS_SHORT[e.relation_type] || e.relation_type;
+    const activeLabel = e.label_es ? `${shortRel} · ${e.label_es}` : shortRel;
+
     return {
       id: e.id,
+      type: 'smoothstep',
       source: e.source_id,
       target: e.target_id,
-      label: e.label_es || RELATION_LABELS[e.relation_type] || e.relation_type,
-      animated: isYellow,
+      label: isAdjacentToFocus ? activeLabel : undefined,
+      animated: isYellow && isAdjacentToFocus,
       style: {
-        stroke: isYellow ? '#F59E0B' : '#34D399',
-        strokeWidth: isYellow ? 1.8 : 1.5,
-        strokeDasharray: isYellow ? '5 4' : undefined
+        stroke: strokeColor,
+        strokeWidth: isAdjacentToFocus ? 2.2 : 1.35,
+        strokeDasharray: isYellow ? '5 4' : undefined,
+        opacity,
+        transition: 'opacity 160ms ease, stroke-width 160ms ease'
       },
       labelStyle: {
-        fill: isYellow ? '#FDE68A' : '#A7F3D0',
-        fontSize: 10,
-        fontWeight: 500
+        fill: isYellow ? labelInkYellow : labelInkGreen,
+        fontSize: 10.5,
+        fontWeight: 600
       },
       labelBgStyle: {
-        fill: '#14171A',
-        fillOpacity: 0.88
+        fill: labelBg,
+        fillOpacity: 0.94
       },
       labelBgPadding: [6, 3],
-      labelBgBorderRadius: 4,
+      labelBgBorderRadius: 6,
       markerEnd: {
         type: MarkerType.ArrowClosed,
-        color: isYellow ? '#F59E0B' : '#34D399',
-        width: 14,
-        height: 14
+        color: strokeColor,
+        width: 13,
+        height: 13
       }
     };
   });
@@ -297,6 +336,9 @@ function computeHorizontalLayout(
 const GreenGrafoInner: React.FC = () => {
   const { fitView } = useReactFlow();
 
+  const [themeMode, setThemeMode] = useState<string>(() =>
+    typeof document !== 'undefined' ? document.documentElement.getAttribute('data-grafo-theme') || 'cozy' : 'cozy'
+  );
   const [nodes, setNodes] = useState<GreenNodeRow[]>([]);
   const [edges, setEdges] = useState<GreenEdgeRow[]>([]);
   const [dossiers, setDossiers] = useState<GreenDossierRow[]>([]);
@@ -314,14 +356,27 @@ const GreenGrafoInner: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos');
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState<boolean>(false);
+
+  const isDarkTheme = themeMode === 'dark';
+
+  useEffect(() => {
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail) setThemeMode(detail);
+      else setThemeMode(document.documentElement.getAttribute('data-grafo-theme') || 'cozy');
+    };
+    window.addEventListener('tgp-grafo-theme-change', onThemeChange);
+    return () => window.removeEventListener('tgp-grafo-theme-change', onThemeChange);
+  }, []);
 
   const flashToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 3800);
   };
 
-  const loadGraph = useCallback(async () => {
+  const loadGraph = useCallback(async (applyInitialCountryDefault = false) => {
     setLoading(true);
     setError(null);
     try {
@@ -339,10 +394,29 @@ const GreenGrafoInner: React.FC = () => {
       setDossiers(loadedDossiers);
 
       if (typeof window !== 'undefined') {
-        const slugParam = (new URLSearchParams(window.location.search).get('slug') || '').trim().toLowerCase();
+        const params = new URLSearchParams(window.location.search);
+        const slugParam = (params.get('slug') || '').trim().toLowerCase();
+        const paisParam = (params.get('pais') || params.get('country') || '').trim().toLowerCase();
+        const showAllParam = params.get('all') === '1';
+
         if (slugParam) {
           const match = loadedNodes.find((n) => n.slug.toLowerCase() === slugParam);
-          if (match) setSelectedNodeId(match.id);
+          if (match) {
+            setSelectedNodeId(match.id);
+            if (applyInitialCountryDefault && match.country_es) {
+              setCountryFilter(match.country_es);
+            }
+          }
+        } else if (applyInitialCountryDefault && !showAllParam) {
+          if (paisParam) {
+            const matchedCountry = loadedNodes.find(
+              (n) => slugifyCountry(n.country_es) === paisParam || n.country_es.toLowerCase() === paisParam
+            )?.country_es;
+            if (matchedCountry) setCountryFilter(matchedCountry);
+          } else {
+            const hasArgentina = loadedNodes.find((n) => n.country_es.toLowerCase() === 'argentina')?.country_es;
+            if (hasArgentina) setCountryFilter(hasArgentina);
+          }
         }
       }
     } catch {
@@ -353,7 +427,7 @@ const GreenGrafoInner: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void loadGraph();
+    void loadGraph(true);
   }, [loadGraph]);
 
   const degreeMap = useMemo(() => {
@@ -408,9 +482,11 @@ const GreenGrafoInner: React.FC = () => {
     degreeMap
   ]);
 
+  const activeFocusId = hoveredNodeId || selectedNodeId;
+
   const { rfNodes, rfEdges } = useMemo(
-    () => computeHorizontalLayout(filteredNodes, edges, degreeMap, selectedNodeId),
-    [filteredNodes, edges, degreeMap, selectedNodeId]
+    () => computeHorizontalLayout(filteredNodes, edges, degreeMap, selectedNodeId, activeFocusId, isDarkTheme),
+    [filteredNodes, edges, degreeMap, selectedNodeId, activeFocusId, isDarkTheme]
   );
 
   useEffect(() => {
@@ -531,20 +607,29 @@ const GreenGrafoInner: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-3rem)] bg-[#14171A] text-[#E6E3DC] flex flex-col font-['Plus_Jakarta_Sans',sans-serif]">
+    <div className="cabina-green-flow min-h-[calc(100vh-3rem)] bg-[var(--cabina-bg)] text-[var(--cabina-text)] flex flex-col font-['Plus_Jakarta_Sans',sans-serif] transition-colors duration-200">
       {/* Barra superior de filtros Atlas Verde */}
-      <div className="border-b border-emerald-500/20 bg-[#171B1E] px-3.5 sm:px-6 py-3 space-y-2.5">
+      <div className="border-b border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-3.5 sm:px-6 py-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[10.5px] uppercase tracking-[0.2em] text-emerald-400 font-semibold">
+            <span className="text-[10.5px] uppercase tracking-[0.2em] text-[var(--green-text)] font-semibold">
               ATLAS VERDE
             </span>
-            <h1 className="font-['Gloock',serif] text-lg sm:text-xl text-[#F5F3EE]">
+            <h1 className="font-['Gloock',serif] text-lg sm:text-xl text-[var(--cabina-text)]">
               Green Grafo
             </h1>
-            <span className="text-xs text-[#9FA4AE]">
+            <span className="text-xs text-[var(--cabina-text-muted)] tabular-nums">
               {rfNodes.length}/{counts.total} nodos · {rfEdges.length} aristas
             </span>
+            {countryFilter && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--green-text)] cursor-pointer transition-colors"
+              >
+                Ver todos ({counts.total})
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -563,9 +648,9 @@ const GreenGrafoInner: React.FC = () => {
                 className={`rounded-full px-3 py-1 text-[11.5px] font-medium transition cursor-pointer border ${
                   statusFilter === st.id
                     ? st.id === 'amarillo'
-                      ? 'bg-[#3A2E14] text-amber-200 border-amber-400/60 font-semibold'
-                      : 'bg-emerald-900/75 text-emerald-200 border-emerald-400/50 font-semibold'
-                    : 'bg-[#121518] text-[#9CA3AF] border-white/10 hover:text-[#E5E7EB]'
+                      ? 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border-[color:var(--yellow-border)] font-semibold'
+                      : 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)] font-semibold'
+                    : 'bg-[var(--cabina-surface-subtle)] text-[var(--cabina-text-muted)] border-[color:var(--cabina-border)] hover:text-[var(--cabina-text)]'
                 }`}
               >
                 {st.label}
@@ -574,8 +659,8 @@ const GreenGrafoInner: React.FC = () => {
 
             <button
               type="button"
-              onClick={loadGraph}
-              className="rounded-full border border-white/10 bg-[#121518] px-3 py-1 text-[11.5px] text-[#CBD5E1] hover:bg-white/5 cursor-pointer"
+              onClick={() => void loadGraph(false)}
+              className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-3 py-1 text-[11.5px] text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
             >
               Actualizar
             </button>
@@ -588,7 +673,7 @@ const GreenGrafoInner: React.FC = () => {
             value={continentFilter}
             onChange={(e) => setContinentFilter(e.target.value)}
             aria-label="Filtrar por Territorio"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
             <option value="">Territorio: Todos</option>
             {filterOptions.continents.map((c) => (
@@ -602,7 +687,7 @@ const GreenGrafoInner: React.FC = () => {
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filtrar por Naturaleza"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
             <option value="">Naturaleza: Todas</option>
             {filterOptions.categories.map((c) => (
@@ -616,7 +701,7 @@ const GreenGrafoInner: React.FC = () => {
             value={biomeFilter}
             onChange={(e) => setBiomeFilter(e.target.value)}
             aria-label="Filtrar por Bioma"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
             <option value="">Bioma: Todos</option>
             {filterOptions.biomes.map((b) => (
@@ -630,7 +715,7 @@ const GreenGrafoInner: React.FC = () => {
             value={vibeFilter}
             onChange={(e) => setVibeFilter(e.target.value)}
             aria-label="Filtrar por Vibe"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
             <option value="">Vibe: Todos</option>
             {filterOptions.vibes.map((v) => (
@@ -644,7 +729,7 @@ const GreenGrafoInner: React.FC = () => {
             value={reliefFilter}
             onChange={(e) => setReliefFilter(e.target.value as ReliefFilter)}
             aria-label="Filtrar por Relieve"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
             <option value="todos">Relieve: Todos</option>
             <option value="bajo">Costero / Bajo (&lt; 300 m)</option>
@@ -657,9 +742,9 @@ const GreenGrafoInner: React.FC = () => {
             value={countryFilter}
             onChange={(e) => setCountryFilter(e.target.value)}
             aria-label="Filtrar por País"
-            className="rounded-lg border border-white/10 bg-[#121518] px-2.5 py-1.5 text-xs text-[#E5E7EB] outline-none focus:border-emerald-400"
+            className="rounded-lg border border-[color:var(--green-border)] bg-[var(--cabina-input-bg)] px-2.5 py-1.5 text-xs text-[var(--cabina-text)] outline-none focus:border-[color:var(--green-accent)]"
           >
-            <option value="">País: Todos</option>
+            <option value="">País: Todos ({counts.total})</option>
             {filterOptions.countries.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -671,7 +756,7 @@ const GreenGrafoInner: React.FC = () => {
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-1.5 text-xs text-emerald-200 hover:bg-emerald-900/50 cursor-pointer"
+              className="rounded-lg border border-[color:var(--green-border)] bg-[var(--green-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--green-text)] hover:bg-[var(--green-surface-hover)] cursor-pointer"
             >
               Limpiar filtros
             </button>
@@ -679,12 +764,12 @@ const GreenGrafoInner: React.FC = () => {
         </div>
 
         {toast && (
-          <div className="rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-3 py-2 text-xs text-emerald-200">
+          <div className="rounded-lg border border-[color:var(--green-border)] bg-[var(--green-surface)] px-3 py-2 text-xs font-medium text-[var(--green-text)]">
             {toast}
           </div>
         )}
         {error && (
-          <div className="rounded-lg border border-rose-500/60 bg-[#3B191E] px-3 py-2 text-xs text-rose-200">
+          <div className="rounded-lg border border-[color:var(--danger-border)] bg-[var(--danger-surface)] px-3 py-2 text-xs text-[var(--danger-text)]">
             {error}
           </div>
         )}
@@ -694,19 +779,19 @@ const GreenGrafoInner: React.FC = () => {
       <div className="relative flex-1 min-h-[68vh] flex">
         <div className="flex-1 relative">
           {loading ? (
-            <div className="absolute inset-0 flex items-center justify-center text-xs text-[#9FA4AE]">
+            <div className="absolute inset-0 flex items-center justify-center text-xs text-[var(--cabina-text-muted)]">
               Cargando grafo de The Green Puzzle…
             </div>
           ) : rfNodes.length === 0 ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-[#9FA4AE] px-4 text-center">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-[var(--cabina-text-muted)] px-4 text-center">
               <div>No hay nodos que coincidan con estos filtros.</div>
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="rounded-full border border-emerald-400/40 bg-emerald-950/50 px-4 py-1.5 text-xs font-semibold text-emerald-200 cursor-pointer"
+                  className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] px-4 py-1.5 text-xs font-semibold text-[var(--green-text)] cursor-pointer"
                 >
-                  Restablecer filtros
+                  Ver todos ({counts.total})
                 </button>
               )}
             </div>
@@ -716,21 +801,23 @@ const GreenGrafoInner: React.FC = () => {
               edges={rfEdges}
               nodeTypes={NODE_TYPES}
               onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+              onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)}
+              onNodeMouseLeave={() => setHoveredNodeId(null)}
               onPaneClick={() => setSelectedNodeId(null)}
               fitView
               minZoom={0.18}
               maxZoom={1.8}
               proOptions={{ hideAttribution: true }}
             >
-              <Background color="#2A3234" gap={22} size={1.2} />
-              <Controls className="!bg-[#1B2024] !border-white/10 !text-[#E5E7EB]" />
+              <Background color={isDarkTheme ? '#313842' : '#C5BEB2'} gap={24} size={1.25} />
+              <Controls />
               <MiniMap
                 nodeColor={(n) => {
                   const row = (n.data as GreenFlowNodeData | undefined)?.row;
-                  return row?.publish_state === 'amarillo' ? '#F59E0B' : '#34D399';
+                  if (row?.publish_state === 'amarillo') return isDarkTheme ? '#D9A85B' : '#B87D24';
+                  return isDarkTheme ? '#7AA892' : '#264D3E';
                 }}
-                maskColor="rgba(16, 20, 22, 0.72)"
-                className="!bg-[#171B1E] !border !border-white/10"
+                maskColor={isDarkTheme ? 'rgba(20, 23, 28, 0.72)' : 'rgba(248, 245, 240, 0.72)'}
               />
             </ReactFlow>
           )}
@@ -738,30 +825,32 @@ const GreenGrafoInner: React.FC = () => {
 
         {/* Panel lateral compacto al seleccionar un nodo */}
         {selectedNode && (
-          <aside className="w-full sm:w-[340px] shrink-0 border-l border-white/10 bg-[#171B1E] p-4 overflow-y-auto space-y-3.5 shadow-2xl z-20">
+          <aside className="w-full sm:w-[348px] shrink-0 border-l border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 overflow-y-auto space-y-3.5 shadow-lg z-20">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className={`inline-block h-2.5 w-2.5 rounded-full ${
-                      selectedIsYellow ? 'bg-amber-400' : 'bg-emerald-400'
+                      selectedIsYellow ? 'bg-[var(--yellow-dot)]' : 'bg-[var(--green-dot)]'
                     }`}
                   />
                   <span
                     className={`text-[10.5px] font-semibold uppercase tracking-wider ${
-                      selectedIsYellow ? 'text-amber-300' : 'text-emerald-300'
+                      selectedIsYellow ? 'text-[var(--yellow-text)]' : 'text-[var(--green-text)]'
                     }`}
                   >
                     {selectedIsYellow ? 'Zona Amarilla' : 'Verde (Oficial)'}
                   </span>
                   {selectedNode.wikidata_id && (
-                    <span className="text-[10.5px] text-[#8E98A8] font-mono">{selectedNode.wikidata_id}</span>
+                    <span className="text-[10.5px] text-[var(--cabina-text-muted)] font-mono">
+                      {selectedNode.wikidata_id}
+                    </span>
                   )}
                 </div>
-                <h2 className="font-['Gloock',serif] text-lg text-[#F5F3EE] leading-snug">
+                <h2 className="font-['Gloock',serif] text-lg text-[var(--cabina-text)] leading-snug">
                   {selectedNode.title_es}
                 </h2>
-                <div className="text-xs text-[#9FA4AE]">
+                <div className="text-xs text-[var(--cabina-text-muted)]">
                   {selectedNode.country_es} · {selectedNode.continent}
                 </div>
               </div>
@@ -770,7 +859,7 @@ const GreenGrafoInner: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedNodeId(null)}
                 aria-label="Cerrar panel"
-                className="rounded-md px-2 py-1 text-xs text-[#9FA4AE] hover:bg-white/10 hover:text-white cursor-pointer"
+                className="rounded-md px-2 py-1 text-xs text-[var(--cabina-text-muted)] hover:bg-[var(--cabina-surface-subtle)] hover:text-[var(--cabina-text)] cursor-pointer"
               >
                 ×
               </button>
@@ -781,32 +870,32 @@ const GreenGrafoInner: React.FC = () => {
                 type="button"
                 disabled={authorizing}
                 onClick={handleAuthorizeSelected}
-                className="w-full rounded-full bg-emerald-400 hover:bg-emerald-300 py-2 text-xs font-bold text-[#072016] cursor-pointer disabled:opacity-50 transition-colors"
+                className="w-full rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] py-2 text-xs font-semibold text-[var(--green-cta-text)] cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {authorizing ? 'Autorizando…' : 'ok-autorizo'}
               </button>
             )}
 
             <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div className="rounded-lg bg-[#121518] border border-white/5 p-2">
-                <div className="text-[#8E98A8]">Naturaleza</div>
-                <div className="text-[#E6E3DC] font-medium">
+              <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
+                <div className="text-[var(--cabina-text-muted)]">Naturaleza</div>
+                <div className="text-[var(--cabina-text)] font-medium">
                   {CATEGORY_LABELS[selectedNode.category] || selectedNode.category}
                 </div>
               </div>
-              <div className="rounded-lg bg-[#121518] border border-white/5 p-2">
-                <div className="text-[#8E98A8]">Bioma</div>
-                <div className="text-[#E6E3DC] font-medium truncate">{selectedNode.biome_id || '—'}</div>
+              <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
+                <div className="text-[var(--cabina-text-muted)]">Bioma</div>
+                <div className="text-[var(--cabina-text)] font-medium truncate">{selectedNode.biome_id || '—'}</div>
               </div>
-              <div className="rounded-lg bg-[#121518] border border-white/5 p-2">
-                <div className="text-[#8E98A8]">Vibe</div>
-                <div className="text-[#E6E3DC] font-medium">
+              <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
+                <div className="text-[var(--cabina-text-muted)]">Vibe</div>
+                <div className="text-[var(--cabina-text)] font-medium">
                   {VIBE_LABELS[selectedNode.vibe_theme || ''] || selectedNode.vibe_theme || '—'}
                 </div>
               </div>
-              <div className="rounded-lg bg-[#121518] border border-white/5 p-2">
-                <div className="text-[#8E98A8]">Relieve / Coords</div>
-                <div className="text-[#E6E3DC] font-medium">
+              <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
+                <div className="text-[var(--cabina-text-muted)]">Relieve / Coords</div>
+                <div className="text-[var(--cabina-text)] font-medium tabular-nums">
                   {selectedNode.elevation_m !== null && selectedNode.elevation_m !== undefined
                     ? `${Math.round(selectedNode.elevation_m)} m`
                     : 'Sin cota'}
@@ -818,15 +907,15 @@ const GreenGrafoInner: React.FC = () => {
             </div>
 
             {selectedNode.summary_es && (
-              <p className="text-xs leading-relaxed text-[#CBD5E1]">{selectedNode.summary_es}</p>
+              <p className="text-xs leading-relaxed text-[var(--cabina-text-secondary)]">{selectedNode.summary_es}</p>
             )}
 
             {selectedIsYellow && selectedDossier?.yellow_reasons && selectedDossier.yellow_reasons.length > 0 && (
-              <div className="rounded-lg border border-amber-500/45 bg-[#292111] p-3 space-y-1">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-amber-300">
+              <div className="rounded-lg border border-[color:var(--yellow-border)] bg-[var(--yellow-surface)] p-3 space-y-1">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--yellow-text)]">
                   Motivos Zona Amarilla
                 </div>
-                <ul className="list-disc pl-4 text-[11.5px] text-amber-100 space-y-1">
+                <ul className="list-disc pl-4 text-[11.5px] text-[var(--yellow-text)] space-y-1">
                   {selectedDossier.yellow_reasons.map((r, i) => (
                     <li key={i}>{r}</li>
                   ))}
@@ -834,26 +923,30 @@ const GreenGrafoInner: React.FC = () => {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-white/10 text-xs font-semibold">
+            <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[color:var(--cabina-border)] text-xs font-semibold">
               <a
                 href={buildDossierUrl(selectedNode, selectedDossier, selectedIsYellow)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={selectedIsYellow ? 'text-amber-300 hover:underline' : 'text-emerald-300 hover:underline'}
+                className={
+                  selectedIsYellow
+                    ? 'text-[var(--yellow-text)] hover:underline'
+                    : 'text-[var(--green-text)] hover:underline'
+                }
               >
                 {selectedIsYellow ? 'Vista previa amarilla ↗' : 'Abrir página HTML ↗'}
               </a>
               <a
                 href="/tgp-app/informes/?destino=green"
-                className="text-[#9CA3AF] hover:text-emerald-200 hover:underline"
+                className="text-[var(--cabina-text-muted)] hover:text-[var(--green-text)] hover:underline"
               >
                 Informes Green
               </a>
             </div>
 
             {selectedNeighbors.length > 0 && (
-              <div className="space-y-1.5 border-t border-white/10 pt-2.5">
-                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8E98A8]">
+              <div className="space-y-1.5 border-t border-[color:var(--cabina-border)] pt-2.5">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--cabina-text-muted)]">
                   Vínculos ({selectedNeighbors.length})
                 </div>
                 <div className="space-y-1">
@@ -863,11 +956,12 @@ const GreenGrafoInner: React.FC = () => {
                         key={edge.id}
                         type="button"
                         onClick={() => setSelectedNodeId(other.id)}
-                        className="w-full text-left rounded-lg border border-white/5 bg-[#121518] hover:border-emerald-400/40 px-2.5 py-1.5 text-xs transition cursor-pointer"
+                        className="w-full text-left rounded-lg border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] hover:border-[color:var(--green-accent)] px-2.5 py-1.5 text-xs transition cursor-pointer"
                       >
-                        <div className="font-medium text-[#E6E3DC] truncate">{other.title_es}</div>
-                        <div className="text-[10.5px] text-[#8E98A8]">
-                          {edge.label_es || RELATION_LABELS[edge.relation_type] || edge.relation_type}
+                        <div className="font-medium text-[var(--cabina-text)] truncate">{other.title_es}</div>
+                        <div className="text-[10.5px] text-[var(--cabina-text-muted)]">
+                          {RELATION_LABELS_SHORT[edge.relation_type] || edge.relation_type}
+                          {edge.label_es ? ` · ${edge.label_es}` : ''}
                         </div>
                       </button>
                     ) : null
