@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { GreenDossierPreviewDrawer } from './GreenDossierPreviewDrawer';
 
 interface InformeItem {
   id: string;
@@ -102,6 +103,7 @@ export default function InformesIndexPanel() {
   const [loadingGreen, setLoadingGreen] = useState(false);
   const [greenError, setGreenError] = useState<string | null>(null);
   const [authorizingSlug, setAuthorizingSlug] = useState<string | null>(null);
+  const [previewGreenSlug, setPreviewGreenSlug] = useState<string | null>(null);
 
   // Pendientes (cola de rescate en 1 clic)
   const [pendientes, setPendientes] = useState<PendingItem[]>([]);
@@ -523,14 +525,23 @@ export default function InformesIndexPanel() {
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-[color:var(--cabina-border)] pt-2.5 text-xs font-semibold">
-                      <a
-                        href={isYellow ? previewUrl : publicUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={isYellow ? 'text-[var(--yellow-text)] hover:underline' : 'text-[var(--green-text)] hover:underline'}
+                      <button
+                        type="button"
+                        onClick={() => setPreviewGreenSlug(item.slug)}
+                        className="text-[var(--green-text)] hover:underline cursor-pointer"
                       >
-                        {isYellow ? 'Vista previa amarilla ↗' : 'Abrir página ↗'}
-                      </a>
+                        Ver vista previa
+                      </button>
+                      {!isYellow && (
+                        <a
+                          href={publicUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[var(--green-text)] hover:underline"
+                        >
+                          Abrir HTML público ↗
+                        </a>
+                      )}
                       <a href={grafoUrl} className="text-[var(--green-text)] hover:underline">
                         Ver en Green Grafo
                       </a>
@@ -840,6 +851,28 @@ export default function InformesIndexPanel() {
           )}
         </div>
       )}
+
+      <GreenDossierPreviewDrawer
+        slug={previewGreenSlug}
+        onClose={() => setPreviewGreenSlug(null)}
+        onAuthorized={(authSlug, res) => {
+          setGreenInformes((prev) => {
+            const updated = prev.map((x) =>
+              x.slug === authSlug
+                ? {
+                    ...x,
+                    semaforo: 'verde' as const,
+                    authorized_at: new Date().toISOString().slice(0, 19).replace('T', ' ')
+                  }
+                : x
+            );
+            return greenSemaforoFilter === 'amarillo' ? updated.filter((x) => x.slug !== authSlug) : updated;
+          });
+          flashToast(
+            `ok-autorizo aplicado (${Number(res.promoted_nodes || 0)} nodos · ${Number(res.promoted_edges || 0)} aristas).`
+          );
+        }}
+      />
     </div>
   );
 }

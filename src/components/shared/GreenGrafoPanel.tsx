@@ -15,6 +15,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import dagre from '@dagrejs/dagre';
+import { GreenDossierPreviewDrawer } from './GreenDossierPreviewDrawer';
 
 interface GreenNodeRow {
   id: string;
@@ -368,6 +369,7 @@ const GreenGrafoInner: React.FC = () => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [authorizing, setAuthorizing] = useState<boolean>(false);
+  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
 
   const isDarkTheme = themeMode === 'dark';
 
@@ -942,18 +944,23 @@ const GreenGrafoInner: React.FC = () => {
             )}
 
             <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[color:var(--cabina-border)] text-xs font-semibold">
-              <a
-                href={buildDossierUrl(selectedNode, selectedDossier, selectedIsYellow)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={
-                  selectedIsYellow
-                    ? 'text-[var(--yellow-text)] hover:underline'
-                    : 'text-[var(--green-text)] hover:underline'
-                }
+              <button
+                type="button"
+                onClick={() => setPreviewSlug(selectedNode.slug)}
+                className="text-[var(--green-text)] hover:underline cursor-pointer"
               >
-                {selectedIsYellow ? 'Vista previa amarilla ↗' : 'Abrir página HTML ↗'}
-              </a>
+                Ver vista previa
+              </button>
+              {!selectedIsYellow && (
+                <a
+                  href={buildDossierUrl(selectedNode, selectedDossier, false)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--green-text)] hover:underline"
+                >
+                  Abrir HTML público ↗
+                </a>
+              )}
               <a
                 href="/tgp-app/informes/?destino=green"
                 className="text-[var(--cabina-text-muted)] hover:text-[var(--green-text)] hover:underline"
@@ -990,6 +997,39 @@ const GreenGrafoInner: React.FC = () => {
           </aside>
         )}
       </div>
+
+      <GreenDossierPreviewDrawer
+        slug={previewSlug}
+        onClose={() => setPreviewSlug(null)}
+        onAuthorized={(authSlug, res) => {
+          const targetNode = nodes.find((n) => n.slug === authSlug);
+          if (targetNode) {
+            const neighborIds = new Set<string>([targetNode.id]);
+            for (const e of edges) {
+              if (e.source_id === targetNode.id) neighborIds.add(e.target_id);
+              if (e.target_id === targetNode.id) neighborIds.add(e.source_id);
+            }
+            setNodes((prev) =>
+              prev.map((n) =>
+                neighborIds.has(n.id) && n.publish_state === 'amarillo' ? { ...n, publish_state: 'verde' } : n
+              )
+            );
+            setEdges((prev) =>
+              prev.map((e) =>
+                (e.source_id === targetNode.id || e.target_id === targetNode.id) && e.publish_state === 'amarillo'
+                  ? { ...e, publish_state: 'verde' }
+                  : e
+              )
+            );
+          }
+          setDossiers((prev) =>
+            prev.map((d) => (d.slug === authSlug ? { ...d, publish_state: 'verde' } : d))
+          );
+          flashToast(
+            `ok-autorizo aplicado (${Number(res.promoted_nodes || 0)} nodos · ${Number(res.promoted_edges || 0)} aristas).`
+          );
+        }}
+      />
     </div>
   );
 };

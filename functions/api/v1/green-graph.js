@@ -1,8 +1,8 @@
 /**
  * functions/api/v1/green-graph.js
- * Endpoint privado de lectura para visualizar el grafo completo de The Green Puzzle (DB_GREEN),
- * conservando 100 % de los campos de filtro del Atlas (continent, country_es, category, biome_id,
- * vibe_theme, elevation_m y publish_state) y el resumen de green_dossiers.
+ * Endpoint privado de lectura para The Green Puzzle (DB_GREEN):
+ *  - GET /api/v1/green-graph              -> grafo completo (nodes, edges, dossiers resumen)
+ *  - GET /api/v1/green-graph?slug=<slug>  -> detalle completo de un dossier + nodos y aristas a 1 salto (para preview al 50%)
  */
 import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse, safeJsonParse } from './_utils.js';
 
@@ -18,6 +18,109 @@ export async function onRequestGet({ request, env }) {
   const db = env.DB_GREEN;
   if (!db) {
     return jsonResponse({ ok: false, error: 'Binding DB_GREEN no configurado.' }, 500, true);
+  }
+
+  const url = new URL(request.url);
+  const slugParam = (url.searchParams.get('slug') || '').trim().toLowerCase();
+
+  if (slugParam) {
+    const [dossierRow, primaryNode] = await Promise.all([
+      db
+        .prepare(
+          `SELECT id, slug, country, kind, title_es, title_en, wikidata_id, biome_id, vibe_theme,
+                  summary_md, dossier_json, hero_r2_key, gallery_json, source_url, license,
+                  publish_state, yellow_reasons_json, created_at, updated_at, authorized_at
+           FROM green_dossiers
+           WHERE slug = ?1
+           LIMIT 1`
+        )
+        .bind(slugParam)
+        .first(),
+      db
+        .prepare(
+          `SELECT id, slug, wikidata_id, unesco_id, title_es, title_en,
+                  continent, country_es, country_en, category, biome_id, vibe_theme,
+                  lat, lng, elevation_m, summary_es, hero_image_url, publish_state, updated_at
+           FROM nodes
+           WHERE slug = ?1
+           LIMIT 1`
+        )
+        .bind(slugParam)
+        .first()
+    ]);
+
+    if (!dossierRow && !primaryNode) {
+      return jsonResponse({ ok: false, error: 'Dossier o nodo no encontrado en DB_GREEN.' }, 404, true);
+    }
+
+    let edges = [];
+    let relatedNodes = primaryNode ? [primaryNode] : [];
+
+    if (primaryNode?.id) {
+      const pid = primaryNode.id;
+      const [edgesRes, neighborsRes] = await Promise.all([
+        db
+          .prepare(
+            `SELECT id, source_id, target_id, relation_type, label_es, label_en, weight, publish_state
+             FROM edges
+             WHERE source_id = ?1 OR target_id = ?1`
+          )
+          .bind(pid)
+          .all(),
+        db
+          .prepare(
+            `SELECT id, slug, wikidata_id, title_es, title_en, continent, country_es, category,
+                    biome_id, vibe_theme, lat, lng, elevation_m, summary_es, publish_state
+             FROM nodes
+             WHERE id = ?1
+                OR id IN (SELECT target_id FROM edges WHERE source_id = ?1)
+                OR id IN (SELECT source_id FROM edges WHERE target_id = ?1)`
+          )
+          .bind(pid)
+          .all()
+      ]);
+      edges = edgesRes?.results || [];
+      relatedNodes = neighborsRes?.results || relatedNodes;
+    }
+
+    const dossier = dossierRow
+      ? {
+          id: dossierRow.id,
+          slug: dossierRow.slug,
+          country: dossierRow.country,
+          kind: dossierRow.kind,
+          title_es: dossierRow.title_es,
+          title_en: dossierRow.title_en,
+          wikidata_id: dossierRow.wikidata_id || null,
+          biome_id: dossierRow.biome_id || null,
+          vibe_theme: dossierRow.vibe_theme || null,
+          summary_md: dossierRow.summary_md || '',
+          dossier: safeJsonParse(dossierRow.dossier_json, {}),
+          hero_r2_key: dossierRow.hero_r2_key || null,
+          gallery: safeJsonParse(dossierRow.gallery_json, []),
+          source_url: dossierRow.source_url || null,
+          license: dossierRow.license || 'CC BY-SA 4.0',
+          publish_state: dossierRow.publish_state,
+          yellow_reasons: safeJsonParse(dossierRow.yellow_reasons_json, []),
+          created_at: dossierRow.created_at,
+          updated_at: dossierRow.updated_at,
+          authorized_at: dossierRow.authorized_at || null
+        }
+      : null;
+
+    return jsonResponse(
+      {
+        ok: true,
+        destino: 'green',
+        slug: slugParam,
+        dossier,
+        primary_node: primaryNode || null,
+        nodes: relatedNodes,
+        edges
+      },
+      200,
+      true
+    );
   }
 
   const [nodesRes, edgesRes, dossiersRes] = await Promise.all([

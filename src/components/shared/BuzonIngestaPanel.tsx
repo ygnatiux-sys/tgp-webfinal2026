@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GreenDossierPreviewDrawer } from './GreenDossierPreviewDrawer';
 
 interface RoomOption {
   slug: string;
@@ -215,9 +216,10 @@ async function consumePendingWebShare(): Promise<{
 export const BuzonIngestaPanel: React.FC = () => {
   const [destination, setDestination] = useState<'historia' | 'green'>('historia');
   const [greenCountry, setGreenCountry] = useState<string>('argentina');
-  const [greenKind, setGreenKind] = useState<'parque' | 'region' | 'bioma'>('parque');
+  const [greenKind, setGreenKind] = useState<'auto' | 'parque' | 'region' | 'bioma'>('auto');
   const [greenReceipt, setGreenReceipt] = useState<GreenReceipt | null>(null);
   const [authorizingGreen, setAuthorizingGreen] = useState<boolean>(false);
+  const [previewSlug, setPreviewSlug] = useState<string | null>(null);
 
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [rawText, setRawText] = useState<string>('');
@@ -666,10 +668,11 @@ export const BuzonIngestaPanel: React.FC = () => {
 
                 <select
                   value={greenKind}
-                  onChange={(e) => setGreenKind(e.target.value as 'parque' | 'region' | 'bioma')}
+                  onChange={(e) => setGreenKind(e.target.value as 'auto' | 'parque' | 'region' | 'bioma')}
                   aria-label="Tipo de ficha Green"
                   className="px-3.5 py-2 rounded-full bg-[var(--cabina-input-bg)] border border-[color:var(--green-border)] text-xs text-[var(--cabina-text)] outline-none cursor-pointer"
                 >
+                  <option value="auto">Tipo: Auto</option>
                   <option value="parque">Tipo: Parque</option>
                   <option value="region">Tipo: Región</option>
                   <option value="bioma">Tipo: Bioma</option>
@@ -830,33 +833,21 @@ export const BuzonIngestaPanel: React.FC = () => {
             )}
 
             <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-semibold">
-              {greenReceipt.semaforo === 'amarillo' ? (
-                <>
-                  <a
-                    href={greenReceipt.yellow_preview_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--yellow-text)] hover:underline"
-                  >
-                    Vista previa amarilla ↗
-                  </a>
-                  <a
-                    href={greenReceipt.dossier_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--cabina-text-muted)] hover:underline"
-                  >
-                    URL pública ↗
-                  </a>
-                </>
-              ) : (
+              <button
+                type="button"
+                onClick={() => setPreviewSlug(greenReceipt.slug)}
+                className="text-[var(--green-text)] hover:underline cursor-pointer"
+              >
+                Ver vista previa
+              </button>
+              {greenReceipt.semaforo === 'verde' && (
                 <a
                   href={greenReceipt.dossier_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-[var(--green-text)] hover:underline"
                 >
-                  Abrir página en Green ↗
+                  Abrir HTML público ↗
                 </a>
               )}
               <a
@@ -950,6 +941,22 @@ export const BuzonIngestaPanel: React.FC = () => {
           </div>
         )}
       </div>
+
+      <GreenDossierPreviewDrawer
+        slug={previewSlug}
+        onClose={() => setPreviewSlug(null)}
+        onAuthorized={(authSlug, res) => {
+          setGreenReceipt((prev) =>
+            prev && prev.slug === authSlug
+              ? {
+                  ...prev,
+                  semaforo: 'verde',
+                  authorizedMessage: `Promovido a verde (${Number(res.promoted_nodes || 0)} nodos · ${Number(res.promoted_edges || 0)} aristas).`
+                }
+              : prev
+          );
+        }}
+      />
     </div>
   );
 };

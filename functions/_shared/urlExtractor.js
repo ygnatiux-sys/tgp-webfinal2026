@@ -91,6 +91,72 @@ function sanitizeMediaWikiExtract(rawExtract) {
     .trim();
 }
 
+async function fetchJsonWithTimeout(url, timeoutMs = 4000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'TGP-Cabina-Extractor/1.0 (https://thegreatpuzzleproject.com; contact@thegreatpuzzleproject.com)',
+        Accept: 'application/json'
+      }
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchWikidataLight(qid) {
+  if (!qid || !/^Q[0-9]+$/i.test(qid)) return null;
+  const url =
+    `https://www.wikidata.org/w/api.php?action=wbgetentities` +
+    `&ids=${encodeURIComponent(qid)}&props=claims|sitelinks&sitefilter=eswiki&format=json`;
+  const data = await fetchJsonWithTimeout(url, 4000);
+  const entity = data?.entities?.[qid];
+  if (!entity) return null;
+
+  const eswikiTitle = String(entity?.sitelinks?.eswiki?.title || '').trim() || null;
+
+  let lat = null;
+  let lng = null;
+  const coordVal = entity?.claims?.P625?.[0]?.mainsnak?.datavalue?.value;
+  if (coordVal && Number.isFinite(Number(coordVal.latitude)) && Number.isFinite(Number(coordVal.longitude))) {
+    lat = Number(coordVal.latitude);
+    lng = Number(coordVal.longitude);
+  }
+
+  let elevationM = null;
+  const elevRaw = entity?.claims?.P2044?.[0]?.mainsnak?.datavalue?.value?.amount;
+  if (elevRaw !== undefined && elevRaw !== null && Number.isFinite(Number(elevRaw))) {
+    elevationM = Math.round(Number(elevRaw));
+  }
+
+  return { eswikiTitle, lat, lng, elevationM };
+}
+
+async function fetchEsWikipediaIntro(eswikiTitle) {
+  if (!eswikiTitle) return '';
+  const url =
+    `https://es.wikipedia.org/w/api.php?action=query` +
+    `&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json` +
+    `&titles=${encodeURIComponent(eswikiTitle)}`;
+  const data = await fetchJsonWithTimeout(url, 4000);
+  const pages = data?.query?.pages || {};
+  const page = Object.values(pages)[0];
+  if (!page || page.missing !== undefined) return '';
+  return String(page.extract || '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, 4500);
+}
+
 async function fetchMediaWikiFastPath(urlObj, domain) {
   const host = urlObj.hostname.toLowerCase();
   let pageTitle = '';
@@ -142,29 +208,55 @@ async function fetchMediaWikiFastPath(urlObj, domain) {
 
     const wikidataId = String(page?.pageprops?.wikibase_item || '').trim() || null;
     const coord = Array.isArray(page.coordinates) && page.coordinates.length > 0 ? page.coordinates[0] : null;
-    const lat = coord && Number.isFinite(Number(coord.lat)) ? Number(coord.lat) : null;
-    const lng = coord && Number.isFinite(Number(coord.lon)) ? Number(coord.lon) : null;
+    let lat = coord && Number.isFinite(Number(coord.lat)) ? Number(coord.lat) : null;
+    let lng = coord && Number.isFinite(Number(coord.lon)) ? Number(coord.lon) : null;
+    let elevationM = null;
     const originalImg = String(page?.original?.source || '').trim();
     const publisher = host.includes('wikivoyage') ? 'Wikivoyage' : 'Wikipedia';
 
-    if (cleanText.length < 400) {
+    let enrichedText = cleanText;
+    let extraSourceNote = '';
+
+    // Enriquecimiento factual liviano (Wikidata + es.wikipedia.org si Wikiviajes es corto o stub)
+    if (host.includes('wikivoyage.org') && wikidataId) {
+      const wd = await fetchWikidataLight(wikidataId);
+      if (wd) {
+        if ((lat === null || lng === null) && wd.lat !== null && wd.lng !== null) {
+          lat = wd.lat;
+          lng = wd.lng;
+        }
+        if (wd.elevationM !== null) {
+          elevationM = wd.elevationM;
+        }
+        if ((cleanText.length < 1800 || isStub) && wd.eswikiTitle) {
+          const wikiIntro = await fetchEsWikipediaIntro(wd.eswikiTitle);
+          if (wikiIntro.length >= 120) {
+            enrichedText = `${cleanText}\n\n--- FUENTE COMPLEMENTARIA: WIKIPEDIA ---\n${wikiIntro}`.trim();
+            extraSourceNote = ` + Wikipedia (${wd.eswikiTitle})`;
+          }
+        }
+      }
+    }
+
+    if (enrichedText.length < 400) {
       return {
         ok: false,
         domain,
-        reason: `texto insuficiente (${cleanText.length} caracteres extraídos)`,
-        charsRead: cleanText.length,
+        reason: `texto insuficiente (${enrichedText.length} caracteres extraídos)`,
+        charsRead: enrichedText.length,
         isStub
       };
     }
 
     const combinedText = [
       `Título: ${title}`,
-      `Fuente: ${publisher} (${domain}) · Licencia: CC BY-SA 4.0`,
+      `Fuente: ${publisher} (${domain})${extraSourceNote} · Licencia: CC BY-SA 4.0`,
       wikidataId ? `Wikidata: ${wikidataId}` : '',
       lat !== null && lng !== null ? `Coordenadas reales: lat=${lat}, lng=${lng}` : '',
+      elevationM !== null ? `Altitud real verificada: ${elevationM} m` : '',
       `URL: ${urlObj.toString()}`,
       '',
-      cleanText
+      enrichedText
     ]
       .filter(Boolean)
       .join('\n')
@@ -182,11 +274,12 @@ async function fetchMediaWikiFastPath(urlObj, domain) {
       wikidata_id: wikidataId,
       lat,
       lng,
+      elevation_m: elevationM,
       isStub,
       editorialImageUrl: originalImg && /^https?:\/\//i.test(originalImg) ? originalImg : '',
-      text: cleanText.slice(0, 14000),
+      text: enrichedText.slice(0, 14000),
       extractedText: combinedText.slice(0, 14000),
-      charsRead: cleanText.length
+      charsRead: enrichedText.length
     };
   } catch (err) {
     const reason = err?.name === 'AbortError' ? 'tiempo de espera agotado' : 'no se pudo consultar MediaWiki';

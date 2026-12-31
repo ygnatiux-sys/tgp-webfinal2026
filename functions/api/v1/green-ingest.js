@@ -60,15 +60,69 @@ function extractJsonFromText(text) {
   return null;
 }
 
+const CLICHE_PATTERNS = [
+  /para[ií]so\s+escondid[oa]/i,
+  /joya\s+oculta/i,
+  /en\s+el\s+coraz[oó]n\s+de/i,
+  /\bm[aá]gic[oa]s?\b/i,
+  /\bimperdibles?\b/i,
+  /experiencia\s+inolvidable/i,
+  /sumerg[ií]te\s+en/i,
+  /sin\s+lugar\s+a\s+dudas/i,
+  /destino\s+[uú]nico/i
+];
+
+function countWords(text) {
+  const clean = String(text || '').trim();
+  if (!clean) return 0;
+  return clean.split(/\s+/).filter(Boolean).length;
+}
+
+function capWords(text, maxWords = 3, fallback = '') {
+  const parts = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return fallback;
+  return parts.slice(0, maxWords).join(' ');
+}
+
+function detectCliches(texts) {
+  const found = [];
+  const joined = texts.filter(Boolean).join('\n');
+  for (const rx of CLICHE_PATTERNS) {
+    const m = joined.match(rx);
+    if (m && m[0]) found.push(m[0]);
+  }
+  return Array.from(new Set(found));
+}
+
+function inferKindFromTitle(title) {
+  const t = String(title || '').toLowerCase();
+  if (/(parque\s+nacional|reserva\s+natural|monumento\s+natural|santuario|parque\s+provincial)/i.test(t)) {
+    return 'parque';
+  }
+  if (/(bioma|ecorregi[oó]n|selva\s+|estepa\s+|bosque\s+andino|humedal|arrecife)/i.test(t)) {
+    return 'bioma';
+  }
+  if (/(sierra|sierras|cordillera|meseta|cuenca|valle|puna|chaco|pampa|patagonia|regi[oó]n|altiplan)/i.test(t)) {
+    return 'region';
+  }
+  return 'parque';
+}
+
 function buildGreenPrompt(cleanText, hints = {}) {
   const allowedBiomes = Array.isArray(hints.allowedBiomes) ? hints.allowedBiomes.filter(Boolean) : [];
+  const isAutoKind = !hints.kind || hints.kind === 'auto';
   const hintLines = [
     hints.country ? `- País sugerido (ISO2 o código corto): ${hints.country}` : '',
-    hints.kind ? `- Tipo sugerido (kind): ${hints.kind}` : '',
+    isAutoKind
+      ? '- Tipo (kind): AUTO — clasificá con rigor entre "parque" (área protegida puntual), "region" (sistema serrano, meseta, cuenca o región geográfica amplia; JAMÁS etiquetar una sierra o región como "parque") o "bioma" (ecosistema/ecorregión).'
+      : `- Tipo sugerido (kind): ${hints.kind}`,
     hints.regionHint ? `- Región / contexto: ${hints.regionHint}` : '',
     hints.wikidata_id ? `- Wikidata REAL verificado: ${hints.wikidata_id} (úsalo en dossier y nodo principal)` : '',
     hints.lat !== null && hints.lng !== null
       ? `- Coordenadas REALES verificadas: lat=${hints.lat}, lng=${hints.lng} (úsalas en el nodo principal)`
+      : '',
+    hints.elevation_m !== null && hints.elevation_m !== undefined
+      ? `- Altitud REAL verificada: ${hints.elevation_m} m`
       : '',
     allowedBiomes.length > 0
       ? `- LISTA CERRADA DE biome_id EXISTENTES EN DB_GREEN: ${allowedBiomes.join(', ')}. Regla estricta: elegí el biome_id más fiel de esta lista según la ecorregión real del lugar; PROHIBIDO asignar "andes-patagonicos" a regiones no patagónicas como Sierras Pampeanas, Chaco, Monte, Espinal, Pampa o Cuyo.`
@@ -78,9 +132,12 @@ function buildGreenPrompt(cleanText, hints = {}) {
     .join('\n');
 
   return [
-    'Eres el editor científico y cartográfico de The Green Puzzle Project (atlas de naturaleza, geología, biomas y áreas protegidas).',
-    'Redactá una síntesis ORIGINAL y objetiva en español (y títulos/etiquetas en inglés). PROHIBIDO copiar párrafos literales del texto fuente.',
-    'PROHIBIDO inventar códigos wikidata_id (devolvé null salvo que aparezca literal en los metadatos verificados o en el texto) y PROHIBIDO inventar coordenadas lat/lng si no constan en el insumo.',
+    'Eres el editor científico y cartográfico de The Green Puzzle Project (atlas documental de naturaleza, geología, biomas y áreas protegidas).',
+    'TONO EDITORIAL: documental, sereno, preciso y sobrio, al estilo de una guía de campo naturalista en español rioplatense/neutro limpio. PROHIBIDO copiar párrafos literales del texto fuente.',
+    'CLICHÉS ESTRICTAMENTE PROHIBIDOS: jamás uses "paraíso escondido", "joya oculta", "en el corazón de", "mágico", "imperdible", "experiencia inolvidable", "sumergite en", "sin lugar a dudas" ni "destino único".',
+    'RIGOR FACTUAL ABSOLUTO: NO inventes superficies (area_km2), años de creación (established_year), altitudes (elevation_m), coordenadas (lat/lng), códigos wikidata_id ni especies que no figuren en el texto fuente o en los datos verificados. Si falta un dato, devolvé null.',
+    'CALIDAD DE LAS 5 CAPAS: cada una de las 5 claves de dossier.layers (geologia, clima_hidrologia, biodiversidad, presencia_humana, amenazas_y_futuro) debe tener prosa sustantiva y concreta (apuntá a 45-90 palabras por capa basadas en el insumo).',
+    'ARISTAS CORTAS: las etiquetas label_es y label_en de edges deben tener como MÁXIMO 3 palabras.',
     '',
     hintLines ? `DATOS VERIFICADOS DEL ORIGEN:\n${hintLines}\n` : '',
     'DEVOLVÉ ÚNICAMENTE UN OBJETO JSON RFC 8259 VÁLIDO CON ESTA ESTRUCTURA EXACTA:',
@@ -178,6 +235,7 @@ export async function onRequestPost({ request, env }) {
   let mwWikidataId = null;
   let mwLat = null;
   let mwLng = null;
+  let mwElevationM = null;
   let isStub = false;
   let readSummary = null;
 
@@ -200,6 +258,7 @@ export async function onRequestPost({ request, env }) {
     mwWikidataId = fetched.wikidata_id || null;
     mwLat = fetched.lat ?? null;
     mwLng = fetched.lng ?? null;
+    mwElevationM = fetched.elevation_m ?? null;
     isStub = Boolean(fetched.isStub);
     effectiveText = detectedUrlObj.userNote
       ? `${detectedUrlObj.userNote}\n\n${fetched.extractedText}`
@@ -207,7 +266,7 @@ export async function onRequestPost({ request, env }) {
     readSummary = `Leídos ${Number(fetched.charsRead || 0).toLocaleString('es-AR')} caracteres de ${fetched.domain}`;
   }
 
-  // Paso 2: Consultar lista cerrada de biome_id reales en DB_GREEN + Llamada a Gemini FAST
+  // Paso 2: Consultar lista cerrada de biome_id reales en DB_GREEN + Llamada a Gemini SMART (fallback automático a FAST)
   let allowedBiomes = [];
   try {
     const bRes = await db
@@ -218,13 +277,15 @@ export async function onRequestPost({ request, env }) {
     allowedBiomes = [];
   }
 
+  const requestedKind = body?.kind ? String(body.kind).trim().toLowerCase() : 'auto';
   const prompt = buildGreenPrompt(effectiveText, {
     country: body?.country ? String(body.country).trim().toLowerCase() : '',
-    kind: body?.kind ? String(body.kind).trim().toLowerCase() : '',
+    kind: requestedKind,
     regionHint: body?.regionHint ? String(body.regionHint).trim() : '',
     wikidata_id: mwWikidataId,
     lat: mwLat,
     lng: mwLng,
+    elevation_m: mwElevationM,
     allowedBiomes
   });
 
@@ -241,7 +302,7 @@ export async function onRequestPost({ request, env }) {
   try {
     const out = await fetchGeminiWithFallback(
       env,
-      'FAST',
+      'SMART',
       { contents: [{ role: 'user', parts }] },
       { maxOutputTokens: 8192, responseMimeType: 'application/json' }
     );
@@ -279,8 +340,13 @@ export async function onRequestPost({ request, env }) {
   const titleEn = String(rawDossier.title_en || rawNodes[0]?.title_en || titleEs).trim();
   const dossierSlug = slugify(rawDossier.slug || rawNodes[0]?.slug || titleEs) || `green-${randomShortId()}`;
   const country = slugify(body?.country || rawDossier.country || rawNodes[0]?.country_es || 'global').slice(0, 16) || 'global';
-  const kindRaw = String(body?.kind || rawDossier.kind || 'parque').trim().toLowerCase();
-  const kind = VALID_KINDS.has(kindRaw) ? kindRaw : 'parque';
+  const aiKindRaw = String(rawDossier.kind || '').trim().toLowerCase();
+  const kind =
+    requestedKind && requestedKind !== 'auto' && VALID_KINDS.has(requestedKind)
+      ? requestedKind
+      : VALID_KINDS.has(aiKindRaw)
+        ? aiKindRaw
+        : inferKindFromTitle(titleEs);
   const biomeId = slugify(rawDossier.biome_id || rawNodes[0]?.biome_id || 'ecosistema-general') || 'ecosistema-general';
   const vibeRaw = String(rawDossier.vibe_theme || rawNodes[0]?.vibe_theme || 'forest').trim().toLowerCase();
   const vibeTheme = VALID_VIBES.has(vibeRaw) ? vibeRaw : 'forest';
@@ -340,7 +406,11 @@ export async function onRequestPost({ request, env }) {
       lat: hasCoords ? latNum : 0,
       lng: hasCoords ? lngNum : 0,
       hasCoords,
-      elevation_m: Number.isFinite(Number(n.elevation_m)) ? Math.round(Number(n.elevation_m)) : null,
+      elevation_m: Number.isFinite(Number(n.elevation_m))
+        ? Math.round(Number(n.elevation_m))
+        : idx === 0 && mwElevationM !== null
+          ? mwElevationM
+          : null,
       summary_es: String(n.summary_es || summaryMd).trim().slice(0, 400),
       summary_en: String(n.summary_en || n.summary_es || summaryMd).trim().slice(0, 400),
       flora_fauna_json: JSON.stringify(Array.isArray(n.flora_fauna_json) ? n.flora_fauna_json : [])
@@ -359,8 +429,8 @@ export async function onRequestPost({ request, env }) {
       source_slug: sSlug,
       target_slug: tSlug,
       relation_type: VALID_RELATIONS.has(relRaw) ? relRaw : 'same_biome',
-      label_es: String(e.label_es || 'Vinculado en bioma').trim().slice(0, 140),
-      label_en: String(e.label_en || e.label_es || 'Biome link').trim().slice(0, 140),
+      label_es: capWords(e.label_es, 3, 'Vínculo ecológico'),
+      label_en: capWords(e.label_en || e.label_es, 3, 'Biome link'),
       weight: Number.isFinite(Number(e.weight)) ? Math.max(0.1, Math.min(10, Number(e.weight))) : 1.0
     });
   }
@@ -387,13 +457,52 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
-  // Paso 4: Semáforo binario automático ('verde' | 'amarillo')
+  // Paso 4: Validador editorial determinista + Semáforo binario automático ('verde' | 'amarillo')
   const yellowReasons = [];
   const primaryNode = normNodes[0] || null;
-  if (!primaryNode || !primaryNode.hasCoords) yellowReasons.push('Faltan coordenadas reales (lat/lng) en el nodo principal');
+  if (!primaryNode || !primaryNode.hasCoords) {
+    yellowReasons.push('Faltan coordenadas reales (lat/lng) en el nodo principal');
+  } else {
+    const { lat, lng } = primaryNode;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      yellowReasons.push(`Coordenadas fuera de rango global (lat=${lat}, lng=${lng})`);
+    } else if (country === 'argentina' || country === 'ar') {
+      if (lat < -56 || lat > -21 || lng < -74 || lng > -53) {
+        yellowReasons.push(`Coordenadas fuera de caja geográfica de Argentina (lat=${lat}, lng=${lng})`);
+      }
+    }
+  }
   if (isStub) yellowReasons.push('El artículo origen está marcado como esquema/esbozo (stub)');
   if (normEdges.length === 0) yellowReasons.push('No se detectaron vínculos válidos entre entidades');
   if (!heroR2Key) yellowReasons.push('Sin imagen principal cargada en R2 (hero_r2_key)');
+
+  // Verificación de lista cerrada de biome_id en DB_GREEN
+  if (allowedBiomes.length > 0 && !allowedBiomes.includes(biomeId)) {
+    yellowReasons.push(`biome_id "${biomeId}" fuera de la lista cerrada de DB_GREEN`);
+  }
+
+  // Verificación de clichés turísticos prohibidos
+  const layersObj = rawDossier.layers && typeof rawDossier.layers === 'object' ? rawDossier.layers : {};
+  const clicheHits = detectCliches([
+    summaryMd,
+    rawDossier?.hero?.caption_es,
+    layersObj.geologia,
+    layersObj.clima_hidrologia,
+    layersObj.biodiversidad,
+    layersObj.presencia_humana,
+    layersObj.amenazas_y_futuro,
+    ...normNodes.map((n) => n.summary_es)
+  ]);
+  if (clicheHits.length > 0) {
+    yellowReasons.push(`Cliché turístico detectado: ${clicheHits.join(', ')}`);
+  }
+
+  // Verificación de sustancia en las 5 capas de dossier.layers (>= 40 palabras cada una)
+  const requiredLayers = ['geologia', 'clima_hidrologia', 'biodiversidad', 'presencia_humana', 'amenazas_y_futuro'];
+  const shortLayers = requiredLayers.filter((k) => countWords(layersObj[k]) < 40);
+  if (shortLayers.length > 0) {
+    yellowReasons.push(`dossier_incompleto: capas con < 40 palabras (${shortLayers.join(', ')})`);
+  }
 
   const semaforo = yellowReasons.length === 0 ? 'verde' : 'amarillo';
   const authorizedAt = semaforo === 'verde' ? new Date().toISOString() : null;
