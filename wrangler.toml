@@ -25,6 +25,16 @@ bucket_name = "tgp-private-vault"
 binding = "VECTORIZE_GRAFO"
 index_name = "tgp-grafo-salas-nodos"
 
+# Destino secundario: The Green Puzzle Project (aislado de Historia)
+[[d1_databases]]
+binding = "DB_GREEN"
+database_name = "tgreenp-db"
+database_id = "09ebd4b0-4d4a-4907-b011-1dcc9fa399a7"
+
+[[r2_buckets]]
+binding = "R2_GREEN_ASSETS"
+bucket_name = "tgreenp-assets"
+
 # NOTA: Si querés declarar también tgp-vault-db por archivo wrangler, reemplazá el UUID completo
 # (en tu panel de Cloudflare empieza con 362f6770-f9f8-4cd0...):
 # [[d1_databases]]

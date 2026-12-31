@@ -49,7 +49,43 @@ export async function onRequestGet({ request, env }) {
   }
 
   const url = new URL(request.url);
+  const destino = (url.searchParams.get('destino') || '').trim().toLowerCase();
   const action = (url.searchParams.get('action') || '').trim().toLowerCase();
+
+  // 0. DESTINO SECUNDARIO GREEN (aislado en DB_GREEN, sin tocar DB_BENTO_GRAPH)
+  if (destino === 'green') {
+    const greenDb = env.DB_GREEN;
+    if (!greenDb) {
+      return jsonResponse({ ok: false, error: 'Binding DB_GREEN no configurado.' }, 500, true);
+    }
+    const semaforo = (url.searchParams.get('semaforo') || '').trim().toLowerCase();
+    const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100) || 100));
+    const where = [];
+    const binds = [];
+    if (semaforo === 'verde' || semaforo === 'amarillo') {
+      binds.push(semaforo);
+      where.push(`semaforo = ?${binds.length}`);
+    }
+    binds.push(limit);
+    const sql = `SELECT id, slug, country, kind, title_es, source_url, semaforo, yellow_reasons_json, nodes_added, edges_added, dossier_path, created_at, authorized_at FROM green_ingesta_informes ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC LIMIT ?${binds.length}`;
+    const res = await greenDb.prepare(sql).bind(...binds).all();
+    const informes = (res?.results || []).map((r) => ({
+      id: r.id,
+      slug: r.slug,
+      country: r.country,
+      kind: r.kind,
+      title_es: r.title_es,
+      source_url: r.source_url || null,
+      semaforo: r.semaforo,
+      yellow_reasons: safeJsonParse(r.yellow_reasons_json, []),
+      nodes_added: Number(r.nodes_added || 0),
+      edges_added: Number(r.edges_added || 0),
+      dossier_path: r.dossier_path,
+      created_at: r.created_at,
+      authorized_at: r.authorized_at || null
+    }));
+    return jsonResponse({ ok: true, destino: 'green', count: informes.length, informes }, 200, true);
+  }
 
   // 1. RESCATE R2: Listar blueprints pendientes
   if (action === 'r2-blueprints') {
