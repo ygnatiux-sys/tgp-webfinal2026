@@ -869,3 +869,138 @@ html[data-grafo-theme="cozy"] #bento-material-root main > svg text {
   fill: var(--text-primary) !important;
   font-weight: 600 !important;
 }
+
+
+/* ==========================================================================
+   CABINA TGP (/tgp-app/*) + PALETA BOTÁNICA SALVIA / BOSQUE (4 TEMAS)
+   Recicla data-grafo-theme ("dark" | "cielo" | "pizarra" | "cozy") y tgp_grafo_theme.
+   Cero impacto en #bento-material-root ni en atlas.*.
+   ========================================================================== */
+
+:root,
+html[data-grafo-theme="dark"] {
+  --cabina-bg: #1B1E24;
+  --cabina-surface: #232730;
+  --cabina-surface-subtle: #1E222B;
+  --cabina-input-bg: #171A20;
+  --cabina-border: #343A46;
+  --cabina-border-strong: #4A5262;
+  --cabina-text: #ECE9E2;
+  --cabina-text-secondary: #C5CBD4;
+  --cabina-text-muted: #98A0AE;
+
+  --cabina-chrome-bg: rgba(27, 30, 36, 0.96);
+  --cabina-chrome-text: #ECE9E2;
+  --cabina-chrome-muted: #B6BDC9;
+  --cabina-chrome-border: #333946;
+  --cabina-chrome-pill-bg: #252A34;
+  --cabina-chrome-pill-hover: #2E3440;
+  --cabina-chrome-pill-active-bg: #B8D6F7;
+  --cabina-chrome-pill-active-text: #0F243D;
+  --cabina-chrome-group-bg: rgba(255, 255, 255, 0.06);
+
+  --cabina-accent: #8BB4E0;
+  --cabina-accent-soft: #223044;
+  --cabina-accent-ink: #CBE0FF;
+  --cabina-cta-bg: #8BB4E0;
+  --cabina-cta-hover: #A4C6EB;
+  --cabina-cta-text: #102033;
+
+  --green-accent: #8AB09E;
+  --green-surface: #1F302A;
+  --green-surface-hover: #273D35;
+  --green-border: #3E5D51;
+  --green-text: #A8CCBA;
+  --green-cta-bg: #8AB09E;
+  --green-cta-hover: #9EC0B0;
+  --green-cta-text: #0F211A;
+  --green-dot: #7AA892;
+
+  --yellow-surface: #2F271B;
+  --yellow-border: #6D5836;
+  --yellow-text: #E0B46C;
+  --yellow-dot: #D9A85B;
+
+  --danger-surface: #331B1F;
+  --danger-border: #7A3540;
+  --danger-text: #F2B3BC;
+
+  --cabina-grid-dot: #313842;
+}
+
+html[data-grafo-theme="cielo"],
+html[data-grafo-theme="pizarra"],
+html[data-grafo-theme="cozy"] {
+  --cabina-bg: var(--bg-canvas);
+  --cabina-surface: var(--bg-surface);
+  --cabina-surface-subtle: var(--bg-surface-subtle);
+  --cabina-input-bg: #FFFFFF;
+  --cabina-border: var(--border-subtle);
+  --cabina-border-strong: var(--border-strong);
+  --cabina-text: var(--text-primary);
+  --cabina-text-secondary: var(--text-secondary);
+  --cabina-text-muted: var(--text-muted);
+
+  --cabina-chrome-bg: var(--chrome-bg);
+  --cabina-chrome-text: var(--chrome-text);
+  --cabina-chrome-muted: var(--chrome-muted);
+  --cabina-chrome-border: var(--chrome-border);
+  --cabina-chrome-pill-bg: var(--chrome-pill-bg);
+  --cabina-chrome-pill-hover: var(--chrome-pill-hover);
+  --cabina-chrome-pill-active-bg: var(--chrome-pill-active-bg);
+  --cabina-chrome-pill-active-text: var(--chrome-pill-active-text);
+  --cabina-chrome-group-bg: var(--chrome-group-bg);
+
+  --cabina-accent: #1F4E78;
+  --cabina-accent-soft: #DCEAF8;
+  --cabina-accent-ink: #133252;
+  --cabina-cta-bg: #1F4E78;
+  --cabina-cta-hover: #173C5E;
+  --cabina-cta-text: #FFFFFF;
+
+  --green-accent: #264D3E;
+  --green-surface: #D6E4D9;
+  --green-surface-hover: #C5D9CA;
+  --green-border: #9BB7A2;
+  --green-text: #264D3E;
+  --green-cta-bg: #264D3E;
+  --green-cta-hover: #1D3D31;
+  --green-cta-text: #F5F8F6;
+  --green-dot: #2E6A54;
+
+  --yellow-surface: #F6ECD6;
+  --yellow-border: #D9C08C;
+  --yellow-text: #8A5A19;
+  --yellow-dot: #B87D24;
+
+  --danger-surface: #FBE9EB;
+  --danger-border: #DDA3AB;
+  --danger-text: #8C1D2C;
+
+  --cabina-grid-dot: #BFCBD8;
+}
+
+html[data-grafo-theme="cozy"] {
+  --cabina-input-bg: #FCFBF8;
+  --cabina-grid-dot: #CBC2B5;
+}
+
+/* Adaptación limpia de controles React Flow en /tgp-app/green-grafo */
+.cabina-green-flow .react-flow__controls {
+  background: var(--cabina-surface) !important;
+  border: 1px solid var(--cabina-border) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12) !important;
+}
+.cabina-green-flow .react-flow__controls-button {
+  background: var(--cabina-surface) !important;
+  color: var(--cabina-text) !important;
+  border-bottom-color: var(--cabina-border) !important;
+  fill: var(--cabina-text) !important;
+}
+.cabina-green-flow .react-flow__controls-button:hover {
+  background: var(--cabina-surface-subtle) !important;
+}
+.cabina-green-flow .react-flow__minimap {
+  background: var(--cabina-surface) !important;
+  border: 1px solid var(--cabina-border) !important;
+}

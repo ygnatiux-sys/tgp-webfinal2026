@@ -10,16 +10,16 @@ import InformesIndexPanel from '../../components/shared/InformesIndexPanel';
   enableTgpAppPwa={true}
 >
   <TgpAppShellNav />
-  <main class="min-h-screen bg-[#131518] px-4 py-8 text-[#E5E7EB] sm:px-6 lg:px-8">
+  <main class="min-h-screen bg-[var(--cabina-bg)] px-4 py-8 text-[var(--cabina-text)] sm:px-6 lg:px-8 transition-colors duration-200">
     <div class="mx-auto max-w-6xl space-y-6">
       <header class="space-y-1.5">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#8FA8C8]">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--cabina-accent)]">
           Archivo Editorial
         </p>
-        <h1 class="font-serif text-2xl font-normal text-[#F5F6F8] sm:text-3xl">
+        <h1 class="font-['Gloock',serif] text-2xl font-normal text-[var(--cabina-text)] sm:text-3xl">
           Informes y Pendientes
         </h1>
-        <p class="max-w-2xl text-sm text-[#9CA3AF]">
+        <p class="max-w-2xl text-sm text-[var(--cabina-text-muted)]">
           Historial de ingresos publicados, control de enlaces compartibles y bandeja de pendientes listos para incorporar al grafo.
         </p>
       </header>

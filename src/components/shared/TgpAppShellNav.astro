@@ -2,8 +2,10 @@
 /**
  * src/components/shared/TgpAppShellNav.astro
  * Barra superior compartida de la Cabina Única Privada (/tgp-app/*).
- * Paleta grafito sobria (#17191C / #222413), adaptable a móvil con scroll horizontal limpio.
+ * Recicla los 4 modos de tema de grafo. (Noche · Cielo · Pizarra · Cozy) vía tgp_grafo_theme.
  */
+import '../../styles/grafo-themes.css';
+
 const pathname = (Astro.url?.pathname || '/tgp-app/').replace(/\/+$/, '') || '/';
 
 interface NavStation {
@@ -26,22 +28,44 @@ const STATIONS: NavStation[] = [
   { id: 'scriptorium', label: 'Scriptorium ↗', href: 'https://scriptorium.thegreatpuzzleproject.com/', external: true }
 ];
 
+const THEME_OPTIONS = [
+  { id: 'dark', label: 'Noche', icon: '☾' },
+  { id: 'cielo', label: 'Cielo', icon: '☁' },
+  { id: 'pizarra', label: 'Pizarra', icon: '◼' },
+  { id: 'cozy', label: 'Cozy', icon: '✦' }
+] as const;
+
 const isHome = pathname === '/tgp-app';
 ---
 
+<script is:inline>
+  (function () {
+    try {
+      var valid = { dark: 1, cielo: 1, pizarra: 1, cozy: 1 };
+      var params = new URLSearchParams(window.location.search);
+      var q = (params.get('theme') || '').toLowerCase();
+      var saved = localStorage.getItem('tgp_grafo_theme');
+      var theme = valid[q] ? q : valid[saved] ? saved : 'cozy';
+      document.documentElement.setAttribute('data-grafo-theme', theme);
+    } catch (e) {
+      document.documentElement.setAttribute('data-grafo-theme', 'cozy');
+    }
+  })();
+</script>
+
 <nav
   aria-label="Cabina Única TGP"
-  class="sticky top-0 z-50 w-full bg-[#17191C]/95 backdrop-blur-md border-b border-white/[0.08] font-['Plus_Jakarta_Sans',sans-serif] select-none"
+  class="sticky top-0 z-50 w-full bg-[var(--cabina-chrome-bg)] backdrop-blur-md border-b border-[color:var(--cabina-chrome-border)] font-['Plus_Jakarta_Sans',sans-serif] select-none transition-colors duration-200"
 >
-  <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 flex items-center justify-between gap-3">
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-6 min-h-12 py-1 flex items-center justify-between gap-2.5">
     <a
       href="/tgp-app/"
       title="Inicio de la Cabina TGP"
       class:list={[
         'inline-flex items-center gap-2 shrink-0 px-2.5 py-1.5 rounded-lg border text-xs font-semibold no-underline transition-colors',
         isHome
-          ? 'bg-[#222413] border-[#8E8B70]/45 text-[#E8E4D8]'
-          : 'bg-transparent border-transparent text-[#D8D6CF] hover:bg-white/[0.05] hover:border-white/[0.08]'
+          ? 'bg-[var(--cabina-chrome-pill-active-bg)] border-[color:var(--cabina-chrome-pill-active-bg)] text-[var(--cabina-chrome-pill-active-text)]'
+          : 'bg-transparent border-transparent text-[var(--cabina-chrome-text)] hover:bg-[var(--cabina-chrome-pill-hover)] hover:border-[color:var(--cabina-chrome-border)]'
       ]}
     >
       <img
@@ -56,7 +80,7 @@ const isHome = pathname === '/tgp-app';
       </span>
     </a>
 
-    <div class="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1">
+    <div class="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
       {STATIONS.map((st) => {
         const active =
           !st.external &&
@@ -72,11 +96,11 @@ const isHome = pathname === '/tgp-app';
               'shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium no-underline transition-colors border',
               active
                 ? st.accent === 'green'
-                  ? 'bg-emerald-300 text-[#07261A] border-emerald-300 font-semibold'
-                  : 'bg-[#B8D6F7] text-[#0F243D] border-[#B8D6F7] font-semibold'
+                  ? 'bg-[var(--green-cta-bg)] text-[var(--green-cta-text)] border-[color:var(--green-cta-bg)] font-semibold'
+                  : 'bg-[var(--cabina-chrome-pill-active-bg)] text-[var(--cabina-chrome-pill-active-text)] border-[color:var(--cabina-chrome-pill-active-bg)] font-semibold'
                 : st.accent === 'green'
-                  ? 'bg-emerald-950/35 text-emerald-300/90 border-emerald-500/25 hover:text-emerald-200 hover:bg-emerald-900/45 hover:border-emerald-400/45'
-                  : 'bg-transparent text-[#B8BEC9] border-transparent hover:text-[#F5F3EE] hover:bg-white/[0.06] hover:border-white/[0.08]'
+                  ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)] hover:bg-[var(--green-surface-hover)] font-semibold'
+                  : 'bg-transparent text-[var(--cabina-chrome-muted)] border-transparent hover:text-[var(--cabina-chrome-text)] hover:bg-[var(--cabina-chrome-pill-hover)] hover:border-[color:var(--cabina-chrome-border)]'
             ]}
           >
             {st.label}
@@ -84,5 +108,72 @@ const isHome = pathname === '/tgp-app';
         );
       })}
     </div>
+
+    <!-- Selector compacto de tema compartido con grafo. (Noche · Cielo · Pizarra · Cozy) -->
+    <div
+      id="cabina-theme-switcher"
+      role="group"
+      aria-label="Seleccionar modo visual"
+      class="inline-flex shrink-0 items-center rounded-full p-0.5 border border-[color:var(--cabina-chrome-border)] bg-[var(--cabina-chrome-group-bg)] text-[11px]"
+    >
+      {THEME_OPTIONS.map((opt) => (
+        <button
+          type="button"
+          data-cabina-theme={opt.id}
+          title={`Cambiar a modo ${opt.label}`}
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-full cursor-pointer transition-colors font-medium text-[var(--cabina-chrome-muted)] hover:text-[var(--cabina-chrome-text)]"
+        >
+          <span aria-hidden="true" class="text-[10px]">{opt.icon}</span>
+          <span class="hidden xl:inline">{opt.label}</span>
+        </button>
+      ))}
+    </div>
   </div>
 </nav>
+
+<script>
+  function initCabinaThemeSwitcher() {
+    const valid = new Set(['dark', 'cielo', 'pizarra', 'cozy']);
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-cabina-theme]'));
+    if (!buttons.length) return;
+
+    function applyTheme(theme: string, persist = false) {
+      const next = valid.has(theme) ? theme : 'cozy';
+      document.documentElement.setAttribute('data-grafo-theme', next);
+      if (persist) {
+        try {
+          localStorage.setItem('tgp_grafo_theme', next);
+        } catch {}
+      }
+      buttons.forEach((btn) => {
+        const active = btn.dataset.cabinaTheme === next;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (active) {
+          btn.style.backgroundColor = 'var(--cabina-chrome-pill-active-bg)';
+          btn.style.color = 'var(--cabina-chrome-pill-active-text)';
+          btn.style.fontWeight = '600';
+        } else {
+          btn.style.backgroundColor = 'transparent';
+          btn.style.color = 'var(--cabina-chrome-muted)';
+          btn.style.fontWeight = '500';
+        }
+      });
+      window.dispatchEvent(new CustomEvent('tgp-grafo-theme-change', { detail: next }));
+    }
+
+    const current = document.documentElement.getAttribute('data-grafo-theme') || 'cozy';
+    applyTheme(current, false);
+
+    buttons.forEach((btn) => {
+      if (btn.dataset.cabinaBound === '1') return;
+      btn.dataset.cabinaBound = '1';
+      btn.addEventListener('click', () => {
+        applyTheme(btn.dataset.cabinaTheme || 'cozy', true);
+      });
+    });
+  }
+
+  initCabinaThemeSwitcher();
+  document.addEventListener('DOMContentLoaded', initCabinaThemeSwitcher);
+  document.addEventListener('astro:page-load', initCabinaThemeSwitcher);
+</script>
