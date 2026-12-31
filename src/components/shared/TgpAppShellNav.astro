@@ -57,7 +57,7 @@ const isHome = pathname === '/tgp-app';
   aria-label="Cabina Única TGP"
   class="sticky top-0 z-50 w-full max-w-full overflow-x-clip bg-[var(--cabina-chrome-bg)] backdrop-blur-md border-b border-[color:var(--cabina-chrome-border)] font-['Plus_Jakarta_Sans',sans-serif] select-none transition-colors duration-200"
 >
-  <div class="max-w-[1440px] mx-auto px-2.5 sm:px-4 min-h-12 py-1 flex items-center justify-between gap-2">
+  <div class="max-w-[1440px] mx-auto px-2 sm:px-4 min-h-12 py-1 flex items-center justify-between gap-1.5 sm:gap-2">
     <a
       href="/tgp-app/"
       title="Inicio de la Cabina TGP"
@@ -75,12 +75,12 @@ const isHome = pathname === '/tgp-app';
         height="18"
         class="w-[18px] h-[18px] rounded-sm shrink-0"
       />
-      <span class="hidden lg:inline tracking-wide font-['Gloock',serif] text-[13px] font-normal">
+      <span class="hidden xl:inline tracking-wide font-['Gloock',serif] text-[13px] font-normal">
         Cabina TGP
       </span>
     </a>
 
-    <div class="min-w-0 flex-1 flex items-center justify-start md:justify-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
+    <div class="min-w-0 flex-1 flex items-center justify-start md:justify-center gap-0.5 sm:gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5">
       {STATIONS.map((st) => {
         const active =
           !st.external &&
@@ -93,7 +93,7 @@ const isHome = pathname === '/tgp-app';
             rel={st.external ? 'noopener noreferrer' : undefined}
             aria-current={active ? 'page' : undefined}
             class:list={[
-              'shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium no-underline transition-colors border',
+              'shrink-0 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium no-underline transition-colors border',
               active
                 ? st.accent === 'green'
                   ? 'bg-[var(--green-cta-bg)] text-[var(--green-cta-text)] border-[color:var(--green-cta-bg)] font-semibold'
@@ -114,16 +114,16 @@ const isHome = pathname === '/tgp-app';
       id="cabina-theme-switcher"
       role="group"
       aria-label="Seleccionar modo visual"
-      class="inline-flex shrink-0 items-center rounded-full p-0.5 border border-[color:var(--cabina-chrome-border)] bg-[var(--cabina-chrome-group-bg)] text-[11px]"
+      class="inline-flex shrink-0 min-w-fit items-center gap-0.5 rounded-full p-0.5 border border-[color:var(--cabina-chrome-border)] bg-[var(--cabina-chrome-group-bg)] text-[11px]"
     >
       {THEME_OPTIONS.map((opt) => (
         <button
           type="button"
           data-cabina-theme={opt.id}
           title={`Cambiar a modo ${opt.label}`}
-          class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-full cursor-pointer transition-colors font-medium text-[var(--cabina-chrome-muted)] hover:text-[var(--cabina-chrome-text)] whitespace-nowrap"
+          class="inline-flex shrink-0 items-center justify-center gap-1 min-w-[26px] px-2 py-1 rounded-full cursor-pointer transition-colors font-medium text-[var(--cabina-chrome-muted)] hover:text-[var(--cabina-chrome-text)] whitespace-nowrap"
         >
-          <span aria-hidden="true" class="text-[10px]">{opt.icon}</span>
+          <span aria-hidden="true" class="text-[11px] leading-none">{opt.icon}</span>
           <span class="hidden 2xl:inline">{opt.label}</span>
         </button>
       ))}

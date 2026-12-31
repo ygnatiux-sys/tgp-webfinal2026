@@ -993,6 +993,34 @@ html[data-grafo-theme="pizarra"] {
   --cabina-grid-dot: #B9C5D2;
 }
 
+/* Puente de tokens --atlas-* dentro de .cabina-green-flow para reciclar los 8 lentes de atlas.
+   respetando los 4 modos de tema (Cozy, Cielo, Pizarra, Noche) sin forzar fondo oscuro. */
+.cabina-green-flow {
+  --atlas-bg: var(--cabina-canvas);
+  --atlas-bg-elevated: var(--cabina-surface-subtle);
+  --atlas-surface: var(--cabina-surface);
+  --atlas-surface-hover: var(--cabina-surface-subtle);
+  --atlas-surface-glass: var(--cabina-chrome-bg);
+  --atlas-border: var(--cabina-border);
+  --atlas-border-strong: var(--cabina-border-strong);
+  --atlas-text: var(--cabina-text-secondary);
+  --atlas-text-strong: var(--cabina-text);
+  --atlas-muted: var(--cabina-text-muted);
+  --atlas-accent: var(--green-accent);
+  --atlas-accent-soft: var(--green-surface);
+  --atlas-accent-border: var(--green-border);
+  --atlas-pastel-blue: var(--cabina-accent-soft);
+  --atlas-sage: var(--green-text);
+  --atlas-sage-soft: var(--green-surface);
+  --atlas-sand: var(--yellow-text);
+  --atlas-sand-soft: var(--yellow-surface);
+  --atlas-lavender: var(--cabina-accent);
+  --atlas-lavender-soft: var(--cabina-accent-soft);
+  --atlas-terracotta: var(--danger-text);
+  --atlas-terracotta-soft: var(--danger-surface);
+  --atlas-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
 /* Adaptación completa del lienzo, controles y MiniMap de React Flow en /tgp-app/green-grafo */
 .cabina-green-flow .react-flow,
 .cabina-green-flow .react-flow__renderer,
