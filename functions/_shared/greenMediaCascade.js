@@ -19,6 +19,38 @@ const REJECTED_MIME_RE = /^image\/(svg\+xml|gif|tiff)/i;
 const REJECTED_TERM_RE =
   /(?:^|[^a-z0-9])(map|mapa|locator|coat[_\s-]?of[_\s-]?arms|escudo|flag|bandera|logo|icon|diagram|sign|cartel|placa|route[_\s-]?map)(?:$|[^a-z0-9])/i;
 
+const NEGATIVE_FAUNA_RE =
+  /(?:^|[^a-z0-9])(spider|arana|arachnid|insect|insecto|beetle|larva|moth|fly|ant|specimen|herbarium)(?:$|[^a-z0-9])/i;
+
+const NEGATIVE_URBAN_RUIN_RE =
+  /(?:^|[^a-z0-9])(museum|ruin|ruinas|jesuit|jesuitica|church|iglesia|building|edificio|hotel|plaque|street|road|ruta|bridge|puente|train|tren|airport|ticket|entrance|entrada|parking)(?:$|[^a-z0-9])/i;
+
+const POSITIVE_LANDSCAPE_RE =
+  /(?:^|[^a-z0-9])(falls|cataratas|landscape|paisaje|panorama|vista|glacier|glaciar|mountain|valley|valle|river|rio|forest|selva|bosque|lagoon|laguna|sunset|aerial)(?:$|[^a-z0-9])/i;
+
+const TITLE_STOPWORDS = new Set([
+  'parque', 'nacional', 'reserva', 'natural', 'area', 'protegida', 'provincial', 'monumento',
+  'national', 'park', 'reserve', 'nature', 'region', 'ecoregion', 'biome', 'bioma',
+  'del', 'las', 'los', 'una', 'uno', 'con', 'por', 'para', 'the', 'and', 'of', 'in', 'de', 'la', 'el', 'y', 'en'
+]);
+
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractDistinctiveTitleKeywords(title) {
+  const norm = normalizeSearchText(title);
+  if (!norm) return [];
+  return norm
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3 && !TITLE_STOPWORDS.has(w));
+}
+
 const RECOGNIZED_LICENSE_RE =
   /(cc0|cc[\s_-]?by[\s_-]?sa|cc[\s_-]?by|public[\s_-]?domain|pdm|nasa|unsplash|pexels|by-sa|by\s+\d|gfdl)/i;
 
@@ -102,17 +134,27 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = CONNECTOR_TIM
 // 1. CONECTOR WIKIMEDIA COMMONS / WIKIVIAJES / WIKIDATA
 // ============================================================================
 
-function mapCommonsImagePages(pagesObj) {
+function mapCommonsImagePages(pagesObj, { requireKeywordMatch = false, keywords = [] } = {}) {
   const out = [];
   for (const p of Object.values(pagesObj || {})) {
     const info = Array.isArray(p?.imageinfo) ? p.imageinfo[0] : null;
     if (!info?.url) continue;
     const ext = info.extmetadata || {};
+    const titleClean = String(p.title || '').replace(/^File:/i, '').trim();
+    const description = stripHtmlTags(ext.ImageDescription?.value || ext.ObjectName?.value || '').slice(0, 300);
+
+    if (requireKeywordMatch && keywords.length > 0) {
+      const hay = normalizeSearchText(`${titleClean} ${description}`);
+      const matchesAny = keywords.some((kw) => hay.includes(kw));
+      if (!matchesAny) continue;
+    }
+
     const license = stripHtmlTags(ext.LicenseShortName?.value || ext.License?.value || '');
     const author = stripHtmlTags(ext.Artist?.value || ext.Credit?.value || 'Wikimedia Commons');
     out.push({
       source_repo: 'wikimedia',
-      title: String(p.title || '').replace(/^File:/i, '').trim(),
+      title: titleClean,
+      description,
       url: String(info.url).trim(),
       source_url: String(info.descriptionurl || info.url).trim(),
       width: Number(info.width || 0),
@@ -128,6 +170,7 @@ function mapCommonsImagePages(pagesObj) {
 export async function fetchWikimediaCandidates({ title = '', query = '', wikidataId = null } = {}) {
   const candidates = [];
   const searchTerm = String(query || title || '').trim();
+  const titleKeywords = extractDistinctiveTitleKeywords(title || searchTerm);
   let commonsCategory = null;
   let mainFileP18 = null;
 
@@ -153,7 +196,7 @@ export async function fetchWikimediaCandidates({ title = '', query = '', wikidat
       `https://commons.wikimedia.org/w/api.php?action=query` +
       `&titles=${encodeURIComponent(fileTitle)}` +
       `&prop=imageinfo&iiprop=url|size|mime|extmetadata&format=json`;
-    tasks.push(fetchJsonWithTimeout(u));
+    tasks.push({ isSearch: false, promise: fetchJsonWithTimeout(u) });
   }
 
   if (commonsCategory) {
@@ -162,7 +205,7 @@ export async function fetchWikimediaCandidates({ title = '', query = '', wikidat
       `https://commons.wikimedia.org/w/api.php?action=query` +
       `&generator=categorymembers&gcmtitle=${encodeURIComponent(catTitle)}&gcmtype=file&gcmlimit=16` +
       `&prop=imageinfo&iiprop=url|size|mime|extmetadata&format=json`;
-    tasks.push(fetchJsonWithTimeout(u));
+    tasks.push({ isSearch: false, promise: fetchJsonWithTimeout(u) });
   }
 
   if (searchTerm) {
@@ -170,15 +213,21 @@ export async function fetchWikimediaCandidates({ title = '', query = '', wikidat
       `https://commons.wikimedia.org/w/api.php?action=query` +
       `&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(searchTerm)}&gsrlimit=14` +
       `&prop=imageinfo&iiprop=url|size|mime|extmetadata&format=json`;
-    tasks.push(fetchJsonWithTimeout(u));
+    tasks.push({ isSearch: true, promise: fetchJsonWithTimeout(u) });
   }
 
-  const results = await Promise.allSettled(tasks);
-  for (const r of results) {
+  const results = await Promise.allSettled(tasks.map((t) => t.promise));
+  results.forEach((r, idx) => {
     if (r.status === 'fulfilled' && r.value?.query?.pages) {
-      candidates.push(...mapCommonsImagePages(r.value.query.pages));
+      const isSearch = tasks[idx]?.isSearch === true;
+      candidates.push(
+        ...mapCommonsImagePages(r.value.query.pages, {
+          requireKeywordMatch: isSearch,
+          keywords: titleKeywords
+        })
+      );
     }
-  }
+  });
 
   return candidates;
 }
@@ -479,31 +528,47 @@ function classifyLayoutFit(ratio) {
   return null;
 }
 
-function isHardRejected(c) {
+function isHardRejected(c, entityKind = 'protected_area') {
   if (!c || !c.url || !/^https?:\/\//i.test(c.url)) return true;
   if (REJECTED_EXT_RE.test(c.url) || REJECTED_MIME_RE.test(String(c.mime || ''))) return true;
   if (REJECTED_TERM_RE.test(String(c.url)) || REJECTED_TERM_RE.test(String(c.title || ''))) return true;
+
+  const normalizedMeta = normalizeSearchText(`${c.url || ''} ${c.title || ''} ${c.description || ''}`);
+  if (entityKind !== 'taxon' && NEGATIVE_FAUNA_RE.test(normalizedMeta)) return true;
+  if (entityKind !== 'cultural_landscape' && NEGATIVE_URBAN_RUIN_RE.test(normalizedMeta)) return true;
+
   if (!c.license || !RECOGNIZED_LICENSE_RE.test(String(c.license))) return true;
   if (!Number.isFinite(Number(c.width)) || !Number.isFinite(Number(c.height))) return true;
   if (Number(c.width) <= 0 || Number(c.height) <= 0) return true;
   return false;
 }
 
-export function scoreAndFilterCandidates(rawCandidates = []) {
+export function scoreAndFilterCandidates(rawCandidates = [], options = {}) {
+  const { entityKind = 'protected_area' } = options || {};
   const seenUrls = new Set();
+  const seenAuthorTitles = new Set();
   const clean = [];
 
   for (const raw of rawCandidates) {
-    if (isHardRejected(raw)) continue;
+    if (isHardRejected(raw, entityKind)) continue;
     const key = normalizeUrlKey(raw.url);
     if (seenUrls.has(key)) continue;
+
+    const authorNorm = normalizeSearchText(raw.author || '');
+    const titleNorm = normalizeSearchText(raw.title || '');
+    const authorTitleKey = `${authorNorm}::${titleNorm}`;
+    if (authorNorm && titleNorm && seenAuthorTitles.has(authorTitleKey)) continue;
+
     seenUrls.add(key);
+    if (authorNorm && titleNorm) seenAuthorTitles.add(authorTitleKey);
 
     const width = Math.round(Number(raw.width));
     const height = Math.round(Number(raw.height));
     const ratio = Number((width / height).toFixed(3));
     const longSide = Math.max(width, height);
     const layout_fit = classifyLayoutFit(ratio);
+    const normalizedMeta = normalizeSearchText(`${raw.title || ''} ${raw.description || ''}`);
+    const landscapeBonus = POSITIVE_LANDSCAPE_RE.test(normalizedMeta) ? 22 : 0;
 
     clean.push({
       ...raw,
@@ -511,7 +576,8 @@ export function scoreAndFilterCandidates(rawCandidates = []) {
       height,
       aspect_ratio: ratio,
       longSide,
-      layout_fit
+      layout_fit,
+      landscapeBonus
     });
   }
 
@@ -524,7 +590,7 @@ export function scoreAndFilterCandidates(rawCandidates = []) {
       const dist32 = Math.abs(c.aspect_ratio - 1.5);
       const ratioScore = dist169 <= 0.14 ? 35 : dist32 <= 0.08 ? 28 : 15;
       const resScore = Math.min(25, Math.round(c.width / 120));
-      return { ...c, heroScore: sourceBonus + ratioScore + resScore };
+      return { ...c, heroScore: sourceBonus + ratioScore + resScore + (c.landscapeBonus || 0) };
     })
     .sort((a, b) => b.heroScore - a.heroScore);
 
@@ -539,35 +605,54 @@ export function scoreAndFilterCandidates(rawCandidates = []) {
           c.layout_fit === 'spread_16_9' ? 40 : c.layout_fit === 'editorial_3_2' ? 28 : 18;
         const sourceBonus = Math.round((HERO_SOURCE_PRIORITY[c.source_repo] || 40) * 0.45);
         const resBonus = Math.min(35, Math.round(c.longSide / 100));
-        return { ...c, magScore: fitBonus + sourceBonus + resBonus };
+        return { ...c, magScore: fitBonus + sourceBonus + resBonus + (c.landscapeBonus || 0) };
       })
       .sort((a, b) => b.magScore - a.magScore);
 
     const selected = [];
     const repoCount = new Map();
+    const authorCount = new Map();
+    const pickedKeys = new Set();
     let verticalCount = 0;
 
-    // Pasada 1: diversidad estricta (máx 2 del mismo repo, máx 2 verticales)
+    const addCandidate = (c) => {
+      selected.push(c);
+      pickedKeys.add(normalizeUrlKey(c.url));
+      repoCount.set(c.source_repo, (repoCount.get(c.source_repo) || 0) + 1);
+      const aKey = normalizeSearchText(c.author || '');
+      if (aKey) authorCount.set(aKey, (authorCount.get(aKey) || 0) + 1);
+      if (c.layout_fit === 'cover_vertical') verticalCount++;
+    };
+
+    // Pasada 1: diversidad estricta (máx 2 del mismo repo, máx 1 por autor, máx 2 verticales)
     for (const c of eligible) {
       if (selected.length >= 5) break;
       if (c.layout_fit === 'cover_vertical' && verticalCount >= 2) continue;
-      const curRepo = repoCount.get(c.source_repo) || 0;
-      if (curRepo >= 2) continue;
-      selected.push(c);
-      repoCount.set(c.source_repo, curRepo + 1);
-      if (c.layout_fit === 'cover_vertical') verticalCount++;
+      if ((repoCount.get(c.source_repo) || 0) >= 2) continue;
+      const aKey = normalizeSearchText(c.author || '');
+      if (aKey && (authorCount.get(aKey) || 0) >= 1) continue;
+      addCandidate(c);
     }
 
-    // Pasada 2: si faltan para llegar a 5, relajar tope por repo (manteniendo tope de 2 verticales)
+    // Pasada 2: si faltan para llegar a 5, relajar tope por repo manteniendo máx 1 por autor
     if (selected.length < 5) {
-      const pickedKeys = new Set(selected.map((s) => normalizeUrlKey(s.url)));
       for (const c of eligible) {
         if (selected.length >= 5) break;
         if (pickedKeys.has(normalizeUrlKey(c.url))) continue;
         if (c.layout_fit === 'cover_vertical' && verticalCount >= 2) continue;
-        selected.push(c);
-        pickedKeys.add(normalizeUrlKey(c.url));
-        if (c.layout_fit === 'cover_vertical') verticalCount++;
+        const aKey = normalizeSearchText(c.author || '');
+        if (aKey && (authorCount.get(aKey) || 0) >= 1) continue;
+        addCandidate(c);
+      }
+    }
+
+    // Pasada 3: solo si quedaron menos de 3 candidatos, relajar tope de autor
+    if (selected.length < 3) {
+      for (const c of eligible) {
+        if (selected.length >= 3) break;
+        if (pickedKeys.has(normalizeUrlKey(c.url))) continue;
+        if (c.layout_fit === 'cover_vertical' && verticalCount >= 2) continue;
+        addCandidate(c);
       }
     }
 
@@ -664,11 +749,26 @@ export async function saveMagazinePoolToR2(bucket, candidatesTop5 = [], { countr
   const baseDir = `magazine-pool/${countryPart}/${slugPart}`;
   const batch = candidatesTop5.slice(0, 5);
 
-  const settled = await Promise.allSettled(
-    batch.map(async (candidate, idx) => {
+  const downloadedSettled = await Promise.allSettled(
+    batch.map(async (candidate) => {
       const downloaded = await downloadRawImage(candidate.url);
       if (!downloaded) return null;
+      return { candidate, downloaded };
+    })
+  );
 
+  const seenByteSizes = new Set();
+  const uniqueDownloads = [];
+  for (const r of downloadedSettled) {
+    if (r.status !== 'fulfilled' || !r.value) continue;
+    const { bytes } = r.value.downloaded;
+    if (seenByteSizes.has(bytes)) continue;
+    seenByteSizes.add(bytes);
+    uniqueDownloads.push(r.value);
+  }
+
+  const settled = await Promise.allSettled(
+    uniqueDownloads.map(async ({ candidate, downloaded }, idx) => {
       const ext = inferExtFromMimeOrUrl(downloaded.contentType, candidate.url);
       const num = String(idx + 1).padStart(2, '0');
       const r2Key = `${baseDir}/${num}.${ext}`;
@@ -739,6 +839,60 @@ export async function saveMagazinePoolToR2(bucket, candidatesTop5 = [], { countr
 // ORQUESTADOR COMPLETO DE CASCADA MULTI-REPO
 // ============================================================================
 
+export async function collectGreenMediaCandidates({
+  env = {},
+  query = '',
+  title = '',
+  entityKind = 'protected_area',
+  wikidataId = null,
+  lat = null,
+  lng = null
+} = {}) {
+  const searchQuery = String(query || title || '').trim();
+  const isTaxon = entityKind === 'taxon';
+
+  // Separación estricta por entity_kind: iNaturalist/GBIF solo para taxones/especies
+  const primaryTasks = isTaxon
+    ? [
+        fetchWikimediaCandidates({ title, query: searchQuery, wikidataId }),
+        fetchINaturalistCandidates({ query: searchQuery, lat, lng }),
+        fetchGbifCandidates({ query: searchQuery, lat, lng }),
+        fetchOpenverseCandidates({ query: searchQuery, env })
+      ]
+    : [
+        fetchWikimediaCandidates({ title, query: searchQuery, wikidataId }),
+        fetchNasaCandidates({ query: searchQuery }),
+        fetchOpenverseCandidates({ query: searchQuery, env })
+      ];
+
+  const primarySettled = await Promise.allSettled(primaryTasks);
+
+  const allCandidates = [];
+  for (const r of primarySettled) {
+    if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+      allCandidates.push(...r.value);
+    }
+  }
+
+  let scored = scoreAndFilterCandidates(allCandidates, { entityKind, title: title || searchQuery });
+
+  // Fallback editorial opcional (Unsplash / Pexels) SOLO si hay keys y faltan fotos
+  if ((!scored.hero || scored.magazinePool.length < 5) && (env?.UNSPLASH_ACCESS_KEY || env?.PEXELS_API_KEY)) {
+    const fallbackSettled = await Promise.allSettled([
+      fetchUnsplashCandidates({ query: searchQuery, env }),
+      fetchPexelsCandidates({ query: searchQuery, env })
+    ]);
+    for (const r of fallbackSettled) {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+        allCandidates.push(...r.value);
+      }
+    }
+    scored = scoreAndFilterCandidates(allCandidates, { entityKind, title: title || searchQuery });
+  }
+
+  return { allCandidates, scored };
+}
+
 export async function runGreenMediaCascade({
   env = {},
   query = '',
@@ -750,39 +904,15 @@ export async function runGreenMediaCascade({
   lat = null,
   lng = null
 } = {}) {
-  const searchQuery = String(query || title || '').trim();
-
-  // Fase 1: 5 fuentes abiertas en paralelo (sin requerir API keys)
-  const primarySettled = await Promise.allSettled([
-    fetchWikimediaCandidates({ title, query: searchQuery, wikidataId }),
-    fetchINaturalistCandidates({ query: searchQuery, lat, lng }),
-    fetchNasaCandidates({ query: searchQuery }),
-    fetchGbifCandidates({ query: searchQuery, lat, lng }),
-    fetchOpenverseCandidates({ query: searchQuery, env })
-  ]);
-
-  let allCandidates = [];
-  for (const r of primarySettled) {
-    if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-      allCandidates.push(...r.value);
-    }
-  }
-
-  let scored = scoreAndFilterCandidates(allCandidates);
-
-  // Fase 2: Fallback editorial opcional (Unsplash / Pexels) SOLO si hay keys y faltan fotos
-  if ((!scored.hero || scored.magazinePool.length < 5) && (env?.UNSPLASH_ACCESS_KEY || env?.PEXELS_API_KEY)) {
-    const fallbackSettled = await Promise.allSettled([
-      fetchUnsplashCandidates({ query: searchQuery, env }),
-      fetchPexelsCandidates({ query: searchQuery, env })
-    ]);
-    for (const r of fallbackSettled) {
-      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-        allCandidates.push(...r.value);
-      }
-    }
-    scored = scoreAndFilterCandidates(allCandidates);
-  }
+  const { scored } = await collectGreenMediaCandidates({
+    env,
+    query,
+    title,
+    entityKind: kind,
+    wikidataId,
+    lat,
+    lng
+  });
 
   const bucket = env?.R2_GREEN_ASSETS || null;
   let heroSaved = null;

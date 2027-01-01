@@ -21,8 +21,17 @@ export async function onRequestGet({ request, env }) {
 
   const url = new URL(request.url);
   const rawKey = String(url.searchParams.get('key') || '').trim().replace(/^\/+/, '');
-  if (!rawKey || !rawKey.startsWith('magazine-pool/') || rawKey.includes('..') || rawKey.includes('\\')) {
-    return jsonResponse({ ok: false, error: 'Clave inválida: se requiere prefijo magazine-pool/ sin secuencias de ruta.' }, 400, true);
+  const allowedPrefix =
+    rawKey.startsWith('magazine-pool/') ||
+    rawKey.startsWith('parks/') ||
+    rawKey.startsWith('regions/') ||
+    rawKey.startsWith('nodes/');
+  if (!rawKey || !allowedPrefix || rawKey.includes('..') || rawKey.includes('\\')) {
+    return jsonResponse(
+      { ok: false, error: 'Clave inválida: se requiere prefijo magazine-pool/, parks/, regions/ o nodes/ sin secuencias de ruta.' },
+      400,
+      true
+    );
   }
 
   const obj = await bucket.get(rawKey);

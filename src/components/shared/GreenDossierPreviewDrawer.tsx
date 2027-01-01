@@ -139,6 +139,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const [mediaRagStats, setMediaRagStats] = useState<{ r2_count: number; d1_count: number; rag_count: number } | null>(
     null
   );
+  const [heroFallbackApplied, setHeroFallbackApplied] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -163,6 +164,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setHeroFallbackApplied(false);
     setAuthNotice(null);
 
     (async () => {
@@ -424,14 +426,23 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </div>
               )}
 
-              {/* Hero visual si existe */}
+              {/* Hero visual si existe (con fallback al proxy autenticado si falla la URL pública) */}
               {heroSrc && (
                 <figure className="rounded-2xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)]">
                   <img
-                    src={heroSrc}
+                    src={
+                      heroFallbackApplied && dossier?.hero_r2_key
+                        ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(dossier.hero_r2_key)}`
+                        : heroSrc
+                    }
                     alt={titleEs}
                     className="w-full max-h-[260px] object-cover"
                     loading="lazy"
+                    onError={() => {
+                      if (!heroFallbackApplied && dossier?.hero_r2_key) {
+                        setHeroFallbackApplied(true);
+                      }
+                    }}
                   />
                   {heroMeta.caption_es && (
                     <figcaption className="px-4 py-2 text-[11.5px] text-[var(--cabina-text-muted)] border-t border-[color:var(--cabina-border)]">

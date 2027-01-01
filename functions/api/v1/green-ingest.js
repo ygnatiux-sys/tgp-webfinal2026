@@ -9,16 +9,9 @@ import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse } from './
 import { fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
 import { detectStandaloneOrPrimaryUrl, fetchAndExtractArticleFromUrl } from '../../_shared/urlExtractor.js';
 import {
-  fetchGbifCandidates,
-  fetchINaturalistCandidates,
-  fetchNasaCandidates,
-  fetchOpenverseCandidates,
-  fetchPexelsCandidates,
-  fetchUnsplashCandidates,
-  fetchWikimediaCandidates,
+  collectGreenMediaCandidates,
   saveHeroToR2,
-  saveMagazinePoolToR2,
-  scoreAndFilterCandidates
+  saveMagazinePoolToR2
 } from '../../_shared/greenMediaCascade.js';
 import { persistAndIndexGreenMedia } from '../../_shared/greenMediaRag.js';
 
@@ -382,35 +375,21 @@ async function refreshSingleNodeMedia({ env, db, bucket, slug, force = false }) 
     };
   }
 
-  // Faltan fotos o force === true: correr cascada multi-repo
+  // Faltan fotos o force === true: correr cascada multi-repo filtrada por entity_kind
   const qid = dRow?.wikidata_id || nRow?.wikidata_id || null;
   const lat = nRow && (Number(nRow.lat) !== 0 || Number(nRow.lng) !== 0) ? Number(nRow.lat) : null;
   const lng = nRow && (Number(nRow.lat) !== 0 || Number(nRow.lng) !== 0) ? Number(nRow.lng) : null;
   const mediaQuery = `${titleEs} ${nRow?.country_es || country}`.trim();
 
-  const primarySettled = await Promise.allSettled([
-    fetchWikimediaCandidates({ title: titleEs, query: mediaQuery, wikidataId: qid }),
-    fetchINaturalistCandidates({ query: mediaQuery, lat, lng }),
-    fetchNasaCandidates({ query: mediaQuery }),
-    fetchGbifCandidates({ query: mediaQuery, lat, lng }),
-    fetchOpenverseCandidates({ query: mediaQuery, env })
-  ]);
-  const allCandidates = [];
-  for (const r of primarySettled) {
-    if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
-  }
-  let scored = scoreAndFilterCandidates(allCandidates);
-
-  if ((!scored.hero || scored.magazinePool.length < 5) && (env.UNSPLASH_ACCESS_KEY || env.PEXELS_API_KEY)) {
-    const fbSettled = await Promise.allSettled([
-      fetchUnsplashCandidates({ query: mediaQuery, env }),
-      fetchPexelsCandidates({ query: mediaQuery, env })
-    ]);
-    for (const r of fbSettled) {
-      if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
-    }
-    scored = scoreAndFilterCandidates(allCandidates);
-  }
+  const { scored } = await collectGreenMediaCandidates({
+    env,
+    title: titleEs,
+    query: mediaQuery,
+    entityKind: eKind,
+    wikidataId: qid,
+    lat,
+    lng
+  });
 
   let updatedHeroKey = dRow?.hero_r2_key || null;
   let updatedHeroUrl = nRow?.hero_image_url || null;
@@ -1020,43 +999,16 @@ export async function onRequestPost(context) {
   if (env.R2_GREEN_ASSETS) {
     try {
       const mediaQuery = `${titleEs} ${primaryNode?.country_es || country}`.trim();
-      const primarySettled = await Promise.allSettled([
-        fetchWikimediaCandidates({ title: titleEs, query: mediaQuery, wikidataId: dossierQid }),
-        fetchINaturalistCandidates({
-          query: mediaQuery,
-          lat: primaryNode?.hasCoords ? primaryNode.lat : null,
-          lng: primaryNode?.hasCoords ? primaryNode.lng : null
-        }),
-        fetchNasaCandidates({ query: mediaQuery }),
-        fetchGbifCandidates({
-          query: mediaQuery,
-          lat: primaryNode?.hasCoords ? primaryNode.lat : null,
-          lng: primaryNode?.hasCoords ? primaryNode.lng : null
-        }),
-        fetchOpenverseCandidates({ query: mediaQuery, env })
-      ]);
-
-      const allCandidates = [];
-      for (const r of primarySettled) {
-        if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
-      }
-      scoredCascade = scoreAndFilterCandidates(allCandidates);
-
-      if (
-        (!heroR2Key && !scoredCascade.hero) ||
-        scoredCascade.magazinePool.length < 5
-      ) {
-        if (env.UNSPLASH_ACCESS_KEY || env.PEXELS_API_KEY) {
-          const fbSettled = await Promise.allSettled([
-            fetchUnsplashCandidates({ query: mediaQuery, env }),
-            fetchPexelsCandidates({ query: mediaQuery, env })
-          ]);
-          for (const r of fbSettled) {
-            if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
-          }
-          scoredCascade = scoreAndFilterCandidates(allCandidates);
-        }
-      }
+      const collected = await collectGreenMediaCandidates({
+        env,
+        title: titleEs,
+        query: mediaQuery,
+        entityKind: dossierEntityKind,
+        wikidataId: dossierQid,
+        lat: primaryNode?.hasCoords ? primaryNode.lat : null,
+        lng: primaryNode?.hasCoords ? primaryNode.lng : null
+      });
+      scoredCascade = collected.scored;
 
       // Si el usuario no subió fotos, bajar la hero 16:9 síncronamente ANTES del INSERT
       if (!heroR2Key && scoredCascade.hero) {
