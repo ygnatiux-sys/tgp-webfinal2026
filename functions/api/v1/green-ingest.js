@@ -40,6 +40,119 @@ const VALID_CATEGORIES = new Set(['natural', 'archeo', 'mixed', 'hard_geo', 'mar
 const VALID_VIBES = new Set(['forest', 'archeo', 'reef', 'ice', 'savanna']);
 const VALID_RELATIONS = new Set(['same_biome', 'geological_twin', 'cultural_corridor', 'expedition_next']);
 
+const WWF_BIOME_DICTIONARY = {
+  '01': { biome_id: 'selva-subtropical', hub_es: 'Selvas de Dosel Vivo' },
+  '02': { biome_id: 'bosque-seco-tropical', hub_es: 'Bosques Estacionales y Quebrachales' },
+  '03': { biome_id: 'bosque-coniferas-tropical', hub_es: 'Pinares de Niebla y Altura' },
+  '04': { biome_id: 'bosque-templado-mixto', hub_es: 'Bosques Australes y Templados' },
+  '05': { biome_id: 'bosque-templado-coniferas', hub_es: 'Bosques Milenarios de Coníferas' },
+  '06': { biome_id: 'bosque-boreal', hub_es: 'Taiga y Bosques Boreales' },
+  '07': { biome_id: 'sabana-y-espinal', hub_es: 'Sabanas y Parques Abiertos' },
+  '08': { biome_id: 'llanura-templada', hub_es: 'Grandes Llanuras Globales' },
+  '09': { biome_id: 'humedales-y-esteros', hub_es: 'Humedales y Esteros Vivos' },
+  '10': { biome_id: 'montane-grasslands', hub_es: 'Cumbres y Praderas de Altura' },
+  '11': { biome_id: 'tundra-subpolar', hub_es: 'Tundra y Confines Subpolares' },
+  '12': { biome_id: 'matorral-mediterraneo', hub_es: 'Matorrales y Costas Mediterráneas' },
+  '13': { biome_id: 'xeric-desert-basin', hub_es: 'Tierras Áridas y Salares' },
+  '14': { biome_id: 'manglar-costero', hub_es: 'Manglares y Estuarios Costeros' },
+  freshwater: { biome_id: 'cuenca-agua-dulce', hub_es: 'Cuencas y Ríos Vivos' },
+  cryosphere: { biome_id: 'andes-patagonicos', hub_es: 'Hielos y Glaciares Continentales' },
+  marine: { biome_id: 'mar-austral', hub_es: 'Costas y Mares Australes' }
+};
+
+const WWF_SEMANTIC_ALIASES = {
+  tropical_moist_broadleaf: '01',
+  tropical_dry_broadleaf: '02',
+  tropical_conifer: '03',
+  temperate_broadleaf_mixed: '04',
+  temperate_conifer: '05',
+  boreal_taiga: '06',
+  tropical_grasslands: '07',
+  temperate_grasslands: '08',
+  flooded_grasslands: '09',
+  montane_grasslands: '10',
+  tundra: '11',
+  mediterranean: '12',
+  deserts_xeric: '13',
+  mangroves: '14',
+  marine_shelf: 'marine',
+  marino: 'marine',
+  agua_dulce: 'freshwater',
+  glaciares: 'cryosphere'
+};
+
+function resolveWwfBiomeKey(wwfCode) {
+  const raw = String(wwfCode || '').trim();
+  if (!raw) return null;
+  const low = raw.toLowerCase();
+  if (WWF_SEMANTIC_ALIASES[low]) return WWF_SEMANTIC_ALIASES[low];
+  if (low.includes('marine') || low.includes('marino')) return 'marine';
+  if (low.includes('freshwater') || low.includes('agua')) return 'freshwater';
+  if (low.includes('cryo') || low.includes('glaciar') || low.includes('ice')) return 'cryosphere';
+  const m = raw.match(/(?:WWF[-_]?)?(?:[A-Z]{2})?(\d{2})/i);
+  if (m && WWF_BIOME_DICTIONARY[m[1]]) return m[1];
+  return null;
+}
+
+function resolveWwfBiomeMapping(wwfCode) {
+  const key = resolveWwfBiomeKey(wwfCode);
+  return key ? { key, ...WWF_BIOME_DICTIONARY[key] } : null;
+}
+
+const DRY_ACADEMIC_HOOK_RE =
+  /^(pastizal|matorral|desierto|bosque|pradera|estepa)\s+(montano|xer[oó]filo|templado|latifoliado|subtropical)\b/i;
+
+function sanitizeFriendlyHookEs(rawHook, wwfCode) {
+  const clean = String(rawHook || '').trim().slice(0, 80);
+  const wwfMap = resolveWwfBiomeMapping(wwfCode);
+  if (!clean || DRY_ACADEMIC_HOOK_RE.test(clean) || /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(clean)) {
+    return wwfMap?.hub_es || clean || null;
+  }
+  return clean;
+}
+
+function applyLatitudeBiomeGuardrail({ country = '', lat = null, biomeId = '', ecoregionId = null, wwfBiomeCode = null }) {
+  const cNorm = String(country || '').trim().toLowerCase();
+  const isSouthAmerica =
+    /argentina|chile|uruguay|paraguay|bolivia|peru|brasil|brazil|ecuador|colombia|venezuela|south america|sudamerica|^ar$/i.test(
+      cNorm
+    );
+  const latNum = lat !== null && lat !== undefined && Number.isFinite(Number(lat)) ? Number(lat) : null;
+  if (!isSouthAmerica || latNum === null || latNum <= -36) {
+    return { biomeId, ecoregionId, corrected: false, note: null };
+  }
+
+  const hasPatagonicBiome = /andes-patagonicos|patagoni/i.test(String(biomeId || ''));
+  const hasPatagonicEco = /andes-patagonicos|patagoni/i.test(String(ecoregionId || ''));
+  if (!hasPatagonicBiome && !hasPatagonicEco) {
+    return { biomeId, ecoregionId, corrected: false, note: null };
+  }
+
+  const wwfKey = resolveWwfBiomeKey(wwfBiomeCode);
+  let safeBiomeId = biomeId;
+  if (hasPatagonicBiome) {
+    if (wwfKey === '13') safeBiomeId = 'xeric-desert-basin';
+    else if (wwfKey === '10') safeBiomeId = 'montane-grasslands';
+    else if (wwfKey === '08') safeBiomeId = 'llanura-templada';
+    else if (wwfKey === '02' || wwfKey === '07') safeBiomeId = 'chaco-seco';
+    else if (wwfKey && WWF_BIOME_DICTIONARY[wwfKey] && wwfKey !== 'cryosphere') {
+      safeBiomeId = WWF_BIOME_DICTIONARY[wwfKey].biome_id;
+    } else {
+      safeBiomeId = 'montane-grasslands';
+    }
+  }
+
+  let safeEcoregionId = ecoregionId;
+  if (hasPatagonicEco) {
+    if (wwfKey === '13') safeEcoregionId = 'monte-llanuras-mesetas';
+    else if (wwfKey === '10') safeEcoregionId = 'pastizales-de-altura-chaco-serrano';
+    else safeEcoregionId = null;
+  }
+
+  const note = `Guardarraíl lat>${-36} (${latNum.toFixed(2)}): corregido "${biomeId}"/"${ecoregionId || 'null'}" -> "${safeBiomeId}"/"${safeEcoregionId || 'null'}" (WWF=${wwfBiomeCode || 'N/D'}).`;
+  return { biomeId: safeBiomeId, ecoregionId: safeEcoregionId, corrected: true, note };
+}
+
 const CLICHE_PATTERNS = [
   /para[ií]so\s+escondid[oa]/i,
   /joya\s+oculta/i,
@@ -201,8 +314,8 @@ function buildGreenPrompt(cleanText, hints = {}) {
     'CLICHÉS ESTRICTAMENTE PROHIBIDOS: jamás uses "paraíso escondido", "joya oculta", "en el corazón de", "mágico", "imperdible", "experiencia inolvidable", "sumergite en", "sin lugar a dudas" ni "destino único".',
     'RIGOR FACTUAL ABSOLUTO: NO inventes superficies (area_km2), años de creación, altitudes, coordenadas, códigos wikidata_id ni especies ausentes del insumo. Si falta un dato, devolvé null.',
     'DOBLE CAPA OBLIGATORIA:',
-    '  1) Taxonomía estricta: entity_kind (una de las 7), wwf_biome_code (código WWF real o estándar, ej. "WWF-NT0803", "WWF-NT1008"), ecoregion_id (slug ecorregión), iucn_category (solo para protected_area si consta, sino null), scientific_name (solo para taxon, sino null).',
-    '  2) Hook público llano: editorial_hook_es y editorial_hook_en (3 a 5 palabras evocadoras sin clichés, ej. "Cumbres y Praderas de Altura", "Grandes Llanuras Globales").',
+    '  1) Taxonomía estricta: entity_kind (una de las 7), wwf_biome_code de la lista cerrada oficial WWF (WWF-NT01..14 / WWF-PA.. / marine / freshwater / cryosphere; ej. "WWF-NT0803", "WWF-NT1008", "WWF-NT1311"), ecoregion_id real (en Argentina usar APN/WWF reales: chaco-seco, monte-llanuras-mesetas, pastizales-de-altura-chaco-serrano, yungas, selva-paranaense, esteros-del-ibera, puna, pampa, espinal, estepa-patagonica, bosques-patagonicos), iucn_category (solo para protected_area si consta, sino null), scientific_name (solo para taxon, sino null).',
+    '  2) Hook público llano: editorial_hook_es y editorial_hook_en (3 a 5 palabras evocadoras sin clichés ni jerga académica cruda como "Pastizal montano"; usar nombres de hub amigables como "Cumbres y Praderas de Altura", "Grandes Llanuras Globales", "Tierras Áridas y Salares", "Selvas de Dosel Vivo", "Bosques Australes y Templados", "Humedales y Esteros Vivos", "Costas y Mares Australes").',
     'ARISTAS SERIAS (8 MAESTRAS): cada arista DEBE llevar semantic_relation en {PERTENECE_A, PROTEGE_ECOREGION, CONTIENE_RELIEVE, HABITA_EN, ECOTONO_CON, ANALOGO_BIOCLIMATICO, CORREDOR_NATURAL, VINCULO_CULTURAL}, public_hook_es (MÁX. 3 palabras llanas), public_hook_en (MÁX. 3 palabras), evidence_source (fuente breve) y relation_type retrocompatible.',
     '5 CAPAS SUSTANTIVAS: cada una de las 5 claves de dossier.layers debe tener prosa concreta (45-90 palabras basadas en el insumo).',
     '',
@@ -1003,9 +1116,26 @@ export async function onRequestPost(context) {
     ? legacyKindRaw
     : mapEntityKindToDossierKind(primaryEntityKind);
 
-  const biomeId = slugify(rawDossier.biome_id || rawNodes[0]?.biome_id || 'ecosistema-general') || 'ecosistema-general';
   const wwfBiomeCode = String(rawDossier.wwf_biome_code || rawNodes[0]?.wwf_biome_code || '').trim().slice(0, 48) || null;
-  const editorialHookEs = String(rawDossier.editorial_hook_es || rawNodes[0]?.editorial_hook_es || '').trim().slice(0, 80) || null;
+  const deterministicBiome = resolveWwfBiomeMapping(wwfBiomeCode);
+  const rawBiomeId = deterministicBiome?.biome_id || slugify(rawDossier.biome_id || rawNodes[0]?.biome_id || 'ecosistema-general') || 'ecosistema-general';
+  const primaryLat =
+    rawNodes[0]?.lat !== null && rawNodes[0]?.lat !== undefined && Number.isFinite(Number(rawNodes[0]?.lat))
+      ? Number(rawNodes[0].lat)
+      : mwLat;
+  const primaryGuard = applyLatitudeBiomeGuardrail({
+    country,
+    lat: primaryLat,
+    biomeId: rawBiomeId,
+    ecoregionId: slugify(rawNodes[0]?.ecoregion_id || '') || null,
+    wwfBiomeCode
+  });
+  const biomeId = primaryGuard.biomeId;
+  const guardrailNotes = primaryGuard.corrected && primaryGuard.note ? [primaryGuard.note] : [];
+  if (primaryGuard.corrected) {
+    console.log('[green-ingest guardrail]', primaryGuard.note);
+  }
+  const editorialHookEs = sanitizeFriendlyHookEs(rawDossier.editorial_hook_es || rawNodes[0]?.editorial_hook_es, wwfBiomeCode);
   const editorialHookEn = String(rawDossier.editorial_hook_en || rawNodes[0]?.editorial_hook_en || editorialHookEs || '').trim().slice(0, 80) || null;
   const vibeRaw = String(rawDossier.vibe_theme || rawNodes[0]?.vibe_theme || 'forest').trim().toLowerCase();
   const vibeTheme = VALID_VIBES.has(vibeRaw) ? vibeRaw : 'forest';
@@ -1061,14 +1191,29 @@ export async function onRequestPost(context) {
     const lngNum = n.lng !== null && n.lng !== undefined && Number.isFinite(Number(n.lng)) ? Number(n.lng) : idx === 0 ? mwLng : null;
     const hasCoords = latNum !== null && lngNum !== null && !(latNum === 0 && lngNum === 0);
 
+    const nWwfCode = String(n.wwf_biome_code || wwfBiomeCode || '').trim().slice(0, 48) || null;
+    const nDetBiome = resolveWwfBiomeMapping(nWwfCode);
+    const nRawBiome = nDetBiome?.biome_id || slugify(n.biome_id || biomeId) || biomeId;
+    const nGuard = applyLatitudeBiomeGuardrail({
+      country: n.country_es || country,
+      lat: hasCoords ? latNum : primaryLat,
+      biomeId: nRawBiome,
+      ecoregionId: slugify(n.ecoregion_id || '') || null,
+      wwfBiomeCode: nWwfCode
+    });
+    if (nGuard.corrected && nGuard.note) {
+      guardrailNotes.push(nGuard.note);
+      console.log('[green-ingest guardrail node]', nSlug, nGuard.note);
+    }
+
     normNodes.push({
       slug: nSlug,
       entity_kind: nEntityKind,
-      wwf_biome_code: String(n.wwf_biome_code || wwfBiomeCode || '').trim().slice(0, 48) || null,
-      ecoregion_id: slugify(n.ecoregion_id || '') || null,
+      wwf_biome_code: nWwfCode,
+      ecoregion_id: nGuard.ecoregionId,
       iucn_category: nEntityKind === 'protected_area' && n.iucn_category ? String(n.iucn_category).trim().slice(0, 12) : null,
       scientific_name: nEntityKind === 'taxon' && n.scientific_name ? String(n.scientific_name).trim().slice(0, 120) : null,
-      editorial_hook_es: String(n.editorial_hook_es || editorialHookEs || '').trim().slice(0, 80) || null,
+      editorial_hook_es: sanitizeFriendlyHookEs(n.editorial_hook_es || editorialHookEs, nWwfCode),
       editorial_hook_en: String(n.editorial_hook_en || editorialHookEn || n.editorial_hook_es || '').trim().slice(0, 80) || null,
       wikidata_id: cleanQid(n.wikidata_id) || (idx === 0 ? dossierQid : null),
       title_es: nTitleEs,
@@ -1077,7 +1222,7 @@ export async function onRequestPost(context) {
       country_es: String(n.country_es || country.toUpperCase()).trim(),
       country_en: String(n.country_en || n.country_es || country.toUpperCase()).trim(),
       category: mapEntityKindToCategory(nEntityKind, n.category),
-      biome_id: slugify(n.biome_id || biomeId) || biomeId,
+      biome_id: nGuard.biomeId,
       vibe_theme: VALID_VIBES.has(nVibeRaw) ? nVibeRaw : vibeTheme,
       lat: hasCoords ? latNum : 0,
       lng: hasCoords ? lngNum : 0,
