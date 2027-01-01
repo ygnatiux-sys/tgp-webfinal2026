@@ -33,10 +33,11 @@ import {
   GREEN_CATEGORY_LABELS,
   GREEN_LENSES,
   GREEN_QUICK_VIEWS,
-  GREEN_RELATION_SHORT,
   GREEN_VIBE_LABELS,
   adaptGreenToAtlasGraph,
   buildGreenDossierPublicUrl,
+  getGreenEdgeDisplayLabel,
+  getGreenNodeDisplayLabels,
   resolveGreenMediaUrl,
   slugifyGreen,
   type GreenAuditSummary,
@@ -72,6 +73,7 @@ function getReliefBucket(elevationM: number | null | undefined): Exclude<ReliefF
 const GreenBaseNode: React.FC<NodeProps> = ({ data }) => {
   const { row, degree, selected, dimmed, zoomLevel } = data as GreenFlowNodeData;
   const isYellow = row.publish_state === 'amarillo';
+  const labels = getGreenNodeDisplayLabels(row);
 
   return (
     <div
@@ -98,7 +100,7 @@ const GreenBaseNode: React.FC<NodeProps> = ({ data }) => {
               : 'text-[var(--green-text)] font-semibold truncate'
           }
         >
-          {row.editorial_hook_es || `${row.country_es} · ${GREEN_CATEGORY_LABELS[row.category] || row.category}`}
+          {labels.hookLabel}
         </span>
         <span
           className={`inline-block h-2 w-2 shrink-0 rounded-full ${
@@ -118,9 +120,7 @@ const GreenBaseNode: React.FC<NodeProps> = ({ data }) => {
       )}
 
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[var(--cabina-text-muted)]">
-        <span className="truncate font-mono">
-          {[row.entity_kind || row.biome_id, row.wwf_biome_code || row.country_es].filter(Boolean).join(' · ')}
-        </span>
+        <span className="truncate">{labels.taxonomySubtitle}</span>
         <span className="shrink-0 tabular-nums text-[var(--cabina-text-secondary)]">
           {row.elevation_m !== null && row.elevation_m !== undefined ? `${Math.round(row.elevation_m)} m` : '—'} ·{' '}
           {degree}v
@@ -695,8 +695,7 @@ const GreenGrafoInner: React.FC = () => {
       const restOpacity = isDarkTheme ? 0.45 : 0.6;
       const dimmedOpacity = isDarkTheme ? 0.14 : 0.18;
       const strokeOpacity = activeFocusId ? (isAdjacentToFocus ? 1 : dimmedOpacity) : restOpacity;
-      const shortRel = GREEN_RELATION_SHORT[e.relation_type] || e.relation_type;
-      const activeLabel = e.label_es ? `${shortRel} · ${e.label_es}` : shortRel;
+      const activeLabel = getGreenEdgeDisplayLabel(e);
 
       return {
         id: e.id,
@@ -1355,7 +1354,9 @@ const GreenGrafoInner: React.FC = () => {
         </div>
 
         {/* Panel lateral compacto al seleccionar un nodo */}
-        {selectedNode && (
+        {selectedNode && (() => {
+          const selLabels = getGreenNodeDisplayLabels(selectedNode);
+          return (
           <aside className="w-full sm:w-[348px] shrink-0 border-l border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 overflow-y-auto space-y-3.5 shadow-lg z-20">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
@@ -1378,26 +1379,18 @@ const GreenGrafoInner: React.FC = () => {
                     </span>
                   )}
                 </div>
-                {selectedNode.editorial_hook_es && (
-                  <div className="text-[10.5px] uppercase tracking-[0.14em] font-semibold text-[var(--green-text)]">
-                    {selectedNode.editorial_hook_es}
-                  </div>
-                )}
+                <div className="text-[10.5px] uppercase tracking-[0.14em] font-semibold text-[var(--green-text)]">
+                  {selLabels.hookLabel}
+                </div>
                 <h2 className="font-['Gloock',serif] text-lg text-[var(--cabina-text)] leading-snug">
                   {selectedNode.title_es}
                 </h2>
                 <div className="text-xs text-[var(--cabina-text-muted)]">
-                  {selectedNode.country_es} · {selectedNode.continent}
+                  {selLabels.kindLabel} · {selectedNode.country_es} · {selectedNode.continent}
                 </div>
-                {(selectedNode.entity_kind || selectedNode.wwf_biome_code || selectedNode.iucn_category) && (
-                  <div className="text-[10.5px] font-mono text-[var(--cabina-text-muted)]">
-                    {[
-                      selectedNode.entity_kind,
-                      selectedNode.wwf_biome_code,
-                      selectedNode.iucn_category ? `IUCN ${selectedNode.iucn_category}` : ''
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                {selLabels.technicalMeta && (
+                  <div className="text-[10px] font-mono text-[var(--cabina-text-muted)] opacity-80">
+                    {selLabels.technicalMeta}
                   </div>
                 )}
               </div>
@@ -1531,8 +1524,7 @@ const GreenGrafoInner: React.FC = () => {
                       >
                         <div className="font-medium text-[var(--cabina-text)] truncate">{other.title_es}</div>
                         <div className="text-[10.5px] text-[var(--cabina-text-muted)]">
-                          {GREEN_RELATION_SHORT[edge.relation_type] || edge.relation_type}
-                          {edge.label_es ? ` · ${edge.label_es}` : ''}
+                          {getGreenEdgeDisplayLabel(edge)}
                         </div>
                       </button>
                     ) : null
@@ -1541,7 +1533,8 @@ const GreenGrafoInner: React.FC = () => {
               </div>
             )}
           </aside>
-        )}
+          );
+        })()}
       </div>
 
       <GreenDossierPreviewDrawer

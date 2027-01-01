@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getGreenNodeDisplayLabels } from '../../lib/greenAtlasLensAdapter';
 
 interface DossierFacts {
   area_km2?: number | string | null;
@@ -420,30 +421,39 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
               )}
 
               {/* Encabezado editorial estilo ParkDossierView + Doble Capa */}
-              <div className="space-y-2">
-                <div className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--green-text)]">
-                  {dossier?.editorial_hook_es ||
-                    primaryNode?.editorial_hook_es ||
-                    heroMeta.eyebrow ||
-                    `${country.toUpperCase()} · ${dossier?.biome_id || primaryNode?.biome_id || 'ATLAS VERDE'}`}
-                </div>
-                <h2 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[var(--cabina-text)] leading-tight">
-                  {titleEs}
-                </h2>
-                {(dossier?.entity_kind || primaryNode?.entity_kind || dossier?.wwf_biome_code || primaryNode?.wwf_biome_code) && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-[var(--cabina-text-muted)]">
-                    <span>{dossier?.entity_kind || primaryNode?.entity_kind}</span>
-                    {(dossier?.wwf_biome_code || primaryNode?.wwf_biome_code) && (
-                      <span>· {dossier?.wwf_biome_code || primaryNode?.wwf_biome_code}</span>
+              {(() => {
+                const display = getGreenNodeDisplayLabels({
+                  editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
+                  entity_kind: dossier?.entity_kind || primaryNode?.entity_kind,
+                  category: primaryNode?.category,
+                  wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
+                  iucn_category: primaryNode?.iucn_category,
+                  country_es: primaryNode?.country_es || country,
+                  biome_id: dossier?.biome_id || primaryNode?.biome_id
+                });
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--green-text)]">
+                      {display.hookLabel || heroMeta.eyebrow || `${country.toUpperCase()} · ATLAS VERDE`}
+                    </div>
+                    <h2 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[var(--cabina-text)] leading-tight">
+                      {titleEs}
+                    </h2>
+                    <div className="text-xs text-[var(--cabina-text-secondary)]">
+                      {display.taxonomySubtitle}
+                      {primaryNode?.scientific_name && <span className="italic"> · {primaryNode.scientific_name}</span>}
+                    </div>
+                    {display.technicalMeta && (
+                      <div className="text-[10px] font-mono text-[var(--cabina-text-muted)] opacity-80">
+                        {display.technicalMeta}
+                      </div>
                     )}
-                    {primaryNode?.iucn_category && <span>· IUCN {primaryNode.iucn_category}</span>}
-                    {primaryNode?.scientific_name && <span className="italic">· {primaryNode.scientific_name}</span>}
+                    {!heroSrc && heroMeta.caption_es && (
+                      <p className="text-sm text-[var(--cabina-text-secondary)] leading-relaxed">{heroMeta.caption_es}</p>
+                    )}
                   </div>
-                )}
-                {!heroSrc && heroMeta.caption_es && (
-                  <p className="text-sm text-[var(--cabina-text-secondary)] leading-relaxed">{heroMeta.caption_es}</p>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Cinta de motivos amarillos si aplica */}
               {isYellow && dossier?.yellow_reasons && dossier.yellow_reasons.length > 0 && (

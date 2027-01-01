@@ -134,20 +134,65 @@ export const GREEN_LENSES: Array<{ id: GreenLensId; label: string; desc: string 
   { id: 'bookgram', label: 'Fuentes y Wikidata', desc: 'Atribución, licencia, Wikidata, UNESCO y vínculo al dossier' }
 ];
 
-export const GREEN_CATEGORY_LABELS: Record<string, string> = {
-  natural: 'Natural',
-  archeo: 'Arqueológico',
-  mixed: 'Mixto',
-  hard_geo: 'Geología dura',
-  marine: 'Marino'
+export const ENTITY_KIND_LABEL_ES: Record<string, string> = {
+  protected_area: 'Santuario natural',
+  ecoregion: 'Territorio vivo',
+  landform: 'Relieve y geoforma',
+  biome: 'Gran bioma',
+  biogeographic_realm: 'Reino natural',
+  taxon: 'Especie clave',
+  cultural_landscape: 'Paisaje ancestral'
 };
 
-export const GREEN_VIBE_LABELS: Record<string, string> = {
+export const CATEGORY_LABEL_ES: Record<string, string> = {
+  natural: 'Natural',
+  marine: 'Marino',
+  archeo: 'Arqueológico',
+  mixed: 'Mixto',
+  hard_geo: 'Geología'
+};
+
+export const GREEN_CATEGORY_LABELS: Record<string, string> = CATEGORY_LABEL_ES;
+
+export const VIBE_LABEL_ES: Record<string, string> = {
   forest: 'Bosque / Selva',
   archeo: 'Piedra / Ruina',
   reef: 'Arrecife / Costa',
   ice: 'Hielo / Glaciar',
   savanna: 'Sabana / Estepa'
+};
+
+export const GREEN_VIBE_LABELS: Record<string, string> = VIBE_LABEL_ES;
+
+export const RELATION_LABEL_ES: Record<string, string> = {
+  PERTENECE_A: 'Parte de',
+  PROTEGE_ECOREGION: 'Resguarda',
+  CONTIENE_RELIEVE: 'Escenario de',
+  HABITA_EN: 'Refugio de',
+  ECOTONO_CON: 'Frontera viva',
+  ANALOGO_BIOCLIMATICO: 'Hermano de clima',
+  CORREDOR_NATURAL: 'Corredor natural',
+  VINCULO_CULTURAL: 'Huella humana'
+};
+
+// 14 biomas terrestres WWF + marino / agua dulce (alineado a lectura editorial en español)
+export const WWF_BIOME_LABEL_ES: Record<string, string> = {
+  '01': 'Selva tropical húmeda',
+  '02': 'Bosque tropical seco',
+  '03': 'Bosque tropical de coníferas',
+  '04': 'Bosque templado mixto',
+  '05': 'Bosque templado de coníferas',
+  '06': 'Bosque boreal / taiga',
+  '07': 'Sabana y pastizal tropical',
+  '08': 'Pradera y estepa templada',
+  '09': 'Humedal y pradera inundable',
+  '10': 'Pradera y matorral de montaña',
+  '11': 'Tundra polar y subantártica',
+  '12': 'Bosque y matorral mediterráneo',
+  '13': 'Desierto y monte xerófilo',
+  '14': 'Manglar costero',
+  marine: 'Ecosistema marino',
+  freshwater: 'Cuenca de agua dulce'
 };
 
 export const GREEN_RELATION_SHORT: Record<string, string> = {
@@ -156,6 +201,91 @@ export const GREEN_RELATION_SHORT: Record<string, string> = {
   cultural_corridor: 'Corredor',
   expedition_next: 'Próx. parada'
 };
+
+export function getWwfBiomeLabelEs(code?: string | null): string | null {
+  const raw = String(code || '').trim();
+  if (!raw) return null;
+  const low = raw.toLowerCase();
+  if (low.includes('marine') || low.includes('marino')) return WWF_BIOME_LABEL_ES.marine;
+  if (low.includes('freshwater') || low.includes('agua')) return WWF_BIOME_LABEL_ES.freshwater;
+  // Detecta códigos tipo WWF-NT0803, NT1008, WWF-08, 08
+  const m = raw.match(/(?:WWF[-_]?)?(?:[A-Z]{2})?(\d{2})/i);
+  if (m && WWF_BIOME_LABEL_ES[m[1]]) {
+    return WWF_BIOME_LABEL_ES[m[1]];
+  }
+  return null;
+}
+
+export interface GreenNodeDisplayLabels {
+  hookLabel: string;
+  kindLabel: string;
+  categoryLabel: string;
+  wwfLabel: string | null;
+  taxonomySubtitle: string;
+  technicalMeta: string;
+}
+
+export function getGreenNodeDisplayLabels(node: {
+  editorial_hook_es?: string | null;
+  entity_kind?: string | null;
+  category?: string | null;
+  wwf_biome_code?: string | null;
+  iucn_category?: string | null;
+  country_es?: string | null;
+  biome_id?: string | null;
+}): GreenNodeDisplayLabels {
+  const cat = String(node.category || 'natural').trim().toLowerCase();
+  const categoryLabel = CATEGORY_LABEL_ES[cat] || 'Natural';
+  const rawKind = String(node.entity_kind || '').trim().toLowerCase();
+  const hasEditorialHook = Boolean(node.editorial_hook_es && String(node.editorial_hook_es).trim());
+
+  // Si es un nodo viejo con DEFAULT 'protected_area' sin editorial_hook_es, distinguir marino/arqueo en tarjeta
+  let kindLabel = ENTITY_KIND_LABEL_ES[rawKind] || categoryLabel;
+  if (!hasEditorialHook && (!rawKind || rawKind === 'protected_area')) {
+    if (cat === 'marine') kindLabel = 'Marino';
+    else if (cat === 'archeo') kindLabel = 'Paisaje ancestral';
+  }
+
+  const wwfLabel = getWwfBiomeLabelEs(node.wwf_biome_code);
+  const hookLabel = hasEditorialHook
+    ? String(node.editorial_hook_es).trim()
+    : wwfLabel || kindLabel;
+
+  const secondary = wwfLabel && wwfLabel !== hookLabel ? wwfLabel : node.country_es || '';
+  const taxonomySubtitle = [kindLabel, secondary].filter(Boolean).join(' · ');
+
+  const technicalMeta = [
+    rawKind ? `entity_kind: ${rawKind}` : '',
+    node.wwf_biome_code ? String(node.wwf_biome_code).trim() : '',
+    node.iucn_category ? `IUCN ${String(node.iucn_category).trim()}` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return {
+    hookLabel,
+    kindLabel,
+    categoryLabel,
+    wwfLabel,
+    taxonomySubtitle,
+    technicalMeta
+  };
+}
+
+export function getGreenEdgeDisplayLabel(edge: {
+  semantic_relation?: string | null;
+  public_hook_es?: string | null;
+  relation_type?: string | null;
+  label_es?: string | null;
+}): string {
+  const hook = String(edge.public_hook_es || '').trim();
+  if (hook) return hook;
+  const sem = String(edge.semantic_relation || '').trim().toUpperCase();
+  if (sem && RELATION_LABEL_ES[sem]) return RELATION_LABEL_ES[sem];
+  const shortRel = GREEN_RELATION_SHORT[String(edge.relation_type || '')] || String(edge.relation_type || '');
+  const label = String(edge.label_es || '').trim();
+  return label ? `${shortRel} · ${label}` : shortRel;
+}
 
 export function slugifyGreen(str: string): string {
   return String(str || '')
@@ -310,14 +440,17 @@ export function adaptGreenToAtlasGraph(
       n.elevation_m !== null && n.elevation_m !== undefined ? `${Math.round(n.elevation_m)} m` : 'Sin cota';
     const coordText = hasCoords ? `${Number(n.lat).toFixed(2)}, ${Number(n.lng).toFixed(2)}` : 'Sin coords';
 
+    const display = getGreenNodeDisplayLabels(n);
     const datosDuros: Record<string, string> = {
-      Bioma: n.biome_id || 'sin-bioma',
+      Clasificación: display.kindLabel,
+      Bioma: display.wwfLabel || n.biome_id || 'Sin bioma',
       Altitud: elevText,
-      Naturaleza: GREEN_CATEGORY_LABELS[n.category] || n.category,
-      Vibe: GREEN_VIBE_LABELS[n.vibe_theme || ''] || n.vibe_theme || '—',
+      Naturaleza: display.categoryLabel,
+      Vibe: VIBE_LABEL_ES[n.vibe_theme || ''] || n.vibe_theme || '—',
       Coordenadas: coordText,
       Estado: isYellow ? 'Zona Amarilla' : 'Verde (Oficial)'
     };
+    if (display.technicalMeta) datosDuros['Código técnico'] = display.technicalMeta;
     if (n.wikidata_id) datosDuros.Wikidata = n.wikidata_id;
     if (n.unesco_id) datosDuros.UNESCO = n.unesco_id;
 
@@ -353,7 +486,7 @@ export function adaptGreenToAtlasGraph(
       city: n.country_es,
       region: n.continent,
       entityType: mapCategoryToAtlasEntityType(n.category),
-      subtype: GREEN_CATEGORY_LABELS[n.category] || n.category,
+      subtype: display.kindLabel,
       wikidataQid: n.wikidata_id,
       imageLicense: license,
       entityHref: publicUrl,
@@ -375,15 +508,14 @@ export function adaptGreenToAtlasGraph(
     .filter((e) => visibleIds.has(e.source_id) && visibleIds.has(e.target_id))
     .map((e) => {
       const srcNode = nodeById.get(e.source_id);
-      const shortRel = GREEN_RELATION_SHORT[e.relation_type] || e.relation_type;
       const isYellowEdge = e.publish_state === 'amarillo';
-      const label = e.label_es ? `${shortRel} · ${e.label_es}` : shortRel;
+      const displayLabel = getGreenEdgeDisplayLabel(e);
       return {
         id: e.id,
         source: e.source_id,
         target: e.target_id,
-        label,
-        relationLabel: e.label_es || shortRel,
+        label: displayLabel,
+        relationLabel: displayLabel,
         conectorMaestro: mapRelationToConectorMaestro(e.relation_type, isYellowEdge),
         subArista: e.relation_type,
         nivelCerteza: isYellowEdge ? 'hipotesis_alternativa' : 'verificado',
