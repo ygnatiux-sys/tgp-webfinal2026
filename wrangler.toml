@@ -35,6 +35,10 @@ database_id = "09ebd4b0-4d4a-4907-b011-1dcc9fa399a7"
 binding = "R2_GREEN_ASSETS"
 bucket_name = "tgreenp-assets"
 
+[[vectorize]]
+binding = "VECTORIZE_GREEN_MEDIA"
+index_name = "tgp-green-media-vec"
+
 # Secrets opcionales para cascada multimedia de The Green Puzzle (configurar en Cloudflare Pages -> Settings -> Environment Variables, sin guardar valores en git):
 # UNSPLASH_ACCESS_KEY = ""
 # PEXELS_API_KEY = ""
