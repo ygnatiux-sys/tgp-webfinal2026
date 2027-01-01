@@ -132,6 +132,9 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const [edges, setEdges] = useState<RelatedEdgeLite[]>([]);
   const [authorizing, setAuthorizing] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [refreshingMedia, setRefreshingMedia] = useState(false);
+  const [promotingKey, setPromotingKey] = useState<string | null>(null);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -233,6 +236,108 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     } finally {
       setAuthorizing(false);
     }
+  };
+
+  const handleRefreshMedia = async () => {
+    if (!slug || refreshingMedia) return;
+    setRefreshingMedia(true);
+    setError(null);
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/v1/green-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'refresh_media', slug })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo refrescar el lote de revista.' }));
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || 'No se pudieron obtener fotos de revista.');
+        return;
+      }
+      const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
+      setDossier((prev) =>
+        prev
+          ? {
+              ...prev,
+              magazine_pool: nextPool,
+              hero_r2_key: data.hero_r2_key || prev.hero_r2_key
+            }
+          : prev
+      );
+      setPrimaryNode((prev) =>
+        prev
+          ? {
+              ...prev,
+              magazine_pool: nextPool,
+              hero_image_url: data.hero_image_url || prev.hero_image_url
+            }
+          : prev
+      );
+      setAuthNotice(
+        nextPool.length > 0
+          ? `Banco de revista actualizado: ${nextPool.length} fotos descargadas en R2.`
+          : 'No se encontraron candidatos nuevos que cumplan el filtro editorial (>= 1280px).'
+      );
+    } catch {
+      setError('Error de conexión al ejecutar refresh_media.');
+    } finally {
+      setRefreshingMedia(false);
+    }
+  };
+
+  const handlePromoteMagazineHero = async (r2Key: string) => {
+    if (!slug || promotingKey) return;
+    setPromotingKey(r2Key);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/green-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'promote_magazine_hero', slug, r2_key: r2Key })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo promover como Hero.' }));
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || 'Error al promover la foto como Hero.');
+        return;
+      }
+      setDossier((prev) => (prev ? { ...prev, hero_r2_key: data.hero_r2_key } : prev));
+      setPrimaryNode((prev) => (prev ? { ...prev, hero_image_url: data.hero_image_url } : prev));
+      setAuthNotice(`Hero actualizado en R2 (${data.hero_r2_key}).`);
+    } catch {
+      setError('Error de conexión al promover la foto como Hero.');
+    } finally {
+      setPromotingKey(null);
+    }
+  };
+
+  const handleCopyMagazineManifest = async (pool: MagazinePoolItem[]) => {
+    const creditsText = pool
+      .map(
+        (ph, idx) =>
+          `${idx + 1}. ${ph.r2_key} | ${ph.layout_fit || 'editorial'} | ${ph.width || '?'}x${ph.height || '?'} | ${ph.author || 'Autor N/D'} (${ph.license || 'N/D'} · ${ph.source_repo || 'R2'}) — ${ph.source_url || ''}`
+      )
+      .join('\n');
+    const payload = `CRÉDITOS BANCO DE REVISTA (${titleEs})\n${creditsText}\n\nMANIFEST JSON:\n${JSON.stringify(
+      { slug, country, count: pool.length, items: pool },
+      null,
+      2
+    )}`;
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopyFeedback('Créditos y manifest JSON copiados al portapapeles.');
+      setTimeout(() => setCopyFeedback(null), 3200);
+    } catch {
+      setCopyFeedback('No se pudo copiar automáticamente.');
+    }
+  };
+
+  const formatLayoutFit = (fit?: string) => {
+    if (fit === 'spread_16_9') return '16:9 Doble pág.';
+    if (fit === 'editorial_3_2') return '3:2 Editorial';
+    if (fit === 'cover_vertical') return 'Vertical Tapa';
+    return fit || 'Editorial';
   };
 
   return (
@@ -454,39 +559,124 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </section>
               )}
 
-              {/* Lote revista (magazine-pool) */}
+              {/* Banco de Revista (magazine-pool) */}
               {(() => {
                 const pool =
                   (dossier?.magazine_pool && dossier.magazine_pool.length > 0
                     ? dossier.magazine_pool
                     : primaryNode?.magazine_pool) || [];
-                if (!pool.length) return null;
                 return (
-                  <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
-                        Lote revista ({pool.length} fotos en R2)
-                      </h3>
-                      <span className="text-[10px] font-mono text-[var(--cabina-text-muted)]">magazine-pool</span>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                      {pool.map((ph, idx) => (
-                        <figure
-                          key={ph.r2_key || idx}
-                          className="rounded-xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)]"
+                  <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
+                          Banco de Revista ({pool.length}/5 fotos en R2)
+                        </h3>
+                        <div className="text-[10px] font-mono text-[var(--cabina-text-muted)]">
+                          magazine-pool/{slugifyCountry(country)}/{slug}/
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {pool.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyMagazineManifest(pool)}
+                            className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
+                          >
+                            Copiar créditos + manifest JSON
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={refreshingMedia}
+                          onClick={handleRefreshMedia}
+                          className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
                         >
-                          <img
-                            src={`/api/v1/green-media/${String(ph.r2_key || '').split('/').map(encodeURIComponent).join('/')}`}
-                            alt={`${titleEs} · revista ${idx + 1}`}
-                            loading="lazy"
-                            className="w-full h-24 object-cover"
-                          />
-                          <figcaption className="px-2 py-1 text-[9.5px] text-[var(--cabina-text-muted)] truncate">
-                            {ph.layout_fit || 'editorial'} · {ph.source_repo || 'R2'}
-                          </figcaption>
-                        </figure>
-                      ))}
+                          {refreshingMedia
+                            ? 'Buscando fotos…'
+                            : pool.length === 0
+                              ? 'Buscar fotos revista'
+                              : 'Refrescar lote'}
+                        </button>
+                      </div>
                     </div>
+
+                    {copyFeedback && (
+                      <div className="text-[11px] font-medium text-[var(--green-text)]">{copyFeedback}</div>
+                    )}
+
+                    {pool.length === 0 ? (
+                      <p className="text-xs text-[var(--cabina-text-muted)]">
+                        Todavía no hay fotos de revista descargadas para esta ficha. Tocá «Buscar fotos revista» para ejecutar la cascada multi-repo sin tocar el texto.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {pool.map((ph, idx) => {
+                          const hasKey = Boolean(ph.r2_key && ph.r2_key.startsWith('magazine-pool/'));
+                          const imgSrc = hasKey
+                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}`
+                            : ph.source_url || '';
+                          const downloadHref = hasKey
+                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&download=1`
+                            : ph.source_url || '#';
+                          return (
+                            <figure
+                              key={ph.r2_key || idx}
+                              className="rounded-xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] flex flex-col"
+                            >
+                              <div className="relative h-32 w-full bg-[var(--cabina-bg)]">
+                                {imgSrc && (
+                                  <img
+                                    src={imgSrc}
+                                    alt={`${titleEs} · revista ${idx + 1}`}
+                                    loading="lazy"
+                                    className="w-full h-full object-cover"
+                                  />
+                                )}
+                                <span className="absolute top-2 left-2 rounded-full bg-[var(--cabina-surface)]/90 border border-[color:var(--green-border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--green-text)]">
+                                  {formatLayoutFit(ph.layout_fit)}
+                                </span>
+                                {ph.width && ph.height && (
+                                  <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9.5px] font-mono text-white">
+                                    {ph.width}×{ph.height}
+                                  </span>
+                                )}
+                              </div>
+                              <figcaption className="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                                <div className="text-[10.5px] leading-snug text-[var(--cabina-text-secondary)]">
+                                  <div className="font-semibold text-[var(--cabina-text)] truncate">
+                                    {ph.author || 'Autor N/D'}
+                                  </div>
+                                  <div className="text-[var(--cabina-text-muted)] truncate">
+                                    {ph.source_repo || 'R2'} · {ph.license || 'CC'}
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[color:var(--cabina-border)] text-[10.5px] font-semibold">
+                                  <a
+                                    href={downloadHref}
+                                    download
+                                    className="text-[var(--green-text)] hover:underline"
+                                  >
+                                    Descargar original
+                                  </a>
+                                  {hasKey && (
+                                    <button
+                                      type="button"
+                                      disabled={promotingKey !== null}
+                                      onClick={() => handlePromoteMagazineHero(ph.r2_key)}
+                                      className="ml-auto text-[var(--cabina-accent)] hover:underline cursor-pointer disabled:opacity-50"
+                                    >
+                                      {promotingKey === ph.r2_key ? 'Aplicando…' : 'Usar como Hero'}
+                                    </button>
+                                  )}
+                                </div>
+                              </figcaption>
+                            </figure>
+                          );
+                        })}
+                      </div>
+                    )}
                   </section>
                 );
               })()}

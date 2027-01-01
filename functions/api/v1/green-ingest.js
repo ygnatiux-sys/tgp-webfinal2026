@@ -309,6 +309,169 @@ export async function onRequestPost(context) {
     return jsonResponse({ ok: false, error: 'Body JSON inválido.' }, 400, true);
   }
 
+  const action = String(body?.action || '').trim().toLowerCase();
+
+  // Acción auxiliar 1: Promover una foto de magazine-pool/ como Hero oficial en R2 y D1
+  if (action === 'promote_magazine_hero') {
+    const slug = slugify(body?.slug || '');
+    const r2Key = String(body?.r2_key || '').trim().replace(/^\/+/, '');
+    if (!slug || !r2Key || !r2Key.startsWith('magazine-pool/') || r2Key.includes('..') || r2Key.includes('\\')) {
+      return jsonResponse({ ok: false, error: 'Parámetros inválidos (slug y r2_key con prefijo magazine-pool/).' }, 400, true);
+    }
+    const bucket = env.R2_GREEN_ASSETS;
+    if (!bucket) return jsonResponse({ ok: false, error: 'Binding R2_GREEN_ASSETS no configurado.' }, 500, true);
+
+    const srcObj = await bucket.get(r2Key);
+    if (!srcObj) return jsonResponse({ ok: false, error: 'Foto no encontrada en magazine-pool.' }, 404, true);
+
+    const [dRow, nRow] = await Promise.all([
+      db.prepare(`SELECT country, kind, entity_kind FROM green_dossiers WHERE slug = ?1 LIMIT 1`).bind(slug).first(),
+      db.prepare(`SELECT country_es, entity_kind FROM nodes WHERE slug = ?1 LIMIT 1`).bind(slug).first()
+    ]);
+
+    const country = slugify(dRow?.country || nRow?.country_es || 'global').slice(0, 16) || 'global';
+    const eKind = dRow?.entity_kind || nRow?.entity_kind || 'protected_area';
+    const prefixDir = eKind === 'protected_area' || dRow?.kind === 'parque' ? 'parks' : 'regions';
+    const ext = (r2Key.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const newHeroKey = `${prefixDir}/${country}/${slug}/hero.${ext}`;
+
+    const buf = await srcObj.arrayBuffer();
+    const contentType = srcObj.httpMetadata?.contentType || 'image/jpeg';
+    const meta = srcObj.customMetadata || {};
+    const imageCredit = [meta.author, meta.license, meta.source_repo].filter(Boolean).join(' · ') || 'Archivo editorial TGP';
+
+    await bucket.put(newHeroKey, buf, {
+      httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
+      customMetadata: { ...meta, promoted_from: r2Key }
+    });
+
+    const heroImageUrl = `/api/green/asset/${newHeroKey}`;
+    await Promise.all([
+      db
+        .prepare(`UPDATE green_dossiers SET hero_r2_key = ?2, updated_at = datetime('now') WHERE slug = ?1`)
+        .bind(slug, newHeroKey)
+        .run(),
+      db
+        .prepare(`UPDATE nodes SET hero_image_url = ?2, image_credit = ?3, updated_at = datetime('now') WHERE slug = ?1`)
+        .bind(slug, heroImageUrl, imageCredit)
+        .run()
+    ]);
+
+    return jsonResponse({ ok: true, slug, hero_r2_key: newHeroKey, hero_image_url: heroImageUrl, image_credit: imageCredit }, 200, true);
+  }
+
+  // Acción auxiliar 2: Re-correr solo la cascada de fotos de revista (refresh_media) sin reescribir texto/dossier
+  if (action === 'refresh_media') {
+    const slug = slugify(body?.slug || '');
+    if (!slug) return jsonResponse({ ok: false, error: 'Falta slug para refresh_media.' }, 400, true);
+    const bucket = env.R2_GREEN_ASSETS;
+    if (!bucket) return jsonResponse({ ok: false, error: 'Binding R2_GREEN_ASSETS no configurado.' }, 500, true);
+
+    const [dRow, nRow] = await Promise.all([
+      db
+        .prepare(`SELECT slug, country, kind, entity_kind, title_es, wikidata_id, hero_r2_key FROM green_dossiers WHERE slug = ?1 LIMIT 1`)
+        .bind(slug)
+        .first(),
+      db
+        .prepare(`SELECT slug, title_es, country_es, entity_kind, wikidata_id, lat, lng, hero_image_url FROM nodes WHERE slug = ?1 LIMIT 1`)
+        .bind(slug)
+        .first()
+    ]);
+
+    if (!dRow && !nRow) {
+      return jsonResponse({ ok: false, error: 'Nodo/dossier no encontrado en DB_GREEN.' }, 404, true);
+    }
+
+    const titleEs = dRow?.title_es || nRow?.title_es || slug;
+    const country = slugify(dRow?.country || nRow?.country_es || 'global').slice(0, 16) || 'global';
+    const eKind = dRow?.entity_kind || nRow?.entity_kind || 'protected_area';
+    const qid = dRow?.wikidata_id || nRow?.wikidata_id || null;
+    const lat = nRow && (Number(nRow.lat) !== 0 || Number(nRow.lng) !== 0) ? Number(nRow.lat) : null;
+    const lng = nRow && (Number(nRow.lat) !== 0 || Number(nRow.lng) !== 0) ? Number(nRow.lng) : null;
+    const mediaQuery = `${titleEs} ${nRow?.country_es || country}`.trim();
+
+    const primarySettled = await Promise.allSettled([
+      fetchWikimediaCandidates({ title: titleEs, query: mediaQuery, wikidataId: qid }),
+      fetchINaturalistCandidates({ query: mediaQuery, lat, lng }),
+      fetchNasaCandidates({ query: mediaQuery }),
+      fetchGbifCandidates({ query: mediaQuery, lat, lng }),
+      fetchOpenverseCandidates({ query: mediaQuery, env })
+    ]);
+    const allCandidates = [];
+    for (const r of primarySettled) {
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
+    }
+    let scored = scoreAndFilterCandidates(allCandidates);
+
+    if ((!scored.hero || scored.magazinePool.length < 5) && (env.UNSPLASH_ACCESS_KEY || env.PEXELS_API_KEY)) {
+      const fbSettled = await Promise.allSettled([
+        fetchUnsplashCandidates({ query: mediaQuery, env }),
+        fetchPexelsCandidates({ query: mediaQuery, env })
+      ]);
+      for (const r of fbSettled) {
+        if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
+      }
+      scored = scoreAndFilterCandidates(allCandidates);
+    }
+
+    let updatedHeroKey = dRow?.hero_r2_key || null;
+    let updatedHeroUrl = nRow?.hero_image_url || null;
+    let updatedHeroCredit = null;
+
+    if (!updatedHeroKey && scored.hero) {
+      const savedHero = await saveHeroToR2(bucket, scored.hero, { country, slug, kind: eKind });
+      if (savedHero?.r2_key) {
+        updatedHeroKey = savedHero.r2_key;
+        updatedHeroUrl = `/api/green/asset/${savedHero.r2_key}`;
+        updatedHeroCredit = [savedHero.author, savedHero.license, savedHero.source_repo].filter(Boolean).join(' · ');
+      }
+    }
+
+    const savedPool =
+      scored.magazinePool.length > 0
+        ? await saveMagazinePoolToR2(bucket, scored.magazinePool, { country, slug })
+        : { saved: [], manifest_key: null };
+
+    const poolJson = JSON.stringify(savedPool.saved);
+    await Promise.all([
+      db
+        .prepare(
+          `UPDATE nodes
+           SET magazine_pool_json = ?2,
+               hero_image_url = COALESCE(?3, hero_image_url),
+               image_credit = COALESCE(?4, image_credit),
+               updated_at = datetime('now')
+           WHERE slug = ?1`
+        )
+        .bind(slug, poolJson, updatedHeroUrl, updatedHeroCredit)
+        .run(),
+      db
+        .prepare(
+          `UPDATE green_dossiers
+           SET magazine_pool_json = ?2,
+               hero_r2_key = COALESCE(?3, hero_r2_key),
+               updated_at = datetime('now')
+           WHERE slug = ?1`
+        )
+        .bind(slug, poolJson, updatedHeroKey)
+        .run()
+    ]);
+
+    return jsonResponse(
+      {
+        ok: true,
+        slug,
+        magazine_pool: savedPool.saved,
+        manifest_key: savedPool.manifest_key,
+        hero_r2_key: updatedHeroKey,
+        hero_image_url: updatedHeroUrl,
+        total_evaluated: scored.totalEvaluated
+      },
+      200,
+      true
+    );
+  }
+
   const rawInput = String(body?.rawText || '').trim();
   const captures = Array.isArray(body?.captures) ? body.captures.slice(0, 10) : [];
   if (!rawInput && captures.length === 0) {
@@ -581,7 +744,7 @@ export async function onRequestPost(context) {
         });
         if (i === 0) {
           heroR2Key = key;
-          heroImageUrl = key.startsWith('parks/') ? `/api/green/parks-media/${key.slice(6)}` : `/api/green/media/${key}`;
+          heroImageUrl = `/api/green/asset/${key}`;
           heroCredit = 'Archivo editorial TGP';
         } else {
           galleryKeys.push(key);
@@ -642,9 +805,7 @@ export async function onRequestPost(context) {
         });
         if (savedHero?.r2_key) {
           heroR2Key = savedHero.r2_key;
-          heroImageUrl = savedHero.r2_key.startsWith('parks/')
-            ? `/api/green/parks-media/${savedHero.r2_key.slice(6)}`
-            : `/api/green/media/${savedHero.r2_key}`;
+          heroImageUrl = `/api/green/asset/${savedHero.r2_key}`;
           heroCredit = [savedHero.author, savedHero.license, savedHero.source_repo].filter(Boolean).join(' · ');
         }
       }
@@ -730,8 +891,8 @@ export async function onRequestPost(context) {
                summary_es = COALESCE(NULLIF(TRIM(summary_es), ''), ?3),
                summary_en = COALESCE(NULLIF(TRIM(summary_en), ''), ?4),
                elevation_m = COALESCE(elevation_m, ?5),
-               hero_image_url = COALESCE(NULLIF(TRIM(hero_image_url), ''), ?6),
-               image_credit = COALESCE(NULLIF(TRIM(image_credit), ''), ?7),
+               hero_image_url = COALESCE(?6, hero_image_url),
+               image_credit = COALESCE(?7, image_credit),
                entity_kind = COALESCE(?8, entity_kind),
                wwf_biome_code = COALESCE(?9, wwf_biome_code),
                ecoregion_id = COALESCE(?10, ecoregion_id),
@@ -739,7 +900,8 @@ export async function onRequestPost(context) {
                scientific_name = COALESCE(?12, scientific_name),
                editorial_hook_es = COALESCE(?13, editorial_hook_es),
                editorial_hook_en = COALESCE(?14, editorial_hook_en),
-               publish_state = CASE WHEN publish_state = 'verde' THEN 'verde' ELSE ?15 END,
+               biome_id = COALESCE(?15, biome_id),
+               publish_state = CASE WHEN publish_state = 'verde' THEN 'verde' ELSE ?16 END,
                updated_at = datetime('now')
            WHERE id = ?1`
         )
@@ -758,6 +920,7 @@ export async function onRequestPost(context) {
           n.scientific_name,
           n.editorial_hook_es,
           n.editorial_hook_en,
+          n.biome_id,
           semaforo
         )
         .run();

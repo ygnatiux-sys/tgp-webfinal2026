@@ -185,10 +185,7 @@ export function resolveGreenMediaUrl(heroImageUrl?: string | null, heroR2Key?: s
 
   const rawKey = String(heroR2Key || '').trim().replace(/^\/+/, '');
   if (rawKey) {
-    if (rawKey.startsWith('parks/')) {
-      return `${GREEN_PUBLIC_SITE}/api/green/parks-media/${rawKey.slice('parks/'.length)}`;
-    }
-    return `${GREEN_PUBLIC_SITE}/api/green/media/${rawKey}`;
+    return `${GREEN_PUBLIC_SITE}/api/green/asset/${rawKey}`;
   }
 
   return null;

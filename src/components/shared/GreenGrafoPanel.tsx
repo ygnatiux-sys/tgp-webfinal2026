@@ -1479,7 +1479,7 @@ const GreenGrafoInner: React.FC = () => {
                   {selectedNode.magazine_pool.slice(0, 5).map((ph, i) => (
                     <img
                       key={ph.r2_key || i}
-                      src={`/api/v1/green-media/${String(ph.r2_key || '').split('/').map(encodeURIComponent).join('/')}`}
+                      src={`/api/v1/green-magazine-asset?key=${encodeURIComponent(String(ph.r2_key || ''))}`}
                       alt={`${selectedNode.title_es} revista ${i + 1}`}
                       loading="lazy"
                       className="w-full h-14 rounded-lg object-cover border border-[color:var(--cabina-border)]"
