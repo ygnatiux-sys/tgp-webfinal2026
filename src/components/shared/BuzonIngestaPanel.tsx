@@ -40,10 +40,26 @@ interface InformeReceipt {
   };
 }
 
+type GreenKindOption =
+  | 'auto'
+  | 'protected_area'
+  | 'ecoregion'
+  | 'landform'
+  | 'biome'
+  | 'taxon'
+  | 'cultural_landscape';
+
 interface GreenReceipt {
   slug: string;
   country: string;
   kind: 'parque' | 'region' | 'bioma';
+  entity_kind?: string | null;
+  wwf_biome_code?: string | null;
+  biome_id?: string | null;
+  editorial_hook_es?: string | null;
+  hero_r2_key?: string | null;
+  hero_preview_url?: string | null;
+  magazine_pool_status?: { queued: number; prefix: string } | null;
   title_es: string;
   semaforo: 'verde' | 'amarillo';
   yellow_reasons: string[];
@@ -216,7 +232,7 @@ async function consumePendingWebShare(): Promise<{
 export const BuzonIngestaPanel: React.FC = () => {
   const [destination, setDestination] = useState<'historia' | 'green'>('historia');
   const [greenCountry, setGreenCountry] = useState<string>('argentina');
-  const [greenKind, setGreenKind] = useState<'auto' | 'parque' | 'region' | 'bioma'>('auto');
+  const [greenKind, setGreenKind] = useState<GreenKindOption>('auto');
   const [greenReceipt, setGreenReceipt] = useState<GreenReceipt | null>(null);
   const [authorizingGreen, setAuthorizingGreen] = useState<boolean>(false);
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
@@ -426,7 +442,14 @@ export const BuzonIngestaPanel: React.FC = () => {
         setGreenReceipt({
           slug: data.slug,
           country: data.country || greenCountry,
-          kind: data.kind || greenKind,
+          kind: data.kind || 'parque',
+          entity_kind: data.entity_kind || null,
+          wwf_biome_code: data.wwf_biome_code || null,
+          biome_id: data.biome_id || null,
+          editorial_hook_es: data.editorial_hook_es || null,
+          hero_r2_key: data.hero_r2_key || null,
+          hero_preview_url: data.hero_preview_url || null,
+          magazine_pool_status: data.magazine_pool_status || null,
           title_es: data.title_es || data.slug,
           semaforo: data.semaforo === 'verde' ? 'verde' : 'amarillo',
           yellow_reasons: Array.isArray(data.yellow_reasons) ? data.yellow_reasons : [],
@@ -668,14 +691,17 @@ export const BuzonIngestaPanel: React.FC = () => {
 
                 <select
                   value={greenKind}
-                  onChange={(e) => setGreenKind(e.target.value as 'auto' | 'parque' | 'region' | 'bioma')}
+                  onChange={(e) => setGreenKind(e.target.value as GreenKindOption)}
                   aria-label="Tipo de ficha Green"
                   className="px-3.5 py-2 rounded-full bg-[var(--cabina-input-bg)] border border-[color:var(--green-border)] text-xs text-[var(--cabina-text)] outline-none cursor-pointer"
                 >
                   <option value="auto">Tipo: Auto</option>
-                  <option value="parque">Tipo: Parque</option>
-                  <option value="region">Tipo: Región</option>
-                  <option value="bioma">Tipo: Bioma</option>
+                  <option value="protected_area">Santuario / Parque</option>
+                  <option value="ecoregion">Ecorregión</option>
+                  <option value="landform">Relieve</option>
+                  <option value="biome">Bioma</option>
+                  <option value="taxon">Especie</option>
+                  <option value="cultural_landscape">Paisaje Cultural</option>
                 </select>
               </>
             ) : (
@@ -788,20 +814,49 @@ export const BuzonIngestaPanel: React.FC = () => {
                 : 'bg-[var(--yellow-surface)] border-[color:var(--yellow-border)]'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span
-                  className={`inline-block h-3 w-3 rounded-full ${
-                    greenReceipt.semaforo === 'verde' ? 'bg-[var(--green-dot)]' : 'bg-[var(--yellow-dot)]'
-                  }`}
-                />
-                <span className="text-sm font-semibold text-[var(--cabina-text)]">{greenReceipt.title_es}</span>
-                <span className="rounded-full bg-[var(--cabina-surface)] border border-[color:var(--green-border)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--green-text)] uppercase">
-                  {greenReceipt.country} · {greenReceipt.kind}
-                </span>
-                <span className="text-xs text-[var(--cabina-text-secondary)]">
-                  · {greenReceipt.nodes_added} nodos · {greenReceipt.edges_added} aristas
-                </span>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                {greenReceipt.hero_preview_url && (
+                  <img
+                    src={greenReceipt.hero_preview_url}
+                    alt={greenReceipt.title_es}
+                    className="w-24 h-14 rounded-lg object-cover border border-[color:var(--green-border)] shrink-0"
+                  />
+                )}
+                <div className="space-y-1 min-w-0">
+                  {greenReceipt.editorial_hook_es && (
+                    <div className="text-[10.5px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
+                      {greenReceipt.editorial_hook_es}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-block h-3 w-3 rounded-full shrink-0 ${
+                        greenReceipt.semaforo === 'verde' ? 'bg-[var(--green-dot)]' : 'bg-[var(--yellow-dot)]'
+                      }`}
+                    />
+                    <span className="text-sm font-semibold text-[var(--cabina-text)]">{greenReceipt.title_es}</span>
+                    <span className="rounded-full bg-[var(--cabina-surface)] border border-[color:var(--green-border)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--green-text)] uppercase">
+                      {greenReceipt.country} · {greenReceipt.entity_kind || greenReceipt.kind}
+                    </span>
+                    <span className="text-xs text-[var(--cabina-text-secondary)]">
+                      · {greenReceipt.nodes_added} nodos · {greenReceipt.edges_added} aristas
+                    </span>
+                  </div>
+                  {(greenReceipt.wwf_biome_code || greenReceipt.biome_id) && (
+                    <div className="text-[11px] font-mono text-[var(--cabina-text-muted)]">
+                      {[greenReceipt.entity_kind, greenReceipt.wwf_biome_code, greenReceipt.biome_id]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
+                  {greenReceipt.magazine_pool_status && greenReceipt.magazine_pool_status.queued > 0 && (
+                    <div className="text-[11px] text-[var(--green-text)] font-medium">
+                      Lote revista: {greenReceipt.magazine_pool_status.queued} fotos →{' '}
+                      <span className="font-mono">{greenReceipt.magazine_pool_status.prefix}</span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {greenReceipt.semaforo === 'amarillo' && (
@@ -809,7 +864,7 @@ export const BuzonIngestaPanel: React.FC = () => {
                   type="button"
                   disabled={authorizingGreen}
                   onClick={handleAuthorizeGreenReceipt}
-                  className="px-3.5 py-1.5 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors shrink-0"
                 >
                   {authorizingGreen ? 'Autorizando…' : 'ok-autorizo'}
                 </button>

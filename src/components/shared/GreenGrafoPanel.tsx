@@ -98,7 +98,7 @@ const GreenBaseNode: React.FC<NodeProps> = ({ data }) => {
               : 'text-[var(--green-text)] font-semibold truncate'
           }
         >
-          {row.country_es} · {GREEN_CATEGORY_LABELS[row.category] || row.category}
+          {row.editorial_hook_es || `${row.country_es} · ${GREEN_CATEGORY_LABELS[row.category] || row.category}`}
         </span>
         <span
           className={`inline-block h-2 w-2 shrink-0 rounded-full ${
@@ -117,9 +117,11 @@ const GreenBaseNode: React.FC<NodeProps> = ({ data }) => {
         </p>
       )}
 
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px] text-[var(--cabina-text-muted)]">
-        <span className="truncate">{row.biome_id || GREEN_VIBE_LABELS[row.vibe_theme || ''] || row.continent}</span>
-        <span className="shrink-0 text-[10px] tabular-nums text-[var(--cabina-text-secondary)]">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[var(--cabina-text-muted)]">
+        <span className="truncate font-mono">
+          {[row.entity_kind || row.biome_id, row.wwf_biome_code || row.country_es].filter(Boolean).join(' · ')}
+        </span>
+        <span className="shrink-0 tabular-nums text-[var(--cabina-text-secondary)]">
           {row.elevation_m !== null && row.elevation_m !== undefined ? `${Math.round(row.elevation_m)} m` : '—'} ·{' '}
           {degree}v
         </span>
@@ -1376,12 +1378,28 @@ const GreenGrafoInner: React.FC = () => {
                     </span>
                   )}
                 </div>
+                {selectedNode.editorial_hook_es && (
+                  <div className="text-[10.5px] uppercase tracking-[0.14em] font-semibold text-[var(--green-text)]">
+                    {selectedNode.editorial_hook_es}
+                  </div>
+                )}
                 <h2 className="font-['Gloock',serif] text-lg text-[var(--cabina-text)] leading-snug">
                   {selectedNode.title_es}
                 </h2>
                 <div className="text-xs text-[var(--cabina-text-muted)]">
                   {selectedNode.country_es} · {selectedNode.continent}
                 </div>
+                {(selectedNode.entity_kind || selectedNode.wwf_biome_code || selectedNode.iucn_category) && (
+                  <div className="text-[10.5px] font-mono text-[var(--cabina-text-muted)]">
+                    {[
+                      selectedNode.entity_kind,
+                      selectedNode.wwf_biome_code,
+                      selectedNode.iucn_category ? `IUCN ${selectedNode.iucn_category}` : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
               </div>
 
               <button
@@ -1452,13 +1470,32 @@ const GreenGrafoInner: React.FC = () => {
               </div>
             )}
 
+            {selectedNode.magazine_pool && selectedNode.magazine_pool.length > 0 && (
+              <div className="space-y-1.5 border-t border-[color:var(--cabina-border)] pt-2.5">
+                <div className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--green-text)]">
+                  Lote revista ({selectedNode.magazine_pool.length} fotos en R2)
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {selectedNode.magazine_pool.slice(0, 5).map((ph, i) => (
+                    <img
+                      key={ph.r2_key || i}
+                      src={`/api/v1/green-media/${String(ph.r2_key || '').split('/').map(encodeURIComponent).join('/')}`}
+                      alt={`${selectedNode.title_es} revista ${i + 1}`}
+                      loading="lazy"
+                      className="w-full h-14 rounded-lg object-cover border border-[color:var(--cabina-border)]"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center gap-3 pt-1 border-t border-[color:var(--cabina-border)] text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setPreviewSlug(selectedNode.slug)}
-                className="text-[var(--green-text)] hover:underline cursor-pointer"
+                className="rounded-full bg-[var(--green-surface)] border border-[color:var(--green-border)] px-3 py-1 text-[var(--green-text)] hover:bg-[var(--green-surface-hover)] cursor-pointer transition-colors"
               >
-                Ver vista previa
+                Ver vista previa / Lote revista
               </button>
               {!selectedIsYellow && (
                 <a

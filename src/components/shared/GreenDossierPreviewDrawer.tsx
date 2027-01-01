@@ -15,10 +15,24 @@ interface DossierLayers {
   amenazas_y_futuro?: string;
 }
 
+interface MagazinePoolItem {
+  r2_key: string;
+  source_repo?: string;
+  author?: string;
+  license?: string;
+  source_url?: string;
+  width?: number;
+  height?: number;
+  layout_fit?: string;
+}
+
 interface DossierDetail {
   slug: string;
   country: string;
   kind: 'parque' | 'region' | 'bioma';
+  entity_kind?: string | null;
+  wwf_biome_code?: string | null;
+  editorial_hook_es?: string | null;
   title_es: string;
   title_en?: string;
   wikidata_id: string | null;
@@ -32,6 +46,7 @@ interface DossierDetail {
   };
   hero_r2_key: string | null;
   gallery: string[];
+  magazine_pool?: MagazinePoolItem[];
   source_url: string | null;
   license: string;
   publish_state: 'verde' | 'amarillo';
@@ -48,6 +63,12 @@ interface PrimaryNodeLite {
   continent: string;
   category: string;
   biome_id: string | null;
+  entity_kind?: string | null;
+  wwf_biome_code?: string | null;
+  iucn_category?: string | null;
+  scientific_name?: string | null;
+  editorial_hook_es?: string | null;
+  magazine_pool?: MagazinePoolItem[];
   lat: number;
   lng: number;
   elevation_m: number | null;
@@ -293,14 +314,27 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </figure>
               )}
 
-              {/* Encabezado editorial estilo ParkDossierView */}
+              {/* Encabezado editorial estilo ParkDossierView + Doble Capa */}
               <div className="space-y-2">
                 <div className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--green-text)]">
-                  {heroMeta.eyebrow || `${country.toUpperCase()} · ${dossier?.biome_id || primaryNode?.biome_id || 'ATLAS VERDE'}`}
+                  {dossier?.editorial_hook_es ||
+                    primaryNode?.editorial_hook_es ||
+                    heroMeta.eyebrow ||
+                    `${country.toUpperCase()} · ${dossier?.biome_id || primaryNode?.biome_id || 'ATLAS VERDE'}`}
                 </div>
                 <h2 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[var(--cabina-text)] leading-tight">
                   {titleEs}
                 </h2>
+                {(dossier?.entity_kind || primaryNode?.entity_kind || dossier?.wwf_biome_code || primaryNode?.wwf_biome_code) && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-[var(--cabina-text-muted)]">
+                    <span>{dossier?.entity_kind || primaryNode?.entity_kind}</span>
+                    {(dossier?.wwf_biome_code || primaryNode?.wwf_biome_code) && (
+                      <span>· {dossier?.wwf_biome_code || primaryNode?.wwf_biome_code}</span>
+                    )}
+                    {primaryNode?.iucn_category && <span>· IUCN {primaryNode.iucn_category}</span>}
+                    {primaryNode?.scientific_name && <span className="italic">· {primaryNode.scientific_name}</span>}
+                  </div>
+                )}
                 {!heroSrc && heroMeta.caption_es && (
                   <p className="text-sm text-[var(--cabina-text-secondary)] leading-relaxed">{heroMeta.caption_es}</p>
                 )}
@@ -419,6 +453,43 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                   </div>
                 </section>
               )}
+
+              {/* Lote revista (magazine-pool) */}
+              {(() => {
+                const pool =
+                  (dossier?.magazine_pool && dossier.magazine_pool.length > 0
+                    ? dossier.magazine_pool
+                    : primaryNode?.magazine_pool) || [];
+                if (!pool.length) return null;
+                return (
+                  <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
+                        Lote revista ({pool.length} fotos en R2)
+                      </h3>
+                      <span className="text-[10px] font-mono text-[var(--cabina-text-muted)]">magazine-pool</span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {pool.map((ph, idx) => (
+                        <figure
+                          key={ph.r2_key || idx}
+                          className="rounded-xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)]"
+                        >
+                          <img
+                            src={`/api/v1/green-media/${String(ph.r2_key || '').split('/').map(encodeURIComponent).join('/')}`}
+                            alt={`${titleEs} · revista ${idx + 1}`}
+                            loading="lazy"
+                            className="w-full h-24 object-cover"
+                          />
+                          <figcaption className="px-2 py-1 text-[9.5px] text-[var(--cabina-text-muted)] truncate">
+                            {ph.layout_fit || 'editorial'} · {ph.source_repo || 'R2'}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })()}
 
               {/* Conexiones en grafo (1 salto) */}
               {relatedNodes.length > 1 && (

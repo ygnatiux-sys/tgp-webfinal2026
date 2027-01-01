@@ -7,6 +7,18 @@
 
 import type { AtlasEntityEdge, AtlasEntityNode } from './atlasGraphAdapter';
 
+export interface MagazinePoolPhoto {
+  r2_key: string;
+  source_repo: string;
+  author: string;
+  license: string;
+  source_url: string;
+  width: number;
+  height: number;
+  aspect_ratio: number;
+  layout_fit: 'spread_16_9' | 'editorial_3_2' | 'cover_vertical' | string;
+}
+
 export interface GreenNodeRow {
   id: string;
   slug: string;
@@ -28,6 +40,15 @@ export interface GreenNodeRow {
   image_credit?: string | null;
   publish_state: 'verde' | 'amarillo';
   updated_at: string;
+  // Columnas 0016 (ontología científica + Doble Capa + magazine-pool)
+  entity_kind?: string | null;
+  wwf_biome_code?: string | null;
+  ecoregion_id?: string | null;
+  iucn_category?: string | null;
+  scientific_name?: string | null;
+  editorial_hook_es?: string | null;
+  editorial_hook_en?: string | null;
+  magazine_pool?: MagazinePoolPhoto[];
   // Campos enriquecidos desde green_dossiers cuando existe cruce
   hero_r2_key?: string | null;
   source_url?: string | null;
@@ -46,16 +67,24 @@ export interface GreenEdgeRow {
   label_en: string | null;
   weight: number | null;
   publish_state: 'verde' | 'amarillo';
+  semantic_relation?: string | null;
+  public_hook_es?: string | null;
+  public_hook_en?: string | null;
+  evidence_source?: string | null;
 }
 
 export interface GreenDossierRow {
   slug: string;
   country: string;
   kind: 'parque' | 'region' | 'bioma';
+  entity_kind?: string | null;
+  wwf_biome_code?: string | null;
+  editorial_hook_es?: string | null;
   title_es: string;
   publish_state: 'verde' | 'amarillo';
   yellow_reasons: string[];
   hero_r2_key: string | null;
+  magazine_pool?: MagazinePoolPhoto[];
   source_url?: string | null;
   license?: string | null;
   dossier_path?: string | null;

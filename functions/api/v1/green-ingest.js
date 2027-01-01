@@ -1,18 +1,62 @@
 /**
  * functions/api/v1/green-ingest.js
  * Destino secundario aislado: The Green Puzzle Project (tgreenp-db + tgreenp-assets).
- * Ingesta automática directa con semáforo binario ('verde' | 'amarillo'), sin cola de staging.
+ * Fase 5C: Ontología científica 7 entidades x 8 aristas + Doble Capa (WWF estricto + hook público),
+ * redactor SMART -> FAST anti-cliché, cascada de medios (hero 16:9 síncrono + magazine-pool 5 fotos en waitUntil).
  * CERO llamadas a DB_BENTO_GRAPH, VECTORIZE_GRAFO, R2_PRIVATE_VAULT o Turso.
  */
 import { PRIVATE_JSON_HEADERS, isAuthorizedGrafoRequest, jsonResponse } from './_utils.js';
 import { fetchGeminiWithFallback } from '../../_shared/geminiModels.js';
 import { detectStandaloneOrPrimaryUrl, fetchAndExtractArticleFromUrl } from '../../_shared/urlExtractor.js';
+import {
+  fetchGbifCandidates,
+  fetchINaturalistCandidates,
+  fetchNasaCandidates,
+  fetchOpenverseCandidates,
+  fetchPexelsCandidates,
+  fetchUnsplashCandidates,
+  fetchWikimediaCandidates,
+  saveHeroToR2,
+  saveMagazinePoolToR2,
+  scoreAndFilterCandidates
+} from '../../_shared/greenMediaCascade.js';
 
 const GREEN_PUBLIC_BASE = 'https://green.thegreatpuzzleproject.com';
-const VALID_KINDS = new Set(['parque', 'region', 'bioma']);
+const VALID_DOSSIER_KINDS = new Set(['parque', 'region', 'bioma']);
+const VALID_ENTITY_KINDS = new Set([
+  'biogeographic_realm',
+  'biome',
+  'ecoregion',
+  'landform',
+  'protected_area',
+  'taxon',
+  'cultural_landscape'
+]);
+const VALID_SEMANTIC_RELATIONS = new Set([
+  'PERTENECE_A',
+  'PROTEGE_ECOREGION',
+  'CONTIENE_RELIEVE',
+  'HABITA_EN',
+  'ECOTONO_CON',
+  'ANALOGO_BIOCLIMATICO',
+  'CORREDOR_NATURAL',
+  'VINCULO_CULTURAL'
+]);
 const VALID_CATEGORIES = new Set(['natural', 'archeo', 'mixed', 'hard_geo', 'marine']);
 const VALID_VIBES = new Set(['forest', 'archeo', 'reef', 'ice', 'savanna']);
 const VALID_RELATIONS = new Set(['same_biome', 'geological_twin', 'cultural_corridor', 'expedition_next']);
+
+const CLICHE_PATTERNS = [
+  /para[ií]so\s+escondid[oa]/i,
+  /joya\s+oculta/i,
+  /en\s+el\s+coraz[oó]n\s+de/i,
+  /\bm[aá]gic[oa]s?\b/i,
+  /\bimperdibles?\b/i,
+  /experiencia\s+inolvidable/i,
+  /sumerg[ií]te\s+en/i,
+  /sin\s+lugar\s+a\s+dudas/i,
+  /destino\s+[uú]nico/i
+];
 
 function slugify(str) {
   return String(str || '')
@@ -38,39 +82,27 @@ function base64ToUint8Array(b64) {
   return out;
 }
 
-function extractJsonFromText(text) {
-  const raw = String(text || '').trim();
+function extractJsonFromText(raw) {
   if (!raw) return null;
+  const trimmed = String(raw).trim();
   try {
-    return JSON.parse(raw);
+    return JSON.parse(trimmed);
   } catch {}
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced) {
     try {
       return JSON.parse(fenced[1].trim());
     } catch {}
   }
-  const first = raw.indexOf('{');
-  const last = raw.lastIndexOf('}');
+  const first = trimmed.indexOf('{');
+  const last = trimmed.lastIndexOf('}');
   if (first >= 0 && last > first) {
     try {
-      return JSON.parse(raw.slice(first, last + 1));
+      return JSON.parse(trimmed.slice(first, last + 1));
     } catch {}
   }
   return null;
 }
-
-const CLICHE_PATTERNS = [
-  /para[ií]so\s+escondid[oa]/i,
-  /joya\s+oculta/i,
-  /en\s+el\s+coraz[oó]n\s+de/i,
-  /\bm[aá]gic[oa]s?\b/i,
-  /\bimperdibles?\b/i,
-  /experiencia\s+inolvidable/i,
-  /sumerg[ií]te\s+en/i,
-  /sin\s+lugar\s+a\s+dudas/i,
-  /destino\s+[uú]nico/i
-];
 
 function countWords(text) {
   const clean = String(text || '').trim();
@@ -94,28 +126,66 @@ function detectCliches(texts) {
   return Array.from(new Set(found));
 }
 
-function inferKindFromTitle(title) {
+function normalizeRequestedEntityKind(rawKind) {
+  const k = String(rawKind || '').trim().toLowerCase();
+  if (!k || k === 'auto') return 'auto';
+  if (VALID_ENTITY_KINDS.has(k)) return k;
+  if (k === 'parque') return 'protected_area';
+  if (k === 'bioma') return 'biome';
+  if (k === 'region') return 'landform';
+  return 'auto';
+}
+
+function inferEntityKindFromTitle(title) {
   const t = String(title || '').toLowerCase();
   if (/(parque\s+nacional|reserva\s+natural|monumento\s+natural|santuario|parque\s+provincial)/i.test(t)) {
-    return 'parque';
+    return 'protected_area';
   }
-  if (/(bioma|ecorregi[oó]n|selva\s+|estepa\s+|bosque\s+andino|humedal|arrecife)/i.test(t)) {
-    return 'bioma';
+  if (/(ecorregi[oó]n|pampa|chaco|monte|espinal|yungas|patagonia|puna|selva\s+paranaense)/i.test(t)) {
+    return 'ecoregion';
   }
-  if (/(sierra|sierras|cordillera|meseta|cuenca|valle|puna|chaco|pampa|patagonia|regi[oó]n|altiplan)/i.test(t)) {
-    return 'region';
+  if (/(bioma|bosque\s+andino|arrecife|estepa|humedal)/i.test(t)) {
+    return 'biome';
   }
-  return 'parque';
+  if (/(sierra|sierras|cordillera|meseta|cerro|volc[aá]n|cuenca|valle|glaciar|cataratas|salinas|salar)/i.test(t)) {
+    return 'landform';
+  }
+  if (/(quebrada|ruinas|sitio\s+arqueol|paisaje\s+cultural|petroglifo|estancia)/i.test(t)) {
+    return 'cultural_landscape';
+  }
+  return 'protected_area';
+}
+
+function mapEntityKindToDossierKind(entityKind) {
+  if (entityKind === 'protected_area') return 'parque';
+  if (entityKind === 'biome' || entityKind === 'ecoregion' || entityKind === 'biogeographic_realm') return 'bioma';
+  return 'region';
+}
+
+function mapEntityKindToCategory(entityKind, rawCat) {
+  const c = String(rawCat || '').trim().toLowerCase();
+  if (VALID_CATEGORIES.has(c)) return c;
+  if (entityKind === 'cultural_landscape') return 'archeo';
+  if (entityKind === 'landform') return 'hard_geo';
+  return 'natural';
+}
+
+function mapSemanticRelationToLegacy(semRel, rawLegacy) {
+  const l = String(rawLegacy || '').trim().toLowerCase();
+  if (VALID_RELATIONS.has(l)) return l;
+  if (semRel === 'ANALOGO_BIOCLIMATICO' || semRel === 'CONTIENE_RELIEVE') return 'geological_twin';
+  if (semRel === 'VINCULO_CULTURAL' || semRel === 'CORREDOR_NATURAL') return 'cultural_corridor';
+  return 'same_biome';
 }
 
 function buildGreenPrompt(cleanText, hints = {}) {
   const allowedBiomes = Array.isArray(hints.allowedBiomes) ? hints.allowedBiomes.filter(Boolean) : [];
-  const isAutoKind = !hints.kind || hints.kind === 'auto';
+  const isAutoKind = !hints.entityKind || hints.entityKind === 'auto';
   const hintLines = [
-    hints.country ? `- País sugerido (ISO2 o código corto): ${hints.country}` : '',
+    hints.country ? `- País sugerido: ${hints.country}` : '',
     isAutoKind
-      ? '- Tipo (kind): AUTO — clasificá con rigor entre "parque" (área protegida puntual), "region" (sistema serrano, meseta, cuenca o región geográfica amplia; JAMÁS etiquetar una sierra o región como "parque") o "bioma" (ecosistema/ecorregión).'
-      : `- Tipo sugerido (kind): ${hints.kind}`,
+      ? '- Clasificación entity_kind: AUTO — elegí la categoría científica exacta entre: biogeographic_realm | biome | ecoregion | landform | protected_area | taxon | cultural_landscape (JAMÁS etiquetar una sierra/cordillera/ecorregión como protected_area).'
+      : `- entity_kind sugerido por el usuario: ${hints.entityKind}`,
     hints.regionHint ? `- Región / contexto: ${hints.regionHint}` : '',
     hints.wikidata_id ? `- Wikidata REAL verificado: ${hints.wikidata_id} (úsalo en dossier y nodo principal)` : '',
     hints.lat !== null && hints.lng !== null
@@ -125,27 +195,33 @@ function buildGreenPrompt(cleanText, hints = {}) {
       ? `- Altitud REAL verificada: ${hints.elevation_m} m`
       : '',
     allowedBiomes.length > 0
-      ? `- LISTA CERRADA DE biome_id EXISTENTES EN DB_GREEN: ${allowedBiomes.join(', ')}. Regla estricta: elegí el biome_id más fiel de esta lista según la ecorregión real del lugar; PROHIBIDO asignar "andes-patagonicos" a regiones no patagónicas como Sierras Pampeanas, Chaco, Monte, Espinal, Pampa o Cuyo.`
+      ? `- LISTA CERRADA DE biome_id EXISTENTES EN DB_GREEN: ${allowedBiomes.join(', ')}. Regla estricta: elegí el biome_id más fiel según la ecorregión real; PROHIBIDO asignar "andes-patagonicos" a regiones no patagónicas como Sierras Pampeanas, Chaco, Monte, Espinal, Pampa o Cuyo.`
       : ''
   ]
     .filter(Boolean)
     .join('\n');
 
   return [
-    'Eres el editor científico y cartográfico de The Green Puzzle Project (atlas documental de naturaleza, geología, biomas y áreas protegidas).',
+    'Eres el editor científico y cartográfico de The Green Puzzle Project (atlas documental con Doble Capa: taxonomía WWF/IUCN estricta + lectura pública clara).',
     'TONO EDITORIAL: documental, sereno, preciso y sobrio, al estilo de una guía de campo naturalista en español rioplatense/neutro limpio. PROHIBIDO copiar párrafos literales del texto fuente.',
     'CLICHÉS ESTRICTAMENTE PROHIBIDOS: jamás uses "paraíso escondido", "joya oculta", "en el corazón de", "mágico", "imperdible", "experiencia inolvidable", "sumergite en", "sin lugar a dudas" ni "destino único".',
-    'RIGOR FACTUAL ABSOLUTO: NO inventes superficies (area_km2), años de creación (established_year), altitudes (elevation_m), coordenadas (lat/lng), códigos wikidata_id ni especies que no figuren en el texto fuente o en los datos verificados. Si falta un dato, devolvé null.',
-    'CALIDAD DE LAS 5 CAPAS: cada una de las 5 claves de dossier.layers (geologia, clima_hidrologia, biodiversidad, presencia_humana, amenazas_y_futuro) debe tener prosa sustantiva y concreta (apuntá a 45-90 palabras por capa basadas en el insumo).',
-    'ARISTAS CORTAS: las etiquetas label_es y label_en de edges deben tener como MÁXIMO 3 palabras.',
+    'RIGOR FACTUAL ABSOLUTO: NO inventes superficies (area_km2), años de creación, altitudes, coordenadas, códigos wikidata_id ni especies ausentes del insumo. Si falta un dato, devolvé null.',
+    'DOBLE CAPA OBLIGATORIA:',
+    '  1) Taxonomía estricta: entity_kind (una de las 7), wwf_biome_code (código WWF real o estándar, ej. "WWF-NT0803", "WWF-NT1008"), ecoregion_id (slug ecorregión), iucn_category (solo para protected_area si consta, sino null), scientific_name (solo para taxon, sino null).',
+    '  2) Hook público llano: editorial_hook_es y editorial_hook_en (3 a 5 palabras evocadoras sin clichés, ej. "Cumbres y Praderas de Altura", "Grandes Llanuras Globales").',
+    'ARISTAS SERIAS (8 MAESTRAS): cada arista DEBE llevar semantic_relation en {PERTENECE_A, PROTEGE_ECOREGION, CONTIENE_RELIEVE, HABITA_EN, ECOTONO_CON, ANALOGO_BIOCLIMATICO, CORREDOR_NATURAL, VINCULO_CULTURAL}, public_hook_es (MÁX. 3 palabras llanas), public_hook_en (MÁX. 3 palabras), evidence_source (fuente breve) y relation_type retrocompatible.',
+    '5 CAPAS SUSTANTIVAS: cada una de las 5 claves de dossier.layers debe tener prosa concreta (45-90 palabras basadas en el insumo).',
     '',
     hintLines ? `DATOS VERIFICADOS DEL ORIGEN:\n${hintLines}\n` : '',
     'DEVOLVÉ ÚNICAMENTE UN OBJETO JSON RFC 8259 VÁLIDO CON ESTA ESTRUCTURA EXACTA:',
     '{',
     '  "dossier": {',
     '    "slug": "slug-corto-sin-tildes",',
-    '    "country": "ar | cl | br | pe | bo | ec | co | uy | py | ve | mx | ...",',
-    '    "kind": "parque | region | bioma",',
+    '    "country": "argentina | chile | brasil | peru | ...",',
+    '    "entity_kind": "biogeographic_realm | biome | ecoregion | landform | protected_area | taxon | cultural_landscape",',
+    '    "wwf_biome_code": "WWF-...",',
+    '    "editorial_hook_es": "Hook público sobrio de 3-5 palabras",',
+    '    "editorial_hook_en": "Plain public hook in English",',
     '    "title_es": "Título editorial en español",',
     '    "title_en": "Editorial title in English",',
     '    "wikidata_id": "Q... o null",',
@@ -153,19 +229,26 @@ function buildGreenPrompt(cleanText, hints = {}) {
     '    "vibe_theme": "forest | archeo | reef | ice | savanna",',
     '    "summary_md": "Síntesis editorial original de 2-3 párrafos en Markdown sobrio.",',
     '    "facts": { "area_km2": null, "elevation_range_m": null, "established_year": null, "unesco": false },',
-    '    "hero": { "eyebrow": "PAÍS · BIOMA", "caption_es": "Bajada breve" },',
+    '    "hero": { "eyebrow": "PAÍS · HOOK EDITORIAL", "caption_es": "Bajada breve documental" },',
     '    "layers": {',
-    '      "geologia": "Síntesis geológica / relieve",',
-    '      "clima_hidrologia": "Clima y cuencas",',
-    '      "biodiversidad": "Especies y ecosistemas clave",',
-    '      "presencia_humana": "Pueblos, historia o conservación",',
-    '      "amenazas_y_futuro": "Presiones ambientales y estado"',
+    '      "geologia": "Síntesis geológica / relieve (45-90 palabras)",',
+    '      "clima_hidrologia": "Clima y cuencas (45-90 palabras)",',
+    '      "biodiversidad": "Especies y ecosistemas clave (45-90 palabras)",',
+    '      "presencia_humana": "Pueblos, historia o conservación (45-90 palabras)",',
+    '      "amenazas_y_futuro": "Presiones ambientales y estado (45-90 palabras)"',
     '    },',
     '    "crossLinks": []',
     '  },',
     '  "nodes": [',
     '    {',
     '      "slug": "slug-del-nodo-principal-igual-al-dossier",',
+    '      "entity_kind": "biogeographic_realm | biome | ecoregion | landform | protected_area | taxon | cultural_landscape",',
+    '      "wwf_biome_code": "WWF-...",',
+    '      "ecoregion_id": "slug-ecorregion o null",',
+    '      "iucn_category": "II o null",',
+    '      "scientific_name": "Solo si taxon, sino null",',
+    '      "editorial_hook_es": "Hook editorial sobrio",',
+    '      "editorial_hook_en": "English hook",',
     '      "wikidata_id": "Q... o null",',
     '      "title_es": "Nombre en español",',
     '      "title_en": "Name in English",',
@@ -175,8 +258,8 @@ function buildGreenPrompt(cleanText, hints = {}) {
     '      "category": "natural | archeo | mixed | hard_geo | marine",',
     '      "biome_id": "slug-bioma",',
     '      "vibe_theme": "forest | archeo | reef | ice | savanna",',
-    '      "lat": -41.0 o null,',
-    '      "lng": -71.5 o null,',
+    '      "lat": -31.4 o null,',
+    '      "lng": -64.8 o null,',
     '      "elevation_m": 1200 o null,',
     '      "summary_es": "Resumen objetivo en español (<=260 chars)",',
     '      "summary_en": "Objective summary in English (<=260 chars)",',
@@ -187,9 +270,11 @@ function buildGreenPrompt(cleanText, hints = {}) {
     '    {',
     '      "source_slug": "slug-origen",',
     '      "target_slug": "slug-destino",',
+    '      "semantic_relation": "PERTENECE_A | PROTEGE_ECOREGION | CONTIENE_RELIEVE | HABITA_EN | ECOTONO_CON | ANALOGO_BIOCLIMATICO | CORREDOR_NATURAL | VINCULO_CULTURAL",',
     '      "relation_type": "same_biome | geological_twin | cultural_corridor | expedition_next",',
-    '      "label_es": "Etiqueta breve en español",',
-    '      "label_en": "Short English label",',
+    '      "public_hook_es": "Máx. 3 palabras",',
+    '      "public_hook_en": "Max 3 words",',
+    '      "evidence_source": "Fuente breve",',
     '      "weight": 1.0',
     '    }',
     '  ]',
@@ -205,7 +290,9 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: PRIVATE_JSON_HEADERS });
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+  const { request, env } = context;
+
   if (!isAuthorizedGrafoRequest(request, env)) {
     return jsonResponse({ ok: false, error: 'Sesión no autorizada.' }, 401, true);
   }
@@ -228,7 +315,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: false, semaforo: 'rojo', error: 'Pegá una URL, texto o adjuntá imágenes.' }, 400, true);
   }
 
-  // Paso 1: Si contiene URL, extraer contenido real (con fast-path MediaWiki si aplica)
+  // Paso 1: Si contiene URL, extraer contenido real (MediaWiki fast-path + Wikidata + Wikipedia fallback)
   let effectiveText = rawInput;
   let sourceUrl = null;
   let license = 'CC BY-SA 4.0';
@@ -266,7 +353,7 @@ export async function onRequestPost({ request, env }) {
     readSummary = `Leídos ${Number(fetched.charsRead || 0).toLocaleString('es-AR')} caracteres de ${fetched.domain}`;
   }
 
-  // Paso 2: Consultar lista cerrada de biome_id reales en DB_GREEN + Llamada a Gemini SMART (fallback automático a FAST)
+  // Paso 2: Lista cerrada de biome_id en DB_GREEN + Llamada a Gemini SMART (fallback automático a FAST)
   let allowedBiomes = [];
   try {
     const bRes = await db
@@ -277,10 +364,10 @@ export async function onRequestPost({ request, env }) {
     allowedBiomes = [];
   }
 
-  const requestedKind = body?.kind ? String(body.kind).trim().toLowerCase() : 'auto';
+  const requestedEntityKind = normalizeRequestedEntityKind(body?.entity_kind || body?.kind);
   const prompt = buildGreenPrompt(effectiveText, {
     country: body?.country ? String(body.country).trim().toLowerCase() : '',
-    kind: requestedKind,
+    entityKind: requestedEntityKind,
     regionHint: body?.regionHint ? String(body.regionHint).trim() : '',
     wikidata_id: mwWikidataId,
     lat: mwLat,
@@ -321,7 +408,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ ok: false, semaforo: 'rojo', error: 'No se pudo estructurar el dossier en JSON válido.' }, 502, true);
   }
 
-  // Paso 3: Validación determinista, anti-alucinación QID y subida de captures a R2_GREEN_ASSETS
+  // Paso 3: Normalización determinista 7x8 + anti-alucinación QID
   const literalQids = new Set(
     (String(effectiveText || '').match(/\bQ[0-9]+\b/gi) || []).map((q) => q.toUpperCase())
   );
@@ -340,20 +427,30 @@ export async function onRequestPost({ request, env }) {
   const titleEn = String(rawDossier.title_en || rawNodes[0]?.title_en || titleEs).trim();
   const dossierSlug = slugify(rawDossier.slug || rawNodes[0]?.slug || titleEs) || `green-${randomShortId()}`;
   const country = slugify(body?.country || rawDossier.country || rawNodes[0]?.country_es || 'global').slice(0, 16) || 'global';
-  const aiKindRaw = String(rawDossier.kind || '').trim().toLowerCase();
-  const kind =
-    requestedKind && requestedKind !== 'auto' && VALID_KINDS.has(requestedKind)
-      ? requestedKind
-      : VALID_KINDS.has(aiKindRaw)
-        ? aiKindRaw
-        : inferKindFromTitle(titleEs);
+
+  const aiEntityKindRaw = String(rawDossier.entity_kind || rawNodes[0]?.entity_kind || '').trim().toLowerCase();
+  const primaryEntityKind =
+    requestedEntityKind !== 'auto'
+      ? requestedEntityKind
+      : VALID_ENTITY_KINDS.has(aiEntityKindRaw)
+        ? aiEntityKindRaw
+        : inferEntityKindFromTitle(titleEs);
+
+  const legacyKindRaw = String(rawDossier.kind || '').trim().toLowerCase();
+  const dossierKind = VALID_DOSSIER_KINDS.has(legacyKindRaw)
+    ? legacyKindRaw
+    : mapEntityKindToDossierKind(primaryEntityKind);
+
   const biomeId = slugify(rawDossier.biome_id || rawNodes[0]?.biome_id || 'ecosistema-general') || 'ecosistema-general';
+  const wwfBiomeCode = String(rawDossier.wwf_biome_code || rawNodes[0]?.wwf_biome_code || '').trim().slice(0, 48) || null;
+  const editorialHookEs = String(rawDossier.editorial_hook_es || rawNodes[0]?.editorial_hook_es || '').trim().slice(0, 80) || null;
+  const editorialHookEn = String(rawDossier.editorial_hook_en || rawNodes[0]?.editorial_hook_en || editorialHookEs || '').trim().slice(0, 80) || null;
   const vibeRaw = String(rawDossier.vibe_theme || rawNodes[0]?.vibe_theme || 'forest').trim().toLowerCase();
   const vibeTheme = VALID_VIBES.has(vibeRaw) ? vibeRaw : 'forest';
   const dossierQid = cleanQid(rawDossier.wikidata_id) || mwWikidataId || null;
   const summaryMd = String(rawDossier.summary_md || rawNodes[0]?.summary_es || titleEs).trim();
 
-  // Normalizar nodos
+  // Normalizar nodos con columnas 0016
   const normNodes = [];
   const seenSlugs = new Set();
   const baseNodesInput =
@@ -362,13 +459,17 @@ export async function onRequestPost({ request, env }) {
       : [
           {
             slug: dossierSlug,
+            entity_kind: primaryEntityKind,
+            wwf_biome_code: wwfBiomeCode,
+            editorial_hook_es: editorialHookEs,
+            editorial_hook_en: editorialHookEn,
             wikidata_id: dossierQid,
             title_es: titleEs,
             title_en: titleEn,
             continent: 'South America',
             country_es: country.toUpperCase(),
             country_en: country.toUpperCase(),
-            category: 'natural',
+            category: mapEntityKindToCategory(primaryEntityKind, 'natural'),
             biome_id: biomeId,
             vibe_theme: vibeTheme,
             lat: mwLat,
@@ -386,7 +487,13 @@ export async function onRequestPost({ request, env }) {
     if (!nSlug || seenSlugs.has(nSlug)) continue;
     seenSlugs.add(nSlug);
 
-    const catRaw = String(n.category || 'natural').trim().toLowerCase();
+    const nEntityRaw = String(n.entity_kind || '').trim().toLowerCase();
+    const nEntityKind =
+      idx === 0
+        ? primaryEntityKind
+        : VALID_ENTITY_KINDS.has(nEntityRaw)
+          ? nEntityRaw
+          : inferEntityKindFromTitle(nTitleEs);
     const nVibeRaw = String(n.vibe_theme || vibeTheme).trim().toLowerCase();
     const latNum = n.lat !== null && n.lat !== undefined && Number.isFinite(Number(n.lat)) ? Number(n.lat) : idx === 0 ? mwLat : null;
     const lngNum = n.lng !== null && n.lng !== undefined && Number.isFinite(Number(n.lng)) ? Number(n.lng) : idx === 0 ? mwLng : null;
@@ -394,13 +501,20 @@ export async function onRequestPost({ request, env }) {
 
     normNodes.push({
       slug: nSlug,
+      entity_kind: nEntityKind,
+      wwf_biome_code: String(n.wwf_biome_code || wwfBiomeCode || '').trim().slice(0, 48) || null,
+      ecoregion_id: slugify(n.ecoregion_id || '') || null,
+      iucn_category: nEntityKind === 'protected_area' && n.iucn_category ? String(n.iucn_category).trim().slice(0, 12) : null,
+      scientific_name: nEntityKind === 'taxon' && n.scientific_name ? String(n.scientific_name).trim().slice(0, 120) : null,
+      editorial_hook_es: String(n.editorial_hook_es || editorialHookEs || '').trim().slice(0, 80) || null,
+      editorial_hook_en: String(n.editorial_hook_en || editorialHookEn || n.editorial_hook_es || '').trim().slice(0, 80) || null,
       wikidata_id: cleanQid(n.wikidata_id) || (idx === 0 ? dossierQid : null),
       title_es: nTitleEs,
       title_en: String(n.title_en || nTitleEs).trim(),
       continent: String(n.continent || 'South America').trim(),
       country_es: String(n.country_es || country.toUpperCase()).trim(),
       country_en: String(n.country_en || n.country_es || country.toUpperCase()).trim(),
-      category: VALID_CATEGORIES.has(catRaw) ? catRaw : 'natural',
+      category: mapEntityKindToCategory(nEntityKind, n.category),
       biome_id: slugify(n.biome_id || biomeId) || biomeId,
       vibe_theme: VALID_VIBES.has(nVibeRaw) ? nVibeRaw : vibeTheme,
       lat: hasCoords ? latNum : 0,
@@ -417,49 +531,128 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
-  // Normalizar aristas (sin auto-bucles)
+  // Normalizar aristas 8 maestras + retrocompatibilidad
   const normEdges = [];
   for (const e of rawEdges) {
     if (!e || typeof e !== 'object') continue;
     const sSlug = slugify(e.source_slug || '');
     const tSlug = slugify(e.target_slug || '');
     if (!sSlug || !tSlug || sSlug === tSlug) continue;
-    const relRaw = String(e.relation_type || 'same_biome').trim().toLowerCase();
+    const semRaw = String(e.semantic_relation || '').trim().toUpperCase();
+    const semanticRelation = VALID_SEMANTIC_RELATIONS.has(semRaw) ? semRaw : 'PERTENECE_A';
+    const legacyRel = mapSemanticRelationToLegacy(semanticRelation, e.relation_type);
+    const hookEs = capWords(e.public_hook_es || e.label_es, 3, 'Vínculo ecológico');
+    const hookEn = capWords(e.public_hook_en || e.label_en || hookEs, 3, 'Ecological link');
     normEdges.push({
       source_slug: sSlug,
       target_slug: tSlug,
-      relation_type: VALID_RELATIONS.has(relRaw) ? relRaw : 'same_biome',
-      label_es: capWords(e.label_es, 3, 'Vínculo ecológico'),
-      label_en: capWords(e.label_en || e.label_es, 3, 'Biome link'),
+      semantic_relation: semanticRelation,
+      relation_type: legacyRel,
+      label_es: hookEs,
+      label_en: hookEn,
+      public_hook_es: hookEs,
+      public_hook_en: hookEn,
+      evidence_source: String(e.evidence_source || sourceUrl || 'Atlas Verde').trim().slice(0, 220),
       weight: Number.isFinite(Number(e.weight)) ? Math.max(0.1, Math.min(10, Number(e.weight))) : 1.0
     });
   }
 
-  // Subir captures a R2_GREEN_ASSETS
+  const primaryNode = normNodes[0] || null;
+
+  // Paso 3B: Cascada de medios automática (captures del usuario vs greenMediaCascade.js)
   let heroR2Key = null;
+  let heroImageUrl = null;
+  let heroCredit = null;
   const galleryKeys = [];
+  const prefixDir = primaryEntityKind === 'protected_area' || dossierKind === 'parque' ? 'parks' : 'regions';
+
   if (captures.length > 0 && env.R2_GREEN_ASSETS) {
     for (let i = 0; i < captures.length; i++) {
       try {
         const bytes = base64ToUint8Array(captures[i]?.dataBase64 || '');
         if (!bytes.byteLength) continue;
         const filename = i === 0 ? 'hero.webp' : `gallery-${String(i + 1).padStart(2, '0')}.webp`;
-        const key = `parks/${country}/${dossierSlug}/${filename}`;
+        const key = `${prefixDir}/${country}/${dossierSlug}/${filename}`;
         await env.R2_GREEN_ASSETS.put(key, bytes, {
           httpMetadata: {
             contentType: captures[i]?.mimeType || 'image/webp',
             cacheControl: 'public, max-age=31536000, immutable'
           }
         });
-        if (i === 0) heroR2Key = key;
-        else galleryKeys.push(key);
+        if (i === 0) {
+          heroR2Key = key;
+          heroImageUrl = key.startsWith('parks/') ? `/api/green/parks-media/${key.slice(6)}` : `/api/green/media/${key}`;
+          heroCredit = 'Archivo editorial TGP';
+        } else {
+          galleryKeys.push(key);
+        }
       } catch {}
     }
   }
 
-  // Paso 4: Validador editorial determinista + Semáforo binario automático ('verde' | 'amarillo')
+  // Consultar cascada multi-repo (para hero si 0 captures, y SIEMPRE para magazine-pool de 5 fotos en waitUntil)
+  let scoredCascade = { hero: null, magazinePool: [] };
+  if (env.R2_GREEN_ASSETS) {
+    try {
+      const mediaQuery = `${titleEs} ${primaryNode?.country_es || country}`.trim();
+      const primarySettled = await Promise.allSettled([
+        fetchWikimediaCandidates({ title: titleEs, query: mediaQuery, wikidataId: dossierQid }),
+        fetchINaturalistCandidates({
+          query: mediaQuery,
+          lat: primaryNode?.hasCoords ? primaryNode.lat : null,
+          lng: primaryNode?.hasCoords ? primaryNode.lng : null
+        }),
+        fetchNasaCandidates({ query: mediaQuery }),
+        fetchGbifCandidates({
+          query: mediaQuery,
+          lat: primaryNode?.hasCoords ? primaryNode.lat : null,
+          lng: primaryNode?.hasCoords ? primaryNode.lng : null
+        }),
+        fetchOpenverseCandidates({ query: mediaQuery, env })
+      ]);
+
+      const allCandidates = [];
+      for (const r of primarySettled) {
+        if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
+      }
+      scoredCascade = scoreAndFilterCandidates(allCandidates);
+
+      if (
+        (!heroR2Key && !scoredCascade.hero) ||
+        scoredCascade.magazinePool.length < 5
+      ) {
+        if (env.UNSPLASH_ACCESS_KEY || env.PEXELS_API_KEY) {
+          const fbSettled = await Promise.allSettled([
+            fetchUnsplashCandidates({ query: mediaQuery, env }),
+            fetchPexelsCandidates({ query: mediaQuery, env })
+          ]);
+          for (const r of fbSettled) {
+            if (r.status === 'fulfilled' && Array.isArray(r.value)) allCandidates.push(...r.value);
+          }
+          scoredCascade = scoreAndFilterCandidates(allCandidates);
+        }
+      }
+
+      // Si el usuario no subió fotos, bajar la hero 16:9 síncronamente ANTES del INSERT
+      if (!heroR2Key && scoredCascade.hero) {
+        const savedHero = await saveHeroToR2(env.R2_GREEN_ASSETS, scoredCascade.hero, {
+          country,
+          slug: dossierSlug,
+          kind: primaryEntityKind
+        });
+        if (savedHero?.r2_key) {
+          heroR2Key = savedHero.r2_key;
+          heroImageUrl = savedHero.r2_key.startsWith('parks/')
+            ? `/api/green/parks-media/${savedHero.r2_key.slice(6)}`
+            : `/api/green/media/${savedHero.r2_key}`;
+          heroCredit = [savedHero.author, savedHero.license, savedHero.source_repo].filter(Boolean).join(' · ');
+        }
+      }
+    } catch {}
+  }
+
+  // Paso 4: Validador editorial determinista + Semáforo binario ('verde' | 'amarillo')
   const yellowReasons = [];
-  const primaryNode = normNodes[0] || null;
   if (!primaryNode || !primaryNode.hasCoords) {
     yellowReasons.push('Faltan coordenadas reales (lat/lng) en el nodo principal');
   } else {
@@ -476,15 +669,14 @@ export async function onRequestPost({ request, env }) {
   if (normEdges.length === 0) yellowReasons.push('No se detectaron vínculos válidos entre entidades');
   if (!heroR2Key) yellowReasons.push('Sin imagen principal cargada en R2 (hero_r2_key)');
 
-  // Verificación de lista cerrada de biome_id en DB_GREEN
   if (allowedBiomes.length > 0 && !allowedBiomes.includes(biomeId)) {
     yellowReasons.push(`biome_id "${biomeId}" fuera de la lista cerrada de DB_GREEN`);
   }
 
-  // Verificación de clichés turísticos prohibidos
   const layersObj = rawDossier.layers && typeof rawDossier.layers === 'object' ? rawDossier.layers : {};
   const clicheHits = detectCliches([
     summaryMd,
+    editorialHookEs,
     rawDossier?.hero?.caption_es,
     layersObj.geologia,
     layersObj.clima_hidrologia,
@@ -497,7 +689,6 @@ export async function onRequestPost({ request, env }) {
     yellowReasons.push(`Cliché turístico detectado: ${clicheHits.join(', ')}`);
   }
 
-  // Verificación de sustancia en las 5 capas de dossier.layers (>= 40 palabras cada una)
   const requiredLayers = ['geologia', 'clima_hidrologia', 'biodiversidad', 'presencia_humana', 'amenazas_y_futuro'];
   const shortLayers = requiredLayers.filter((k) => countWords(layersObj[k]) < 40);
   if (shortLayers.length > 0) {
@@ -507,11 +698,15 @@ export async function onRequestPost({ request, env }) {
   const semaforo = yellowReasons.length === 0 ? 'verde' : 'amarillo';
   const authorizedAt = semaforo === 'verde' ? new Date().toISOString() : null;
 
-  // Paso 5: Escritura directa en DB_GREEN (dedup por wikidata_id o slug, sin degradar 'verde')
+  // Paso 5: Escritura directa en DB_GREEN con todas las columnas 0016
   const idBySlug = new Map();
   let nodesAdded = 0;
 
-  for (const n of normNodes) {
+  for (let idx = 0; idx < normNodes.length; idx++) {
+    const n = normNodes[idx];
+    const nHeroUrl = idx === 0 ? heroImageUrl : null;
+    const nImageCredit = idx === 0 ? heroCredit : null;
+
     let existing = null;
     if (n.wikidata_id) {
       existing = await db
@@ -535,11 +730,36 @@ export async function onRequestPost({ request, env }) {
                summary_es = COALESCE(NULLIF(TRIM(summary_es), ''), ?3),
                summary_en = COALESCE(NULLIF(TRIM(summary_en), ''), ?4),
                elevation_m = COALESCE(elevation_m, ?5),
-               publish_state = CASE WHEN publish_state = 'verde' THEN 'verde' ELSE ?6 END,
+               hero_image_url = COALESCE(NULLIF(TRIM(hero_image_url), ''), ?6),
+               image_credit = COALESCE(NULLIF(TRIM(image_credit), ''), ?7),
+               entity_kind = COALESCE(?8, entity_kind),
+               wwf_biome_code = COALESCE(?9, wwf_biome_code),
+               ecoregion_id = COALESCE(?10, ecoregion_id),
+               iucn_category = COALESCE(?11, iucn_category),
+               scientific_name = COALESCE(?12, scientific_name),
+               editorial_hook_es = COALESCE(?13, editorial_hook_es),
+               editorial_hook_en = COALESCE(?14, editorial_hook_en),
+               publish_state = CASE WHEN publish_state = 'verde' THEN 'verde' ELSE ?15 END,
                updated_at = datetime('now')
            WHERE id = ?1`
         )
-        .bind(existing.id, n.wikidata_id, n.summary_es, n.summary_en, n.elevation_m, semaforo)
+        .bind(
+          existing.id,
+          n.wikidata_id,
+          n.summary_es,
+          n.summary_en,
+          n.elevation_m,
+          nHeroUrl,
+          nImageCredit,
+          n.entity_kind,
+          n.wwf_biome_code,
+          n.ecoregion_id,
+          n.iucn_category,
+          n.scientific_name,
+          n.editorial_hook_es,
+          n.editorial_hook_en,
+          semaforo
+        )
         .run();
     } else {
       const nodeId = `gnode-${n.slug}-${randomShortId()}`.slice(0, 80);
@@ -548,11 +768,15 @@ export async function onRequestPost({ request, env }) {
           `INSERT INTO nodes (
              id, slug, wikidata_id, title_es, title_en, continent, country_es, country_en,
              category, biome_id, vibe_theme, lat, lng, elevation_m,
-             summary_es, summary_en, flora_fauna_json, publish_state
+             summary_es, summary_en, flora_fauna_json, hero_image_url, image_credit,
+             entity_kind, wwf_biome_code, ecoregion_id, iucn_category, scientific_name,
+             editorial_hook_es, editorial_hook_en, publish_state
            ) VALUES (
              ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
              ?9, ?10, ?11, ?12, ?13, ?14,
-             ?15, ?16, ?17, ?18
+             ?15, ?16, ?17, ?18, ?19,
+             ?20, ?21, ?22, ?23, ?24,
+             ?25, ?26, ?27
            )`
         )
         .bind(
@@ -573,6 +797,15 @@ export async function onRequestPost({ request, env }) {
           n.summary_es,
           n.summary_en,
           n.flora_fauna_json,
+          nHeroUrl,
+          nImageCredit,
+          n.entity_kind,
+          n.wwf_biome_code,
+          n.ecoregion_id,
+          n.iucn_category,
+          n.scientific_name,
+          n.editorial_hook_es,
+          n.editorial_hook_en,
           semaforo
         )
         .run();
@@ -583,68 +816,96 @@ export async function onRequestPost({ request, env }) {
 
   let edgesAdded = 0;
   for (const e of normEdges) {
-    let srcId = idBySlug.get(e.source_slug);
-    if (!srcId) {
-      const r = await db.prepare(`SELECT id FROM nodes WHERE slug = ?1 LIMIT 1`).bind(e.source_slug).first();
-      srcId = r?.id || null;
-    }
-    let tgtId = idBySlug.get(e.target_slug);
-    if (!tgtId) {
-      const r = await db.prepare(`SELECT id FROM nodes WHERE slug = ?1 LIMIT 1`).bind(e.target_slug).first();
-      tgtId = r?.id || null;
-    }
-    if (!srcId || !tgtId || srcId === tgtId) continue;
+    const sId = idBySlug.get(e.source_slug);
+    const tId = idBySlug.get(e.target_slug);
+    if (!sId || !tId || sId === tId) continue;
 
-    const edgeId = `gedge-${e.source_slug}-${e.relation_type}-${e.target_slug}`.slice(0, 120);
-    const ins = await db
+    const existingEdge = await db
       .prepare(
-        `INSERT INTO edges (id, source_id, target_id, relation_type, label_es, label_en, weight, publish_state)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-         ON CONFLICT(id) DO UPDATE SET
-           label_es = excluded.label_es,
-           label_en = excluded.label_en,
-           weight = excluded.weight,
-           publish_state = CASE WHEN edges.publish_state = 'verde' THEN 'verde' ELSE excluded.publish_state END`
+        `SELECT id FROM edges WHERE source_id = ?1 AND target_id = ?2 AND relation_type = ?3 LIMIT 1`
       )
-      .bind(edgeId, srcId, tgtId, e.relation_type, e.label_es, e.label_en, e.weight, semaforo)
-      .run();
-    if (ins?.meta?.changes) edgesAdded++;
+      .bind(sId, tId, e.relation_type)
+      .first();
+
+    if (!existingEdge) {
+      const edgeId = `gedge-${randomShortId()}-${Date.now().toString(36)}`;
+      await db
+        .prepare(
+          `INSERT INTO edges (
+             id, source_id, target_id, relation_type, label_es, label_en, weight,
+             semantic_relation, public_hook_es, public_hook_en, evidence_source, publish_state
+           ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`
+        )
+        .bind(
+          edgeId,
+          sId,
+          tId,
+          e.relation_type,
+          e.label_es,
+          e.label_en,
+          e.weight,
+          e.semantic_relation,
+          e.public_hook_es,
+          e.public_hook_en,
+          e.evidence_source,
+          semaforo
+        )
+        .run();
+      edgesAdded++;
+    }
   }
 
-  const dossierId = `gdossier-${dossierSlug}`;
+  const dossierId = `gdos-${dossierSlug}-${randomShortId()}`.slice(0, 80);
   const normalizedDossierObj = {
-    slug: dossierSlug,
-    country,
-    kind,
-    title_es: titleEs,
-    title_en: titleEn,
-    wikidata_id: dossierQid,
-    biome_id: biomeId,
-    vibe_theme: vibeTheme,
-    summary_md: summaryMd,
     facts: rawDossier.facts || {},
     hero: rawDossier.hero || {},
     layers: rawDossier.layers || {},
-    crossLinks: Array.isArray(rawDossier.crossLinks) ? rawDossier.crossLinks : []
+    crossLinks: Array.isArray(rawDossier.crossLinks) ? rawDossier.crossLinks : [],
+    entity_kind: primaryEntityKind,
+    wwf_biome_code: wwfBiomeCode,
+    editorial_hook_es: editorialHookEs
   };
 
   await db
     .prepare(
-      `INSERT OR REPLACE INTO green_dossiers (
+      `INSERT INTO green_dossiers (
          id, slug, country, kind, title_es, title_en, wikidata_id, biome_id, vibe_theme,
          summary_md, dossier_json, hero_r2_key, gallery_json, source_url, license,
-         publish_state, yellow_reasons_json, updated_at, authorized_at
+         publish_state, yellow_reasons_json, updated_at, authorized_at,
+         entity_kind, wwf_biome_code, editorial_hook_es
        ) VALUES (
          ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
          ?10, ?11, ?12, ?13, ?14, ?15,
-         ?16, ?17, datetime('now'), ?18
-       )`
+         ?16, ?17, datetime('now'), ?18,
+         ?19, ?20, ?21
+       )
+       ON CONFLICT(slug) DO UPDATE SET
+         country = excluded.country,
+         kind = excluded.kind,
+         title_es = excluded.title_es,
+         title_en = excluded.title_en,
+         wikidata_id = COALESCE(excluded.wikidata_id, green_dossiers.wikidata_id),
+         biome_id = excluded.biome_id,
+         vibe_theme = excluded.vibe_theme,
+         summary_md = excluded.summary_md,
+         dossier_json = excluded.dossier_json,
+         hero_r2_key = COALESCE(excluded.hero_r2_key, green_dossiers.hero_r2_key),
+         gallery_json = CASE WHEN excluded.gallery_json != '[]' THEN excluded.gallery_json ELSE green_dossiers.gallery_json END,
+         source_url = COALESCE(excluded.source_url, green_dossiers.source_url),
+         license = excluded.license,
+         publish_state = CASE WHEN green_dossiers.publish_state = 'verde' THEN 'verde' ELSE excluded.publish_state END,
+         yellow_reasons_json = excluded.yellow_reasons_json,
+         entity_kind = excluded.entity_kind,
+         wwf_biome_code = COALESCE(excluded.wwf_biome_code, green_dossiers.wwf_biome_code),
+         editorial_hook_es = COALESCE(excluded.editorial_hook_es, green_dossiers.editorial_hook_es),
+         updated_at = datetime('now'),
+         authorized_at = COALESCE(green_dossiers.authorized_at, excluded.authorized_at)`
     )
     .bind(
       dossierId,
       dossierSlug,
       country,
-      kind,
+      dossierKind,
       titleEs,
       titleEn,
       dossierQid,
@@ -658,12 +919,15 @@ export async function onRequestPost({ request, env }) {
       license,
       semaforo,
       JSON.stringify(yellowReasons),
-      authorizedAt
+      authorizedAt,
+      primaryEntityKind,
+      wwfBiomeCode,
+      editorialHookEs
     )
     .run();
 
   const dossierPath =
-    kind === 'parque'
+    dossierKind === 'parque'
       ? `/es/parques/${encodeURIComponent(country)}/${encodeURIComponent(dossierSlug)}`
       : `/es/regiones/${encodeURIComponent(country)}/${encodeURIComponent(dossierSlug)}`;
   const informeId = `ginf-${Date.now().toString(36)}-${randomShortId()}`;
@@ -679,7 +943,7 @@ export async function onRequestPost({ request, env }) {
       informeId,
       dossierSlug,
       country,
-      kind,
+      dossierKind,
       titleEs,
       sourceUrl,
       semaforo,
@@ -691,6 +955,34 @@ export async function onRequestPost({ request, env }) {
     )
     .run();
 
+  // Paso 6: Descarga asíncrona del lote de 5 fotos revista (magazine-pool) vía context.waitUntil
+  const magazinePoolPrefix = `magazine-pool/${country}/${dossierSlug}/`;
+  const queuedMagazineCount = scoredCascade.magazinePool.length;
+  if (env.R2_GREEN_ASSETS && queuedMagazineCount > 0 && typeof context?.waitUntil === 'function') {
+    const bgPromise = (async () => {
+      try {
+        const savedPool = await saveMagazinePoolToR2(env.R2_GREEN_ASSETS, scoredCascade.magazinePool, {
+          country,
+          slug: dossierSlug
+        });
+        if (savedPool.saved.length > 0) {
+          const poolJson = JSON.stringify(savedPool.saved);
+          await Promise.all([
+            db
+              .prepare(`UPDATE nodes SET magazine_pool_json = ?2, updated_at = datetime('now') WHERE slug = ?1`)
+              .bind(dossierSlug, poolJson)
+              .run(),
+            db
+              .prepare(`UPDATE green_dossiers SET magazine_pool_json = ?2, updated_at = datetime('now') WHERE slug = ?1`)
+              .bind(dossierSlug, poolJson)
+              .run()
+          ]);
+        }
+      } catch {}
+    })();
+    context.waitUntil(bgPromise);
+  }
+
   return jsonResponse(
     {
       ok: true,
@@ -701,7 +993,20 @@ export async function onRequestPost({ request, env }) {
       yellow_reasons: yellowReasons,
       slug: dossierSlug,
       country,
-      kind,
+      kind: dossierKind,
+      entity_kind: primaryEntityKind,
+      wwf_biome_code: wwfBiomeCode,
+      ecoregion_id: primaryNode?.ecoregion_id || null,
+      biome_id: biomeId,
+      editorial_hook_es: editorialHookEs,
+      hero_r2_key: heroR2Key,
+      hero_preview_url: heroR2Key
+        ? `/api/v1/green-media/${heroR2Key.split('/').map(encodeURIComponent).join('/')}`
+        : null,
+      magazine_pool_status: {
+        queued: queuedMagazineCount,
+        prefix: magazinePoolPrefix
+      },
       title_es: titleEs,
       nodes_added: nodesAdded,
       edges_added: edgesAdded,
