@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { getGreenNodeDisplayLabels } from '../../lib/greenAtlasLensAdapter';
+import { getGreenBiomePresentation, getGreenNodeDisplayLabels } from '../../lib/greenAtlasLensAdapter';
 
 interface DossierFacts {
   area_km2?: number | string | null;
@@ -66,6 +66,7 @@ interface PrimaryNodeLite {
   biome_id: string | null;
   entity_kind?: string | null;
   wwf_biome_code?: string | null;
+  ecoregion_id?: string | null;
   iucn_category?: string | null;
   scientific_name?: string | null;
   editorial_hook_es?: string | null;
@@ -561,9 +562,28 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                 <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">Bioma</div>
-                  <div className="mt-0.5 font-semibold text-[var(--green-text)] truncate">
-                    {dossier?.biome_id || primaryNode?.biome_id || '—'}
-                  </div>
+                  {(() => {
+                    const biomePres = getGreenBiomePresentation({
+                      editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
+                      wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
+                      ecoregion_id: primaryNode?.ecoregion_id,
+                      iucn_category: primaryNode?.iucn_category,
+                      biome_id: dossier?.biome_id || primaryNode?.biome_id,
+                      category: primaryNode?.category
+                    });
+                    return (
+                      <>
+                        <div className="mt-0.5 font-semibold text-[var(--green-text)] truncate" title={biomePres.publicHubLabel}>
+                          {biomePres.publicHubLabel}
+                        </div>
+                        {biomePres.taxonomyMetaLine && (
+                          <div className="mt-0.5 text-[9.5px] font-mono text-[var(--cabina-text-muted)] truncate" title={biomePres.taxonomyMetaLine}>
+                            {biomePres.taxonomyMetaLine}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
                 <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">Altitud</div>

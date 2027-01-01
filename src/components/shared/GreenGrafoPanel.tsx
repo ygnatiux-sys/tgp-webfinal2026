@@ -37,6 +37,7 @@ import {
   adaptGreenToAtlasGraph,
   buildGreenDossierPublicUrl,
   getGreenEdgeDisplayLabel,
+  getGreenBiomePresentation,
   getGreenNodeDisplayLabels,
   resolveGreenMediaUrl,
   slugifyGreen,
@@ -1425,7 +1426,21 @@ const GreenGrafoInner: React.FC = () => {
               </div>
               <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
                 <div className="text-[var(--cabina-text-muted)]">Bioma</div>
-                <div className="text-[var(--cabina-text)] font-medium truncate">{selectedNode.biome_id || '—'}</div>
+                {(() => {
+                  const biomePres = getGreenBiomePresentation(selectedNode);
+                  return (
+                    <>
+                      <div className="text-[var(--cabina-text)] font-medium truncate" title={biomePres.publicHubLabel}>
+                        {biomePres.publicHubLabel}
+                      </div>
+                      {biomePres.taxonomyMetaLine && (
+                        <div className="text-[9.5px] font-mono text-[var(--cabina-text-muted)] truncate mt-0.5" title={biomePres.taxonomyMetaLine}>
+                          {biomePres.taxonomyMetaLine}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
               <div className="rounded-lg bg-[var(--cabina-surface-subtle)] border border-[color:var(--cabina-border)] p-2">
                 <div className="text-[var(--cabina-text-muted)]">Vibe</div>

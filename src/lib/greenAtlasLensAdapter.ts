@@ -175,25 +175,165 @@ export const RELATION_LABEL_ES: Record<string, string> = {
   VINCULO_CULTURAL: 'Huella humana'
 };
 
-// 14 biomas terrestres WWF + marino / agua dulce (alineado a lectura editorial en español)
-export const WWF_BIOME_LABEL_ES: Record<string, string> = {
-  '01': 'Selva tropical húmeda',
-  '02': 'Bosque tropical seco',
-  '03': 'Bosque tropical de coníferas',
-  '04': 'Bosque templado mixto',
-  '05': 'Bosque templado de coníferas',
-  '06': 'Bosque boreal / taiga',
-  '07': 'Sabana y pastizal tropical',
-  '08': 'Pradera y estepa templada',
-  '09': 'Humedal y pradera inundable',
-  '10': 'Pradera y matorral de montaña',
-  '11': 'Tundra polar y subantártica',
-  '12': 'Bosque y matorral mediterráneo',
-  '13': 'Desierto y monte xerófilo',
-  '14': 'Manglar costero',
-  marine: 'Ecosistema marino',
-  freshwater: 'Cuenca de agua dulce'
+export interface WwfBiomeHookEntry {
+  code: string;
+  hub_es: string;
+  strict_es: string;
+  legacy_biome_id: string;
+}
+
+// Estándar único de Doble Capa (14 biomas terrestres WWF + agua dulce + criósfera + marino)
+export const WWF_BIOME_HOOKS: Record<string, WwfBiomeHookEntry> = {
+  '01': {
+    code: '01',
+    hub_es: 'Selvas de Dosel Vivo',
+    strict_es: 'Bosques húmedos latifoliados tropicales y subtropicales',
+    legacy_biome_id: 'selva-subtropical'
+  },
+  '02': {
+    code: '02',
+    hub_es: 'Bosques Estacionales y Quebrachales',
+    strict_es: 'Bosques secos latifoliados tropicales y subtropicales',
+    legacy_biome_id: 'bosque-seco-tropical'
+  },
+  '03': {
+    code: '03',
+    hub_es: 'Pinares de Niebla y Altura',
+    strict_es: 'Bosques de coníferas tropicales y subtropicales',
+    legacy_biome_id: 'bosque-coniferas-tropical'
+  },
+  '04': {
+    code: '04',
+    hub_es: 'Bosques Australes y Templados',
+    strict_es: 'Bosques templados latifoliados y mixtos',
+    legacy_biome_id: 'bosque-templado-mixto'
+  },
+  '05': {
+    code: '05',
+    hub_es: 'Bosques Milenarios de Coníferas',
+    strict_es: 'Bosques templados de coníferas',
+    legacy_biome_id: 'bosque-templado-coniferas'
+  },
+  '06': {
+    code: '06',
+    hub_es: 'Taiga y Bosques Boreales',
+    strict_es: 'Bosques boreales / taiga',
+    legacy_biome_id: 'bosque-boreal'
+  },
+  '07': {
+    code: '07',
+    hub_es: 'Sabanas y Parques Abiertos',
+    strict_es: 'Pastizales, sabanas y matorrales tropicales y subtropicales',
+    legacy_biome_id: 'sabana-y-espinal'
+  },
+  '08': {
+    code: '08',
+    hub_es: 'Grandes Llanuras Globales',
+    strict_es: 'Pastizales, sabanas y matorrales templados',
+    legacy_biome_id: 'llanura-templada'
+  },
+  '09': {
+    code: '09',
+    hub_es: 'Humedales y Esteros Vivos',
+    strict_es: 'Praderas y sabanas inundables',
+    legacy_biome_id: 'humedales-y-esteros'
+  },
+  '10': {
+    code: '10',
+    hub_es: 'Cumbres y Praderas de Altura',
+    strict_es: 'Pastizales y matorrales montanos',
+    legacy_biome_id: 'montane-grasslands'
+  },
+  '11': {
+    code: '11',
+    hub_es: 'Tundra y Confines Subpolares',
+    strict_es: 'Tundra polar y subantártica',
+    legacy_biome_id: 'tundra-subpolar'
+  },
+  '12': {
+    code: '12',
+    hub_es: 'Matorrales y Costas Mediterráneas',
+    strict_es: 'Bosques, florestas y matorrales mediterráneos',
+    legacy_biome_id: 'matorral-mediterraneo'
+  },
+  '13': {
+    code: '13',
+    hub_es: 'Tierras Áridas y Salares',
+    strict_es: 'Desiertos y matorrales xerófilos',
+    legacy_biome_id: 'xeric-desert-basin'
+  },
+  '14': {
+    code: '14',
+    hub_es: 'Manglares y Estuarios Costeros',
+    strict_es: 'Manglares',
+    legacy_biome_id: 'manglar-costero'
+  },
+  freshwater: {
+    code: 'freshwater',
+    hub_es: 'Cuencas y Ríos Vivos',
+    strict_es: 'Ecorregiones de agua dulce',
+    legacy_biome_id: 'cuenca-agua-dulce'
+  },
+  cryosphere: {
+    code: 'cryosphere',
+    hub_es: 'Hielos y Glaciares Continentales',
+    strict_es: 'Criósfera y campos de hielo',
+    legacy_biome_id: 'andes-patagonicos'
+  },
+  marine: {
+    code: 'marine',
+    hub_es: 'Costas y Mares Australes',
+    strict_es: 'Plataformas marinas y ecosistemas oceánicos',
+    legacy_biome_id: 'mar-austral'
+  }
 };
+
+const WWF_SEMANTIC_ALIASES: Record<string, string> = {
+  tropical_moist_broadleaf: '01',
+  tropical_dry_broadleaf: '02',
+  tropical_conifer: '03',
+  temperate_broadleaf_mixed: '04',
+  temperate_conifer: '05',
+  boreal_taiga: '06',
+  tropical_grasslands: '07',
+  temperate_grasslands: '08',
+  flooded_grasslands: '09',
+  montane_grasslands: '10',
+  tundra: '11',
+  mediterranean: '12',
+  deserts_xeric: '13',
+  mangroves: '14',
+  marine_shelf: 'marine',
+  marino: 'marine',
+  agua_dulce: 'freshwater',
+  glaciares: 'cryosphere'
+};
+
+const LEGACY_BIOME_FRIENDLY_MAP: Record<string, string> = {
+  'andes-patagonicos': 'Bosques Australes y Hielos',
+  'xeric-desert-basin': 'Tierras Áridas y Salares',
+  'selva-subtropical': 'Selvas de Dosel Vivo',
+  'selva-paranaense': 'Selvas de Dosel Vivo',
+  yungas: 'Selvas de Montaña y Yungas',
+  'chaco-seco': 'Bosques Estacionales y Quebrachales',
+  'llanura-templada': 'Grandes Llanuras Globales',
+  pampa: 'Grandes Llanuras Globales',
+  espinal: 'Sabanas y Parques Abiertos',
+  'humedales-y-esteros': 'Humedales y Esteros Vivos',
+  'esteros-del-ibera': 'Humedales y Esteros Vivos',
+  'montane-grasslands': 'Cumbres y Praderas de Altura',
+  'temperate-montane-forest': 'Cumbres y Bosques de Altura',
+  'pastizales-de-altura': 'Cumbres y Praderas de Altura',
+  puna: 'Altiplano y Salares de Altura',
+  'estepa-patagonica': 'Estepas y Mesetas Australes',
+  'bosques-patagonicos': 'Bosques Australes y Templados',
+  'mar-austral': 'Costas y Mares Australes',
+  'ecosistema-general': 'Territorio Natural'
+};
+
+export const WWF_BIOME_LABEL_ES: Record<string, string> = Object.fromEntries(
+  Object.entries(WWF_BIOME_HOOKS).map(([k, v]) => [k, v.strict_es])
+);
 
 export const GREEN_RELATION_SHORT: Record<string, string> = {
   same_biome: 'Bioma igual',
@@ -202,18 +342,77 @@ export const GREEN_RELATION_SHORT: Record<string, string> = {
   expedition_next: 'Próx. parada'
 };
 
-export function getWwfBiomeLabelEs(code?: string | null): string | null {
+export function resolveWwfBiomeHook(code?: string | null): WwfBiomeHookEntry | null {
   const raw = String(code || '').trim();
   if (!raw) return null;
   const low = raw.toLowerCase();
-  if (low.includes('marine') || low.includes('marino')) return WWF_BIOME_LABEL_ES.marine;
-  if (low.includes('freshwater') || low.includes('agua')) return WWF_BIOME_LABEL_ES.freshwater;
-  // Detecta códigos tipo WWF-NT0803, NT1008, WWF-08, 08
+  if (WWF_SEMANTIC_ALIASES[low]) {
+    return WWF_BIOME_HOOKS[WWF_SEMANTIC_ALIASES[low]] || null;
+  }
+  if (low.includes('marine') || low.includes('marino')) return WWF_BIOME_HOOKS.marine;
+  if (low.includes('freshwater') || low.includes('agua')) return WWF_BIOME_HOOKS.freshwater;
+  if (low.includes('cryo') || low.includes('glaciar') || low.includes('ice')) return WWF_BIOME_HOOKS.cryosphere;
   const m = raw.match(/(?:WWF[-_]?)?(?:[A-Z]{2})?(\d{2})/i);
-  if (m && WWF_BIOME_LABEL_ES[m[1]]) {
-    return WWF_BIOME_LABEL_ES[m[1]];
+  if (m && WWF_BIOME_HOOKS[m[1]]) {
+    return WWF_BIOME_HOOKS[m[1]];
   }
   return null;
+}
+
+export function getWwfBiomeLabelEs(code?: string | null): string | null {
+  return resolveWwfBiomeHook(code)?.strict_es || null;
+}
+
+export interface GreenBiomePresentation {
+  publicHubLabel: string;
+  strictWwfEs: string | null;
+  taxonomyMetaLine: string;
+}
+
+export function getGreenBiomePresentation(node: {
+  editorial_hook_es?: string | null;
+  wwf_biome_code?: string | null;
+  ecoregion_id?: string | null;
+  iucn_category?: string | null;
+  biome_id?: string | null;
+  category?: string | null;
+}): GreenBiomePresentation {
+  const hookEntry = resolveWwfBiomeHook(node.wwf_biome_code);
+  const rawHook = String(node.editorial_hook_es || '').trim();
+  const isRawSlug = /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(rawHook);
+  const biomeSlug = String(node.biome_id || '').trim().toLowerCase();
+  const friendlyLegacy = LEGACY_BIOME_FRIENDLY_MAP[biomeSlug] || null;
+
+  const publicHubLabel =
+    (rawHook && !isRawSlug ? rawHook : null) ||
+    hookEntry?.hub_es ||
+    friendlyLegacy ||
+    (node.category === 'marine'
+      ? WWF_BIOME_HOOKS.marine.hub_es
+      : node.category === 'archeo'
+        ? 'Paisaje Ancestral y Relieve'
+        : 'Territorio Natural');
+
+  const strictWwfEs = hookEntry?.strict_es || null;
+  const wwfText = strictWwfEs
+    ? `WWF · ${strictWwfEs}`
+    : node.wwf_biome_code
+      ? `WWF · ${String(node.wwf_biome_code).trim()}`
+      : '';
+
+  const taxonomyMetaLine = [
+    wwfText,
+    node.ecoregion_id ? String(node.ecoregion_id).trim() : '',
+    node.iucn_category ? `IUCN ${String(node.iucn_category).trim()}` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return {
+    publicHubLabel,
+    strictWwfEs,
+    taxonomyMetaLine
+  };
 }
 
 export interface GreenNodeDisplayLabels {
@@ -230,6 +429,7 @@ export function getGreenNodeDisplayLabels(node: {
   entity_kind?: string | null;
   category?: string | null;
   wwf_biome_code?: string | null;
+  ecoregion_id?: string | null;
   iucn_category?: string | null;
   country_es?: string | null;
   biome_id?: string | null;
@@ -239,25 +439,22 @@ export function getGreenNodeDisplayLabels(node: {
   const rawKind = String(node.entity_kind || '').trim().toLowerCase();
   const hasEditorialHook = Boolean(node.editorial_hook_es && String(node.editorial_hook_es).trim());
 
-  // Si es un nodo viejo con DEFAULT 'protected_area' sin editorial_hook_es, distinguir marino/arqueo en tarjeta
   let kindLabel = ENTITY_KIND_LABEL_ES[rawKind] || categoryLabel;
   if (!hasEditorialHook && (!rawKind || rawKind === 'protected_area')) {
     if (cat === 'marine') kindLabel = 'Marino';
     else if (cat === 'archeo') kindLabel = 'Paisaje ancestral';
   }
 
-  const wwfLabel = getWwfBiomeLabelEs(node.wwf_biome_code);
-  const hookLabel = hasEditorialHook
-    ? String(node.editorial_hook_es).trim()
-    : wwfLabel || kindLabel;
+  const presentation = getGreenBiomePresentation(node);
+  const wwfLabel = presentation.strictWwfEs;
+  const hookLabel = presentation.publicHubLabel;
 
-  const secondary = wwfLabel && wwfLabel !== hookLabel ? wwfLabel : node.country_es || '';
+  const secondary = wwfLabel || node.country_es || '';
   const taxonomySubtitle = [kindLabel, secondary].filter(Boolean).join(' · ');
 
   const technicalMeta = [
-    rawKind ? `entity_kind: ${rawKind}` : '',
-    node.wwf_biome_code ? String(node.wwf_biome_code).trim() : '',
-    node.iucn_category ? `IUCN ${String(node.iucn_category).trim()}` : ''
+    presentation.taxonomyMetaLine,
+    rawKind ? `entity_kind: ${rawKind}` : ''
   ]
     .filter(Boolean)
     .join(' · ');
