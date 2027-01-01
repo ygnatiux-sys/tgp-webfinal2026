@@ -130,7 +130,10 @@ export async function onRequestGet({ request, env }) {
         }
       : null;
 
-    const mediaRows = (mediaAssetsRes?.results || []).filter((r) => r.slot !== 'hero');
+    const POOL_SLOTS = new Set(['01', '02', '03', '04', '05']);
+    const allMediaRows = mediaAssetsRes?.results || [];
+    const mediaRows = allMediaRows.filter((r) => POOL_SLOTS.has(String(r.slot || '')));
+    const heroRow = allMediaRows.find((r) => String(r.slot || '') === 'hero');
     const poolFallback = safeJsonParse(dossierRow?.magazine_pool_json || primaryNode?.magazine_pool_json, []);
     const r2PoolCount = mediaRows.length > 0 ? mediaRows.filter((r) => Boolean(r.r2_key)).length : poolFallback.length;
     const d1PoolCount = mediaRows.length;
@@ -148,7 +151,8 @@ export async function onRequestGet({ request, env }) {
         media_rag_stats: {
           r2_count: r2PoolCount,
           d1_count: d1PoolCount,
-          rag_count: ragPoolCount
+          rag_count: ragPoolCount,
+          hero_vectorized: Boolean(heroRow?.vectorized_at)
         }
       },
       200,

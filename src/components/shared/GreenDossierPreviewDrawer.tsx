@@ -134,11 +134,17 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const [authorizing, setAuthorizing] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [refreshingMedia, setRefreshingMedia] = useState(false);
+  const [refreshMode, setRefreshMode] = useState<'rag' | 'force' | null>(null);
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
+  const [discardingSlot, setDiscardingSlot] = useState<string | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [mediaRagStats, setMediaRagStats] = useState<{ r2_count: number; d1_count: number; rag_count: number } | null>(
-    null
-  );
+  const [mediaCacheBust, setMediaCacheBust] = useState<number>(() => Date.now());
+  const [mediaRagStats, setMediaRagStats] = useState<{
+    r2_count: number;
+    d1_count: number;
+    rag_count: number;
+    hero_vectorized?: boolean;
+  } | null>(null);
   const [heroFallbackApplied, setHeroFallbackApplied] = useState(false);
 
   useEffect(() => {
@@ -165,6 +171,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     setLoading(true);
     setError(null);
     setHeroFallbackApplied(false);
+    setMediaCacheBust(Date.now());
     setAuthNotice(null);
 
     (async () => {
@@ -248,8 +255,13 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const handleRefreshMedia = async (force = false) => {
     if (!slug || refreshingMedia) return;
     setRefreshingMedia(true);
+    setRefreshMode(force ? 'force' : 'rag');
     setError(null);
-    setAuthNotice(null);
+    setAuthNotice(
+      force
+        ? 'Rebuscando 5 fotos nuevas en repositorios abiertos…'
+        : 'Completando banco de revista e indexación RAG…'
+    );
     try {
       const res = await fetch('/api/v1/green-ingest', {
         method: 'POST',
@@ -260,9 +272,11 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo refrescar el lote de revista.' }));
       if (!res.ok || !data?.ok) {
         setError(data?.error || 'No se pudieron obtener fotos de revista.');
+        setAuthNotice(null);
         return;
       }
       const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
+      setMediaCacheBust(Date.now());
       setDossier((prev) =>
         prev
           ? {
@@ -282,19 +296,22 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
           : prev
       );
       const rag = data.rag_summary;
-      if (rag) {
+      if (data.media_rag_stats) {
+        setMediaRagStats(data.media_rag_stats);
+      } else if (rag) {
         setMediaRagStats((prev) => ({
           r2_count: nextPool.length || prev?.r2_count || 0,
           d1_count: Math.max(nextPool.length, prev?.d1_count || 0),
           rag_count:
             Number(rag.vector_pending || 0) === 0
               ? Math.max(nextPool.length, Number(rag.vector_upserted || 0) + Number(rag.skipped_already_indexed || 0))
-              : Number(rag.vector_upserted || 0)
+              : Number(rag.vector_upserted || 0),
+          hero_vectorized: prev?.hero_vectorized
         }));
       }
       setAuthNotice(
         data.skipped
-          ? 'Ya estaba respaldado e indexado (5/5 en R2, D1 y RAG). Usá «Forzar» si querés buscar fotos nuevas.'
+          ? 'Ya estaba respaldado e indexado (5/5 en R2, D1 y RAG). Usá «Rebuscar 5 fotos» si querés reemplazar el lote.'
           : data.reindexed_only
             ? `Re-indexado en Vectorize sin re-descargar (${Number(rag?.vector_upserted || 0)} vectores).`
             : nextPool.length > 0
@@ -305,8 +322,47 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       );
     } catch {
       setError('Error de conexión al ejecutar refresh_media.');
+      setAuthNotice(null);
     } finally {
       setRefreshingMedia(false);
+      setRefreshMode(null);
+    }
+  };
+
+  const handleDiscardMagazineSlot = async (slot: string) => {
+    if (!slug || discardingSlot || refreshingMedia) return;
+    const confirmed = window.confirm(
+      `¿Descartar la foto ${slot} del banco de revista? Luego podés recuperar el cupo con «Completar RAG» o «Rebuscar 5 fotos».`
+    );
+    if (!confirmed) return;
+
+    setDiscardingSlot(slot);
+    setError(null);
+    setAuthNotice(null);
+    try {
+      const res = await fetch('/api/v1/green-ingest', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'discard_magazine_slot', slug, slot })
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo descartar la foto.' }));
+      if (!res.ok || !data?.ok) {
+        setError(data?.error || 'Error al descartar la foto del banco de revista.');
+        return;
+      }
+      const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
+      setMediaCacheBust(Date.now());
+      setDossier((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
+      setPrimaryNode((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
+      if (data.media_rag_stats) {
+        setMediaRagStats(data.media_rag_stats);
+      }
+      setAuthNotice(`Foto ${slot} descartada de R2, D1 y Vectorize. Cupo disponible para completar.`);
+    } catch {
+      setError('Error de conexión al descartar la foto.');
+    } finally {
+      setDiscardingSlot(null);
     }
   };
 
@@ -642,31 +698,29 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                             Copiar créditos + manifest JSON
                           </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={refreshingMedia}
-                          onClick={() => handleRefreshMedia(false)}
-                          className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
-                        >
-                          {refreshingMedia
-                            ? 'Buscando fotos…'
-                            : pool.length === 0
-                              ? 'Buscar fotos revista'
-                              : isFullyIndexed
-                                ? 'Verificar lote'
-                                : 'Completar RAG'}
-                        </button>
-                        {isFullyIndexed && (
+                        {!isFullyIndexed && (
                           <button
                             type="button"
-                            disabled={refreshingMedia}
-                            onClick={() => handleRefreshMedia(true)}
-                            title="Forzar re-búsqueda y re-indexado completo"
-                            className="rounded-full border border-[color:var(--cabina-border)] bg-transparent hover:bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--cabina-text-muted)] cursor-pointer disabled:opacity-50"
+                            disabled={refreshingMedia || discardingSlot !== null}
+                            onClick={() => handleRefreshMedia(false)}
+                            className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
                           >
-                            Forzar
+                            {refreshingMedia && refreshMode === 'rag'
+                              ? 'Buscando fotos…'
+                              : pool.length === 0
+                                ? 'Buscar fotos revista'
+                                : 'Completar RAG'}
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={refreshingMedia || discardingSlot !== null}
+                          onClick={() => handleRefreshMedia(true)}
+                          title="Limpiar lote actual y rebuscar 5 fotos nuevas en repositorios abiertos"
+                          className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] hover:opacity-90 px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] cursor-pointer disabled:opacity-50"
+                        >
+                          {refreshingMedia && refreshMode === 'force' ? 'Rebuscando...' : 'Rebuscar 5 fotos'}
+                        </button>
                       </div>
                     </div>
 
@@ -682,8 +736,11 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {pool.map((ph, idx) => {
                           const hasKey = Boolean(ph.r2_key && ph.r2_key.startsWith('magazine-pool/'));
+                          const slotMatch = String(ph.r2_key || '').match(/\/(\d{2})\.[^.]+$/);
+                          const slotNum = slotMatch ? slotMatch[1] : String(idx + 1).padStart(2, '0');
+                          const cacheVersion = encodeURIComponent(String(dossier?.updated_at || mediaCacheBust));
                           const imgSrc = hasKey
-                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}`
+                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&v=${cacheVersion}&t=${mediaCacheBust}`
                             : ph.source_url || '';
                           const downloadHref = hasKey
                             ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&download=1`
@@ -731,7 +788,17 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                                   {hasKey && (
                                     <button
                                       type="button"
-                                      disabled={promotingKey !== null}
+                                      disabled={discardingSlot !== null || promotingKey !== null || refreshingMedia}
+                                      onClick={() => handleDiscardMagazineSlot(slotNum)}
+                                      className="text-[var(--danger-text)] hover:underline cursor-pointer disabled:opacity-50"
+                                    >
+                                      {discardingSlot === slotNum ? 'Descartando…' : 'Descartar'}
+                                    </button>
+                                  )}
+                                  {hasKey && (
+                                    <button
+                                      type="button"
+                                      disabled={promotingKey !== null || discardingSlot !== null}
                                       onClick={() => handlePromoteMagazineHero(ph.r2_key)}
                                       className="ml-auto text-[var(--cabina-accent)] hover:underline cursor-pointer disabled:opacity-50"
                                     >

@@ -420,6 +420,33 @@ async function refreshSingleNodeMedia({ env, db, bucket, slug, force = false }) 
     }
   }
 
+  // Si force === true, limpiar slots antiguos sobrantes en R2, D1 y Vectorize antes de guardar el nuevo lote
+  if (force) {
+    const oldVectorIds = poolRows.map((r) => r.vector_id).filter(Boolean);
+    if (oldVectorIds.length > 0 && env.VECTORIZE_GREEN_MEDIA?.deleteByIds) {
+      try {
+        await env.VECTORIZE_GREEN_MEDIA.deleteByIds(oldVectorIds);
+      } catch {
+        // continuar limpieza aunque Vectorize falle
+      }
+    }
+    if (bucket) {
+      try {
+        const poolPrefix = `magazine-pool/${country}/${slug}/`;
+        const listed = await bucket.list({ prefix: poolPrefix });
+        const keysToDelete = (listed?.objects || [])
+          .map((o) => String(o.key || ''))
+          .filter((k) => /\/0\d\.[^/]+$/.test(k));
+        if (keysToDelete.length > 0) {
+          await bucket.delete(keysToDelete);
+        }
+      } catch {
+        // no abortar si el listado/borrado R2 falla
+      }
+    }
+    await db.prepare(`DELETE FROM green_media_assets WHERE slug = ?1 AND slot != 'hero'`).bind(slug).run();
+  }
+
   const savedPool =
     scored.magazinePool.length > 0
       ? await saveMagazinePoolToR2(bucket, scored.magazinePool, { country, slug })
@@ -479,6 +506,15 @@ async function refreshSingleNodeMedia({ env, db, bucket, slug, force = false }) 
     force
   });
 
+  const statsRes = await db
+    .prepare(`SELECT slot, r2_key, vectorized_at FROM green_media_assets WHERE slug = ?1`)
+    .bind(slug)
+    .all();
+  const POOL_SLOTS = new Set(['01', '02', '03', '04', '05']);
+  const statRows = statsRes?.results || [];
+  const poolStatRows = statRows.filter((r) => POOL_SLOTS.has(String(r.slot || '')));
+  const heroStatRow = statRows.find((r) => String(r.slot || '') === 'hero');
+
   return {
     ok: true,
     slug,
@@ -488,7 +524,13 @@ async function refreshSingleNodeMedia({ env, db, bucket, slug, force = false }) 
     hero_r2_key: updatedHeroKey,
     hero_image_url: updatedHeroUrl,
     total_evaluated: scored.totalEvaluated,
-    rag_summary: ragSummary
+    rag_summary: ragSummary,
+    media_rag_stats: {
+      r2_count: poolStatRows.length > 0 ? poolStatRows.filter((r) => Boolean(r.r2_key)).length : savedPool.saved.length,
+      d1_count: poolStatRows.length,
+      rag_count: poolStatRows.filter((r) => Boolean(r.vectorized_at)).length,
+      hero_vectorized: Boolean(heroStatRow?.vectorized_at)
+    }
   };
 }
 
@@ -609,6 +651,122 @@ export async function onRequestPost(context) {
 
     return jsonResponse(
       { ok: true, slug, hero_r2_key: newHeroKey, hero_image_url: heroImageUrl, image_credit: imageCredit, rag_summary: heroRag },
+      200,
+      true
+    );
+  }
+
+  // Acción auxiliar 1B: Descartar una foto puntual del banco de revista (solo slots '01'..'05', nunca 'hero')
+  if (action === 'discard_magazine_slot') {
+    const slug = slugify(body?.slug || '');
+    const slot = String(body?.slot || '').trim();
+    if (!slug || !/^0[1-5]$/.test(slot)) {
+      return jsonResponse({ ok: false, error: 'Parámetros inválidos (slug y slot entre 01 y 05).' }, 400, true);
+    }
+
+    const bucket = env.R2_GREEN_ASSETS || null;
+    const [dRow, nRow, assetRow] = await Promise.all([
+      db.prepare(`SELECT country, magazine_pool_json FROM green_dossiers WHERE slug = ?1 LIMIT 1`).bind(slug).first(),
+      db.prepare(`SELECT country_es, magazine_pool_json FROM nodes WHERE slug = ?1 LIMIT 1`).bind(slug).first(),
+      db
+        .prepare(`SELECT r2_key, vector_id FROM green_media_assets WHERE slug = ?1 AND slot = ?2 LIMIT 1`)
+        .bind(slug, slot)
+        .first()
+    ]);
+
+    if (!dRow && !nRow) {
+      return jsonResponse({ ok: false, error: 'Nodo/dossier no encontrado en DB_GREEN.' }, 404, true);
+    }
+
+    const country = slugify(dRow?.country || nRow?.country_es || 'global').slice(0, 16) || 'global';
+    const currentPool = parseJsonArraySafe(dRow?.magazine_pool_json || nRow?.magazine_pool_json);
+    const slotRe = new RegExp(`/${slot}\\.[^.]+$`);
+    const matchedItem = currentPool.find((item) => slotRe.test(String(item?.r2_key || '')));
+    const targetR2Key = String(assetRow?.r2_key || matchedItem?.r2_key || '').trim();
+
+    if (bucket && targetR2Key && targetR2Key.startsWith('magazine-pool/') && !targetR2Key.includes('..')) {
+      try {
+        await bucket.delete(targetR2Key);
+      } catch {
+        // continuar limpieza en D1 aunque R2 ya no tenga el objeto
+      }
+    }
+
+    await db.prepare(`DELETE FROM green_media_assets WHERE slug = ?1 AND slot = ?2`).bind(slug, slot).run();
+
+    if (assetRow?.vector_id && env.VECTORIZE_GREEN_MEDIA?.deleteByIds) {
+      try {
+        await env.VECTORIZE_GREEN_MEDIA.deleteByIds([String(assetRow.vector_id)]);
+      } catch {
+        // no bloquear si Vectorize falla
+      }
+    }
+
+    const nextPool = currentPool.filter((item) => {
+      const k = String(item?.r2_key || '');
+      if (targetR2Key && k === targetR2Key) return false;
+      if (slotRe.test(k)) return false;
+      return true;
+    });
+    const nextPoolJson = JSON.stringify(nextPool);
+
+    await Promise.all([
+      db
+        .prepare(`UPDATE nodes SET magazine_pool_json = ?2, updated_at = datetime('now') WHERE slug = ?1`)
+        .bind(slug, nextPoolJson)
+        .run(),
+      db
+        .prepare(`UPDATE green_dossiers SET magazine_pool_json = ?2, updated_at = datetime('now') WHERE slug = ?1`)
+        .bind(slug, nextPoolJson)
+        .run()
+    ]);
+
+    if (bucket) {
+      const manifestKey = `magazine-pool/${country}/${slug}/manifest.json`;
+      await bucket.put(
+        manifestKey,
+        JSON.stringify(
+          {
+            country,
+            slug,
+            generated_at: new Date().toISOString(),
+            count: nextPool.length,
+            items: nextPool
+          },
+          null,
+          2
+        ),
+        {
+          httpMetadata: {
+            contentType: 'application/json; charset=utf-8',
+            cacheControl: 'public, max-age=3600'
+          }
+        }
+      );
+    }
+
+    const statsRes = await db
+      .prepare(`SELECT slot, r2_key, vectorized_at FROM green_media_assets WHERE slug = ?1`)
+      .bind(slug)
+      .all();
+    const POOL_SLOTS = new Set(['01', '02', '03', '04', '05']);
+    const statRows = statsRes?.results || [];
+    const poolStatRows = statRows.filter((r) => POOL_SLOTS.has(String(r.slot || '')));
+    const heroStatRow = statRows.find((r) => String(r.slot || '') === 'hero');
+
+    return jsonResponse(
+      {
+        ok: true,
+        slug,
+        discarded_slot: slot,
+        magazine_pool: nextPool,
+        media_rag_stats: {
+          r2_count: poolStatRows.length > 0 ? poolStatRows.filter((r) => Boolean(r.r2_key)).length : nextPool.length,
+          d1_count: poolStatRows.length,
+          rag_count: poolStatRows.filter((r) => Boolean(r.vectorized_at)).length,
+          hero_vectorized: Boolean(heroStatRow?.vectorized_at)
+        }
+      },
       200,
       true
     );
