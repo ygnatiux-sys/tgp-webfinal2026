@@ -136,6 +136,9 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const [refreshingMedia, setRefreshingMedia] = useState(false);
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [mediaRagStats, setMediaRagStats] = useState<{ r2_count: number; d1_count: number; rag_count: number } | null>(
+    null
+  );
 
   useEffect(() => {
     if (!slug) return;
@@ -177,6 +180,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         setPrimaryNode(data.primary_node || null);
         setRelatedNodes(Array.isArray(data.nodes) ? data.nodes : []);
         setEdges(Array.isArray(data.edges) ? data.edges : []);
+        setMediaRagStats(data.media_rag_stats || null);
       } catch {
         if (!cancelled) setError('Error de conexión al cargar la vista previa.');
       } finally {
@@ -239,7 +243,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     }
   };
 
-  const handleRefreshMedia = async () => {
+  const handleRefreshMedia = async (force = false) => {
     if (!slug || refreshingMedia) return;
     setRefreshingMedia(true);
     setError(null);
@@ -249,7 +253,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'refresh_media', slug })
+        body: JSON.stringify({ action: 'refresh_media', slug, force })
       });
       const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo refrescar el lote de revista.' }));
       if (!res.ok || !data?.ok) {
@@ -275,10 +279,27 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
             }
           : prev
       );
+      const rag = data.rag_summary;
+      if (rag) {
+        setMediaRagStats((prev) => ({
+          r2_count: nextPool.length || prev?.r2_count || 0,
+          d1_count: Math.max(nextPool.length, prev?.d1_count || 0),
+          rag_count:
+            Number(rag.vector_pending || 0) === 0
+              ? Math.max(nextPool.length, Number(rag.vector_upserted || 0) + Number(rag.skipped_already_indexed || 0))
+              : Number(rag.vector_upserted || 0)
+        }));
+      }
       setAuthNotice(
-        nextPool.length > 0
-          ? `Banco de revista actualizado: ${nextPool.length} fotos descargadas en R2.`
-          : 'No se encontraron candidatos nuevos que cumplan el filtro editorial (>= 1280px).'
+        data.skipped
+          ? 'Ya estaba respaldado e indexado (5/5 en R2, D1 y RAG). Usá «Forzar» si querés buscar fotos nuevas.'
+          : data.reindexed_only
+            ? `Re-indexado en Vectorize sin re-descargar (${Number(rag?.vector_upserted || 0)} vectores).`
+            : nextPool.length > 0
+              ? `Banco de revista actualizado: ${nextPool.length} fotos en R2 · RAG ${
+                  Number(rag?.vector_pending || 0) > 0 ? `pendiente (${rag.vector_pending})` : 'indexado'
+                }.`
+              : 'No se encontraron candidatos nuevos que cumplan el filtro editorial (>= 1280px).'
       );
     } catch {
       setError('Error de conexión al ejecutar refresh_media.');
@@ -575,6 +596,10 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                   (dossier?.magazine_pool && dossier.magazine_pool.length > 0
                     ? dossier.magazine_pool
                     : primaryNode?.magazine_pool) || [];
+                const r2Count = mediaRagStats ? mediaRagStats.r2_count : pool.length;
+                const d1Count = mediaRagStats ? mediaRagStats.d1_count : 0;
+                const ragCount = mediaRagStats ? mediaRagStats.rag_count : 0;
+                const isFullyIndexed = r2Count >= 5 && d1Count >= 5 && ragCount >= 5;
                 return (
                   <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -582,8 +607,17 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                         <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
                           Banco de Revista ({pool.length}/5 fotos en R2)
                         </h3>
-                        <div className="text-[10px] font-mono text-[var(--cabina-text-muted)]">
-                          magazine-pool/{slugifyCountry(country)}/{slug}/
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[var(--cabina-text-muted)]">
+                          <span>magazine-pool/{slugifyCountry(country)}/{slug}/</span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 border font-sans font-semibold ${
+                              isFullyIndexed
+                                ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)]'
+                                : 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border-[color:var(--yellow-border)]'
+                            }`}
+                          >
+                            R2: {r2Count}/5 · D1: {d1Count}/5 · {ragCount > 0 ? `RAG: ${ragCount}/5` : 'RAG pendiente'}
+                          </span>
                         </div>
                       </div>
 
@@ -600,15 +634,28 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                         <button
                           type="button"
                           disabled={refreshingMedia}
-                          onClick={handleRefreshMedia}
+                          onClick={() => handleRefreshMedia(false)}
                           className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
                         >
                           {refreshingMedia
                             ? 'Buscando fotos…'
                             : pool.length === 0
                               ? 'Buscar fotos revista'
-                              : 'Refrescar lote'}
+                              : isFullyIndexed
+                                ? 'Verificar lote'
+                                : 'Completar RAG'}
                         </button>
+                        {isFullyIndexed && (
+                          <button
+                            type="button"
+                            disabled={refreshingMedia}
+                            onClick={() => handleRefreshMedia(true)}
+                            title="Forzar re-búsqueda y re-indexado completo"
+                            className="rounded-full border border-[color:var(--cabina-border)] bg-transparent hover:bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--cabina-text-muted)] cursor-pointer disabled:opacity-50"
+                          >
+                            Forzar
+                          </button>
+                        )}
                       </div>
                     </div>
 

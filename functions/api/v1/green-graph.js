@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
   const slugParam = (url.searchParams.get('slug') || '').trim().toLowerCase();
 
   if (slugParam) {
-    const [dossierRow, primaryNode] = await Promise.all([
+    const [dossierRow, primaryNode, mediaAssetsRes] = await Promise.all([
       db
         .prepare(
           `SELECT id, slug, country, kind, title_es, title_en, wikidata_id, biome_id, vibe_theme,
@@ -49,7 +49,15 @@ export async function onRequestGet({ request, env }) {
            LIMIT 1`
         )
         .bind(slugParam)
-        .first()
+        .first(),
+      db
+        .prepare(
+          `SELECT slot, r2_key, vectorized_at
+           FROM green_media_assets
+           WHERE slug = ?1`
+        )
+        .bind(slugParam)
+        .all()
     ]);
 
     if (!dossierRow && !primaryNode) {
@@ -122,6 +130,12 @@ export async function onRequestGet({ request, env }) {
         }
       : null;
 
+    const mediaRows = (mediaAssetsRes?.results || []).filter((r) => r.slot !== 'hero');
+    const poolFallback = safeJsonParse(dossierRow?.magazine_pool_json || primaryNode?.magazine_pool_json, []);
+    const r2PoolCount = mediaRows.length > 0 ? mediaRows.filter((r) => Boolean(r.r2_key)).length : poolFallback.length;
+    const d1PoolCount = mediaRows.length;
+    const ragPoolCount = mediaRows.filter((r) => Boolean(r.vectorized_at)).length;
+
     return jsonResponse(
       {
         ok: true,
@@ -130,7 +144,12 @@ export async function onRequestGet({ request, env }) {
         dossier,
         primary_node: primaryOut,
         nodes: relatedNodes,
-        edges
+        edges,
+        media_rag_stats: {
+          r2_count: r2PoolCount,
+          d1_count: d1PoolCount,
+          rag_count: ragPoolCount
+        }
       },
       200,
       true
