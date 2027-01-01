@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { getGreenBiomePresentation, getGreenNodeDisplayLabels } from '../../lib/greenAtlasLensAdapter';
+import { GreenEditorialSheetModal } from './GreenEditorialSheetModal';
+import { GreenMagazineViewerModal } from './GreenMagazineViewerModal';
 
 interface DossierFacts {
   area_km2?: number | string | null;
@@ -146,16 +148,18 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     rag_count: number;
     hero_vectorized?: boolean;
   } | null>(null);
-  const [heroFallbackApplied, setHeroFallbackApplied] = useState(false);
+  const [heroError, setHeroError] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [magazineOpen, setMagazineOpen] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !sheetOpen && !magazineOpen) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [slug, onClose]);
+  }, [slug, onClose, sheetOpen, magazineOpen]);
 
   useEffect(() => {
     if (!slug) {
@@ -165,13 +169,17 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       setEdges([]);
       setError(null);
       setAuthNotice(null);
+      setSheetOpen(false);
+      setMagazineOpen(false);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
     setError(null);
-    setHeroFallbackApplied(false);
+    setHeroError(false);
+    setSheetOpen(false);
+    setMagazineOpen(false);
     setMediaCacheBust(Date.now());
     setAuthNotice(null);
 
@@ -215,9 +223,21 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const heroMeta = dossier?.dossier?.hero || {};
   const layers = dossier?.dossier?.layers || {};
   const heroSrc = dossier?.hero_r2_key
-    ? `/api/v1/green-media/${dossier.hero_r2_key.split('/').map(encodeURIComponent).join('/')}`
+    ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(dossier.hero_r2_key)}&v=${encodeURIComponent(String(mediaCacheBust))}`
     : primaryNode?.hero_image_url || null;
   const publicUrl = buildPublicHtmlUrl(slug, country, kind);
+  const activePool =
+    (dossier?.magazine_pool && dossier.magazine_pool.length > 0
+      ? dossier.magazine_pool
+      : primaryNode?.magazine_pool) || [];
+  const biomePres = getGreenBiomePresentation({
+    editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
+    wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
+    ecoregion_id: primaryNode?.ecoregion_id,
+    iucn_category: primaryNode?.iucn_category,
+    biome_id: dossier?.biome_id || primaryNode?.biome_id,
+    category: primaryNode?.category
+  });
 
   const handleAuthorize = async () => {
     if (authorizing) return;
@@ -277,6 +297,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         return;
       }
       const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
+      setHeroError(false);
       setMediaCacheBust(Date.now());
       setDossier((prev) =>
         prev
@@ -353,6 +374,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         return;
       }
       const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
+      setHeroError(false);
       setMediaCacheBust(Date.now());
       setDossier((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
       setPrimaryNode((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
@@ -383,6 +405,8 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         setError(data?.error || 'Error al promover la foto como Hero.');
         return;
       }
+      setHeroError(false);
+      setMediaCacheBust(Date.now());
       setDossier((prev) => (prev ? { ...prev, hero_r2_key: data.hero_r2_key } : prev));
       setPrimaryNode((prev) => (prev ? { ...prev, hero_image_url: data.hero_image_url } : prev));
       setAuthNotice(`Hero actualizado en R2 (${data.hero_r2_key}).`);
@@ -483,23 +507,15 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </div>
               )}
 
-              {/* Hero visual si existe (con fallback al proxy autenticado si falla la URL pública) */}
-              {heroSrc && (
+              {/* Hero visual directo desde proxy autenticado de R2 (fallback a hero_image_url solo si falta hero_r2_key) */}
+              {heroSrc && !heroError && (
                 <figure className="rounded-2xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)]">
                   <img
-                    src={
-                      heroFallbackApplied && dossier?.hero_r2_key
-                        ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(dossier.hero_r2_key)}`
-                        : heroSrc
-                    }
+                    src={heroSrc}
                     alt={titleEs}
                     className="w-full max-h-[260px] object-cover"
                     loading="lazy"
-                    onError={() => {
-                      if (!heroFallbackApplied && dossier?.hero_r2_key) {
-                        setHeroFallbackApplied(true);
-                      }
-                    }}
+                    onError={() => setHeroError(true)}
                   />
                   {heroMeta.caption_es && (
                     <figcaption className="px-4 py-2 text-[11.5px] text-[var(--cabina-text-muted)] border-t border-[color:var(--cabina-border)]">
@@ -878,27 +894,42 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         </div>
 
         {/* Barra de acción fija inferior */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 bg-[var(--cabina-surface)] border-t border-[color:var(--cabina-border)]">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {isYellow ? (
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--cabina-surface)] border-t border-[color:var(--cabina-border)]">
+          <div className="flex flex-wrap items-center gap-2">
+            {isYellow && (
               <button
                 type="button"
                 disabled={authorizing || loading}
                 onClick={handleAuthorize}
-                className="px-4 py-2 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                className="px-3.5 py-2 rounded-full bg-[var(--yellow-surface)] border border-[color:var(--yellow-border)] text-[var(--yellow-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {authorizing ? 'Autorizando…' : 'ok-autorizo'}
               </button>
-            ) : (
-              <a
-                href={publicUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold no-underline transition-colors"
-              >
-                Abrir HTML público ↗
-              </a>
             )}
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => setSheetOpen(true)}
+              className="px-3.5 py-2 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              Ver ficha armada
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => setMagazineOpen(true)}
+              className="px-3.5 py-2 rounded-full bg-[#1C2A22] hover:bg-[#263A2E] text-[#F4F1EA] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              Ver magazine
+            </button>
+            <a
+              href={publicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-2.5 py-2 text-xs font-medium text-[var(--cabina-text-muted)] hover:text-[var(--green-text)] no-underline transition-colors"
+            >
+              Abrir HTML público ↗
+            </a>
           </div>
 
           <button
@@ -910,6 +941,76 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
           </button>
         </div>
       </div>
+
+      {/* Modal: Ver ficha armada */}
+      <GreenEditorialSheetModal
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onOpenMagazine={() => {
+          setSheetOpen(false);
+          setMagazineOpen(true);
+        }}
+        publicUrl={publicUrl}
+        mediaVersion={mediaCacheBust}
+        slug={slug}
+        titleEs={titleEs}
+        country={country}
+        kind={kind}
+        isYellow={isYellow}
+        heroR2Key={dossier?.hero_r2_key || null}
+        heroFallbackUrl={primaryNode?.hero_image_url || null}
+        heroCaption={heroMeta.caption_es || null}
+        summaryMd={dossier?.summary_md || primaryNode?.summary_es || ''}
+        facts={facts}
+        layers={layers}
+        magazinePool={activePool}
+        relatedNodes={relatedNodes}
+        biomeMeta={{
+          publicHubLabel: biomePres.publicHubLabel,
+          taxonomyMetaLine: biomePres.taxonomyMetaLine,
+          ecoregionId: primaryNode?.ecoregion_id || null,
+          iucnCategory: primaryNode?.iucn_category || null,
+          wikidataId: dossier?.wikidata_id || null,
+          lat: primaryNode?.lat ?? null,
+          lng: primaryNode?.lng ?? null,
+          elevationM: primaryNode?.elevation_m ?? null,
+          scientificName: primaryNode?.scientific_name || null,
+          license: dossier?.license || null,
+          sourceUrl: dossier?.source_url || null
+        }}
+      />
+
+      {/* Modal: Ver magazine 3D */}
+      <GreenMagazineViewerModal
+        open={magazineOpen}
+        onClose={() => setMagazineOpen(false)}
+        mediaVersion={mediaCacheBust}
+        slug={slug}
+        titleEs={titleEs}
+        country={country}
+        kind={kind}
+        heroR2Key={dossier?.hero_r2_key || null}
+        heroFallbackUrl={primaryNode?.hero_image_url || null}
+        heroCaption={heroMeta.caption_es || null}
+        summaryMd={dossier?.summary_md || primaryNode?.summary_es || ''}
+        facts={facts}
+        layers={layers}
+        magazinePool={activePool}
+        relatedNodes={relatedNodes}
+        biomeMeta={{
+          publicHubLabel: biomePres.publicHubLabel,
+          taxonomyMetaLine: biomePres.taxonomyMetaLine,
+          ecoregionId: primaryNode?.ecoregion_id || null,
+          iucnCategory: primaryNode?.iucn_category || null,
+          wikidataId: dossier?.wikidata_id || null,
+          lat: primaryNode?.lat ?? null,
+          lng: primaryNode?.lng ?? null,
+          elevationM: primaryNode?.elevation_m ?? null,
+          scientificName: primaryNode?.scientific_name || null,
+          license: dossier?.license || null,
+          sourceUrl: dossier?.source_url || null
+        }}
+      />
     </div>
   );
 };
