@@ -94,6 +94,21 @@ export async function onRequestGet({ request, env }) {
       relatedNodes = neighborsRes?.results || relatedNodes;
     }
 
+    const singleCountrySlug = String(dossierRow?.country || primaryNode?.country_es || 'argentina')
+      .trim()
+      .toLowerCase();
+    const singleEk = String(dossierRow?.entity_kind || primaryNode?.entity_kind || '').trim().toLowerCase();
+    const singleKind = String(dossierRow?.kind || '').trim().toLowerCase();
+    const singleSection =
+      singleEk === 'protected_area' || (!singleEk && singleKind === 'parque')
+        ? 'parques'
+        : singleEk === 'biome' || (!singleEk && singleKind === 'bioma')
+          ? 'biomas'
+          : 'regiones';
+    const singleDossierPath = `/es/${singleSection}/${encodeURIComponent(singleCountrySlug)}/${encodeURIComponent(
+      dossierRow?.slug || slugParam
+    )}`;
+
     const dossier = dossierRow
       ? {
           id: dossierRow.id,
@@ -115,6 +130,7 @@ export async function onRequestGet({ request, env }) {
           magazine_pool: safeJsonParse(dossierRow.magazine_pool_json || primaryNode?.magazine_pool_json, []),
           magazine_edition: safeJsonParse(dossierRow.magazine_edition_json, null),
           magazine_edition_json: dossierRow.magazine_edition_json || null,
+          dossier_path: singleDossierPath,
           source_url: dossierRow.source_url || null,
           license: dossierRow.license || 'CC BY-SA 4.0',
           publish_state: dossierRow.publish_state,
@@ -193,11 +209,15 @@ export async function onRequestGet({ request, env }) {
 
   const dossiers = (dossiersRes?.results || []).map((d) => {
     const countrySlug = String(d.country || 'argentina').trim().toLowerCase();
-    const kind = d.kind || 'parque';
-    const dossier_path =
-      kind === 'parque'
-        ? `/es/parques/${encodeURIComponent(countrySlug)}/${encodeURIComponent(d.slug)}`
-        : `/es/regiones/${encodeURIComponent(countrySlug)}/${encodeURIComponent(d.slug)}`;
+    const kind = String(d.kind || 'parque').trim().toLowerCase();
+    const ek = String(d.entity_kind || '').trim().toLowerCase();
+    const section =
+      ek === 'protected_area' || (!ek && kind === 'parque')
+        ? 'parques'
+        : ek === 'biome' || (!ek && kind === 'bioma')
+          ? 'biomas'
+          : 'regiones';
+    const dossier_path = `/es/${section}/${encodeURIComponent(countrySlug)}/${encodeURIComponent(d.slug)}`;
     return {
       slug: d.slug,
       country: d.country,

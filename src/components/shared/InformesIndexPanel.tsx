@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { buildGreenPublicUrl } from '../../lib/greenAtlasLensAdapter';
 import { GreenDossierPreviewDrawer } from './GreenDossierPreviewDrawer';
 
 interface InformeItem {
@@ -78,7 +79,7 @@ interface GreenInformeItem {
   authorized_at: string | null;
 }
 
-const GREEN_PUBLIC_BASE = 'https://green.thegreatpuzzleproject.com';
+const GREEN_PUBLIC_BASE = 'https://thegreenpuzzleproject.com';
 
 export default function InformesIndexPanel() {
   const [destino, setDestino] = useState<'historia' | 'green'>(() => {
@@ -467,7 +468,12 @@ export default function InformesIndexPanel() {
           ) : (
             <div className="space-y-3">
               {greenInformes.map((item) => {
-                const publicUrl = `${GREEN_PUBLIC_BASE}${item.dossier_path}`;
+                const publicUrl = buildGreenPublicUrl({
+                  slug: item.slug,
+                  country: item.country,
+                  kind: item.kind,
+                  dossier_path: item.dossier_path
+                });
                 const previewUrl = `${publicUrl}?preview=amarillo`;
                 const grafoUrl = `/tgp-app/green-grafo?slug=${encodeURIComponent(item.slug)}`;
                 const isYellow = item.semaforo === 'amarillo';

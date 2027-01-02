@@ -1,43 +1,91 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { buildGreenPublicUrl } from '../../lib/greenAtlasLensAdapter';
 import type { GreenSheetNeighbor, GreenSheetPhoto } from './GreenEditorialSheetModal';
+
+export interface MagazineEditionPhoto {
+  r2_key: string;
+  source_repo?: string;
+  author?: string;
+  license?: string;
+  source_url?: string;
+  width?: number | null;
+  height?: number | null;
+  aspect_ratio?: number | null;
+  layout_fit?: string | null;
+  caption_es?: string | null;
+  aesthetic_score?: number | null;
+  coherence_score?: number | null;
+  judge_mode?: string | null;
+}
+
+export interface MagazineEditionSpread {
+  id: string;
+  chapter_label: string;
+  headline: string;
+  lead_quote?: string;
+  body_paragraphs: string[];
+  field_notes?: Array<{ label: string; value: string }>;
+  layout_style: 'photo_full_right' | 'photo_full_left' | 'editorial_panoramic' | 'typographic_quote' | string;
+  focal_species_scientific?: string | null;
+  photo_query_en?: string;
+  photo_query_es?: string;
+  expected_visual_subject?: string;
+  photo?: MagazineEditionPhoto | null;
+  judge_mode?: string | null;
+}
+
+export interface MagazineEditionData {
+  version?: number;
+  slug: string;
+  country: string;
+  generated_at?: string;
+  updated_at?: string;
+  script_model?: string;
+  generation_ms?: number;
+  cover: {
+    eyebrow: string;
+    title: string;
+    deck: string;
+    edition_label: string;
+    photo_query_en?: string;
+    photo_query_es?: string;
+    expected_visual_subject?: string;
+    orientation?: string;
+    photo?: MagazineEditionPhoto | null;
+    judge_mode?: string | null;
+  };
+  spreads: MagazineEditionSpread[];
+  colophon?: {
+    closing_note?: string;
+    conservation_status?: string;
+    related_slugs?: string[];
+  };
+}
 
 export interface GreenMagazineViewerModalProps {
   open: boolean;
+  embedded?: boolean;
   onClose: () => void;
   mediaVersion: number;
   slug: string;
   titleEs: string;
   country: string;
   kind: string;
+  entityKind?: string | null;
+  dossierPath?: string | null;
   heroR2Key: string | null;
   heroFallbackUrl: string | null;
-  heroCaption?: string | null;
-  summaryMd: string;
-  facts: {
-    area_km2?: number | string | null;
-    elevation_range_m?: string | null;
-    established_year?: number | string | null;
-    unesco?: boolean;
-  };
-  layers: {
-    geologia?: string;
-    clima_hidrologia?: string;
-    biodiversidad?: string;
-    presencia_humana?: string;
-    amenazas_y_futuro?: string;
-  };
-  magazinePool: GreenSheetPhoto[];
-  relatedNodes: GreenSheetNeighbor[];
+  edition: MagazineEditionData | null;
+  producingEdition?: boolean;
+  onProduceEdition?: (force?: boolean) => void;
+  magazinePool?: GreenSheetPhoto[];
+  relatedNodes?: GreenSheetNeighbor[];
   biomeMeta: {
     publicHubLabel: string;
     taxonomyMetaLine: string;
     ecoregionId?: string | null;
     iucnCategory?: string | null;
     wikidataId?: string | null;
-    lat?: number | null;
-    lng?: number | null;
-    elevationM?: number | null;
-    scientificName?: string | null;
     license?: string | null;
     sourceUrl?: string | null;
   };
@@ -45,583 +93,359 @@ export interface GreenMagazineViewerModalProps {
 
 type PaperMode = 'couche' | 'obsidiana';
 
-interface LayerItem {
-  key: string;
-  label: string;
-  text: string;
-}
-
-type SpreadSpec =
-  | { type: 'cover' }
-  | { type: 'opening'; firstLayer: LayerItem | null; photo: GreenSheetPhoto | null }
-  | { type: 'middle'; layer: LayerItem | null; photo: GreenSheetPhoto | null; photoOnLeft: boolean; spreadNum: number }
-  | { type: 'colophon' };
-
-const LAYER_LABELS: Array<{ key: keyof GreenMagazineViewerModalProps['layers']; label: string }> = [
-  { key: 'geologia', label: 'Geología y relieve' },
-  { key: 'clima_hidrologia', label: 'Clima e hidrología' },
-  { key: 'biodiversidad', label: 'Biodiversidad y ecosistemas' },
-  { key: 'presencia_humana', label: 'Presencia humana y conservación' },
-  { key: 'amenazas_y_futuro', label: 'Amenazas y futuro' }
-];
-
 function proxyAsset(r2Key: string, version: number): string {
   return `/api/v1/green-magazine-asset?key=${encodeURIComponent(r2Key)}&v=${encodeURIComponent(String(version))}`;
 }
 
+function formatSpreadIndicator(pageIdx: number, totalPages: number): string {
+  if (pageIdx <= 0) return 'Tapa';
+  if (pageIdx >= totalPages - 1) return 'Contratapa';
+  const left = pageIdx % 2 === 1 ? pageIdx + 1 : pageIdx;
+  const right = Math.min(totalPages - 1, left + 1);
+  return `Págs. ${left}–${right}`;
+}
+
 export const GreenMagazineViewerModal: React.FC<GreenMagazineViewerModalProps> = ({
   open,
+  embedded = false,
   onClose,
   mediaVersion,
   slug,
   titleEs,
   country,
   kind,
+  entityKind,
+  dossierPath,
   heroR2Key,
   heroFallbackUrl,
-  heroCaption,
-  summaryMd,
-  facts,
-  layers,
-  magazinePool,
-  relatedNodes,
+  edition,
+  producingEdition = false,
+  onProduceEdition,
   biomeMeta
 }) => {
   const [paperMode, setPaperMode] = useState<PaperMode>('couche');
-  const [spreadIndex, setSpreadIndex] = useState(0);
-  const [turning, setTurning] = useState<{ dir: 'next' | 'prev'; active: boolean } | null>(null);
+  const [currentPage, setCurrentPage] = useState(0);
+  const bookContainerRef = useRef<HTMLDivElement | null>(null);
+  const flipInstanceRef = useRef<{ flipNext: () => void; flipPrev: () => void; destroy: () => void } | null>(null);
 
-  const heroSrc = heroR2Key ? proxyAsset(heroR2Key, mediaVersion) : heroFallbackUrl;
-  const resolvePhotoSrc = (ph: GreenSheetPhoto | null): string | null => {
-    if (!ph) return null;
-    if (ph.r2_key && ph.r2_key.startsWith('magazine-pool/')) {
-      return proxyAsset(ph.r2_key, mediaVersion);
-    }
-    return ph.source_url || null;
-  };
+  const hasEdition = Boolean(edition && edition.cover && Array.isArray(edition.spreads) && edition.spreads.length === 4);
+  const totalPages = 10;
+  const publicUrl = buildGreenPublicUrl({
+    slug,
+    country,
+    kind,
+    entity_kind: entityKind,
+    dossier_path: dossierPath
+  });
 
-  const spreads = useMemo<SpreadSpec[]>(() => {
-    const filledLayers: LayerItem[] = LAYER_LABELS.filter((l) => Boolean(layers?.[l.key] && String(layers[l.key]).trim())).map(
-      (l) => ({
-        key: l.key,
-        label: l.label,
-        text: String(layers[l.key] || '').trim()
-      })
-    );
-
-    const list: SpreadSpec[] = [{ type: 'cover' }];
-    const firstLayer = filledLayers[0] || null;
-    const firstPhoto = magazinePool[0] || null;
-    list.push({ type: 'opening', firstLayer, photo: firstPhoto });
-
-    const remainingLayers = filledLayers.slice(1);
-    const remainingPhotos = magazinePool.slice(1, 5);
-    const midCount = Math.max(remainingLayers.length, remainingPhotos.length);
-
-    for (let i = 0; i < midCount; i++) {
-      list.push({
-        type: 'middle',
-        layer: remainingLayers[i] || null,
-        photo: remainingPhotos[i] || null,
-        photoOnLeft: i % 2 === 1,
-        spreadNum: i + 2
-      });
-    }
-
-    list.push({ type: 'colophon' });
-    return list;
-  }, [layers, magazinePool]);
+  const flipMountKey = `${slug}-${paperMode}-${edition?.updated_at || 'noed'}-${mediaVersion}`;
 
   useEffect(() => {
-    if (open) {
-      setSpreadIndex(0);
-      setTurning(null);
-    }
-  }, [open, slug]);
+    if (!open || !hasEdition) return;
+    const container = bookContainerRef.current;
+    if (!container) return;
 
-  const goSpread = (dir: 'next' | 'prev') => {
-    if (turning) return;
-    const target = dir === 'next' ? spreadIndex + 1 : spreadIndex - 1;
-    if (target < 0 || target >= spreads.length) return;
-    setTurning({ dir, active: false });
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        setTurning({ dir, active: true });
+    const pages = container.querySelectorAll<HTMLElement>('.tgp-pf-page');
+    if (pages.length === 0) return;
+
+    let cancelled = false;
+    let flipLocal: { flipNext: () => void; flipPrev: () => void; destroy: () => void } | null = null;
+
+    (async () => {
+      const mod: any = await import('page-flip');
+      if (cancelled) return;
+      const PageFlipCtor = mod.PageFlip || mod.default?.PageFlip || mod.default;
+      if (!PageFlipCtor) return;
+
+      const flip = new PageFlipCtor(container, {
+        width: 440,
+        height: 580,
+        size: 'stretch',
+        minWidth: 260,
+        maxWidth: 600,
+        minHeight: 350,
+        maxHeight: 720,
+        showCover: true,
+        drawShadow: true,
+        maxShadowOpacity: 0.48,
+        flippingTime: 780,
+        usePortrait: true,
+        showPageCorners: true,
+        mobileScrollSupport: false,
+        startPage: 0
       });
-    });
-    window.setTimeout(() => {
-      setSpreadIndex(target);
-      setTurning(null);
-    }, 680);
-  };
+
+      flip.loadFromHTML(pages);
+      flip.on('flip', (e: { data: number }) => {
+        if (!cancelled) setCurrentPage(Number(e?.data || 0));
+      });
+      flipLocal = flip;
+      flipInstanceRef.current = flip;
+      setCurrentPage(0);
+    })();
+
+    return () => {
+      cancelled = true;
+      if (flipLocal) {
+        try {
+          flipLocal.destroy();
+        } catch {
+          // noop
+        }
+      }
+      flipInstanceRef.current = null;
+    };
+  }, [open, hasEdition, flipMountKey]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !embedded) {
         e.preventDefault();
         e.stopPropagation();
         onClose();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        goSpread('next');
+        flipInstanceRef.current?.flipNext();
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        goSpread('prev');
+        flipInstanceRef.current?.flipPrev();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [open, spreadIndex, turning, spreads.length, onClose]);
+  }, [open, embedded, onClose]);
 
   if (!open) return null;
 
   const isObsidian = paperMode === 'obsidiana';
-  const paperSurface = isObsidian
-    ? 'bg-gradient-to-br from-[#101215] to-[#171B20] text-[#F3F1EC] border-[#262C34]'
-    : 'bg-gradient-to-br from-[#FAF8F4] to-[#FFFFFF] text-[#1C1F22] border-[#E5E0D6]';
-  const mutedText = isObsidian ? 'text-[#A7B0B9]' : 'text-[#5A626A]';
-  const accentText = isObsidian ? 'text-[#9ED3B1]' : 'text-[#215137]';
-  const subtleBox = isObsidian
+  const pageBg = isObsidian ? 'bg-[#101216] text-[#F2EFE9]' : 'bg-[#FAF7F1] text-[#1B1E21]';
+  const accentText = isObsidian ? 'text-[#9BC2AE]' : 'text-[#244B3C]';
+  const mutedText = isObsidian ? 'text-[#9FA8B2]' : 'text-[#5A6169]';
+  const subtleCard = isObsidian
     ? 'bg-white/[0.04] border-white/10'
-    : 'bg-[#F2EFE8]/85 border-[#E2DCCE]';
+    : 'bg-[#F0EBE0] border-[#DFD8CA]';
+  const borderHair = isObsidian ? 'border-white/12' : 'border-[#E0D9CC]';
 
-  const currentSpread = spreads[spreadIndex] || spreads[0];
-  const neighbors = relatedNodes.filter((n) => n.slug !== slug);
-  const altLabel =
-    facts.elevation_range_m ||
-    (biomeMeta.elevationM !== null && biomeMeta.elevationM !== undefined
-      ? `${Math.round(biomeMeta.elevationM)} m`
-      : '—');
-  const coordsLabel =
-    biomeMeta.lat || biomeMeta.lng
-      ? `${Number(biomeMeta.lat || 0).toFixed(3)}, ${Number(biomeMeta.lng || 0).toFixed(3)}`
-      : '—';
+  const coverPhotoSrc = edition?.cover?.photo?.r2_key
+    ? proxyAsset(edition.cover.photo.r2_key, mediaVersion)
+    : heroR2Key
+      ? proxyAsset(heroR2Key, mediaVersion)
+      : heroFallbackUrl;
 
-  const renderPhotoPane = (ph: GreenSheetPhoto | null, fallbackAlt: string, pageNum: number) => {
-    const src = resolvePhotoSrc(ph) || heroSrc;
-    const isVertical = ph?.layout_fit === 'cover_vertical';
-    const isSpread169 = ph?.layout_fit === 'spread_16_9';
-
-    if (!src) {
-      return (
-        <div className="h-full w-full flex flex-col items-center justify-center p-8 text-center">
-          <div className={`text-[11px] uppercase tracking-[0.2em] ${accentText}`}>{biomeMeta.publicHubLabel}</div>
-          <div className="mt-2 font-['Gloock',serif] text-2xl">{titleEs}</div>
-          <p className={`mt-2 text-xs ${mutedText}`}>Sin lámina fotográfica asignada en este pliego.</p>
-        </div>
-      );
+  const allCredits: Array<{ slot: string; author: string; license: string; source_repo: string }> = [];
+  if (edition?.cover?.photo) {
+    allCredits.push({
+      slot: 'Tapa',
+      author: edition.cover.photo.author || 'Archivo editorial',
+      license: edition.cover.photo.license || 'CC',
+      source_repo: edition.cover.photo.source_repo || 'R2'
+    });
+  }
+  (edition?.spreads || []).forEach((sp, i) => {
+    if (sp?.photo) {
+      allCredits.push({
+        slot: `Pliego ${i + 1}`,
+        author: sp.photo.author || 'Archivo editorial',
+        license: sp.photo.license || 'CC',
+        source_repo: sp.photo.source_repo || 'R2'
+      });
     }
+  });
 
-    if (isVertical) {
-      return (
-        <div className="relative h-full w-full overflow-hidden">
-          <img src={src} alt={fallbackAlt} className="w-full h-full object-cover" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent p-4 text-white">
-            <div className="text-[10.5px] font-medium opacity-95">
-              {ph?.author || 'Archivo editorial'} · {ph?.license || 'CC'}
-            </div>
-          </div>
-          <span className="absolute bottom-3 right-4 text-[10px] font-mono text-white/75">{pageNum}</span>
+  const renderTextPage = (sp: MagazineEditionSpread, pageNum: number) => (
+    <div className={`tgp-pf-page h-full w-full ${pageBg} p-6 sm:p-7 flex flex-col justify-between overflow-hidden select-none`}>
+      <div className="space-y-3 overflow-hidden">
+        <div className="flex items-center justify-between text-[9.5px] uppercase tracking-[0.2em]">
+          <span className={`font-semibold ${accentText}`}>{sp.chapter_label}</span>
+          <span className={mutedText}>{country}</span>
         </div>
-      );
-    }
 
-    if (isSpread169) {
-      return (
-        <div className="h-full w-full flex flex-col justify-between p-6 sm:p-8">
-          <div className={`text-[10px] uppercase tracking-[0.2em] font-semibold ${accentText}`}>
-            Lámina panorámica · {country}
-          </div>
-          <div className="my-auto space-y-3">
-            <div className="aspect-[16/9] w-full overflow-hidden rounded-lg shadow-md border border-black/10">
-              <img src={src} alt={fallbackAlt} className="w-full h-full object-cover" />
-            </div>
-            <div className={`flex items-center justify-between text-[10.5px] ${mutedText}`}>
-              <span className="truncate">{ph?.author || 'Archivo editorial'}</span>
-              <span className="font-mono shrink-0 ml-2">
-                {ph?.license || 'CC'} {ph?.width && ph?.height ? `· ${ph.width}×${ph.height}` : ''}
-              </span>
-            </div>
-          </div>
-          <div className={`text-right text-[10px] font-mono ${mutedText}`}>{pageNum}</div>
-        </div>
-      );
-    }
+        <h2 className="font-['Gloock',serif] text-xl sm:text-2xl leading-[1.14] tracking-tight">
+          {sp.headline}
+        </h2>
 
-    return (
-      <div className="relative h-full w-full overflow-hidden">
-        <img src={src} alt={fallbackAlt} className="w-full h-full object-cover" />
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent px-5 py-4 text-white flex items-end justify-between gap-2">
-          <div className="text-[10.5px] leading-snug">
-            <div className="font-semibold">{ph?.author || 'Archivo editorial'}</div>
-            <div className="text-white/75">
-              {ph?.source_repo || 'R2'} · {ph?.license || 'CC'}
-            </div>
-          </div>
-          <span className="text-[10px] font-mono text-white/80">{pageNum}</span>
+        {sp.lead_quote && (
+          <blockquote className={`border-l-2 pl-3 text-[11.5px] italic leading-snug ${isObsidian ? 'border-[#9BC2AE]/70 text-[#DCE7E0]' : 'border-[#244B3C]/70 text-[#2C3A33]'}`}>
+            «{sp.lead_quote}»
+          </blockquote>
+        )}
+
+        <div className="space-y-2 text-[11.5px] leading-[1.58] opacity-92">
+          {(sp.body_paragraphs || []).slice(0, 3).map((para, i) => (
+            <p key={i} className="line-clamp-5">
+              {para}
+            </p>
+          ))}
         </div>
+
+        {sp.field_notes && sp.field_notes.length > 0 && (
+          <div className={`grid grid-cols-2 gap-1.5 pt-1`}>
+            {sp.field_notes.slice(0, 4).map((fn, i) => (
+              <div key={i} className={`rounded-md border px-2 py-1 text-[9.5px] ${subtleCard}`}>
+                <div className={`uppercase tracking-wider text-[8.5px] ${mutedText}`}>{fn.label}</div>
+                <div className="font-semibold truncate">{fn.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-    );
-  };
 
-  const renderSpread = (spec: SpreadSpec, idx: number) => {
-    if (spec.type === 'cover') {
+      <div className={`pt-2 border-t ${borderHair} flex items-center justify-between text-[9px] font-mono ${mutedText}`}>
+        <span>{pageNum}</span>
+        <span className="truncate ml-2">{edition?.cover?.title || titleEs}</span>
+      </div>
+    </div>
+  );
+
+  const renderPhotoOrQuotePage = (sp: MagazineEditionSpread, pageNum: number) => {
+    const photo = sp.photo || null;
+    const photoSrc = photo?.r2_key ? proxyAsset(photo.r2_key, mediaVersion) : null;
+    const isTypographic = !photoSrc || sp.layout_style === 'typographic_quote';
+    const isPanoramic = sp.layout_style === 'editorial_panoramic' && Boolean(photoSrc);
+
+    if (isTypographic) {
       return (
-        <div className="relative w-full h-full overflow-hidden bg-[#101311]">
-          {heroSrc ? (
-            <img src={heroSrc} alt={titleEs} className="w-full h-full object-cover" />
-          ) : (
-            <div className="w-full h-full bg-gradient-to-br from-[#1C3326] via-[#274031] to-[#111814]" />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/25" />
-
-          <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-10 text-white">
-            <div className="flex items-center justify-between gap-3 text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-white/85 font-semibold">
-              <span>THE GREEN PUZZLE · EDICIÓN DE CAMPO</span>
-              <span className="font-mono opacity-80">{country.toUpperCase()}</span>
-            </div>
-
-            <div className="max-w-2xl space-y-2.5">
-              <div className="inline-block rounded-full bg-white/15 backdrop-blur-md border border-white/25 px-3 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#E6F4EA]">
-                {biomeMeta.publicHubLabel}
-              </div>
-              <h1 className="font-['Gloock',serif] text-3xl sm:text-5xl lg:text-6xl leading-[1.05] text-white drop-shadow-md">
-                {titleEs}
-              </h1>
-              {heroCaption && <p className="text-xs sm:text-sm text-white/85 max-w-xl leading-relaxed">{heroCaption}</p>}
-              {biomeMeta.taxonomyMetaLine && (
-                <div className="pt-1 text-[10.5px] font-mono text-white/75 tracking-wide">
-                  {biomeMeta.taxonomyMetaLine}
-                </div>
-              )}
-            </div>
+        <div className={`tgp-pf-page h-full w-full ${pageBg} p-7 sm:p-9 flex flex-col justify-between overflow-hidden select-none`}>
+          <div className={`text-[9.5px] uppercase tracking-[0.22em] font-semibold ${accentText}`}>
+            Cuaderno de campo · {sp.chapter_label}
           </div>
-        </div>
-      );
-    }
 
-    if (spec.type === 'opening') {
-      const leftPageNum = idx * 2;
-      const rightPageNum = idx * 2 + 1;
-      return (
-        <div className="grid grid-cols-1 md:grid-cols-2 w-full h-full">
-          {/* Página izquierda: síntesis + datos técnicos + primera capa */}
-          <div className={`p-6 sm:p-8 flex flex-col justify-between overflow-y-auto ${paperSurface}`}>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em]">
-                <span className={`font-semibold ${accentText}`}>{biomeMeta.publicHubLabel}</span>
-                <span className={mutedText}>{country}</span>
-              </div>
-
-              <h2 className="font-['Gloock',serif] text-2xl sm:text-3xl leading-tight">{titleEs}</h2>
-
-              <div className="grid grid-cols-3 gap-2 text-[10.5px]">
-                <div className={`rounded-lg border p-2 ${subtleBox}`}>
-                  <div className={`uppercase text-[9px] ${mutedText}`}>Altitud</div>
-                  <div className="font-semibold tabular-nums mt-0.5">{altLabel}</div>
-                </div>
-                <div className={`rounded-lg border p-2 ${subtleBox}`}>
-                  <div className={`uppercase text-[9px] ${mutedText}`}>Superficie</div>
-                  <div className="font-semibold tabular-nums mt-0.5">
-                    {facts.area_km2 ? `${facts.area_km2} km²` : '—'}
+          <div className="my-auto space-y-4">
+            <div className={`h-0.5 w-10 ${isObsidian ? 'bg-[#9BC2AE]' : 'bg-[#244B3C]'}`} />
+            <blockquote className="font-['Gloock',serif] text-2xl sm:text-[26px] leading-[1.22]">
+              «{sp.lead_quote || sp.headline}»
+            </blockquote>
+            {sp.focal_species_scientific && (
+              <div className={`text-xs italic ${accentText}`}>{sp.focal_species_scientific}</div>
+            )}
+            {sp.field_notes && sp.field_notes.length > 0 && (
+              <div className={`rounded-lg border p-3 space-y-1.5 ${subtleCard}`}>
+                {sp.field_notes.slice(0, 3).map((fn, i) => (
+                  <div key={i} className="flex items-baseline justify-between gap-2 text-[10.5px]">
+                    <span className={mutedText}>{fn.label}</span>
+                    <span className="font-semibold text-right">{fn.value}</span>
                   </div>
-                </div>
-                <div className={`rounded-lg border p-2 ${subtleBox}`}>
-                  <div className={`uppercase text-[9px] ${mutedText}`}>Creación</div>
-                  <div className="font-semibold tabular-nums mt-0.5">{facts.established_year || '—'}</div>
-                </div>
+                ))}
               </div>
-
-              {summaryMd && (
-                <p className="text-[12.5px] sm:text-[13px] leading-relaxed opacity-92">
-                  {summaryMd.split(/\n{2,}/)[0]}
-                </p>
-              )}
-
-              {spec.firstLayer && (
-                <div className={`rounded-xl border p-3.5 space-y-1 ${subtleBox}`}>
-                  <div className={`text-[10px] uppercase tracking-[0.16em] font-semibold ${accentText}`}>
-                    {spec.firstLayer.label}
-                  </div>
-                  <p className="text-[12px] leading-relaxed opacity-90">{spec.firstLayer.text}</p>
-                </div>
-              )}
-            </div>
-
-            <div className={`pt-3 flex items-center justify-between text-[10px] font-mono ${mutedText}`}>
-              <span>{leftPageNum}</span>
-              <span className="truncate ml-3">{biomeMeta.taxonomyMetaLine || kind}</span>
-            </div>
-          </div>
-
-          {/* Página derecha: foto #1 */}
-          <div className={`h-full min-h-[260px] ${paperSurface}`}>
-            {renderPhotoPane(spec.photo, `${titleEs} · Apertura`, rightPageNum)}
-          </div>
-        </div>
-      );
-    }
-
-    if (spec.type === 'middle') {
-      const leftPageNum = idx * 2;
-      const rightPageNum = idx * 2 + 1;
-      const textPane = (pageNum: number) => (
-        <div className={`p-6 sm:p-9 flex flex-col justify-between overflow-y-auto ${paperSurface}`}>
-          <div className="space-y-4 my-auto">
-            <div className={`text-[10px] uppercase tracking-[0.22em] font-semibold ${accentText}`}>
-              Cuaderno de campo · Pliego {spec.spreadNum}
-            </div>
-            {spec.layer ? (
-              <>
-                <h3 className="font-['Gloock',serif] text-2xl sm:text-3xl leading-snug">{spec.layer.label}</h3>
-                <p className="text-[13px] sm:text-[14px] leading-[1.7] opacity-92">{spec.layer.text}</p>
-              </>
-            ) : (
-              <>
-                <h3 className="font-['Gloock',serif] text-2xl leading-snug">{titleEs}</h3>
-                <p className={`text-xs leading-relaxed ${mutedText}`}>
-                  Registro visual complementario de archivo para maquetación editorial.
-                </p>
-              </>
             )}
           </div>
-          <div className={`pt-3 flex items-center justify-between text-[10px] font-mono ${mutedText}`}>
+
+          <div className={`pt-2 border-t ${borderHair} flex items-center justify-between text-[9px] font-mono ${mutedText}`}>
+            <span>{biomeMeta.publicHubLabel}</span>
             <span>{pageNum}</span>
-            <span>{biomeMeta.ecoregionId || country}</span>
           </div>
-        </div>
-      );
-
-      return (
-        <div className="grid grid-cols-1 md:grid-cols-2 w-full h-full">
-          {spec.photoOnLeft ? (
-            <>
-              <div className={`h-full min-h-[260px] ${paperSurface}`}>
-                {renderPhotoPane(spec.photo, `${titleEs} · Pliego ${spec.spreadNum}`, leftPageNum)}
-              </div>
-              {textPane(rightPageNum)}
-            </>
-          ) : (
-            <>
-              {textPane(leftPageNum)}
-              <div className={`h-full min-h-[260px] ${paperSurface}`}>
-                {renderPhotoPane(spec.photo, `${titleEs} · Pliego ${spec.spreadNum}`, rightPageNum)}
-              </div>
-            </>
-          )}
         </div>
       );
     }
 
-    // Colofón y Red
-    const leftPageNum = idx * 2;
-    const rightPageNum = idx * 2 + 1;
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 w-full h-full">
-        {/* Izquierda: Red de nodos vecinos + ficha técnica */}
-        <div className={`p-6 sm:p-8 flex flex-col justify-between overflow-y-auto ${paperSurface}`}>
-          <div className="space-y-4">
-            <div className={`text-[10px] uppercase tracking-[0.22em] font-semibold ${accentText}`}>
-              Colofón y Red Territorial
-            </div>
-            <h3 className="font-['Gloock',serif] text-2xl leading-tight">Conexiones en el Atlas</h3>
-
-            <div className={`rounded-xl border p-3.5 space-y-1.5 text-[11.5px] ${subtleBox}`}>
-              <div>
-                <span className={mutedText}>Hub editorial: </span>
-                <strong>{biomeMeta.publicHubLabel}</strong>
-              </div>
-              {biomeMeta.taxonomyMetaLine && (
-                <div className={`font-mono text-[10.5px] ${mutedText}`}>{biomeMeta.taxonomyMetaLine}</div>
-              )}
-              <div>
-                <span className={mutedText}>Coordenadas: </span>
-                <span className="font-mono">{coordsLabel}</span>
-              </div>
-              {biomeMeta.wikidataId && (
-                <div>
-                  <span className={mutedText}>Wikidata: </span>
-                  <span className="font-mono">{biomeMeta.wikidataId}</span>
-                </div>
-              )}
-            </div>
-
-            {neighbors.length > 0 ? (
-              <div className="space-y-2">
-                <div className={`text-[10px] uppercase tracking-wider font-semibold ${mutedText}`}>
-                  Nodos vecinos ({neighbors.length})
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {neighbors.map((n) => (
-                    <span
-                      key={n.id}
-                      className={`rounded-full border px-2.5 py-0.5 text-[11px] ${subtleBox}`}
-                    >
-                      {n.title_es}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <p className={`text-xs ${mutedText}`}>Sin nodos vecinos registrados todavía en esta red.</p>
-            )}
+    if (isPanoramic) {
+      return (
+        <div className={`tgp-pf-page h-full w-full ${pageBg} p-6 sm:p-7 flex flex-col justify-between overflow-hidden select-none`}>
+          <div className={`text-[9.5px] uppercase tracking-[0.2em] font-semibold ${accentText}`}>
+            Lámina panorámica · {sp.chapter_label}
           </div>
-          <div className={`pt-3 text-[10px] font-mono ${mutedText}`}>{leftPageNum}</div>
+
+          <div className="my-auto space-y-3">
+            <div className={`aspect-[16/10] w-full overflow-hidden rounded-lg border ${borderHair}`}>
+              <img src={photoSrc!} alt={sp.headline} className="w-full h-full object-cover" />
+            </div>
+            {photo?.caption_es && (
+              <p className={`text-[11px] italic leading-snug ${mutedText}`}>{photo.caption_es}</p>
+            )}
+            <div className={`text-[9.5px] font-mono ${mutedText}`}>
+              {photo?.author || 'Archivo editorial'} · {photo?.license || 'CC'} · {photo?.source_repo || 'R2'}
+            </div>
+          </div>
+
+          <div className={`pt-2 border-t ${borderHair} flex items-center justify-between text-[9px] font-mono ${mutedText}`}>
+            <span>{country.toUpperCase()}</span>
+            <span>{pageNum}</span>
+          </div>
         </div>
+      );
+    }
 
-        {/* Derecha: Tabla de créditos fotográficos y licencias */}
-        <div className={`p-6 sm:p-8 flex flex-col justify-between overflow-y-auto ${paperSurface}`}>
-          <div className="space-y-3">
-            <div className={`text-[10px] uppercase tracking-[0.22em] font-semibold ${accentText}`}>
-              Créditos fotográficos y licencias
-            </div>
-
-            {magazinePool.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[10.5px]">
-                  <thead>
-                    <tr className={`border-b ${isObsidian ? 'border-white/15' : 'border-black/15'} ${mutedText}`}>
-                      <th className="py-1.5 pr-2 font-semibold">#</th>
-                      <th className="py-1.5 pr-2 font-semibold">Autor</th>
-                      <th className="py-1.5 pr-2 font-semibold">Licencia</th>
-                      <th className="py-1.5 font-semibold">Origen</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {magazinePool.map((ph, i) => (
-                      <tr key={ph.r2_key || i} className={`border-b ${isObsidian ? 'border-white/10' : 'border-black/10'}`}>
-                        <td className="py-1.5 pr-2 font-mono">{String(i + 1).padStart(2, '0')}</td>
-                        <td className="py-1.5 pr-2 truncate max-w-[130px]">{ph.author || 'N/D'}</td>
-                        <td className="py-1.5 pr-2 font-mono">{ph.license || 'CC'}</td>
-                        <td className="py-1.5">{ph.source_repo || 'R2'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className={`text-xs ${mutedText}`}>Edición compuesta con portada principal y texto de campo.</p>
-            )}
-
-            <div className={`pt-2 text-[11px] space-y-1 ${mutedText}`}>
-              <div>Licencia textual: {biomeMeta.license || 'CC BY-SA 4.0'}</div>
-              {biomeMeta.sourceUrl && (
-                <a
-                  href={biomeMeta.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`inline-block font-semibold hover:underline ${accentText}`}
-                >
-                  Fuente original verificada ↗
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className={`pt-3 flex items-center justify-between text-[10px] font-mono ${mutedText}`}>
-            <span>THE GREEN PUZZLE PROJECT</span>
-            <span>{rightPageNum}</span>
+    return (
+      <div className={`tgp-pf-page h-full w-full relative overflow-hidden select-none ${isObsidian ? 'bg-[#101216]' : 'bg-[#FAF7F1]'}`}>
+        <img src={photoSrc!} alt={sp.headline} className="w-full h-full object-cover" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/82 via-black/35 to-transparent px-5 py-4 text-white space-y-1">
+          {photo?.caption_es && <p className="text-[11px] leading-snug text-white/95">{photo.caption_es}</p>}
+          <div className="flex items-center justify-between text-[9.5px] font-mono text-white/75">
+            <span className="truncate">
+              {photo?.author || 'Archivo editorial'} · {photo?.license || 'CC'} ({photo?.source_repo || 'R2'})
+            </span>
+            <span className="ml-2 shrink-0">{pageNum}</span>
           </div>
         </div>
       </div>
     );
   };
+
+  const containerClass = embedded
+    ? 'flex flex-col h-full w-full overflow-hidden'
+    : 'fixed inset-0 z-[92] flex flex-col h-[100dvh] w-screen bg-[#0D1014]/94 backdrop-blur-md text-[#F2EFE9] overflow-hidden';
 
   return (
     <div
-      className="tgp-mag-modal fixed inset-0 z-[90] flex flex-col bg-[#0C0F12]/92 backdrop-blur-md text-[#F3F1EC] font-['Plus_Jakarta_Sans',sans-serif]"
-      role="dialog"
-      aria-modal="true"
+      className={`${containerClass} font-['Plus_Jakarta_Sans',sans-serif]`}
+      role={embedded ? undefined : 'dialog'}
+      aria-modal={embedded ? undefined : true}
       aria-label={`Magazine 3D: ${titleEs}`}
     >
       <style>{`
-        .tgp-mag-stage {
-          perspective: 2200px;
+        .tgp-pf-outer-stack {
+          box-shadow:
+            0 24px 55px -16px rgba(0, 0, 0, 0.55),
+            6px 6px 0 -2px rgba(250, 247, 241, 0.22),
+            11px 11px 0 -4px rgba(250, 247, 241, 0.12);
         }
-        .tgp-mag-book {
-          transform-style: preserve-3d;
-          box-shadow: 0 32px 70px -18px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255,255,255,0.08);
-        }
-        .tgp-mag-spine {
-          pointer-events: none;
-          background: linear-gradient(
-            90deg,
-            transparent 0%,
-            rgba(0,0,0,0.06) 38%,
-            rgba(0,0,0,0.28) 49.5%,
-            rgba(255,255,255,0.14) 50.5%,
-            rgba(0,0,0,0.16) 54%,
-            transparent 100%
-          );
-        }
-        .tgp-mag-leaf {
-          transform-style: preserve-3d;
-          backface-visibility: hidden;
-          transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 680ms ease;
-        }
-        .tgp-mag-sheen {
-          pointer-events: none;
-          background: linear-gradient(
-            115deg,
-            transparent 18%,
-            rgba(255, 252, 240, 0.36) 46%,
-            rgba(255, 255, 255, 0.58) 50%,
-            rgba(255, 252, 240, 0.18) 56%,
-            transparent 80%
-          );
-          transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease;
-        }
-        .tgp-mag-sheen-obsidian {
-          background: linear-gradient(
-            115deg,
-            transparent 18%,
-            rgba(215, 228, 240, 0.14) 46%,
-            rgba(255, 255, 255, 0.28) 50%,
-            rgba(215, 228, 240, 0.10) 56%,
-            transparent 80%
-          );
+        .tgp-pf-outer-stack-obsidian {
+          box-shadow:
+            0 26px 60px -16px rgba(0, 0, 0, 0.8),
+            6px 6px 0 -2px rgba(255, 255, 255, 0.08),
+            11px 11px 0 -4px rgba(255, 255, 255, 0.04);
         }
         @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          .tgp-mag-print-root,
-          .tgp-mag-print-root * {
-            visibility: visible !important;
-          }
-          .tgp-mag-print-root {
-            position: fixed !important;
-            inset: 0 !important;
-            background: white !important;
-            color: #111 !important;
-          }
-          .tgp-mag-no-print {
-            display: none !important;
-          }
+          .tgp-pf-no-print { display: none !important; }
         }
       `}</style>
 
-      {/* Barra superior */}
-      <header className="tgp-mag-no-print shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3 bg-[#12161A]/95 border-b border-white/10">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="rounded-full bg-[#243B2E] border border-[#3E634D] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#B6E2C6]">
-            Magazine 3D
+      {/* Barra superior compacta */}
+      <div
+        className={`tgp-pf-no-print shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b ${
+          embedded
+            ? 'bg-[var(--cabina-surface)] border-[color:var(--cabina-border)] text-[var(--cabina-text)]'
+            : 'bg-[#12161B] border-white/10 text-[#F2EFE9]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="rounded-full bg-[#244B3C] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#E9F5EE]">
+            Magazine 3D · 10 págs
           </span>
-          <span className="text-xs font-semibold truncate">{titleEs}</span>
-          <span className="text-[11px] font-mono text-white/60">
-            Pliego {spreadIndex + 1} / {spreads.length}
-          </span>
+          {hasEdition && (
+            <span className="text-[11px] font-mono opacity-75">
+              {formatSpreadIndicator(currentPage, totalPages)}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Selector de acabado de papel */}
-          <div className="inline-flex rounded-full border border-white/15 bg-white/5 p-0.5 text-[10.5px]">
+          {/* Selector de papel */}
+          <div
+            className={`inline-flex rounded-full border p-0.5 text-[10.5px] ${
+              embedded ? 'border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)]' : 'border-white/15 bg-white/5'
+            }`}
+          >
             <button
               type="button"
               onClick={() => setPaperMode('couche')}
               className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
-                paperMode === 'couche' ? 'bg-[#FAF8F4] text-[#1C1F22]' : 'text-white/75 hover:text-white'
+                paperMode === 'couche'
+                  ? 'bg-[#FAF7F1] text-[#1B1E21] shadow-xs'
+                  : embedded
+                    ? 'text-[var(--cabina-text-muted)]'
+                    : 'text-white/75 hover:text-white'
               }`}
             >
               Couché Blanco
@@ -630,129 +454,272 @@ export const GreenMagazineViewerModal: React.FC<GreenMagazineViewerModalProps> =
               type="button"
               onClick={() => setPaperMode('obsidiana')}
               className={`rounded-full px-2.5 py-1 font-semibold cursor-pointer transition-colors ${
-                paperMode === 'obsidiana' ? 'bg-[#262D36] text-[#F3F1EC] shadow-xs' : 'text-white/75 hover:text-white'
+                paperMode === 'obsidiana'
+                  ? 'bg-[#101216] text-[#F2EFE9] shadow-xs'
+                  : embedded
+                    ? 'text-[var(--cabina-text-muted)]'
+                    : 'text-white/75 hover:text-white'
               }`}
             >
               Obsidiana Brillosa
             </button>
           </div>
 
+          {onProduceEdition && (
+            <button
+              type="button"
+              disabled={producingEdition}
+              onClick={() => onProduceEdition(hasEdition)}
+              className="rounded-full bg-[#244B3C] hover:bg-[#2F614E] text-[#F4F8F5] px-3 py-1 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {producingEdition
+                ? 'Produciendo edición…'
+                : hasEdition
+                  ? 'Regenerar Magazine (IA)'
+                  : 'Producir Magazine (IA)'}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-full border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/90 cursor-pointer"
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+              embedded
+                ? 'border-[color:var(--cabina-border)] bg-transparent text-[var(--cabina-text-secondary)]'
+                : 'border-white/15 bg-white/5 text-white/90 hover:bg-white/10'
+            }`}
           >
             Imprimir / PDF
           </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full border border-white/15 bg-transparent hover:bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white/80 cursor-pointer"
-          >
-            Cerrar (Esc)
-          </button>
-        </div>
-      </header>
-
-      {/* Escenario 3D del pliego */}
-      <div className="tgp-mag-stage tgp-mag-print-root flex-1 flex items-center justify-center p-3 sm:p-6 overflow-auto">
-        <div
-          className={`tgp-mag-book relative w-full max-w-[1120px] md:aspect-[16/10] min-h-[520px] rounded-xl overflow-hidden border ${
-            isObsidian ? 'border-white/15 bg-[#101215]' : 'border-[#D8D1C4] bg-[#FAF8F4]'
-          }`}
-        >
-          {/* Pliego activo */}
-          <div className="w-full h-full">{renderSpread(currentSpread, spreadIndex)}</div>
-
-          {/* Sombreado cilíndrico del lomo central (solo escritorio) */}
-          <div className="tgp-mag-spine hidden md:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-12 z-20" />
-
-          {/* Hoja giratoria 3D Bézier + brillo satinado durante el giro */}
-          {turning && (
-            <div
-              className={`tgp-mag-leaf absolute inset-y-0 z-30 w-1/2 overflow-hidden ${
-                turning.dir === 'next' ? 'right-0 origin-left' : 'left-0 origin-right'
-              } ${isObsidian ? 'bg-[#14181D]' : 'bg-[#FDFBF7]'}`}
-              style={{
-                transform: turning.active
-                  ? turning.dir === 'next'
-                    ? 'rotateY(-180deg)'
-                    : 'rotateY(180deg)'
-                  : 'rotateY(0deg)',
-                boxShadow: turning.active ? '-16px 0 36px rgba(0,0,0,0.45)' : '0 0 0 rgba(0,0,0,0)'
-              }}
+          {!embedded && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-white/15 bg-transparent hover:bg-white/10 px-3 py-1 text-[11px] font-semibold text-white/85 cursor-pointer"
             >
-              <div
-                className={`tgp-mag-sheen ${isObsidian ? 'tgp-mag-sheen-obsidian' : ''} absolute inset-0`}
-                style={{
-                  transform: turning.active
-                    ? turning.dir === 'next'
-                      ? 'translateX(-45%)'
-                      : 'translateX(45%)'
-                    : 'translateX(0%)',
-                  opacity: turning.active ? 0.95 : 0.35
-                }}
-              />
-            </div>
-          )}
-
-          {/* Zonas clicables en borde izquierdo/derecho */}
-          {spreadIndex > 0 && (
-            <button
-              type="button"
-              aria-label="Pliego anterior"
-              onClick={() => goSpread('prev')}
-              className="tgp-mag-no-print absolute inset-y-0 left-0 w-12 sm:w-16 z-20 bg-transparent hover:bg-black/10 transition-colors cursor-pointer"
-            />
-          )}
-          {spreadIndex < spreads.length - 1 && (
-            <button
-              type="button"
-              aria-label="Pliego siguiente"
-              onClick={() => goSpread('next')}
-              className="tgp-mag-no-print absolute inset-y-0 right-0 w-12 sm:w-16 z-20 bg-transparent hover:bg-black/10 transition-colors cursor-pointer"
-            />
+              Cerrar (Esc)
+            </button>
           )}
         </div>
       </div>
 
-      {/* Controles inferiores */}
-      <footer className="tgp-mag-no-print shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-[#12161A]/95 border-t border-white/10">
-        <button
-          type="button"
-          disabled={spreadIndex <= 0 || Boolean(turning)}
-          onClick={() => goSpread('prev')}
-          className="rounded-full border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-35"
-        >
-          ← Anterior
-        </button>
+      {/* Escenario central del libro (sin scrollbars ni desbordes dentro de 100dvh) */}
+      <div className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-5 overflow-hidden">
+        {!hasEdition ? (
+          <div
+            className={`max-w-md w-full rounded-2xl border p-7 text-center space-y-4 ${
+              embedded
+                ? 'bg-[var(--cabina-surface)] border-[color:var(--cabina-border)] text-[var(--cabina-text)]'
+                : 'bg-[#14181E] border-white/10 text-[#F2EFE9]'
+            }`}
+          >
+            <div className="text-[10.5px] uppercase tracking-[0.2em] font-semibold text-[#9BC2AE]">
+              Director Editorial · 4 pliegos + Juez Multimodal
+            </div>
+            <h3 className="font-['Gloock',serif] text-2xl leading-snug">{titleEs}</h3>
+            <p className="text-xs leading-relaxed opacity-75">
+              Este territorio todavía no tiene una Edición Magazine producida. El motor editorial redactará 4 pliegos narrativos y seleccionará fotografías coherentes verificadas por visión multimodal.
+            </p>
+            {onProduceEdition && (
+              <button
+                type="button"
+                disabled={producingEdition}
+                onClick={() => onProduceEdition(false)}
+                className="w-full rounded-full bg-[#244B3C] hover:bg-[#2F614E] text-[#F5F9F6] py-2.5 px-5 text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+              >
+                {producingEdition
+                  ? 'Produciendo Edición Magazine (12–22 s)…'
+                  : 'Producir Edición Magazine con IA (4 pliegos)'}
+              </button>
+            )}
+          </div>
+        ) : (
+          <div
+            className={`w-full max-w-[920px] h-full max-h-[600px] flex items-center justify-center rounded-lg ${
+              isObsidian ? 'tgp-pf-outer-stack-obsidian' : 'tgp-pf-outer-stack'
+            }`}
+          >
+            <div key={flipMountKey} ref={bookContainerRef} className="w-full h-full">
+              {/* Pág. 1 (Tapa dura cerrada) */}
+              <div
+                className={`tgp-pf-page h-full w-full ${pageBg} flex flex-col justify-between overflow-hidden select-none`}
+                data-density="hard"
+              >
+                {isObsidian ? (
+                  <div className="relative h-full w-full bg-[#101216] text-[#F2EFE9] overflow-hidden">
+                    {coverPhotoSrc && (
+                      <img src={coverPhotoSrc} alt={edition!.cover.title} className="w-full h-full object-cover" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0A0C0F]/92 via-[#0A0C0F]/35 to-[#0A0C0F]/45" />
+                    <div className="absolute inset-0 p-6 sm:p-7 flex flex-col justify-between">
+                      <div className="text-[9.5px] uppercase tracking-[0.22em] font-semibold text-[#9BC2AE]">
+                        {edition!.cover.edition_label || 'THE GREEN PUZZLE · EDICIÓN DE CAMPO'}
+                      </div>
+                      <div className="space-y-2">
+                        <div className="inline-block rounded-full bg-white/12 backdrop-blur-sm border border-white/20 px-2.5 py-0.5 text-[9.5px] uppercase tracking-[0.18em] font-semibold text-[#DCEEE4]">
+                          {biomeMeta.publicHubLabel}
+                        </div>
+                        <h1 className="font-['Gloock',serif] text-2xl sm:text-3xl leading-[1.08] text-[#F2EFE9]">
+                          {edition!.cover.title || titleEs}
+                        </h1>
+                        <p className="text-[11.5px] leading-relaxed text-[#E3E0D8]/90 line-clamp-3">
+                          {edition!.cover.deck}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="h-full w-full bg-[#FAF7F1] text-[#1B1E21] p-5 sm:p-6 flex flex-col justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[9px] uppercase tracking-[0.22em] font-semibold text-[#244B3C]">
+                        <span>{edition!.cover.edition_label || 'THE GREEN PUZZLE · EDICIÓN DE CAMPO'}</span>
+                        <span className="font-mono text-[#5A6169]">{country.toUpperCase()}</span>
+                      </div>
+                      <div className="h-px w-full bg-[#DCD4C6]" />
+                    </div>
 
-        <div className="flex items-center gap-1.5">
-          {spreads.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`Ir al pliego ${i + 1}`}
-              onClick={() => {
-                if (!turning) setSpreadIndex(i);
-              }}
-              className={`h-2 rounded-full transition-all cursor-pointer ${
-                i === spreadIndex ? 'w-6 bg-[#8FD3A8]' : 'w-2 bg-white/25 hover:bg-white/50'
-              }`}
-            />
-          ))}
+                    <div className="my-3 flex-1 min-h-0 overflow-hidden rounded-md border border-[#E0D8C8] bg-[#EDE7DA]">
+                      {coverPhotoSrc && (
+                        <img src={coverPhotoSrc} alt={edition!.cover.title} className="w-full h-full object-cover" />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="text-[9.5px] uppercase tracking-[0.2em] font-semibold text-[#244B3C]">
+                        {biomeMeta.publicHubLabel}
+                      </div>
+                      <h1 className="font-['Gloock',serif] text-2xl sm:text-[28px] leading-[1.08] text-[#1B1E21]">
+                        {edition!.cover.title || titleEs}
+                      </h1>
+                      <p className="text-[11px] leading-snug text-[#4E555C] line-clamp-2">
+                        {edition!.cover.deck}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Págs. 2–9: 4 pliegos narrativos */}
+              {edition!.spreads.flatMap((sp, idx) => {
+                const leftPageNum = idx * 2 + 2;
+                const rightPageNum = idx * 2 + 3;
+                const photoOnLeft = sp.layout_style === 'photo_full_left';
+                return photoOnLeft
+                  ? [
+                      <React.Fragment key={`${sp.id}-L`}>{renderPhotoOrQuotePage(sp, leftPageNum)}</React.Fragment>,
+                      <React.Fragment key={`${sp.id}-R`}>{renderTextPage(sp, rightPageNum)}</React.Fragment>
+                    ]
+                  : [
+                      <React.Fragment key={`${sp.id}-L`}>{renderTextPage(sp, leftPageNum)}</React.Fragment>,
+                      <React.Fragment key={`${sp.id}-R`}>{renderPhotoOrQuotePage(sp, rightPageNum)}</React.Fragment>
+                    ];
+              })}
+
+              {/* Pág. 10 (Contratapa dura cerrada) */}
+              <div
+                className={`tgp-pf-page h-full w-full ${pageBg} p-6 sm:p-7 flex flex-col justify-between overflow-hidden select-none`}
+                data-density="hard"
+              >
+                <div className="space-y-3">
+                  <div className={`text-[9.5px] uppercase tracking-[0.22em] font-semibold ${accentText}`}>
+                    Colofón · Créditos y Licencias
+                  </div>
+                  <h3 className="font-['Gloock',serif] text-xl leading-snug">{edition!.cover.title || titleEs}</h3>
+
+                  {edition!.colophon?.closing_note && (
+                    <p className={`text-[11px] leading-relaxed ${mutedText}`}>{edition!.colophon.closing_note}</p>
+                  )}
+                  {edition!.colophon?.conservation_status && (
+                    <div className={`rounded-md border px-2.5 py-1.5 text-[10px] ${subtleCard}`}>
+                      <span className={`uppercase tracking-wider text-[8.5px] block ${mutedText}`}>Conservación</span>
+                      <span className="font-medium">{edition!.colophon.conservation_status}</span>
+                    </div>
+                  )}
+
+                  {allCredits.length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      <div className={`text-[9px] uppercase tracking-wider font-semibold ${mutedText}`}>
+                        Atribución fotográfica
+                      </div>
+                      <ul className="space-y-1 text-[9.5px]">
+                        {allCredits.map((c, i) => (
+                          <li key={i} className={`flex items-baseline justify-between gap-2 border-b pb-0.5 ${borderHair}`}>
+                            <span className="font-semibold shrink-0">{c.slot}</span>
+                            <span className={`truncate ${mutedText}`}>
+                              {c.author} · {c.license} ({c.source_repo})
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <div className={`pt-2 border-t ${borderHair} space-y-1.5 text-[9.5px]`}>
+                  {biomeMeta.taxonomyMetaLine && (
+                    <div className={`font-mono text-[9px] truncate ${mutedText}`}>{biomeMeta.taxonomyMetaLine}</div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`font-mono text-[9px] ${mutedText}`}>
+                      {biomeMeta.wikidataId ? `Wikidata ${biomeMeta.wikidataId}` : 'THE GREEN PUZZLE'}
+                    </span>
+                    <a
+                      href={publicUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`font-semibold hover:underline ${accentText}`}
+                    >
+                      Ficha pública ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Controles inferiores visibles dentro de 100dvh */}
+      {hasEdition && (
+        <div
+          className={`tgp-pf-no-print shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-t ${
+            embedded
+              ? 'bg-[var(--cabina-surface)] border-[color:var(--cabina-border)] text-[var(--cabina-text)]'
+              : 'bg-[#12161B] border-white/10 text-[#F2EFE9]'
+          }`}
+        >
+          <button
+            type="button"
+            disabled={currentPage <= 0}
+            onClick={() => flipInstanceRef.current?.flipPrev()}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-35 ${
+              embedded
+                ? 'border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)]'
+                : 'border-white/15 bg-white/5 hover:bg-white/10'
+            }`}
+          >
+            ← Anterior
+          </button>
+
+          <div className="text-xs font-mono font-semibold">
+            {formatSpreadIndicator(currentPage, totalPages)}
+          </div>
+
+          <button
+            type="button"
+            disabled={currentPage >= totalPages - 1}
+            onClick={() => flipInstanceRef.current?.flipNext()}
+            className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-35 ${
+              embedded
+                ? 'border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)]'
+                : 'border-white/15 bg-white/5 hover:bg-white/10'
+            }`}
+          >
+            Siguiente →
+          </button>
         </div>
-
-        <button
-          type="button"
-          disabled={spreadIndex >= spreads.length - 1 || Boolean(turning)}
-          onClick={() => goSpread('next')}
-          className="rounded-full border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-35"
-        >
-          Siguiente →
-        </button>
-      </footer>
+      )}
     </div>
   );
 };

@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { getGreenBiomePresentation, getGreenNodeDisplayLabels } from '../../lib/greenAtlasLensAdapter';
+import {
+  buildGreenPublicUrl,
+  getGreenBiomePresentation,
+  getGreenNodeDisplayLabels
+} from '../../lib/greenAtlasLensAdapter';
 import { GreenEditorialSheetModal } from './GreenEditorialSheetModal';
-import { GreenMagazineViewerModal } from './GreenMagazineViewerModal';
+import { GreenMagazineViewerModal, type MagazineEditionData } from './GreenMagazineViewerModal';
 
 interface DossierFacts {
   area_km2?: number | string | null;
@@ -50,6 +54,8 @@ interface DossierDetail {
   hero_r2_key: string | null;
   gallery: string[];
   magazine_pool?: MagazinePoolItem[];
+  magazine_edition?: MagazineEditionData | null;
+  dossier_path?: string | null;
   source_url: string | null;
   license: string;
   publish_state: 'verde' | 'amarillo';
@@ -63,7 +69,6 @@ interface PrimaryNodeLite {
   slug: string;
   title_es: string;
   country_es: string;
-  continent: string;
   category: string;
   biome_id: string | null;
   entity_kind?: string | null;
@@ -95,7 +100,7 @@ export interface GreenDossierPreviewDrawerProps {
   onAuthorized?: (slug: string, result: { promoted_nodes?: number; promoted_edges?: number }) => void;
 }
 
-const GREEN_PUBLIC_BASE = 'https://green.thegreatpuzzleproject.com';
+type DeskTab = 'ficha' | 'fotos_guion' | 'magazine';
 
 const LAYER_META: Array<{ key: keyof DossierLayers; label: string }> = [
   { key: 'geologia', label: 'Geología y relieve' },
@@ -114,20 +119,12 @@ function slugifyCountry(str: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function buildPublicHtmlUrl(slug: string, country: string, kind: string): string {
-  const c = slugifyCountry(country || 'argentina') || 'argentina';
-  const basePath =
-    kind === 'parque'
-      ? `/es/parques/${encodeURIComponent(c)}/${encodeURIComponent(slug)}`
-      : `/es/regiones/${encodeURIComponent(c)}/${encodeURIComponent(slug)}`;
-  return `${GREEN_PUBLIC_BASE}${basePath}`;
-}
-
 export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps> = ({
   slug,
   onClose,
   onAuthorized
 }) => {
+  const [activeTab, setActiveTab] = useState<DeskTab>('ficha');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dossier, setDossier] = useState<DossierDetail | null>(null);
@@ -140,6 +137,8 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const [refreshMode, setRefreshMode] = useState<'rag' | 'force' | null>(null);
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
   const [discardingSlot, setDiscardingSlot] = useState<string | null>(null);
+  const [producingEdition, setProducingEdition] = useState(false);
+  const [regeneratingSpread, setRegeneratingSpread] = useState<number | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
   const [mediaCacheBust, setMediaCacheBust] = useState<number>(() => Date.now());
   const [mediaRagStats, setMediaRagStats] = useState<{
@@ -150,16 +149,15 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   } | null>(null);
   const [heroError, setHeroError] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [magazineOpen, setMagazineOpen] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !sheetOpen && !magazineOpen) onClose();
+      if (e.key === 'Escape' && !sheetOpen) onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [slug, onClose, sheetOpen, magazineOpen]);
+  }, [slug, onClose, sheetOpen]);
 
   useEffect(() => {
     if (!slug) {
@@ -170,7 +168,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       setError(null);
       setAuthNotice(null);
       setSheetOpen(false);
-      setMagazineOpen(false);
+      setActiveTab('ficha');
       return;
     }
 
@@ -179,16 +177,15 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     setError(null);
     setHeroError(false);
     setSheetOpen(false);
-    setMagazineOpen(false);
+    setActiveTab('ficha');
     setMediaCacheBust(Date.now());
-    setAuthNotice(null);
 
     (async () => {
       try {
         const res = await fetch(`/api/v1/green-graph?slug=${encodeURIComponent(slug)}`, {
           credentials: 'include'
         });
-        const data = await res.json().catch(() => ({ ok: false, error: `Error ${res.status}` }));
+        const data = await res.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor.' }));
         if (cancelled) return;
         if (!res.ok || !data?.ok) {
           setError(data?.error || 'No se pudo cargar la vista previa del dossier.');
@@ -219,17 +216,26 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
   const titleEs = dossier?.title_es || primaryNode?.title_es || slug;
   const country = dossier?.country || primaryNode?.country_es || 'argentina';
   const kind = dossier?.kind || 'parque';
+  const entityKind = dossier?.entity_kind || primaryNode?.entity_kind || null;
   const facts = dossier?.dossier?.facts || {};
   const heroMeta = dossier?.dossier?.hero || {};
   const layers = dossier?.dossier?.layers || {};
   const heroSrc = dossier?.hero_r2_key
     ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(dossier.hero_r2_key)}&v=${encodeURIComponent(String(mediaCacheBust))}`
     : primaryNode?.hero_image_url || null;
-  const publicUrl = buildPublicHtmlUrl(slug, country, kind);
+  const publicUrl = buildGreenPublicUrl({
+    slug,
+    country,
+    kind,
+    entity_kind: entityKind,
+    dossier_path: dossier?.dossier_path || null
+  });
   const activePool =
     (dossier?.magazine_pool && dossier.magazine_pool.length > 0
       ? dossier.magazine_pool
       : primaryNode?.magazine_pool) || [];
+  const edition = dossier?.magazine_edition || null;
+  const hasEdition = Boolean(edition && edition.cover && Array.isArray(edition.spreads) && edition.spreads.length === 4);
   const biomePres = getGreenBiomePresentation({
     editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
     wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
@@ -258,14 +264,12 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       setDossier((prev) => (prev ? { ...prev, publish_state: 'verde' } : prev));
       setPrimaryNode((prev) => (prev ? { ...prev, publish_state: 'verde' } : prev));
       setAuthNotice(
-        `Promovido a verde (${Number(data.promoted_nodes || 0)} nodos · ${Number(data.promoted_edges || 0)} aristas).`
+        `Publicado en Verde (${data.promoted_nodes ?? 1} nodo(s), ${data.promoted_edges ?? 0} arista(s)).`
       );
-      if (onAuthorized) {
-        onAuthorized(slug, {
-          promoted_nodes: Number(data.promoted_nodes || 0),
-          promoted_edges: Number(data.promoted_edges || 0)
-        });
-      }
+      onAuthorized?.(slug, {
+        promoted_nodes: data.promoted_nodes,
+        promoted_edges: data.promoted_edges
+      });
     } catch {
       setError('Error de conexión al ejecutar ok-autorizo.');
     } finally {
@@ -374,7 +378,6 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         return;
       }
       const nextPool: MagazinePoolItem[] = Array.isArray(data.magazine_pool) ? data.magazine_pool : [];
-      setHeroError(false);
       setMediaCacheBust(Date.now());
       setDossier((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
       setPrimaryNode((prev) => (prev ? { ...prev, magazine_pool: nextPool } : prev));
@@ -417,6 +420,78 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     }
   };
 
+  const handleProduceMagazineEdition = async (force = false, spreadIndex?: number) => {
+    if (!slug || producingEdition || regeneratingSpread !== null) return;
+    if (spreadIndex !== undefined) {
+      setRegeneratingSpread(spreadIndex);
+    } else {
+      setProducingEdition(true);
+    }
+    setError(null);
+    setAuthNotice(
+      spreadIndex !== undefined
+        ? `Regenerando pliego ${spreadIndex + 1} con Director Editorial + Juez Multimodal…`
+        : 'Produciendo Edición Magazine (4 pliegos + Juez Visual Multimodal, ~12–22 s)…'
+    );
+    try {
+      const payload: Record<string, unknown> = { slug };
+      if (force) payload.force = true;
+      if (spreadIndex !== undefined) payload.spreadIndex = spreadIndex;
+
+      const res = await fetch('/api/v1/green-magazine-director', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({ ok: false, error: 'No se pudo generar la Edición Magazine.' }));
+      if (!res.ok || !data?.ok || !data?.edition) {
+        setError(data?.error || 'Error en green-magazine-director.');
+        setAuthNotice(null);
+        return;
+      }
+      setMediaCacheBust(Date.now());
+      setDossier((prev) =>
+        prev
+          ? { ...prev, magazine_edition: data.edition }
+          : {
+              slug,
+              country,
+              kind: (kind as 'parque' | 'region' | 'bioma') || 'parque',
+              title_es: titleEs,
+              wikidata_id: null,
+              biome_id: primaryNode?.biome_id || null,
+              vibe_theme: null,
+              summary_md: primaryNode?.summary_es || '',
+              dossier: {},
+              hero_r2_key: null,
+              gallery: [],
+              magazine_edition: data.edition,
+              source_url: null,
+              license: 'CC BY-SA 4.0',
+              publish_state: effectiveState,
+              yellow_reasons: []
+            }
+      );
+      setAuthNotice(
+        spreadIndex !== undefined
+          ? `Pliego ${spreadIndex + 1} regenerado en ${Math.round((data.generation_ms || 0) / 1000)} s.`
+          : data.cached
+            ? 'Edición Magazine cargada desde caché en D1 ($0 tokens).'
+            : `Edición Magazine producida (${Math.round((data.generation_ms || 0) / 1000)} s).`
+      );
+      if (spreadIndex === undefined) {
+        setActiveTab('magazine');
+      }
+    } catch {
+      setError('Error de conexión con /api/v1/green-magazine-director.');
+      setAuthNotice(null);
+    } finally {
+      setProducingEdition(false);
+      setRegeneratingSpread(null);
+    }
+  };
+
   const handleCopyMagazineManifest = async (pool: MagazinePoolItem[]) => {
     const creditsText = pool
       .map(
@@ -445,75 +520,402 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
     return fit || 'Editorial';
   };
 
+  const r2Count = mediaRagStats ? mediaRagStats.r2_count : activePool.length;
+  const d1Count = mediaRagStats ? mediaRagStats.d1_count : 0;
+  const ragCount = mediaRagStats ? mediaRagStats.rag_count : 0;
+  const isFullyIndexed = r2Count >= 5 && d1Count >= 5 && ragCount >= 5;
+
   return (
     <div
-      className="fixed inset-0 z-[70] flex justify-end bg-black/45 backdrop-blur-[2px] font-['Plus_Jakarta_Sans',sans-serif]"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-[3px] p-2 sm:p-4 font-['Plus_Jakarta_Sans',sans-serif]"
       role="dialog"
       aria-modal="true"
-      aria-label={`Vista previa: ${titleEs}`}
+      aria-label={`Mesa editorial: ${titleEs}`}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full md:w-[50vw] max-w-[760px] h-full bg-[var(--cabina-bg)] text-[var(--cabina-text)] border-l border-[color:var(--cabina-border-strong)] shadow-2xl flex flex-col">
-        {/* Cabecera fija del drawer */}
-        <header className="shrink-0 flex items-center justify-between gap-3 px-5 py-3.5 bg-[var(--cabina-surface)] border-b border-[color:var(--cabina-border)]">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
+      <div className="relative w-[94vw] max-w-[1440px] h-[92vh] rounded-2xl overflow-hidden bg-[var(--cabina-bg)] text-[var(--cabina-text)] border border-[color:var(--cabina-border-strong)] shadow-2xl flex flex-col">
+        {/* Barra superior fija de Mesa Editorial */}
+        <header className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-5 py-3 bg-[var(--cabina-surface)] border-b border-[color:var(--cabina-border)]">
+          {/* Izquierda: Volver al Grafo + Título + Semáforo */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] hover:opacity-90 px-3 py-1.5 text-[11px] font-semibold text-[var(--cabina-text)] cursor-pointer shrink-0"
+            >
+              ← Volver al Grafo
+            </button>
             <span
               className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
                 isYellow ? 'bg-[var(--yellow-dot)]' : 'bg-[var(--green-dot)]'
               }`}
+              title={isYellow ? 'Zona Amarilla · Borrador' : 'Verde · Publicado'}
             />
-            <span
-              className={`text-[11px] font-semibold uppercase tracking-wider ${
-                isYellow ? 'text-[var(--yellow-text)]' : 'text-[var(--green-text)]'
-              }`}
-            >
-              {isYellow ? 'Zona Amarilla · Borrador' : 'Verde · Publicado'}
+            <span className="font-['Gloock',serif] text-base sm:text-lg truncate text-[var(--cabina-text)]">
+              {titleEs}
             </span>
-            <span className="rounded-full bg-[var(--green-surface)] border border-[color:var(--green-border)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--green-text)] uppercase">
-              {country} · {kind}
-            </span>
-            {dossier?.wikidata_id && (
-              <span className="text-[10.5px] font-mono text-[var(--cabina-text-muted)]">{dossier.wikidata_id}</span>
+            {isYellow && (
+              <button
+                type="button"
+                disabled={authorizing || loading}
+                onClick={handleAuthorize}
+                className="rounded-full bg-[var(--yellow-surface)] border border-[color:var(--yellow-border)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--yellow-text)] cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {authorizing ? 'Autorizando…' : 'ok-autorizo'}
+              </button>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar vista previa"
-            className="rounded-lg px-2.5 py-1 text-sm font-semibold text-[var(--cabina-text-muted)] hover:bg-[var(--cabina-surface-subtle)] hover:text-[var(--cabina-text)] cursor-pointer"
-          >
-            ×
-          </button>
+          {/* Centro: 3 Pestañas de Mesa Editorial */}
+          <nav className="inline-flex rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-0.5 text-[11px]">
+            {(
+              [
+                { id: 'ficha', label: '1. Ficha Editorial' },
+                { id: 'fotos_guion', label: '2. Fotos y Guion' },
+                { id: 'magazine', label: '3. Magazine 3D' }
+              ] as Array<{ id: DeskTab; label: string }>
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`rounded-full px-3 py-1 font-semibold cursor-pointer transition-colors ${
+                  activeTab === t.id
+                    ? 'bg-[var(--green-cta-bg)] text-[var(--green-cta-text)] shadow-xs'
+                    : 'text-[var(--cabina-text-secondary)] hover:text-[var(--cabina-text)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Derecha: Producir Magazine (IA) + Abrir HTML público */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={producingEdition || loading}
+              onClick={() => handleProduceMagazineEdition(hasEdition)}
+              className="rounded-full bg-[#1C2A22] hover:bg-[#263A2E] text-[#F4F1EA] px-3 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              {producingEdition
+                ? 'Produciendo…'
+                : hasEdition
+                  ? 'Regenerar Magazine (IA)'
+                  : 'Producir Magazine (IA)'}
+            </button>
+            <a
+              href={publicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-[color:var(--cabina-border)] bg-transparent hover:bg-[var(--cabina-surface-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[var(--green-text)] no-underline"
+            >
+              Abrir HTML público ↗
+            </a>
+          </div>
         </header>
 
-        {/* Cuerpo editorial scrollable */}
-        <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5">
-          {loading ? (
-            <div className="py-16 text-center text-xs text-[var(--cabina-text-muted)]">
-              Cargando dossier desde Atlas Verde…
-            </div>
-          ) : error ? (
-            <div className="rounded-xl border border-[color:var(--danger-border)] bg-[var(--danger-surface)] p-4 text-xs text-[var(--danger-text)]">
-              {error}
-            </div>
-          ) : (
-            <>
-              {authNotice && (
-                <div className="rounded-xl border border-[color:var(--green-border)] bg-[var(--green-surface)] px-4 py-2.5 text-xs font-semibold text-[var(--green-text)]">
-                  {authNotice}
-                </div>
-              )}
+        {/* Avisos globales inline */}
+        {(error || authNotice) && (
+          <div className="shrink-0 px-5 py-2 border-b border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            {error ? (
+              <span className="font-semibold text-[var(--danger-text)]">{error}</span>
+            ) : (
+              <span className="font-semibold text-[var(--green-text)]">{authNotice}</span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setAuthNotice(null);
+              }}
+              className="text-[10.5px] text-[var(--cabina-text-muted)] hover:underline cursor-pointer"
+            >
+              Ocultar
+            </button>
+          </div>
+        )}
 
-              {/* Hero visual directo desde proxy autenticado de R2 (fallback a hero_image_url solo si falta hero_r2_key) */}
+        {/* Contenido según pestaña activa */}
+        {loading ? (
+          <div className="flex-1 flex items-center justify-center text-xs text-[var(--cabina-text-muted)]">
+            Cargando dossier desde Atlas Verde…
+          </div>
+        ) : activeTab === 'magazine' ? (
+          <div className="flex-1 min-h-0 overflow-hidden">
+            <GreenMagazineViewerModal
+              open={true}
+              embedded={true}
+              onClose={() => setActiveTab('ficha')}
+              mediaVersion={mediaCacheBust}
+              slug={slug}
+              titleEs={titleEs}
+              country={country}
+              kind={kind}
+              entityKind={entityKind}
+              dossierPath={dossier?.dossier_path || null}
+              heroR2Key={dossier?.hero_r2_key || null}
+              heroFallbackUrl={primaryNode?.hero_image_url || null}
+              edition={edition}
+              producingEdition={producingEdition}
+              onProduceEdition={(force) => handleProduceMagazineEdition(Boolean(force))}
+              magazinePool={activePool}
+              relatedNodes={relatedNodes}
+              biomeMeta={{
+                publicHubLabel: biomePres.publicHubLabel,
+                taxonomyMetaLine: biomePres.taxonomyMetaLine,
+                ecoregionId: primaryNode?.ecoregion_id || null,
+                iucnCategory: primaryNode?.iucn_category || null,
+                wikidataId: dossier?.wikidata_id || null,
+                license: dossier?.license || null,
+                sourceUrl: dossier?.source_url || null
+              }}
+            />
+          </div>
+        ) : activeTab === 'fotos_guion' ? (
+          <div className="flex-1 overflow-y-auto px-5 sm:px-7 py-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Columna 1: Banco de Revista (magazine-pool) */}
+              <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 sm:p-5 space-y-3.5 h-fit">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
+                      Banco de Revista ({activePool.length}/5 fotos en R2)
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[var(--cabina-text-muted)]">
+                      <span>magazine-pool/{slugifyCountry(country)}/{slug}/</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 border font-sans font-semibold ${
+                          isFullyIndexed
+                            ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)]'
+                            : 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border-[color:var(--yellow-border)]'
+                        }`}
+                      >
+                        R2: {r2Count}/5 · D1: {d1Count}/5 · {ragCount > 0 ? `RAG: ${ragCount}/5` : 'RAG pendiente'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {activePool.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMagazineManifest(activePool)}
+                        className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
+                      >
+                        Copiar créditos + JSON
+                      </button>
+                    )}
+                    {!isFullyIndexed && (
+                      <button
+                        type="button"
+                        disabled={refreshingMedia || discardingSlot !== null}
+                        onClick={() => handleRefreshMedia(false)}
+                        className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
+                      >
+                        {refreshingMedia && refreshMode === 'rag'
+                          ? 'Buscando fotos…'
+                          : activePool.length === 0
+                            ? 'Buscar fotos revista'
+                            : 'Completar RAG'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={refreshingMedia || discardingSlot !== null}
+                      onClick={() => handleRefreshMedia(true)}
+                      className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] hover:opacity-90 px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] cursor-pointer disabled:opacity-50"
+                    >
+                      {refreshingMedia && refreshMode === 'force' ? 'Rebuscando...' : 'Rebuscar 5 fotos'}
+                    </button>
+                  </div>
+                </div>
+
+                {copyFeedback && (
+                  <div className="text-[11px] font-medium text-[var(--green-text)]">{copyFeedback}</div>
+                )}
+
+                {activePool.length === 0 ? (
+                  <p className="text-xs text-[var(--cabina-text-muted)]">
+                    Todavía no hay fotos de revista descargadas para esta ficha. Tocá «Buscar fotos revista» para ejecutar la cascada multi-repo.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {activePool.map((ph, idx) => {
+                      const hasKey = Boolean(ph.r2_key && ph.r2_key.startsWith('magazine-pool/'));
+                      const slotMatch = String(ph.r2_key || '').match(/\/(\d{2})\.[^.]+$/);
+                      const slotNum = slotMatch ? slotMatch[1] : String(idx + 1).padStart(2, '0');
+                      const imgSrc = hasKey
+                        ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&v=${mediaCacheBust}`
+                        : ph.source_url || '';
+                      const downloadHref = hasKey
+                        ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&download=1`
+                        : ph.source_url || '#';
+                      return (
+                        <figure
+                          key={ph.r2_key || idx}
+                          className="rounded-xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] flex flex-col"
+                        >
+                          <div className="relative h-32 w-full bg-[var(--cabina-bg)]">
+                            {imgSrc && (
+                              <img
+                                src={imgSrc}
+                                alt={`${titleEs} · revista ${idx + 1}`}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            )}
+                            <span className="absolute top-2 left-2 rounded-full bg-[var(--cabina-surface)]/90 border border-[color:var(--green-border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--green-text)]">
+                              {formatLayoutFit(ph.layout_fit)}
+                            </span>
+                            {ph.width && ph.height && (
+                              <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9.5px] font-mono text-white">
+                                {ph.width}×{ph.height}
+                              </span>
+                            )}
+                          </div>
+                          <figcaption className="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
+                            <div className="text-[10.5px] leading-snug text-[var(--cabina-text-secondary)]">
+                              <div className="font-semibold text-[var(--cabina-text)] truncate">
+                                {ph.author || 'Autor N/D'}
+                              </div>
+                              <div className="text-[var(--cabina-text-muted)] truncate">
+                                {ph.source_repo || 'R2'} · {ph.license || 'CC'}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[color:var(--cabina-border)] text-[10.5px] font-semibold">
+                              <a href={downloadHref} download className="text-[var(--green-text)] hover:underline">
+                                Descargar
+                              </a>
+                              {hasKey && (
+                                <button
+                                  type="button"
+                                  disabled={discardingSlot !== null || promotingKey !== null || refreshingMedia}
+                                  onClick={() => handleDiscardMagazineSlot(slotNum)}
+                                  className="text-[var(--danger-text)] hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                  {discardingSlot === slotNum ? 'Descartando…' : 'Descartar'}
+                                </button>
+                              )}
+                              {hasKey && (
+                                <button
+                                  type="button"
+                                  disabled={promotingKey !== null || discardingSlot !== null}
+                                  onClick={() => handlePromoteMagazineHero(ph.r2_key)}
+                                  className="ml-auto text-[var(--cabina-accent)] hover:underline cursor-pointer disabled:opacity-50"
+                                >
+                                  {promotingKey === ph.r2_key ? 'Aplicando…' : 'Usar como Hero'}
+                                </button>
+                              )}
+                            </div>
+                          </figcaption>
+                        </figure>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Columna 2: Guion Editorial y Pliegos del Magazine */}
+              <section className="rounded-2xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 sm:p-5 space-y-3.5 h-fit">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
+                      Guion de Edición Magazine (4 pliegos)
+                    </h3>
+                    <p className="text-[11px] text-[var(--cabina-text-muted)]">
+                      {hasEdition
+                        ? `Modelo ${edition!.script_model || 'SMART'} · ${edition!.updated_at?.slice(0, 16) || 'Persistido en D1'}`
+                        : 'Aún sin edición generada para este nodo.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={producingEdition}
+                    onClick={() => handleProduceMagazineEdition(hasEdition)}
+                    className="rounded-full bg-[#1C2A22] hover:bg-[#263A2E] text-[#F4F1EA] px-3 py-1 text-[10.5px] font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {producingEdition
+                      ? 'Produciendo…'
+                      : hasEdition
+                        ? 'Regenerar edición completa'
+                        : 'Producir edición (IA)'}
+                  </button>
+                </div>
+
+                {!hasEdition ? (
+                  <div className="rounded-xl border border-dashed border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-5 text-xs text-[var(--cabina-text-muted)] space-y-2">
+                    <p>
+                      Tocá «Producir edición (IA)» para redactar 4 pliegos documentales y curar las fotografías con el Juez Visual Multimodal (Wikimedia + NASA + Openverse + Pexels).
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {edition!.spreads.map((sp, idx) => {
+                      const spPhotoSrc = sp.photo?.r2_key
+                        ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(sp.photo.r2_key)}&v=${mediaCacheBust}`
+                        : null;
+                      return (
+                        <article
+                          key={sp.id || idx}
+                          className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-3.5 flex gap-3 items-start"
+                        >
+                          <div className="w-24 h-20 rounded-lg overflow-hidden shrink-0 bg-[var(--cabina-bg)] border border-[color:var(--cabina-border)] flex items-center justify-center">
+                            {spPhotoSrc ? (
+                              <img src={spPhotoSrc} alt={sp.headline} className="w-full h-full object-cover" />
+                            ) : (
+                              <span className="text-[9px] font-mono text-[var(--cabina-text-muted)] px-1 text-center">
+                                Cita tipográfica
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] uppercase tracking-wider font-semibold text-[var(--green-text)]">
+                                Pliego {idx + 1} · {sp.chapter_label}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={regeneratingSpread !== null || producingEdition}
+                                onClick={() => handleProduceMagazineEdition(false, idx)}
+                                className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--cabina-text-secondary)] hover:text-[var(--green-text)] cursor-pointer disabled:opacity-50 shrink-0"
+                              >
+                                {regeneratingSpread === idx ? 'Regenerando…' : 'Regenerar pliego'}
+                              </button>
+                            </div>
+                            <div className="text-xs font-semibold text-[var(--cabina-text)] truncate">{sp.headline}</div>
+                            {sp.lead_quote && (
+                              <p className="text-[11px] italic text-[var(--cabina-text-muted)] line-clamp-2">
+                                «{sp.lead_quote}»
+                              </p>
+                            )}
+                            <div className="text-[9.5px] font-mono text-[var(--cabina-text-muted)]">
+                              layout: {sp.layout_style}
+                              {sp.photo?.source_repo ? ` · ${sp.photo.source_repo}` : ''}
+                              {sp.photo?.aesthetic_score ? ` · ★${sp.photo.aesthetic_score}/${sp.photo.coherence_score}` : ''}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
+        ) : (
+          /* Pestaña 1: Ficha Editorial */
+          <div className="flex-1 overflow-y-auto px-5 sm:px-8 py-6">
+            <div className="mx-auto max-w-5xl space-y-6">
+              {/* Hero visual directo desde proxy autenticado de R2 */}
               {heroSrc && !heroError && (
                 <figure className="rounded-2xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)]">
                   <img
                     src={heroSrc}
                     alt={titleEs}
-                    className="w-full max-h-[260px] object-cover"
+                    className="w-full max-h-[340px] object-cover"
                     loading="lazy"
                     onError={() => setHeroError(true)}
                   />
@@ -525,42 +927,50 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </figure>
               )}
 
-              {/* Encabezado editorial estilo ParkDossierView + Doble Capa */}
+              {/* Encabezado Doble Capa + CTA Ficha Armada */}
               {(() => {
                 const display = getGreenNodeDisplayLabels({
                   editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
                   entity_kind: dossier?.entity_kind || primaryNode?.entity_kind,
                   category: primaryNode?.category,
                   wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
+                  ecoregion_id: primaryNode?.ecoregion_id,
                   iucn_category: primaryNode?.iucn_category,
                   country_es: primaryNode?.country_es || country,
                   biome_id: dossier?.biome_id || primaryNode?.biome_id
                 });
                 return (
-                  <div className="space-y-2">
-                    <div className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--green-text)]">
-                      {display.hookLabel || heroMeta.eyebrow || `${country.toUpperCase()} · ATLAS VERDE`}
-                    </div>
-                    <h2 className="font-['Gloock',serif] text-2xl sm:text-3xl text-[var(--cabina-text)] leading-tight">
-                      {titleEs}
-                    </h2>
-                    <div className="text-xs text-[var(--cabina-text-secondary)]">
-                      {display.taxonomySubtitle}
-                      {primaryNode?.scientific_name && <span className="italic"> · {primaryNode.scientific_name}</span>}
-                    </div>
-                    {display.technicalMeta && (
-                      <div className="text-[10px] font-mono text-[var(--cabina-text-muted)] opacity-80">
-                        {display.technicalMeta}
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] uppercase tracking-[0.18em] font-semibold text-[var(--green-text)]">
+                        {display.hookLabel || heroMeta.eyebrow || `${country.toUpperCase()} · ATLAS VERDE`}
                       </div>
-                    )}
-                    {!heroSrc && heroMeta.caption_es && (
-                      <p className="text-sm text-[var(--cabina-text-secondary)] leading-relaxed">{heroMeta.caption_es}</p>
-                    )}
+                      <h2 className="font-['Gloock',serif] text-2xl sm:text-4xl text-[var(--cabina-text)] leading-tight">
+                        {titleEs}
+                      </h2>
+                      <div className="text-xs text-[var(--cabina-text-secondary)]">
+                        {display.taxonomySubtitle}
+                        {primaryNode?.scientific_name && <span className="italic"> · {primaryNode.scientific_name}</span>}
+                      </div>
+                      {display.technicalMeta && (
+                        <div className="text-[10px] font-mono text-[var(--cabina-text-muted)] opacity-80">
+                          {display.technicalMeta}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSheetOpen(true)}
+                      className="rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] px-4 py-2 text-xs font-semibold cursor-pointer transition-colors"
+                    >
+                      Ver ficha armada (IMAX)
+                    </button>
                   </div>
                 );
               })()}
 
-              {/* Cinta de motivos amarillos si aplica */}
+              {/* Motivos Zona Amarilla */}
               {isYellow && dossier?.yellow_reasons && dossier.yellow_reasons.length > 0 && (
                 <div className="rounded-xl border border-[color:var(--yellow-border)] bg-[var(--yellow-surface)] p-4 space-y-1.5">
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--yellow-text)]">
@@ -575,31 +985,20 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
               )}
 
               {/* Metadatos / Facts */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">Bioma</div>
-                  {(() => {
-                    const biomePres = getGreenBiomePresentation({
-                      editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
-                      wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
-                      ecoregion_id: primaryNode?.ecoregion_id,
-                      iucn_category: primaryNode?.iucn_category,
-                      biome_id: dossier?.biome_id || primaryNode?.biome_id,
-                      category: primaryNode?.category
-                    });
-                    return (
-                      <>
-                        <div className="mt-0.5 font-semibold text-[var(--green-text)] truncate" title={biomePres.publicHubLabel}>
-                          {biomePres.publicHubLabel}
-                        </div>
-                        {biomePres.taxonomyMetaLine && (
-                          <div className="mt-0.5 text-[9.5px] font-mono text-[var(--cabina-text-muted)] truncate" title={biomePres.taxonomyMetaLine}>
-                            {biomePres.taxonomyMetaLine}
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
+                  <div className="mt-0.5 font-semibold text-[var(--green-text)] truncate" title={biomePres.publicHubLabel}>
+                    {biomePres.publicHubLabel}
+                  </div>
+                  {biomePres.taxonomyMetaLine && (
+                    <div
+                      className="mt-0.5 text-[9.5px] font-mono text-[var(--cabina-text-muted)] truncate"
+                      title={biomePres.taxonomyMetaLine}
+                    >
+                      {biomePres.taxonomyMetaLine}
+                    </div>
+                  )}
                 </div>
                 <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
                   <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">Altitud</div>
@@ -622,237 +1021,38 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                     {facts.established_year || '—'}
                   </div>
                 </div>
-                <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">Coordenadas</div>
-                  <div className="mt-0.5 font-semibold text-[var(--cabina-text)] tabular-nums">
-                    {primaryNode && (primaryNode.lat || primaryNode.lng)
-                      ? `${Number(primaryNode.lat).toFixed(2)}, ${Number(primaryNode.lng).toFixed(2)}`
-                      : '—'}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-3">
-                  <div className="text-[10.5px] uppercase tracking-wider text-[var(--cabina-text-muted)]">UNESCO</div>
-                  <div className="mt-0.5 font-semibold text-[var(--cabina-text)]">
-                    {facts.unesco ? 'Sí' : 'No declarado'}
-                  </div>
-                </div>
               </div>
 
-              {/* Resumen editorial */}
+              {/* Síntesis editorial */}
               {(dossier?.summary_md || primaryNode?.summary_es) && (
-                <section className="rounded-2xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 sm:p-5 space-y-2.5">
+                <section className="rounded-2xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-5 space-y-2.5">
                   <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
-                    Síntesis de campo
+                    Síntesis editorial
                   </h3>
-                  <div className="space-y-2.5 text-sm leading-relaxed text-[var(--cabina-text-secondary)]">
-                    {String(dossier?.summary_md || primaryNode?.summary_es || '')
-                      .split(/\n{2,}/)
-                      .map((p) => p.trim())
-                      .filter(Boolean)
-                      .map((para, idx) => (
-                        <p key={idx}>{para}</p>
-                      ))}
+                  <div className="text-sm leading-relaxed text-[var(--cabina-text)] space-y-2.5 whitespace-pre-line">
+                    {dossier?.summary_md || primaryNode?.summary_es}
                   </div>
                 </section>
               )}
 
-              {/* Las 5 capas editoriales */}
-              {dossier && (
-                <section className="space-y-3">
-                  <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--cabina-text-muted)]">
-                    Capas del dossier
-                  </h3>
-                  <div className="space-y-2.5">
-                    {LAYER_META.map(({ key, label }) => {
-                      const val = String(layers[key] || '').trim();
-                      const words = val ? val.split(/\s+/).filter(Boolean).length : 0;
-                      return (
-                        <div
-                          key={key}
-                          className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 space-y-1.5"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="font-['Gloock',serif] text-base text-[var(--cabina-text)]">{label}</h4>
-                            <span
-                              className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
-                                words < 40
-                                  ? 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border border-[color:var(--yellow-border)]'
-                                  : 'bg-[var(--green-surface)] text-[var(--green-text)] border border-[color:var(--green-border)]'
-                              }`}
-                            >
-                              {words} palabras
-                            </span>
-                          </div>
-                          <p className="text-xs sm:text-[13px] leading-relaxed text-[var(--cabina-text-secondary)]">
-                            {val || 'Sin contenido redactado para esta capa.'}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+              {/* 5 Capas sustantivas */}
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {LAYER_META.map((layer) => {
+                  const text = layers[layer.key];
+                  if (!text) return null;
+                  return (
+                    <article
+                      key={layer.key}
+                      className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 space-y-1.5"
+                    >
+                      <h4 className="font-['Gloock',serif] text-base text-[var(--cabina-text)]">{layer.label}</h4>
+                      <p className="text-xs leading-relaxed text-[var(--cabina-text-secondary)]">{text}</p>
+                    </article>
+                  );
+                })}
+              </section>
 
-              {/* Banco de Revista (magazine-pool) */}
-              {(() => {
-                const pool =
-                  (dossier?.magazine_pool && dossier.magazine_pool.length > 0
-                    ? dossier.magazine_pool
-                    : primaryNode?.magazine_pool) || [];
-                const r2Count = mediaRagStats ? mediaRagStats.r2_count : pool.length;
-                const d1Count = mediaRagStats ? mediaRagStats.d1_count : 0;
-                const ragCount = mediaRagStats ? mediaRagStats.rag_count : 0;
-                const isFullyIndexed = r2Count >= 5 && d1Count >= 5 && ragCount >= 5;
-                return (
-                  <section className="rounded-2xl border border-[color:var(--green-border)] bg-[var(--cabina-surface)] p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="space-y-0.5">
-                        <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
-                          Banco de Revista ({pool.length}/5 fotos en R2)
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-[var(--cabina-text-muted)]">
-                          <span>magazine-pool/{slugifyCountry(country)}/{slug}/</span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 border font-sans font-semibold ${
-                              isFullyIndexed
-                                ? 'bg-[var(--green-surface)] text-[var(--green-text)] border-[color:var(--green-border)]'
-                                : 'bg-[var(--yellow-surface)] text-[var(--yellow-text)] border-[color:var(--yellow-border)]'
-                            }`}
-                          >
-                            R2: {r2Count}/5 · D1: {d1Count}/5 · {ragCount > 0 ? `RAG: ${ragCount}/5` : 'RAG pendiente'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {pool.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyMagazineManifest(pool)}
-                            className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] hover:opacity-90 cursor-pointer"
-                          >
-                            Copiar créditos + manifest JSON
-                          </button>
-                        )}
-                        {!isFullyIndexed && (
-                          <button
-                            type="button"
-                            disabled={refreshingMedia || discardingSlot !== null}
-                            onClick={() => handleRefreshMedia(false)}
-                            className="rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)] hover:bg-[var(--green-surface-hover)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--green-text)] cursor-pointer disabled:opacity-50"
-                          >
-                            {refreshingMedia && refreshMode === 'rag'
-                              ? 'Buscando fotos…'
-                              : pool.length === 0
-                                ? 'Buscar fotos revista'
-                                : 'Completar RAG'}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={refreshingMedia || discardingSlot !== null}
-                          onClick={() => handleRefreshMedia(true)}
-                          title="Limpiar lote actual y rebuscar 5 fotos nuevas en repositorios abiertos"
-                          className="rounded-full border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] hover:opacity-90 px-2.5 py-1 text-[10.5px] font-semibold text-[var(--cabina-text-secondary)] cursor-pointer disabled:opacity-50"
-                        >
-                          {refreshingMedia && refreshMode === 'force' ? 'Rebuscando...' : 'Rebuscar 5 fotos'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {copyFeedback && (
-                      <div className="text-[11px] font-medium text-[var(--green-text)]">{copyFeedback}</div>
-                    )}
-
-                    {pool.length === 0 ? (
-                      <p className="text-xs text-[var(--cabina-text-muted)]">
-                        Todavía no hay fotos de revista descargadas para esta ficha. Tocá «Buscar fotos revista» para ejecutar la cascada multi-repo sin tocar el texto.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {pool.map((ph, idx) => {
-                          const hasKey = Boolean(ph.r2_key && ph.r2_key.startsWith('magazine-pool/'));
-                          const slotMatch = String(ph.r2_key || '').match(/\/(\d{2})\.[^.]+$/);
-                          const slotNum = slotMatch ? slotMatch[1] : String(idx + 1).padStart(2, '0');
-                          const cacheVersion = encodeURIComponent(String(dossier?.updated_at || mediaCacheBust));
-                          const imgSrc = hasKey
-                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&v=${cacheVersion}&t=${mediaCacheBust}`
-                            : ph.source_url || '';
-                          const downloadHref = hasKey
-                            ? `/api/v1/green-magazine-asset?key=${encodeURIComponent(ph.r2_key)}&download=1`
-                            : ph.source_url || '#';
-                          return (
-                            <figure
-                              key={ph.r2_key || idx}
-                              className="rounded-xl overflow-hidden border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] flex flex-col"
-                            >
-                              <div className="relative h-32 w-full bg-[var(--cabina-bg)]">
-                                {imgSrc && (
-                                  <img
-                                    src={imgSrc}
-                                    alt={`${titleEs} · revista ${idx + 1}`}
-                                    loading="lazy"
-                                    className="w-full h-full object-cover"
-                                  />
-                                )}
-                                <span className="absolute top-2 left-2 rounded-full bg-[var(--cabina-surface)]/90 border border-[color:var(--green-border)] px-2 py-0.5 text-[9.5px] font-semibold text-[var(--green-text)]">
-                                  {formatLayoutFit(ph.layout_fit)}
-                                </span>
-                                {ph.width && ph.height && (
-                                  <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9.5px] font-mono text-white">
-                                    {ph.width}×{ph.height}
-                                  </span>
-                                )}
-                              </div>
-                              <figcaption className="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
-                                <div className="text-[10.5px] leading-snug text-[var(--cabina-text-secondary)]">
-                                  <div className="font-semibold text-[var(--cabina-text)] truncate">
-                                    {ph.author || 'Autor N/D'}
-                                  </div>
-                                  <div className="text-[var(--cabina-text-muted)] truncate">
-                                    {ph.source_repo || 'R2'} · {ph.license || 'CC'}
-                                  </div>
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[color:var(--cabina-border)] text-[10.5px] font-semibold">
-                                  <a
-                                    href={downloadHref}
-                                    download
-                                    className="text-[var(--green-text)] hover:underline"
-                                  >
-                                    Descargar original
-                                  </a>
-                                  {hasKey && (
-                                    <button
-                                      type="button"
-                                      disabled={discardingSlot !== null || promotingKey !== null || refreshingMedia}
-                                      onClick={() => handleDiscardMagazineSlot(slotNum)}
-                                      className="text-[var(--danger-text)] hover:underline cursor-pointer disabled:opacity-50"
-                                    >
-                                      {discardingSlot === slotNum ? 'Descartando…' : 'Descartar'}
-                                    </button>
-                                  )}
-                                  {hasKey && (
-                                    <button
-                                      type="button"
-                                      disabled={promotingKey !== null || discardingSlot !== null}
-                                      onClick={() => handlePromoteMagazineHero(ph.r2_key)}
-                                      className="ml-auto text-[var(--cabina-accent)] hover:underline cursor-pointer disabled:opacity-50"
-                                    >
-                                      {promotingKey === ph.r2_key ? 'Aplicando…' : 'Usar como Hero'}
-                                    </button>
-                                  )}
-                                </div>
-                              </figcaption>
-                            </figure>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                );
-              })()}
-
-              {/* Conexiones en grafo (1 salto) */}
+              {/* Red inmediata */}
               {relatedNodes.length > 1 && (
                 <section className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface)] p-4 space-y-2">
                   <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--cabina-text-muted)]">
@@ -873,7 +1073,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 </section>
               )}
 
-              {/* Atribución y licencia */}
+              {/* Pie de atribución */}
               <footer className="rounded-xl border border-[color:var(--cabina-border)] bg-[var(--cabina-surface-subtle)] p-3.5 text-[11.5px] text-[var(--cabina-text-muted)] flex flex-wrap items-center justify-between gap-2">
                 <div>
                   Licencia: <strong className="text-[var(--cabina-text-secondary)]">{dossier?.license || 'CC BY-SA 4.0'}</strong>
@@ -889,66 +1089,18 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                   </a>
                 )}
               </footer>
-            </>
-          )}
-        </div>
-
-        {/* Barra de acción fija inferior */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 bg-[var(--cabina-surface)] border-t border-[color:var(--cabina-border)]">
-          <div className="flex flex-wrap items-center gap-2">
-            {isYellow && (
-              <button
-                type="button"
-                disabled={authorizing || loading}
-                onClick={handleAuthorize}
-                className="px-3.5 py-2 rounded-full bg-[var(--yellow-surface)] border border-[color:var(--yellow-border)] text-[var(--yellow-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-              >
-                {authorizing ? 'Autorizando…' : 'ok-autorizo'}
-              </button>
-            )}
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => setSheetOpen(true)}
-              className="px-3.5 py-2 rounded-full bg-[var(--green-cta-bg)] hover:bg-[var(--green-cta-hover)] text-[var(--green-cta-text)] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              Ver ficha armada
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => setMagazineOpen(true)}
-              className="px-3.5 py-2 rounded-full bg-[#1C2A22] hover:bg-[#263A2E] text-[#F4F1EA] text-xs font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-            >
-              Ver magazine
-            </button>
-            <a
-              href={publicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-2.5 py-2 text-xs font-medium text-[var(--cabina-text-muted)] hover:text-[var(--green-text)] no-underline transition-colors"
-            >
-              Abrir HTML público ↗
-            </a>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3.5 py-2 rounded-full border border-[color:var(--cabina-border)] bg-transparent hover:bg-[var(--cabina-surface-subtle)] text-xs text-[var(--cabina-text-secondary)] cursor-pointer"
-          >
-            Cerrar
-          </button>
-        </div>
+        )}
       </div>
 
-      {/* Modal: Ver ficha armada */}
+      {/* Modal Full-Screen IMAX: Ver ficha armada */}
       <GreenEditorialSheetModal
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onOpenMagazine={() => {
           setSheetOpen(false);
-          setMagazineOpen(true);
+          setActiveTab('magazine');
         }}
         publicUrl={publicUrl}
         mediaVersion={mediaCacheBust}
@@ -957,38 +1109,6 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
         country={country}
         kind={kind}
         isYellow={isYellow}
-        heroR2Key={dossier?.hero_r2_key || null}
-        heroFallbackUrl={primaryNode?.hero_image_url || null}
-        heroCaption={heroMeta.caption_es || null}
-        summaryMd={dossier?.summary_md || primaryNode?.summary_es || ''}
-        facts={facts}
-        layers={layers}
-        magazinePool={activePool}
-        relatedNodes={relatedNodes}
-        biomeMeta={{
-          publicHubLabel: biomePres.publicHubLabel,
-          taxonomyMetaLine: biomePres.taxonomyMetaLine,
-          ecoregionId: primaryNode?.ecoregion_id || null,
-          iucnCategory: primaryNode?.iucn_category || null,
-          wikidataId: dossier?.wikidata_id || null,
-          lat: primaryNode?.lat ?? null,
-          lng: primaryNode?.lng ?? null,
-          elevationM: primaryNode?.elevation_m ?? null,
-          scientificName: primaryNode?.scientific_name || null,
-          license: dossier?.license || null,
-          sourceUrl: dossier?.source_url || null
-        }}
-      />
-
-      {/* Modal: Ver magazine 3D */}
-      <GreenMagazineViewerModal
-        open={magazineOpen}
-        onClose={() => setMagazineOpen(false)}
-        mediaVersion={mediaCacheBust}
-        slug={slug}
-        titleEs={titleEs}
-        country={country}
-        kind={kind}
         heroR2Key={dossier?.hero_r2_key || null}
         heroFallbackUrl={primaryNode?.hero_image_url || null}
         heroCaption={heroMeta.caption_es || null}

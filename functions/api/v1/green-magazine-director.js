@@ -346,6 +346,11 @@ async function searchCandidatesForSlot({ env, slotSpec, context, isVidaSlot }) {
     fetchOpenverseCandidates({ query: qEn || qEs, env })
   ];
 
+  // Sumar Pexels en paralelo al pool primario cuando PEXELS_API_KEY está configurada
+  if (env?.PEXELS_API_KEY) {
+    tasks.push(fetchPexelsCandidates({ query: qEn || qEs, env }));
+  }
+
   if (useINat) {
     tasks.push(fetchINaturalistCandidates({ query: focalSpecies, lat: null, lng: null }));
   }
@@ -359,11 +364,8 @@ async function searchCandidatesForSlot({ env, slotSpec, context, isVidaSlot }) {
   const entityKindForFilter = useINat ? 'taxon' : context.entity_kind || 'protected_area';
   let scored = scoreAndFilterCandidates(raw, { entityKind: entityKindForFilter, title: context.title_es });
 
-  if (scored.magazinePool.length < 3 && (env.UNSPLASH_ACCESS_KEY || env.PEXELS_API_KEY)) {
-    const fb = await Promise.allSettled([
-      fetchUnsplashCandidates({ query: qEn || qEs, env }),
-      fetchPexelsCandidates({ query: qEn || qEs, env })
-    ]);
+  if (scored.magazinePool.length < 3 && env?.UNSPLASH_ACCESS_KEY) {
+    const fb = await Promise.allSettled([fetchUnsplashCandidates({ query: qEn || qEs, env })]);
     for (const r of fb) {
       if (r.status === 'fulfilled' && Array.isArray(r.value)) raw.push(...r.value);
     }

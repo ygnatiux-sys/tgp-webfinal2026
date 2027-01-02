@@ -518,21 +518,56 @@ export function resolveGreenMediaUrl(heroImageUrl?: string | null, heroR2Key?: s
   return null;
 }
 
+export function buildGreenPublicUrl(params: {
+  slug: string;
+  country?: string | null;
+  kind?: string | null;
+  entity_kind?: string | null;
+  dossier_path?: string | null;
+}): string {
+  const dp = String(params.dossier_path || '').trim();
+  if (dp.startsWith('/es/')) {
+    return `${GREEN_PUBLIC_SITE}${dp}`;
+  }
+  const countrySlug = slugifyGreen(params.country || 'argentina') || 'argentina';
+  const slugClean = encodeURIComponent(String(params.slug || '').trim());
+  const ek = String(params.entity_kind || '').trim().toLowerCase();
+  const kd = String(params.kind || '').trim().toLowerCase();
+
+  let section = 'regiones';
+  if (ek === 'protected_area' || (!ek && kd === 'parque')) {
+    section = 'parques';
+  } else if (ek === 'biome' || (!ek && kd === 'bioma')) {
+    section = 'biomas';
+  } else if (
+    ek === 'landform' ||
+    ek === 'ecoregion' ||
+    ek === 'cultural_landscape' ||
+    kd === 'region'
+  ) {
+    section = 'regiones';
+  } else if (kd === 'parque') {
+    section = 'parques';
+  } else if (kd === 'bioma') {
+    section = 'biomas';
+  }
+
+  return `${GREEN_PUBLIC_SITE}/es/${section}/${encodeURIComponent(countrySlug)}/${slugClean}`;
+}
+
 export function buildGreenDossierPublicUrl(
   node: GreenNodeRow,
   dossier?: GreenDossierRow,
   forcePreview = false
 ): string {
-  if (dossier?.dossier_path) {
-    return `${GREEN_PUBLIC_ATLAS}${dossier.dossier_path}${forcePreview ? '?preview=amarillo' : ''}`;
-  }
-  const countrySlug = dossier?.country || slugifyGreen(node.country_es || node.country_en || 'argentina');
-  const kind = dossier?.kind || node.kind || 'parque';
-  const basePath =
-    kind === 'parque'
-      ? `/es/parques/${encodeURIComponent(countrySlug)}/${encodeURIComponent(node.slug)}`
-      : `/es/regiones/${encodeURIComponent(countrySlug)}/${encodeURIComponent(node.slug)}`;
-  return `${GREEN_PUBLIC_ATLAS}${basePath}${forcePreview ? '?preview=amarillo' : ''}`;
+  const baseUrl = buildGreenPublicUrl({
+    slug: node.slug,
+    country: dossier?.country || node.country_es || node.country_en || 'argentina',
+    kind: dossier?.kind || node.kind || null,
+    entity_kind: dossier?.entity_kind || node.entity_kind || null,
+    dossier_path: dossier?.dossier_path || node.dossier_path || null
+  });
+  return `${baseUrl}${forcePreview ? '?preview=amarillo' : ''}`;
 }
 
 function mapCategoryToAtlasEntityType(cat: GreenNodeRow['category']): string {

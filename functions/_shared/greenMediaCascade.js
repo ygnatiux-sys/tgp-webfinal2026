@@ -846,7 +846,8 @@ export async function collectGreenMediaCandidates({
   entityKind = 'protected_area',
   wikidataId = null,
   lat = null,
-  lng = null
+  lng = null,
+  includeEditorialPool = false
 } = {}) {
   const searchQuery = String(query || title || '').trim();
   const isTaxon = entityKind === 'taxon';
@@ -864,6 +865,11 @@ export async function collectGreenMediaCandidates({
         fetchNasaCandidates({ query: searchQuery }),
         fetchOpenverseCandidates({ query: searchQuery, env })
       ];
+
+  // Si includeEditorialPool está activo y existe PEXELS_API_KEY, sumarlo en paralelo al pool primario
+  if (includeEditorialPool && env?.PEXELS_API_KEY) {
+    primaryTasks.push(fetchPexelsCandidates({ query: searchQuery, env }));
+  }
 
   const primarySettled = await Promise.allSettled(primaryTasks);
 

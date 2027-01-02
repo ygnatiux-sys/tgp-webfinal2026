@@ -15,7 +15,7 @@ import {
 } from '../../_shared/greenMediaCascade.js';
 import { persistAndIndexGreenMedia } from '../../_shared/greenMediaRag.js';
 
-const GREEN_PUBLIC_BASE = 'https://green.thegreatpuzzleproject.com';
+const GREEN_PUBLIC_BASE = 'https://thegreenpuzzleproject.com';
 const VALID_DOSSIER_KINDS = new Set(['parque', 'region', 'bioma']);
 const VALID_ENTITY_KINDS = new Set([
   'biogeographic_realm',
