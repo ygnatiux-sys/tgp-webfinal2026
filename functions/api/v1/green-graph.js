@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
   const slugParam = (url.searchParams.get('slug') || '').trim().toLowerCase();
 
   if (slugParam) {
-    const [dossierRow, primaryNode, mediaAssetsRes] = await Promise.all([
+    const [dossierRow, primaryNode, mediaAssetsRes, magazineRow] = await Promise.all([
       db
         .prepare(
           `SELECT id, slug, country, kind, title_es, title_en, wikidata_id, biome_id, vibe_theme,
@@ -57,7 +57,20 @@ export async function onRequestGet({ request, env }) {
            WHERE slug = ?1`
         )
         .bind(slugParam)
-        .all()
+        .all(),
+      db
+        .prepare(
+          `SELECT id, slug, country, collection_type, park_scope, wwf_biome_code,
+                  title_es, subtitle_es, public_hub_es, volume_number, isbn_code,
+                  status, r2_folder, cover_r2_key, center_spread_r2_key,
+                  pages_count, photos_count, edition_json, updated_at
+           FROM green_magazines
+           WHERE slug = ?1
+           LIMIT 1`
+        )
+        .bind(slugParam)
+        .first()
+        .catch(() => null)
     ]);
 
     if (!dossierRow && !primaryNode) {
@@ -128,8 +141,13 @@ export async function onRequestGet({ request, env }) {
           hero_r2_key: dossierRow.hero_r2_key || null,
           gallery: safeJsonParse(dossierRow.gallery_json, []),
           magazine_pool: safeJsonParse(dossierRow.magazine_pool_json || primaryNode?.magazine_pool_json, []),
-          magazine_edition: safeJsonParse(dossierRow.magazine_edition_json, null),
-          magazine_edition_json: dossierRow.magazine_edition_json || null,
+          magazine_edition: safeJsonParse(magazineRow?.edition_json || dossierRow.magazine_edition_json, null),
+          magazine_edition_json: magazineRow?.edition_json || dossierRow.magazine_edition_json || null,
+          r2_folder: magazineRow?.r2_folder || null,
+          isbn_code: magazineRow?.isbn_code || null,
+          collection_type: magazineRow?.collection_type || null,
+          park_scope: magazineRow?.park_scope || null,
+          magazine_status: magazineRow?.status || null,
           dossier_path: singleDossierPath,
           source_url: dossierRow.source_url || null,
           license: dossierRow.license || 'CC BY-SA 4.0',

@@ -55,6 +55,10 @@ interface DossierDetail {
   gallery: string[];
   magazine_pool?: MagazinePoolItem[];
   magazine_edition?: MagazineEditionData | null;
+  r2_folder?: string | null;
+  isbn_code?: string | null;
+  collection_type?: string | null;
+  park_scope?: string | null;
   dossier_path?: string | null;
   source_url: string | null;
   license: string;
@@ -235,7 +239,11 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       ? dossier.magazine_pool
       : primaryNode?.magazine_pool) || [];
   const edition = dossier?.magazine_edition || null;
-  const hasEdition = Boolean(edition && edition.cover && Array.isArray(edition.spreads) && edition.spreads.length === 4);
+  const hasEdition = Boolean(
+    edition && edition.cover && edition.prologue && Array.isArray(edition.spreads) && edition.spreads.length === 5
+  );
+  const activeR2Folder = dossier?.r2_folder || edition?.r2_folder || null;
+  const activeIsbnCode = dossier?.isbn_code || edition?.back_cover?.isbn_mockup || null;
   const biomePres = getGreenBiomePresentation({
     editorial_hook_es: dossier?.editorial_hook_es || primaryNode?.editorial_hook_es,
     wwf_biome_code: dossier?.wwf_biome_code || primaryNode?.wwf_biome_code,
@@ -453,7 +461,13 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
       setMediaCacheBust(Date.now());
       setDossier((prev) =>
         prev
-          ? { ...prev, magazine_edition: data.edition }
+          ? {
+              ...prev,
+              magazine_edition: data.edition,
+              r2_folder: data.r2_folder || data.edition?.r2_folder || prev.r2_folder,
+              isbn_code: data.isbn_code || data.edition?.back_cover?.isbn_mockup || prev.isbn_code,
+              collection_type: data.collection_type || data.edition?.collection_type || prev.collection_type
+            }
           : {
               slug,
               country,
@@ -467,6 +481,8 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
               hero_r2_key: null,
               gallery: [],
               magazine_edition: data.edition,
+              r2_folder: data.r2_folder || data.edition?.r2_folder || null,
+              isbn_code: data.isbn_code || data.edition?.back_cover?.isbn_mockup || null,
               source_url: null,
               license: 'CC BY-SA 4.0',
               publish_state: effectiveState,
@@ -592,19 +608,27 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
             ))}
           </nav>
 
-          {/* Derecha: Producir Magazine (IA) + Abrir HTML público */}
+          {/* Derecha: Persistencia + Producir Magazine (IA) + Abrir HTML público */}
           <div className="flex flex-wrap items-center gap-2">
+            {activeR2Folder && (
+              <span
+                className="hidden xl:inline-block rounded-full border border-[color:var(--green-border)] bg-[var(--green-surface)]/70 px-2.5 py-1 text-[9.5px] font-mono text-[var(--green-text)] max-w-[260px] truncate"
+                title={`Guardado en R2: ${activeR2Folder} · D1 · RAG`}
+              >
+                R2: {activeR2Folder} · D1 · RAG
+              </span>
+            )}
             <button
               type="button"
               disabled={producingEdition || loading}
-              onClick={() => handleProduceMagazineEdition(hasEdition)}
+              onClick={() => handleProduceMagazineEdition(true)}
               className="rounded-full bg-[#1C2A22] hover:bg-[#263A2E] text-[#F4F1EA] px-3 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-50 transition-colors"
             >
               {producingEdition
                 ? 'Produciendo…'
                 : hasEdition
-                  ? 'Regenerar Magazine (IA)'
-                  : 'Producir Magazine (IA)'}
+                  ? 'Regenerar 14 págs (IA)'
+                  : 'Producir 14 págs (IA)'}
             </button>
             <a
               href={publicUrl}
@@ -656,6 +680,8 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
               kind={kind}
               entityKind={entityKind}
               dossierPath={dossier?.dossier_path || null}
+              r2Folder={activeR2Folder}
+              isbnCode={activeIsbnCode}
               heroR2Key={dossier?.hero_r2_key || null}
               heroFallbackUrl={primaryNode?.hero_image_url || null}
               edition={edition}
@@ -823,7 +849,7 @@ export const GreenDossierPreviewDrawer: React.FC<GreenDossierPreviewDrawerProps>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-[var(--green-text)]">
-                      Guion de Edición Magazine (4 pliegos)
+                      Guion del Libro Magazine (14 págs · 5 pliegos)
                     </h3>
                     <p className="text-[11px] text-[var(--cabina-text-muted)]">
                       {hasEdition

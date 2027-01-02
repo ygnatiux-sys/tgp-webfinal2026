@@ -24,12 +24,13 @@ export async function onRequestGet({ request, env }) {
   const allowedPrefix =
     rawKey.startsWith('magazine-pool/') ||
     rawKey.startsWith('magazine-editions/') ||
+    rawKey.startsWith('revistas/') ||
     rawKey.startsWith('parks/') ||
     rawKey.startsWith('regions/') ||
     rawKey.startsWith('nodes/');
   if (!rawKey || !allowedPrefix || rawKey.includes('..') || rawKey.includes('\\')) {
     return jsonResponse(
-      { ok: false, error: 'Clave inválida: se requiere prefijo magazine-pool/, magazine-editions/, parks/, regions/ o nodes/ sin secuencias de ruta.' },
+      { ok: false, error: 'Clave inválida: se requiere prefijo magazine-pool/, magazine-editions/, revistas/, parks/, regions/ o nodes/ sin secuencias de ruta.' },
       400,
       true
     );
