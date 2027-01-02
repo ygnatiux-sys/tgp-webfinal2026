@@ -42,6 +42,48 @@ const VALID_LAYOUTS = new Set([
   'typographic_quote'
 ]);
 
+const SIGNAGE_REJECT_RE =
+  /(?:^|[^a-z0-9])(bienvenidos|welcome|cartel|sign|entrance|entrada|monumento)(?:$|[^a-z0-9])/i;
+
+function normalizeTextForCheck(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isSignageRejected(cand, entityKind) {
+  if (entityKind === 'cultural_landscape') return false;
+  const hay = normalizeTextForCheck(
+    `${cand?.title || ''} ${cand?.caption_es || ''} ${cand?.url || ''} ${cand?.source_url || ''} ${cand?.r2_key || ''}`
+  );
+  return SIGNAGE_REJECT_RE.test(hay);
+}
+
+function belongsToAnotherPlace(cand, { currentSlug, forbiddenOtherSlugs = [] } = {}) {
+  if (!currentSlug) return false;
+  const cur = String(currentSlug).trim().toLowerCase();
+  if (cand?.slug && String(cand.slug).trim().toLowerCase() !== cur) return true;
+
+  const r2Key = String(cand?.r2_key || cand?.fromR2Key || '').trim().toLowerCase();
+  if (r2Key) {
+    const keyMatch = r2Key.match(/^(?:parks|regions|nodes|magazine-pool|magazine-editions|revistas\/(?:unesco|regiones|biomas)|revistas\/parques\/[^/]+)\/[^/]+\/([^/]+)\//);
+    if (keyMatch && keyMatch[1] && keyMatch[1] !== cur) return true;
+  }
+
+  const hay = normalizeTextForCheck(`${cand?.title || ''} ${cand?.source_url || ''} ${cand?.url || ''}`);
+  for (const other of forbiddenOtherSlugs) {
+    if (!other || other === cur) continue;
+    const phrase = other.replace(/-/g, ' ');
+    if (phrase.length >= 6 && (hay.includes(other) || hay.includes(phrase))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const WWF_BIOME_LANDSCAPE_QUERY = {
   '01': 'subtropical rainforest canopy waterfall landscape',
   '02': 'dry tropical forest woodland landscape',
@@ -494,11 +536,16 @@ async function runSearchQueries({ env, queryEn, queryEs, title, wikidataId, useI
   return combined;
 }
 
-function filterCandidatesForSlot(cands, { usedUrls, requirePanoramic = false }) {
+function filterCandidatesForSlot(
+  cands,
+  { usedUrls, requirePanoramic = false, entityKind = 'protected_area', currentSlug = '', forbiddenOtherSlugs = [] }
+) {
   const out = [];
   for (const c of cands) {
     const k = normalizeUrlKey(c.url);
     if (usedUrls.has(k)) continue;
+    if (isSignageRejected(c, entityKind)) continue;
+    if (belongsToAnotherPlace(c, { currentSlug, forbiddenOtherSlugs })) continue;
     const ratio = Number(c.aspect_ratio || (c.width && c.height ? c.width / c.height : 1.5));
     if (requirePanoramic && ratio < 1.48) continue;
     out.push(c);
@@ -611,24 +658,36 @@ async function judgeCandidatesMultimodal({ env, candidates, headline, expectedVi
   }
 }
 
-async function rescueFromOwnRagD1({ db, bucket, country, wwfCode, usedR2Keys, requirePanoramic }) {
-  if (!db) return null;
+async function rescueFromOwnRagD1({
+  db,
+  bucket,
+  currentSlug,
+  entityKind,
+  usedR2Keys,
+  requirePanoramic
+}) {
+  if (!db || !currentSlug) return null;
   try {
+    // Blindaje anti-contaminación: reutilizar SOLO assets del mismo slug actual (jamás otro parque/región)
     const res = await db
       .prepare(
-        `SELECT r2_key, source_repo, source_url, author, license, title_or_caption, width, height, aspect_ratio, layout_fit
+        `SELECT slug, r2_key, source_repo, source_url, author, license, title_or_caption, width, height, aspect_ratio, layout_fit
          FROM green_media_assets
-         WHERE (LOWER(country) = LOWER(?1) OR wwf_biome_code = ?2)
+         WHERE slug = ?1
            AND r2_key IS NOT NULL
-         ORDER BY CASE WHEN wwf_biome_code = ?2 THEN 0 ELSE 1 END, width DESC
+         ORDER BY width DESC
          LIMIT 20`
       )
-      .bind(country, wwfCode || '__none__')
+      .bind(currentSlug)
       .all();
 
     for (const row of res?.results || []) {
       const k = String(row.r2_key || '').trim();
       if (!k || usedR2Keys.has(k)) continue;
+      if (isSignageRejected({ title: row.title_or_caption, source_url: row.source_url, r2_key: k }, entityKind)) continue;
+      if (belongsToAnotherPlace({ slug: row.slug, r2_key: k, title: row.title_or_caption, source_url: row.source_url }, { currentSlug })) {
+        continue;
+      }
       const ratio = Number(row.aspect_ratio || (row.width && row.height ? row.width / row.height : 1.5));
       if (requirePanoramic && ratio < 1.48) continue;
       if (bucket) {
@@ -637,6 +696,7 @@ async function rescueFromOwnRagD1({ db, bucket, country, wwfCode, usedR2Keys, re
       }
       return {
         fromR2Key: k,
+        slug: row.slug,
         source_repo: row.source_repo || 'rag_green',
         author: row.author || 'Archivo Green Puzzle',
         license: row.license || 'CC BY-SA 4.0',
@@ -654,75 +714,71 @@ async function rescueFromOwnRagD1({ db, bucket, country, wwfCode, usedR2Keys, re
   return null;
 }
 
-async function saveSlotPhotoToR2({ bucket, candidate, r2Folder, fileStem }) {
+async function saveSlotPhotoToR2({ bucket, candidate, r2Folder, publicMirrorPrefix = null, fileStem }) {
   if (!bucket || !candidate) return null;
 
-  // Caso Nivel 3 (copiado desde R2 propio RAG)
+  let buf = null;
+  let contentType = 'image/jpeg';
+  let ext = 'jpg';
+
   if (candidate.fromR2Key) {
     const obj = await bucket.get(candidate.fromR2Key);
     if (!obj) return null;
-    const buf = await obj.arrayBuffer();
-    const contentType = obj.httpMetadata?.contentType || 'image/jpeg';
-    const ext = inferExt(contentType, candidate.fromR2Key);
-    const r2Key = `${r2Folder}${fileStem}.${ext}`;
-    await bucket.put(r2Key, buf, {
-      httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
-      customMetadata: {
-        source_repo: String(candidate.source_repo || 'rag_green'),
-        author: String(candidate.author || ''),
-        license: String(candidate.license || ''),
-        source_url: String(candidate.source_url || ''),
-        copied_from: candidate.fromR2Key
-      }
-    });
-    return {
-      r2_key: r2Key,
-      source_repo: candidate.source_repo || 'rag_green',
-      author: candidate.author || 'Archivo Green Puzzle',
-      license: candidate.license || 'CC BY-SA 4.0',
-      source_url: candidate.source_url || '',
-      width: candidate.width || null,
-      height: candidate.height || null,
-      aspect_ratio: candidate.aspect_ratio || null,
-      layout_fit: candidate.layout_fit || null,
-      mime_type: contentType,
-      bytes: buf.byteLength
-    };
+    buf = await obj.arrayBuffer();
+    contentType = obj.httpMetadata?.contentType || 'image/jpeg';
+    ext = inferExt(contentType, candidate.fromR2Key);
+  } else {
+    if (!candidate.url) return null;
+    const dl = await fetchImageBuffer(candidate.url, 6000, 15 * 1024 * 1024);
+    if (!dl) return null;
+    buf = dl.buffer;
+    contentType = dl.contentType;
+    ext = inferExt(dl.contentType, candidate.url);
   }
 
-  if (!candidate.url) return null;
-  const dl = await fetchImageBuffer(candidate.url, 6000, 15 * 1024 * 1024);
-  if (!dl) return null;
-  const ext = inferExt(dl.contentType, candidate.url);
   const r2Key = `${r2Folder}${fileStem}.${ext}`;
+  const publicR2Key = publicMirrorPrefix ? `${publicMirrorPrefix}mag-${fileStem}.${ext}` : null;
+  const customMetadata = {
+    source_repo: String(candidate.source_repo || 'wikimedia'),
+    author: String(candidate.author || ''),
+    license: String(candidate.license || ''),
+    source_url: String(candidate.source_url || candidate.url || ''),
+    width: String(candidate.width || ''),
+    height: String(candidate.height || '')
+  };
 
-  await bucket.put(r2Key, dl.buffer, {
-    httpMetadata: {
-      contentType: dl.contentType,
-      cacheControl: 'public, max-age=31536000, immutable'
-    },
-    customMetadata: {
-      source_repo: String(candidate.source_repo || ''),
-      author: String(candidate.author || ''),
-      license: String(candidate.license || ''),
-      source_url: String(candidate.source_url || candidate.url || ''),
-      width: String(candidate.width || ''),
-      height: String(candidate.height || '')
-    }
-  });
+  const puts = [
+    bucket.put(r2Key, buf, {
+      httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
+      customMetadata
+    })
+  ];
+
+  // Espejo público en parks/<country>/<slug>/ o regions/<country>/<slug>/ para SSR HTML sin exponer revistas/
+  if (publicR2Key) {
+    puts.push(
+      bucket.put(publicR2Key, buf, {
+        httpMetadata: { contentType, cacheControl: 'public, max-age=31536000, immutable' },
+        customMetadata: { ...customMetadata, mirrored_from: r2Key }
+      })
+    );
+  }
+
+  await Promise.all(puts);
 
   return {
     r2_key: r2Key,
+    public_r2_key: publicR2Key,
     source_repo: candidate.source_repo || 'wikimedia',
     author: candidate.author || 'Archivo editorial',
     license: candidate.license || 'CC BY-SA 4.0',
-    source_url: candidate.source_url || candidate.url,
+    source_url: candidate.source_url || candidate.url || '',
     width: candidate.width || null,
     height: candidate.height || null,
     aspect_ratio: candidate.aspect_ratio || null,
     layout_fit: candidate.layout_fit || null,
-    mime_type: dl.contentType,
-    bytes: dl.bytes
+    mime_type: contentType,
+    bytes: buf.byteLength
   };
 }
 
@@ -756,6 +812,7 @@ export async function onRequestPost(context) {
 
   const slug = slugify(body?.slug || '');
   const force = Boolean(body?.force);
+  const textOnly = Boolean(body?.textOnly);
   const hasSpreadIndex = body?.spreadIndex !== undefined && body?.spreadIndex !== null;
   const spreadIndex = hasSpreadIndex ? Number(body.spreadIndex) : null;
 
@@ -802,7 +859,7 @@ export async function onRequestPost(context) {
 
   const existingEdition = safeJsonParse(magazineRow?.edition_json || dossierRow?.magazine_edition_json, null);
 
-  if (isValidBookEdition14(existingEdition) && !force && !hasSpreadIndex) {
+  if (isValidBookEdition14(existingEdition) && !force && !hasSpreadIndex && !textOnly) {
     return jsonResponse(
       {
         ok: true,
@@ -817,14 +874,20 @@ export async function onRequestPost(context) {
     );
   }
 
-  // Vecinos a 1 salto + otros nodos del catálogo para "Próximos títulos"
+  const country = slugify(dossierRow?.country || nodeRow?.country_es || 'global').slice(0, 20) || 'global';
+  const titleEs = dossierRow?.title_es || nodeRow?.title_es || slug;
+  const titleEn = dossierRow?.title_en || nodeRow?.title_en || titleEs;
+  const entityKind = dossierRow?.entity_kind || nodeRow?.entity_kind || 'protected_area';
+  const wwfBiomeCode = dossierRow?.wwf_biome_code || nodeRow?.wwf_biome_code || null;
+
+  // Vecinos a 1 salto + nodos locales/Sudamérica/mismo bioma para "Próximos títulos" + lista de slugs ajenos anti-contaminación
   let neighbors = [];
   let otherNodes = [];
   const [nbRes, otherRes] = await Promise.all([
     nodeRow?.id
       ? db
           .prepare(
-            `SELECT id, slug, title_es, country_es, category
+            `SELECT id, slug, title_es, country_es, continent, wwf_biome_code, category
              FROM nodes
              WHERE id != ?1
                AND (
@@ -838,17 +901,26 @@ export async function onRequestPost(context) {
       : Promise.resolve({ results: [] }),
     db
       .prepare(
-        `SELECT slug, title_es, country_es, entity_kind
+        `SELECT slug, title_es, country_es, continent, wwf_biome_code, entity_kind
          FROM nodes
          WHERE slug != ?1
-         ORDER BY updated_at DESC
-         LIMIT 8`
+         ORDER BY
+           CASE
+             WHEN LOWER(country_es) = LOWER(?2) THEN 0
+             WHEN LOWER(continent) LIKE '%south america%' OR LOWER(continent) LIKE '%sudam%' THEN 1
+             WHEN wwf_biome_code = ?3 THEN 2
+             ELSE 3
+           END,
+           updated_at DESC
+         LIMIT 60`
       )
-      .bind(slug)
+      .bind(slug, nodeRow?.country_es || country, wwfBiomeCode || '__none__')
       .all()
   ]);
   neighbors = nbRes?.results || [];
   otherNodes = otherRes?.results || [];
+
+  const forbiddenOtherSlugs = otherNodes.map((n) => slugify(n.slug || '')).filter((s) => s && s !== slug);
 
   const dossierParsed = safeJsonParse(dossierRow?.dossier_json, {});
   const facts = dossierParsed?.facts || {};
@@ -857,12 +929,6 @@ export async function onRequestPost(context) {
     .filter(([, v]) => Boolean(v && String(v).trim()))
     .map(([k, v]) => `${k}: ${String(v).trim()}`)
     .join('\n');
-
-  const country = slugify(dossierRow?.country || nodeRow?.country_es || 'global').slice(0, 20) || 'global';
-  const titleEs = dossierRow?.title_es || nodeRow?.title_es || slug;
-  const titleEn = dossierRow?.title_en || nodeRow?.title_en || titleEs;
-  const entityKind = dossierRow?.entity_kind || nodeRow?.entity_kind || 'protected_area';
-  const wwfBiomeCode = dossierRow?.wwf_biome_code || nodeRow?.wwf_biome_code || null;
   const isUnesco = Boolean(facts.unesco || nodeRow?.unesco_id);
   const folderInfo = resolveMagazineR2Folder({
     slug,
@@ -876,8 +942,20 @@ export async function onRequestPost(context) {
   });
   const isbnMockup = magazineRow?.isbn_code || computeIsbnMockup(slug);
 
+  // Priorizar candidatos locales / Sudamérica / mismo bioma para "Próximos títulos" (evitar lejanos si hay locales)
+  const localPool = [...neighbors, ...otherNodes].filter((n) => {
+    const c = String(n?.country_es || '').toLowerCase();
+    const cont = String(n?.continent || '').toLowerCase();
+    return (
+      c === String(nodeRow?.country_es || country).toLowerCase() ||
+      cont.includes('south america') ||
+      cont.includes('sudam') ||
+      (wwfBiomeCode && n?.wwf_biome_code === wwfBiomeCode)
+    );
+  });
+  const sourceForUpcoming = localPool.length >= 3 ? localPool : [...neighbors, ...otherNodes];
   const upcomingMap = new Map();
-  for (const n of [...neighbors, ...otherNodes]) {
+  for (const n of sourceForUpcoming) {
     if (n?.slug && !upcomingMap.has(n.slug)) upcomingMap.set(n.slug, n);
   }
   const upcomingCandidates = Array.from(upcomingMap.values()).slice(0, 6);
@@ -1038,204 +1116,241 @@ export async function onRequestPost(context) {
     };
   }
 
-  // Etapa B: Cascada fotográfica anti-vacíos de 4 niveles por cada slot
-  const slotsToProcess = targetSpreadId
-    ? [
-        {
-          kind: 'spread',
-          idx: spreadIndex,
-          spec: edition.spreads[spreadIndex],
-          fileStem: SPREAD_FILE_STEMS[spreadIndex],
-          ragSlot: SPREAD_RAG_SLOTS[spreadIndex],
-          requirePanoramic: SPREAD_IDS[spreadIndex] === 'center_panoramic'
-        }
-      ]
-    : [
-        {
-          kind: 'cover',
-          idx: -1,
-          spec: { ...edition.cover, isCover: true },
-          fileStem: 'cover',
-          ragSlot: 'rev_cover',
-          requirePanoramic: false
-        },
-        ...edition.spreads.map((sp, idx) => ({
-          kind: 'spread',
-          idx,
-          spec: sp,
-          fileStem: SPREAD_FILE_STEMS[idx],
-          ragSlot: SPREAD_RAG_SLOTS[idx],
-          requirePanoramic: sp.id === 'center_panoramic'
-        }))
-      ];
-
-  const usedUrls = new Set();
-  const usedR2Keys = new Set();
-  if (targetSpreadId && isValidBookEdition14(existingEdition)) {
-    if (existingEdition.cover?.photo?.source_url) usedUrls.add(normalizeUrlKey(existingEdition.cover.photo.source_url));
-    if (existingEdition.cover?.photo?.r2_key) usedR2Keys.add(existingEdition.cover.photo.r2_key);
-    existingEdition.spreads.forEach((sp, i) => {
-      if (i !== spreadIndex) {
-        if (sp?.photo?.source_url) usedUrls.add(normalizeUrlKey(sp.photo.source_url));
-        if (sp?.photo?.r2_key) usedR2Keys.add(sp.photo.r2_key);
-      }
-    });
-  }
-
-  // Nivel 1 en paralelo para todos los slots
-  const level1Searches = await Promise.all(
-    slotsToProcess.map((slot) => {
-      const isVida = slot.kind === 'spread' && slot.spec.id === 'vida';
-      const focal = isVida ? String(slot.spec.focal_species_scientific || '').trim() : '';
-      const useINat = Boolean(isVida && focal && /^[A-Z][a-z]+\s+[a-z]+/.test(focal));
-      return runSearchQueries({
-        env,
-        queryEn: slot.spec.photo_query_en || `${titleEn} landscape`,
-        queryEs: slot.spec.photo_query_es || titleEs,
-        title: titleEs,
-        wikidataId: slot.kind === 'cover' ? editorialContext.wikidata_id : null,
-        useINat,
-        focalSpecies: focal,
-        entityKind
-      });
-    })
-  );
-
-  // Resolver cada slot respetando deduplicación estricta + Niveles 2, 3 y 4 si hace falta
-  const neighborNames = neighbors.map((n) => n.title_es).filter(Boolean).slice(0, 3);
-  const biomeFallbackQuery = resolveBiomeLandscapeQuery(wwfBiomeCode, country);
+  // Etapa B: Cascada fotográfica anti-vacíos (OMITIDA POR COMPLETO si textOnly === true)
   const ragAssetsToIndex = [];
+  const publicMirrorPrefix =
+    entityKind === 'protected_area' || dossierRow?.kind === 'parque'
+      ? `parks/${country}/${slug}/`
+      : `regions/${country}/${slug}/`;
 
-  for (let i = 0; i < slotsToProcess.length; i++) {
-    const slot = slotsToProcess[i];
-    const headline = slot.kind === 'cover' ? slot.spec.title : slot.spec.headline;
-    const expectedVisual = slot.spec.expected_visual_subject || headline;
-
-    // Nivel 1
-    let chosenCandidate = null;
-    let verdict = null;
-    const topL1 = filterCandidatesForSlot(level1Searches[i] || [], {
-      usedUrls,
-      requirePanoramic: slot.requirePanoramic
-    });
-    if (topL1.length > 0) {
-      verdict = await judgeCandidatesMultimodal({ env, candidates: topL1, headline, expectedVisual });
-      if (verdict.approved) chosenCandidate = verdict.approved;
+  if (textOnly) {
+    // Preservar fotos ya curadas manualmente si existían, sin sobrescribir hero_r2_key ni correr búsqueda
+    if (existingEdition?.cover?.photo) {
+      edition.cover.photo = existingEdition.cover.photo;
+      edition.cover.judge_mode = existingEdition.cover.judge_mode || 'preserved_manual';
     }
-
-    // Nivel 2 (rescate regional + nodos vecinos)
-    if (!chosenCandidate) {
-      const regionalQuery = [titleEs, country, neighborNames[i % Math.max(1, neighborNames.length)] || 'landscape']
-        .filter(Boolean)
-        .join(' ');
-      const l2Cands = await runSearchQueries({
-        env,
-        queryEn: regionalQuery,
-        queryEs: regionalQuery,
-        title: neighborNames[0] || titleEs,
-        wikidataId: null,
-        useINat: false,
-        focalSpecies: '',
-        entityKind
-      });
-      const topL2 = filterCandidatesForSlot(l2Cands, { usedUrls, requirePanoramic: slot.requirePanoramic });
-      if (topL2.length > 0) {
-        verdict = await judgeCandidatesMultimodal({ env, candidates: topL2, headline, expectedVisual });
-        if (verdict.approved) {
-          chosenCandidate = verdict.approved;
-          verdict.judge_mode = `level2_${verdict.judge_mode}`;
+    if (Array.isArray(existingEdition?.spreads)) {
+      edition.spreads.forEach((sp, idx) => {
+        const prevPhoto = existingEdition.spreads[idx]?.photo || null;
+        if (prevPhoto) {
+          sp.photo = prevPhoto;
+          sp.judge_mode = existingEdition.spreads[idx]?.judge_mode || 'preserved_manual';
         }
-      }
-    }
-
-    // Nivel 3 (RAG propio en D1/R2 + Pexels por bioma)
-    if (!chosenCandidate) {
-      const ragRescue = await rescueFromOwnRagD1({
-        db,
-        bucket,
-        country,
-        wwfCode: wwfBiomeCode,
-        usedR2Keys,
-        requirePanoramic: slot.requirePanoramic
       });
-      if (ragRescue) {
-        chosenCandidate = ragRescue;
-        verdict = {
-          approved: ragRescue,
-          caption_es: ragRescue.caption_es || expectedVisual,
-          aesthetic_score: 7,
-          coherence_score: 7,
-          judge_mode: 'level3_rag_reuse'
-        };
-      } else if (env?.PEXELS_API_KEY) {
-        const pexBiome = await fetchPexelsCandidates({ query: biomeFallbackQuery, env });
-        const scoredBiome = scoreAndFilterCandidates(pexBiome, { entityKind: 'protected_area', title: titleEs });
-        const biomeList = filterCandidatesForSlot(
-          [...(scoredBiome.hero ? [scoredBiome.hero] : []), ...scoredBiome.magazinePool],
-          { usedUrls, requirePanoramic: slot.requirePanoramic }
-        );
-        if (biomeList.length > 0) {
-          chosenCandidate = biomeList[0];
-          verdict = {
-            approved: biomeList[0],
-            caption_es: expectedVisual,
-            aesthetic_score: 7,
-            coherence_score: 6,
-            judge_mode: 'level3_pexels_biome'
-          };
+    }
+    edition.mode = 'text_only';
+  } else {
+    edition.mode = 'full';
+
+    const slotsToProcess = targetSpreadId
+      ? [
+          {
+            kind: 'spread',
+            idx: spreadIndex,
+            spec: edition.spreads[spreadIndex],
+            fileStem: SPREAD_FILE_STEMS[spreadIndex],
+            ragSlot: SPREAD_RAG_SLOTS[spreadIndex],
+            requirePanoramic: SPREAD_IDS[spreadIndex] === 'center_panoramic'
+          }
+        ]
+      : [
+          {
+            kind: 'cover',
+            idx: -1,
+            spec: { ...edition.cover, isCover: true },
+            fileStem: 'cover',
+            ragSlot: 'rev_cover',
+            requirePanoramic: false
+          },
+          ...edition.spreads.map((sp, idx) => ({
+            kind: 'spread',
+            idx,
+            spec: sp,
+            fileStem: SPREAD_FILE_STEMS[idx],
+            ragSlot: SPREAD_RAG_SLOTS[idx],
+            requirePanoramic: sp.id === 'center_panoramic'
+          }))
+        ];
+
+    const usedUrls = new Set();
+    const usedR2Keys = new Set();
+    if (targetSpreadId && isValidBookEdition14(existingEdition)) {
+      if (existingEdition.cover?.photo?.source_url) usedUrls.add(normalizeUrlKey(existingEdition.cover.photo.source_url));
+      if (existingEdition.cover?.photo?.r2_key) usedR2Keys.add(existingEdition.cover.photo.r2_key);
+      existingEdition.spreads.forEach((sp, i) => {
+        if (i !== spreadIndex) {
+          if (sp?.photo?.source_url) usedUrls.add(normalizeUrlKey(sp.photo.source_url));
+          if (sp?.photo?.r2_key) usedR2Keys.add(sp.photo.r2_key);
         }
-      }
+      });
     }
 
-    // Persistir en R2 bajo revistas/...
-    let savedPhoto = null;
-    if (chosenCandidate) {
-      if (chosenCandidate.url) usedUrls.add(normalizeUrlKey(chosenCandidate.url));
-      if (chosenCandidate.fromR2Key) usedR2Keys.add(chosenCandidate.fromR2Key);
-
-      const saved = await saveSlotPhotoToR2({
-        bucket,
-        candidate: chosenCandidate,
-        r2Folder: folderInfo.r2_folder,
-        fileStem: slot.fileStem
-      });
-      if (saved) {
-        usedR2Keys.add(saved.r2_key);
-        savedPhoto = {
-          ...saved,
-          caption_es: verdict?.caption_es || expectedVisual,
-          aesthetic_score: verdict?.aesthetic_score ?? null,
-          coherence_score: verdict?.coherence_score ?? null,
-          judge_mode: verdict?.judge_mode || 'curated'
-        };
-        ragAssetsToIndex.push({
-          slot: slot.ragSlot,
-          r2_key: saved.r2_key,
-          source_repo: saved.source_repo,
-          source_url: saved.source_url,
-          author: saved.author,
-          license: saved.license,
-          title_or_caption: savedPhoto.caption_es || headline,
-          width: saved.width,
-          height: saved.height,
-          aspect_ratio: saved.aspect_ratio,
-          layout_fit: slot.requirePanoramic ? 'spread_16_9' : saved.layout_fit || 'editorial_3_2',
-          mime_type: saved.mime_type,
-          byte_size: saved.bytes
+    // Nivel 1 en paralelo para todos los slots
+    const level1Searches = await Promise.all(
+      slotsToProcess.map((slot) => {
+        const isVida = slot.kind === 'spread' && slot.spec.id === 'vida';
+        const focal = isVida ? String(slot.spec.focal_species_scientific || '').trim() : '';
+        const useINat = Boolean(isVida && focal && /^[A-Z][a-z]+\s+[a-z]+/.test(focal));
+        return runSearchQueries({
+          env,
+          queryEn: slot.spec.photo_query_en || `${titleEn} landscape`,
+          queryEs: slot.spec.photo_query_es || titleEs,
+          title: titleEs,
+          wikidataId: slot.kind === 'cover' ? editorialContext.wikidata_id : null,
+          useINat,
+          focalSpecies: focal,
+          entityKind
         });
-      }
-    }
+      })
+    );
 
-    // Asignar al slot (Nivel 4: fallback tipográfico limpio si savedPhoto === null)
-    if (slot.kind === 'cover') {
-      edition.cover.photo = savedPhoto;
-      edition.cover.judge_mode = verdict?.judge_mode || 'none';
-    } else {
-      const sp = edition.spreads[slot.idx];
-      sp.photo = savedPhoto;
-      sp.judge_mode = verdict?.judge_mode || 'none';
-      if (!savedPhoto && sp.id !== 'center_panoramic') {
-        sp.layout_style = 'typographic_quote';
+    const biomeFallbackQuery = resolveBiomeLandscapeQuery(wwfBiomeCode, country);
+
+    for (let i = 0; i < slotsToProcess.length; i++) {
+      const slot = slotsToProcess[i];
+      const headline = slot.kind === 'cover' ? slot.spec.title : slot.spec.headline;
+      const expectedVisual = slot.spec.expected_visual_subject || headline;
+
+      // Nivel 1
+      let chosenCandidate = null;
+      let verdict = null;
+      const topL1 = filterCandidatesForSlot(level1Searches[i] || [], {
+        usedUrls,
+        requirePanoramic: slot.requirePanoramic,
+        entityKind,
+        currentSlug: slug,
+        forbiddenOtherSlugs
+      });
+      if (topL1.length > 0) {
+        verdict = await judgeCandidatesMultimodal({ env, candidates: topL1, headline, expectedVisual });
+        if (verdict.approved) chosenCandidate = verdict.approved;
+      }
+
+      // Nivel 2 (rescate del mismo territorio con términos paisajísticos — prohibido contaminar con otros parques)
+      if (!chosenCandidate) {
+        const localLandscapeQuery = `${titleEs} ${country} landscape nature`.trim();
+        const l2Cands = await runSearchQueries({
+          env,
+          queryEn: localLandscapeQuery,
+          queryEs: `${titleEs} paisaje naturaleza`,
+          title: titleEs,
+          wikidataId: null,
+          useINat: false,
+          focalSpecies: '',
+          entityKind
+        });
+        const topL2 = filterCandidatesForSlot(l2Cands, {
+          usedUrls,
+          requirePanoramic: slot.requirePanoramic,
+          entityKind,
+          currentSlug: slug,
+          forbiddenOtherSlugs
+        });
+        if (topL2.length > 0) {
+          verdict = await judgeCandidatesMultimodal({ env, candidates: topL2, headline, expectedVisual });
+          if (verdict.approved) {
+            chosenCandidate = verdict.approved;
+            verdict.judge_mode = `level2_${verdict.judge_mode}`;
+          }
+        }
+      }
+
+      // Nivel 3 (RAG propio SOLO del mismo slug + Pexels por bioma sin contaminación de otros slugs)
+      if (!chosenCandidate) {
+        const ragRescue = await rescueFromOwnRagD1({
+          db,
+          bucket,
+          currentSlug: slug,
+          entityKind,
+          usedR2Keys,
+          requirePanoramic: slot.requirePanoramic
+        });
+        if (ragRescue) {
+          chosenCandidate = ragRescue;
+          verdict = {
+            approved: ragRescue,
+            caption_es: ragRescue.caption_es || expectedVisual,
+            aesthetic_score: 7,
+            coherence_score: 7,
+            judge_mode: 'level3_rag_reuse'
+          };
+        } else if (env?.PEXELS_API_KEY) {
+          const pexBiome = await fetchPexelsCandidates({ query: biomeFallbackQuery, env });
+          const scoredBiome = scoreAndFilterCandidates(pexBiome, { entityKind: 'protected_area', title: titleEs });
+          const biomeList = filterCandidatesForSlot(
+            [...(scoredBiome.hero ? [scoredBiome.hero] : []), ...scoredBiome.magazinePool],
+            {
+              usedUrls,
+              requirePanoramic: slot.requirePanoramic,
+              entityKind,
+              currentSlug: slug,
+              forbiddenOtherSlugs
+            }
+          );
+          if (biomeList.length > 0) {
+            chosenCandidate = biomeList[0];
+            verdict = {
+              approved: biomeList[0],
+              caption_es: expectedVisual,
+              aesthetic_score: 7,
+              coherence_score: 6,
+              judge_mode: 'level3_pexels_biome'
+            };
+          }
+        }
+      }
+
+      // Persistir en R2 bajo revistas/... + espejo público en parks/ o regions/
+      let savedPhoto = null;
+      if (chosenCandidate) {
+        if (chosenCandidate.url) usedUrls.add(normalizeUrlKey(chosenCandidate.url));
+        if (chosenCandidate.fromR2Key) usedR2Keys.add(chosenCandidate.fromR2Key);
+
+        const saved = await saveSlotPhotoToR2({
+          bucket,
+          candidate: chosenCandidate,
+          r2Folder: folderInfo.r2_folder,
+          publicMirrorPrefix,
+          fileStem: slot.fileStem
+        });
+        if (saved) {
+          usedR2Keys.add(saved.r2_key);
+          savedPhoto = {
+            ...saved,
+            caption_es: verdict?.caption_es || expectedVisual,
+            aesthetic_score: verdict?.aesthetic_score ?? null,
+            coherence_score: verdict?.coherence_score ?? null,
+            judge_mode: verdict?.judge_mode || 'curated'
+          };
+          ragAssetsToIndex.push({
+            slot: slot.ragSlot,
+            r2_key: saved.r2_key,
+            source_repo: saved.source_repo,
+            source_url: saved.source_url,
+            author: saved.author,
+            license: saved.license,
+            title_or_caption: savedPhoto.caption_es || headline,
+            width: saved.width,
+            height: saved.height,
+            aspect_ratio: saved.aspect_ratio,
+            layout_fit: slot.requirePanoramic ? 'spread_16_9' : saved.layout_fit || 'editorial_3_2',
+            mime_type: saved.mime_type,
+            byte_size: saved.bytes
+          });
+        }
+      }
+
+      // Asignar al slot (Nivel 4: fallback tipográfico limpio si savedPhoto === null)
+      if (slot.kind === 'cover') {
+        edition.cover.photo = savedPhoto;
+        edition.cover.judge_mode = verdict?.judge_mode || 'none';
+      } else {
+        const sp = edition.spreads[slot.idx];
+        sp.photo = savedPhoto;
+        sp.judge_mode = verdict?.judge_mode || 'none';
+        if (!savedPhoto && sp.id !== 'center_panoramic') {
+          sp.layout_style = 'typographic_quote';
+        }
       }
     }
   }
@@ -1258,32 +1373,38 @@ export async function onRequestPost(context) {
     r2Writes.push(
       bucket.put(`${folderInfo.r2_folder}edition.json`, editionJson, {
         httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=3600' }
-      }),
-      bucket.put(
-        `${folderInfo.r2_folder}manifest.json`,
-        JSON.stringify(
-          {
-            slug,
-            country,
-            collection_type: folderInfo.collection_type,
-            park_scope: folderInfo.park_scope,
-            r2_folder: folderInfo.r2_folder,
-            isbn_code: isbnMockup,
-            pages_count: 14,
-            photos_count: photosCount,
-            generated_at: edition.updated_at,
-            cover_r2_key: coverR2Key,
-            center_spread_r2_key: centerSpreadR2Key,
-            assets: ragAssetsToIndex
-          },
-          null,
-          2
-        ),
-        {
-          httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=3600' }
-        }
-      )
+      })
     );
+    if (!textOnly) {
+      r2Writes.push(
+        bucket.put(
+          `${folderInfo.r2_folder}manifest.json`,
+          JSON.stringify(
+            {
+              slug,
+              country,
+              mode: edition.mode,
+              collection_type: folderInfo.collection_type,
+              park_scope: folderInfo.park_scope,
+              r2_folder: folderInfo.r2_folder,
+              public_mirror_prefix: publicMirrorPrefix,
+              isbn_code: isbnMockup,
+              pages_count: 14,
+              photos_count: photosCount,
+              generated_at: edition.updated_at,
+              cover_r2_key: coverR2Key,
+              center_spread_r2_key: centerSpreadR2Key,
+              assets: ragAssetsToIndex
+            },
+            null,
+            2
+          ),
+          {
+            httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'public, max-age=3600' }
+          }
+        )
+      );
+    }
   }
 
   const magId = magazineRow?.id || `mag-${slug}-${Date.now().toString(36)}`;
@@ -1397,8 +1518,10 @@ export async function onRequestPost(context) {
       ok: true,
       slug,
       cached: false,
+      mode: edition.mode,
       regenerated_spread_index: targetSpreadId ? spreadIndex : null,
       r2_folder: folderInfo.r2_folder,
+      public_mirror_prefix: textOnly ? null : publicMirrorPrefix,
       collection_type: folderInfo.collection_type,
       park_scope: folderInfo.park_scope,
       isbn_code: isbnMockup,
