@@ -30,7 +30,7 @@ export async function onRequestGet({ request, env }) {
           `SELECT id, slug, country, kind, title_es, title_en, wikidata_id, biome_id, vibe_theme,
                   summary_md, dossier_json, hero_r2_key, gallery_json, source_url, license,
                   publish_state, yellow_reasons_json, created_at, updated_at, authorized_at,
-                  entity_kind, wwf_biome_code, editorial_hook_es, magazine_pool_json
+                  entity_kind, wwf_biome_code, editorial_hook_es, magazine_pool_json, magazine_edition_json
            FROM green_dossiers
            WHERE slug = ?1
            LIMIT 1`
@@ -113,6 +113,8 @@ export async function onRequestGet({ request, env }) {
           hero_r2_key: dossierRow.hero_r2_key || null,
           gallery: safeJsonParse(dossierRow.gallery_json, []),
           magazine_pool: safeJsonParse(dossierRow.magazine_pool_json || primaryNode?.magazine_pool_json, []),
+          magazine_edition: safeJsonParse(dossierRow.magazine_edition_json, null),
+          magazine_edition_json: dossierRow.magazine_edition_json || null,
           source_url: dossierRow.source_url || null,
           license: dossierRow.license || 'CC BY-SA 4.0',
           publish_state: dossierRow.publish_state,
